@@ -85,6 +85,7 @@ export const skins = {
   /** The store sells (owner, 2026-09-25): price, press, the set, and only true claims. */
   premium: "プレミアム",
   buy: "Polarで購入・{{price}}",
+  packSoon: '近日',
   onSaleSoon: "もうすぐ発売",
   wearIt: "惑星に適用",
   priceTitle: '価格',
@@ -142,7 +143,6 @@ export const skins = {
   ice: "アイス",
   toxic: "毒霧",
   desert: "砂漠",
-  collections: "惑星の外観コレクション",
   collected: "所持済み",
   elementalWorlds: "元素の惑星",
   elementalDescription: "炎、氷、毒、砂。自然の力が形作った4種類の惑星です。",

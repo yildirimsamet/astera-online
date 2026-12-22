@@ -143,6 +143,8 @@ export interface HaulRow {
   /** A figure that rolls up to each new value instead of jumping, drawn with `format`; `value` is what is spoken. */
   amount?: number;
   format?: (n: number) => string;
+  /** Before the battle: all of it the base has (drawn after the amount) and the share of that the rocket takes, 0–1. */
+  of?: { text: string; share: number };
 }
 
 function HaulLine({ row }: { row: HaulRow }) {
@@ -154,10 +156,13 @@ function HaulLine({ row }: { row: HaulRow }) {
     previous.current = row.amount;
   }, [row.amount]);
   const rolling = row.amount !== undefined && row.format !== undefined;
+  const share: CssVars = row.of ? { '--share': `${String(Math.round(row.of.share * 1000) / 10)}%` } : {};
   return (
-    <li aria-label={`${row.label} ${row.value}`}>
+    <li aria-label={`${row.label} ${row.value}`} data-capped={(row.of !== undefined && row.of.share < 1) || undefined}>
       <img key={grew} src={row.art} alt="" draggable={false} {...(grew > 0 ? { 'data-grew': grew } : {})} />
       <span className="gk-num gk-display" aria-hidden="true">{rolling ? row.format?.(counted) : row.value}</span>
+      {row.of && <span className="gk-haul__of gk-num" aria-hidden="true">/{row.of.text}</span>}
+      {row.of && <span className="gk-haul__fits" style={share} aria-hidden="true" />}
     </li>
   );
 }
@@ -168,11 +173,11 @@ function HaulLine({ row }: { row: HaulRow }) {
  * The rocket is the raid's own model; it stands dark and lights up from its engines to its nose as it fills with what
  * was taken (`fill` 0–1), its cargo glowing gold behind the hull; `label` says how full.
  */
-export function HaulList({ title, rows, cargo }: { title: string; rows: readonly HaulRow[]; cargo?: { fill: number; label: string } }) {
+export function HaulList({ title, rows, cargo, row = false }: { title: string; rows: readonly HaulRow[]; cargo?: { fill: number; label: string }; /** One line on a plate: before the battle it must not stand over the fleet waiting there. */ row?: boolean }) {
   const fill = cargo ? Math.min(1, Math.max(0, cargo.fill)) : 0;
   const level: CssVars = { '--fill': `${String(Math.round(fill * 1000) / 10)}%` };
   return (
-    <div className="gk-haul" data-cargo={cargo !== undefined || undefined}>
+    <div className="gk-haul" data-cargo={cargo !== undefined || undefined} data-row={row || undefined}>
       {cargo && (
         <span className="gk-cargo" role="img" aria-label={cargo.label} style={level} {...(fill >= 1 ? { 'data-full': '' } : {})}>
           <img className="gk-cargo__hull" src={CARGO_ROCKET} alt="" draggable={false} />

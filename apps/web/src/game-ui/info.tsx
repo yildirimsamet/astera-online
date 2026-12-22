@@ -149,7 +149,7 @@ export type PortraitFamily = 'ships' | 'defence' | 'economy' | 'producer' | 'rai
  * sits top-left, the price at the bottom (marked short when the stock cannot pay it). Locked: grey, with what opens it.
  * At work: a timer band in place of the price. A press opens it, locked or not, so a locked unit can still be read.
  */
-export function PortraitTile({ tile, family, art, name, level, count, facts = [], price, locked = null, running, note, info, onPress }: {
+export function PortraitTile({ tile, family, art, name, level, count, facts = [], price, locked = null, dim = null, running, note, info, onPress }: {
   /** What the tile stands for, for the code that finds it. */
   tile?: string;
   family: PortraitFamily;
@@ -163,6 +163,8 @@ export function PortraitTile({ tile, family, art, name, level, count, facts = []
   /** The price, and the time it takes beside it. */
   price?: { art: string; amount: string; short?: boolean; time?: string };
   locked?: string | null;
+  /** Refused for a reason told once elsewhere on the page: dimmed, its picture and price still read; the reason is spoken. */
+  dim?: string | null;
   running?: string;
   /** Said in the price's place when there is nothing to buy ("Son seviye"). */
   note?: string;
@@ -175,9 +177,9 @@ export function PortraitTile({ tile, family, art, name, level, count, facts = []
     haptic('tap');
     onPress();
   });
-  const spoken = [name, ...(level === undefined ? [] : [String(level)]), ...(count === undefined ? [] : [count]), ...facts.map((f) => `${f.label} ${f.value}`), ...(locked !== null ? [locked] : running !== undefined ? [running] : note !== undefined ? [note] : price ? [price.amount] : [])];
+  const spoken = [name, ...(level === undefined ? [] : [String(level)]), ...(count === undefined ? [] : [count]), ...facts.map((f) => `${f.label} ${f.value}`), ...(locked !== null ? [locked] : running !== undefined ? [running] : note !== undefined ? [note] : price ? [price.amount] : []), ...(dim === null ? [] : [dim])];
   return (
-    <div className="gk-portrait" data-family={family} {...(tile === undefined ? {} : { 'data-tile': tile })} {...(facts.length > 0 ? { 'data-facts': '' } : {})} {...(locked === null ? {} : { 'data-locked': '' })} {...(running === undefined ? {} : { 'data-running': '' })}>
+    <div className="gk-portrait" {...(dim === null ? {} : { 'data-dim': '' })} data-family={family} {...(tile === undefined ? {} : { 'data-tile': tile })} {...(facts.length > 0 ? { 'data-facts': '' } : {})} {...(locked === null ? {} : { 'data-locked': '' })} {...(running === undefined ? {} : { 'data-running': '' })}>
       <button type="button" {...OWN_SOUND} className="gk-portrait__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>
         <img className="gk-portrait__art" src={art} alt="" draggable={false} />
         {level !== undefined && <span className="gk-portrait__level gk-num gk-outlined">{level}</span>}

@@ -191,7 +191,21 @@ describe('neutral ready base UI surfaces', () => {
     );
     const lockedBtn = document.querySelector<HTMLButtonElement>('[data-attack]');
     expect(lockedBtn?.disabled).toBe(true);
-    expect(lockedBtn?.textContent).toContain(i18n.t('base2.neutral.resting', { time: countdown(restMs) }));
+    // G-05 (visual audit 2026-12-22): three lines of a sentence did not fit the key; it wears the clock, the sentence stands above.
+    expect(lockedBtn?.textContent).toBe(countdown(restMs));
+    expect(lockedBtn).toHaveAccessibleName(i18n.t('base2.neutral.resting', { time: countdown(restMs) }));
+    expect(screen.getByText(i18n.t('base2.neutral.resting', { time: countdown(restMs) }))).toHaveAttribute('data-resting');
+  });
+
+  /** G-05: "nobody has looked" was said five times on one card, and once as "No information at all". */
+  it('an open card says once that no probe has been there', () => {
+    wrap(
+      <PlanetFocus target={neutralTarget()} planet={planetView()} intel={undefined} reports={[]} rivalSlot={null} now={NOW} open
+        onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />,
+    );
+    expect(screen.getAllByText(i18n.t('dossier.page.lookNone'))).toHaveLength(1);
+    expect(screen.queryByText(i18n.t('focus.planet.headlineNone'))).toBeNull();
+    expect(screen.queryByText(i18n.t('dossier.probeGapMissing'))).toBeNull();
   });
 
   it('greys the attack key on a base whose Command Center is out of reach, with the reason, as the server refuses it', () => {
@@ -251,7 +265,7 @@ describe('neutral ready base UI surfaces', () => {
     expect(scout).toHaveBeenCalledWith({ planetId: 'b1', missionId: 'm-new', title: 'Vex · Kestrel-4' });
     seen.unmount();
     wrap(focus(false), { game: { ...baseGameValue(), scout } });
-    expect(screen.getByRole('button', { name: i18n.t('base2.scout.needProbe') })).toBeDisabled();
+    expect(screen.getByRole('button', { name: new RegExp(i18n.t('base2.scout.needProbe')) })).toBeDisabled();
   });
 
   it('greys the attack key on a base someone else is already attacking (owner 2026-12-08: one attacker at a time)', () => {

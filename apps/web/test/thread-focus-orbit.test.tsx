@@ -18,7 +18,7 @@ describe('a fleet in orbit over a base', () => {
     const endsAt = Date.now() + 240_000;
     render(<ThreadFocus {...props} thread={flight} minutesRemaining={0} orbit={{ phase: 'ORBIT', endsAt, waiting: false, onAttack, onRecall: vi.fn() }} />);
     expect(screen.getAllByText(countdown(endsAt - Date.now())).length).toBeGreaterThan(0);
-    expect(screen.getByText('In orbit, awaiting your order')).toBeInTheDocument();
+    expect(screen.getByText('Awaiting your order')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: /^Attack/ }));
     expect(onAttack).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: /Recall/ })).toBeInTheDocument();

@@ -40,7 +40,7 @@ import {
   skinEditionTotal,
   type SkinCollectionId,
 } from '../ui/skinCatalog.js';
-import { Banner, Choices, GameButton, GameTabs, Glyph, SectionTag } from '../game-ui/index.js';
+import { Banner, Choices, GameButton, Glyph, SectionTag } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
@@ -88,7 +88,7 @@ const STARS = [
  * The look is the product, so it leads: the live model turning in its own light, over a
  * backdrop that never stops moving (`store.css`). Under it the price and the one press that
  * buys it — gold, the colour kept for the store alone (K2). Elemental and country
- * collections have separate tabs; only the original elemental four have a set offer.
+ * collections have a heading each; only the original elemental four have a set offer.
  * Every claim is true of the game: the galaxy shows a look to everyone, it is the
  * account's for good, and its shielded look comes with it.
  * No invented counts, no invented scarcity.
@@ -137,20 +137,8 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
   }
   const pricingFailed = props.pricingState === 'error';
   return <div className="gk gk-shopfront">
-    <CosmeticNavigation active="shop" onShop={() => undefined} onInventory={props.onOpenInventory} />
-    {hasGems && (
-      <div className="px-2 pb-1">
-        <GameTabs
-          label={t('skins.collection')}
-          tabs={[
-            { id: 'cosmetics', label: t('skins.looksTab') },
-            { id: 'gems', label: t('skins.gemsTab') },
-          ]}
-          value={section}
-          onChange={(id) => { setSection(id === 'gems' ? 'gems' : 'cosmetics'); }}
-        />
-      </div>
-    )}
+    <CosmeticNavigation active={section === 'gems' ? 'gems' : 'shop'} onShop={() => { setSection('cosmetics'); }}
+      {...(hasGems ? { onGems: () => { setSection('gems'); } } : {})} onInventory={props.onOpenInventory} />
     {section === 'gems' ? (
       <GemShopContent
         gems={props.gems}
@@ -232,18 +220,11 @@ function PlanetShopContent({
   const { t } = useTranslation();
   const owned = new Set(collection.ownedSkinIds);
   const initialPlanet = initialId ? SKIN_COLLECTION_IDS.flatMap(id => SKIN_COLLECTIONS[id].ids).find(id => id === initialId) : undefined;
-  const [activeCollection, setActiveCollection] = useState<SkinCollectionId>(initialPlanet && SKIN_COLLECTIONS.country.ids.some(id => id === initialPlanet) ? 'country' : 'elemental');
-  const collectionIds = SKIN_COLLECTIONS[activeCollection].ids;
   // It opens on something to buy, where there is anything left to buy.
   const [selected, setSelected] = useState<PlanetSkinId>(
     () => initialPlanet ?? SKIN_COLLECTIONS.elemental.ids.find((id) => !owned.has(id)) ?? SKIN_COLLECTIONS.elemental.ids[0],
   );
-  const selectCollection = (id: SkinCollectionId): void => {
-    setActiveCollection(id);
-    const ids = SKIN_COLLECTIONS[id].ids;
-    setSelected(ids.find((skinId) => !owned.has(skinId)) ?? ids[0]);
-    setStatus('NORMAL');
-  };
+  const activeCollection: SkinCollectionId = SKIN_COLLECTIONS.country.ids.some((id) => id === selected) ? 'country' : 'elemental';
   const [status, setStatus] = useState<PlanetSkinStatus>('NORMAL');
   const locale = t('units.numberLocale');
   const rawCurrency = prices['planet-lava']?.currencyCode;
@@ -277,7 +258,6 @@ function PlanetShopContent({
   const canPay = buyReady || bundleReady || lira !== undefined || (offerSet && bundleLira !== undefined);
 
   const stageStyle = { '--look': look.accent, '--look-glow': look.glow } as CSSProperties;
-  const owning = collectionIds.filter((id) => owned.has(id)).length;
   const polarPress = (itemId: ItemId, label: string, tone: 'action' | 'ghost') => (
     <GameButton tone={tone} wide heavy={tone === 'action'} pending={pending} disabledReason={pending ? t('skins.checkoutStarting') : null}
       onPress={() => { void onPurchase(itemId); }}>
@@ -302,16 +282,7 @@ function PlanetShopContent({
       </div>
 
       <div className="gk-shop__body">
-        <GameTabs
-          label={t('skins.collections')}
-          tabs={SKIN_COLLECTION_IDS.map((id) => ({ id, label: t(SKIN_COLLECTIONS[id].nameKey) }))}
-          value={activeCollection}
-          onChange={selectCollection}
-          ids={{ tab: (id) => `skin-tab-${id}`, panel: () => 'skin-collection-panel' }}
-        />
-        <p className="gk-note">{t(SKIN_COLLECTIONS[activeCollection].descriptionKey)}</p>
-
-        <div id="skin-collection-panel" role="tabpanel" aria-labelledby={`skin-tab-${activeCollection}`} className="gk-shop__panel">
+        <div className="gk-shop__panel">
 
         {/* THE STAGE: the look turning in its own light, an orbit round it, embers rising. */}
         <section aria-label={t('skins.inspect')} className="gk-shop__stage">
@@ -322,23 +293,15 @@ function PlanetShopContent({
               <span key={x} className="v2-store-ember" style={{ '--x': x, '--delay': delay, '--dur': dur } as CSSProperties} />
             ))}
           </div>
-          <SkinPreview skinId={selected} status={status} className="h-[15rem] md:h-[21rem]" />
+          <SkinPreview skinId={selected} status={status} className="h-[11.5rem] md:h-[21rem]" />
           <p className="gk-note gk-shop__drag"><Glyph id="refresh" />{t('skins.dragHint')}</p>
         </section>
 
         <div className="gk-shop__name">
           <span className="gk-label gk-shop__edition"><Glyph id="star" />{t('skins.premium')} · <span className="gk-num">{look.edition}/{skinEditionTotal(activeCollection)}</span></span>
           <h3 className="gk-display gk-outlined gk-shop__title" style={{ color: look.accent }}>{name}</h3>
-          <p className="gk-copy">{t(look.storyKey)}</p>
-          <Choices
-            label={t('skins.inspect')}
-            options={[{ id: 'NORMAL', label: t('skins.normal') }, { id: 'RECOVERY_SHIELD', label: t('skins.recovery') }]}
-            value={status}
-            onChange={setStatus}
-          />
         </div>
 
-        {onTry && <GameButton wide glyph="eye" onPress={() => { onTry(selected); }}>{t('skins.tryOnWorld')}</GameButton>}
         {/* THE ONE PRESS THAT BUYS IT, under its price; a look already owned goes to be worn. */}
         <section aria-label={t('skins.priceTitle')} className="gk-cut gk-shop__price">
           <div className="gk-shop__pricehead">
@@ -356,16 +319,35 @@ function PlanetShopContent({
           {lira !== undefined && buyReady && polarPress(selected, t('skins.buy', { price: money(selected, SKIN_PRICE) }), 'ghost')}
         </section>
 
-        {/* The collection is visible together so players can compare looks and ownership. */}
-        <section aria-label={t('skins.collection')} className="gk-shop__collection">
-          <SectionTag aside={<span className="gk-num">{owning}/{collectionIds.length} {t('skins.collected')}</span>}>{t('skins.collection')}</SectionTag>
-          <div className="gk-shop__cards" data-many={activeCollection === 'country' ? '' : undefined}>
-            {collectionIds.map((id) => (
-              <SkinCard key={id} id={id} chosen={selected === id} owned={owned.has(id)}
-                price={owned.has(id) ? '' : money(id, SKIN_PRICE)} onPick={() => { setSelected(id); }} />
-            ))}
-          </div>
-        </section>
+        <div className="gk-shop__name gk-shop__about">
+          <p className="gk-copy">{t(look.storyKey)}</p>
+          <Choices
+            label={t('skins.inspect')}
+            options={[{ id: 'NORMAL', label: t('skins.normal') }, { id: 'RECOVERY_SHIELD', label: t('skins.recovery') }]}
+            value={status}
+            onChange={setStatus}
+          />
+        </div>
+
+        {onTry && <GameButton wide glyph="eye" onPress={() => { onTry(selected); }}>{t('skins.tryOnWorld')}</GameButton>}
+
+        {/* Both collections under a heading each, so a look is one tap away and its row says what it belongs to (G-12). */}
+        {SKIN_COLLECTION_IDS.map((collectionId) => {
+          const ids = SKIN_COLLECTIONS[collectionId].ids;
+          const title = t(SKIN_COLLECTIONS[collectionId].nameKey);
+          return (
+            <section key={collectionId} aria-label={title} className="gk-shop__collection">
+              <SectionTag aside={<span className="gk-num">{ids.filter((id) => owned.has(id)).length}/{ids.length} {t('skins.collected')}</span>}>{title}</SectionTag>
+              <p className="gk-note">{t(SKIN_COLLECTIONS[collectionId].descriptionKey)}</p>
+              <div className="gk-shop__cards" data-many={collectionId === 'country' ? '' : undefined}>
+                {ids.map((id) => (
+                  <SkinCard key={id} id={id} chosen={selected === id} owned={owned.has(id)}
+                    price={owned.has(id) ? '' : money(id, SKIN_PRICE)} onPick={() => { setSelected(id); }} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
         {/* THE FOUR TOGETHER, set against the four apart — only to a player who owns none. */}
         {offerSet && (

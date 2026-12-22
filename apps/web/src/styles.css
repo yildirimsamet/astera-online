@@ -1,8 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/ibm-plex-sans';
 @import '@fontsource-variable/saira/standard.css';
-/* Gözlemevi v2 faces (K3): Archivo with its width axis, Plex Mono for data stamps. */
-@import '@fontsource-variable/archivo/standard.css';
+/* Plex Mono for data stamps; everything else is Saira, imported above (visual audit 2026-12-22, G-11). */
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 @import './styles/chrome.css';
@@ -452,11 +450,11 @@ select {
   --color-clarity-blind: #39404f;
 
   /* ── TYPE ───────────────────────────────────────────────────
-     Two families. Saira is squared, technical and has a width axis,
-     so condensed labels and wide hero numerals come from one file.
-     Plex Sans stays: the prose is the game's voice and it is good. */
+     One family, the kit's (visual audit 2026-12-22, G-11). Saira is squared,
+     technical and has a width axis, so condensed labels, prose and wide hero
+     numerals come from one file. */
   --font-display: 'Saira Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Saira Variable', ui-sans-serif, system-ui, sans-serif;
   /* Legacy alias. `.num` and `.readout` resolve through it, so every
      existing tabular number inherits the new face without a rewrite. */
   --font-mono: 'Saira Variable', ui-sans-serif, system-ui, sans-serif;

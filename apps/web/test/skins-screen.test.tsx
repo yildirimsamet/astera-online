@@ -76,26 +76,22 @@ describe('the skin store', () => {
     expect(screen.getByTestId('preview')).toHaveTextContent(/^planet-toxic:/);
   });
 
-  it('separates elemental and country worlds into accessible tabs without mixing their offers', () => {
+  /** G-12 (visual audit 2026-12-22): four rows of choices stood before the first look; the two collections are headings now. */
+  it('lists elemental and country worlds under a heading each, without mixing their offers', () => {
     shop({ collection: none });
-    const elemental = screen.getByRole('tab', { name: /elemental worlds/i });
-    const countries = screen.getByRole('tab', { name: /country worlds/i });
-    expect(elemental).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('img', { name: /lava/i })).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: /turkey/i })).not.toBeInTheDocument();
+    const elemental = screen.getByRole('region', { name: /elemental worlds/i });
+    const countries = screen.getByRole('region', { name: /country worlds/i });
+    expect(within(elemental).getByRole('img', { name: /lava/i })).toBeInTheDocument();
+    expect(within(elemental).queryByRole('img', { name: /turkey/i })).toBeNull();
+    for (const name of [/turkey/i, /spain/i, /japan/i]) expect(within(countries).getByRole('img', { name })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /worlds/i })).toBeNull();
     expect(screen.getByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeInTheDocument();
 
-    fireEvent.click(countries);
-    expect(countries).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('preview')).toHaveTextContent(/^planet-turkey:/);
-    expect(screen.getByRole('img', { name: /turkey/i })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /spain/i })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /japan/i })).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: /lava/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeNull();
-
     fireEvent.click(card(/germany/i));
+    expect(screen.getByTestId('preview')).toHaveTextContent(/^planet-germany:/);
     expect(screen.getByRole('button', { name: /buy.*€2\.99/i })).toBeEnabled();
+    // The set of four is the elemental worlds' own offer.
+    expect(screen.queryByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeNull();
   });
 
   it('prices each look the player lacks in the reader’s money, and marks the ones they own', async () => {
@@ -116,7 +112,6 @@ describe('the skin store', () => {
 
   it('sells Japan at the country price through the authenticated checkout action', () => {
     const { onPurchase } = shop({ collection: none });
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
     fireEvent.click(card(/japan/i));
     expect(screen.getByTestId('preview')).toHaveTextContent(/^planet-japan:/);
     fireEvent.click(screen.getByRole('button', { name: /buy.*€2\.99/i }));
@@ -170,7 +165,6 @@ describe('the skin store', () => {
   it('shows Turkish location prices even in English, with country skins still in euros', () => {
     shop({ collection: none, prices: turkishPrices });
     expect(card(/lava/i)).toHaveTextContent('₺99.00');
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
     expect(card(/turkey/i)).toHaveTextContent('₺99.00');
     expect(card(/germany/i)).toHaveTextContent('€2.99');
   });
@@ -178,7 +172,6 @@ describe('the skin store', () => {
   it('in the app, sells a country look at the Play store\'s own price in any currency (review 2026-12-19)', () => {
     const play = Object.fromEntries(Object.keys(prices).map((id) => [id, { formatted: '₺129,99', currencyCode: 'TRY' }]));
     const { onPurchase } = shop({ collection: none, prices: play, storePrices: true });
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
     fireEvent.click(card(/germany/i));
     fireEvent.click(screen.getByRole('button', { name: /buy.*129,99/i }));
     expect(onPurchase).toHaveBeenCalledWith('planet-germany');
@@ -186,7 +179,6 @@ describe('the skin store', () => {
 
   it('keeps every non-Turkey country look in EUR when location pricing is unavailable', () => {
     shop({ collection: none, prices: {}, enabled: false });
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
     for (const name of ['Germany', 'France', 'Spain', 'Japan']) {
       fireEvent.click(card(new RegExp(name, 'i')));
       expect(screen.getByRole('button', { name: new RegExp(`${name}.*€2\\.99`, 'i') })).toBeInTheDocument();

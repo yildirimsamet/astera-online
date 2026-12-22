@@ -46,6 +46,8 @@ describe('taking every waiting reward', () => {
     const all = vi.spyOn(api, 'claimAllRewards');
     render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
     const take = await screen.findByRole('button', { name: /Take all · 2/u });
+    // G-16 (visual audit 2026-12-22): the badge says how many wait, so the way to take them is the first thing there.
+    expect(document.querySelector('[data-v2-rewards]')?.firstElementChild).toContainElement(take);
     await userEvent.setup().click(take);
     expect(all).toHaveBeenCalledTimes(1);
     expect(haptics.haptic).toHaveBeenCalledWith('thunk');

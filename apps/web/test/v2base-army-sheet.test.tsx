@@ -4,7 +4,6 @@ import { repairQuote, settleDoc, starterBase, type BaseCommand, type BaseDoc } f
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { countdown } from '../src/lib/time.js';
 import { armyView } from '../src/v2base/armyModel.js';
-import { treeView } from '../src/v2base/treeModel.js';
 
 /**
  * THE ARMY SHEET (buyer's pass, owner 2026-12-03). A ship the Laboratory cannot raise yet says once which Laboratory it needs.
@@ -19,7 +18,7 @@ function base(): BaseDoc {
 }
 function open(tab: ArmyTab, doc = base(), gem = 0) {
   const onCommand = vi.fn<(cmd: BaseCommand) => void>();
-  render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem }} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
+  render(<ArmySheet view={armyView(doc, T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem }} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
   return onCommand;
 }
 

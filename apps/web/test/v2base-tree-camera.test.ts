@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { TREE_NODE_IDS } from '@astera/rules/base2d';
 import { TREE_POSITIONS, TREE_WORLD, treeBox } from '../src/v2base/treeModel.js';
-import { TREE_ZOOM, clampTreeView, initialTreeView, pannedTree, pinchedTree, worldToScreen } from '../src/v2base/treeCamera.js';
+import { TREE_ZOOM, clampTreeView, initialTreeView, pannedTree, pinchedTree, wholeTreeView, worldToScreen } from '../src/v2base/treeCamera.js';
 
 /** The room under the top bar and above the dock on a 350 x 812 phone. */
 const PHONE = { width: 350, height: 680 };
+/** What the window's painted frame leaves the canvas on that phone (measured 2026-12-22). */
+const FRAMED = { width: 300, height: 590 };
 /** A zoomed-in phone view centred with pan slack on both axes, used to verify finger pan and pinch gestures. */
 const ZOOMED_PHONE = () => clampTreeView({ x: -80, y: -80, zoom: TREE_ZOOM.start }, PHONE);
 
@@ -23,18 +25,37 @@ describe('tree camera', () => {
     expect(v.zoom).toBeLessThanOrEqual(TREE_ZOOM.max);
   });
 
-  // T-10 (review 2026-12-11, UI-14): on a 350 px phone the opening view fits every column without clipping edge cards or badges.
-  it('fits every node card and its corner badge inside a 350 px phone screen on opening', () => {
-    const v = initialTreeView(PHONE);
+  /** G-10 (visual audit 2026-12-22): the whole tree on a 350 px phone wrote its names 6 px high. */
+  it('opens near enough to read, with the trunk\'s row and what the two branches wait for whole on the screen', () => {
+    const v = initialTreeView(FRAMED);
+    expect(12 * v.zoom, 'a 12 px name on the screen').toBeGreaterThanOrEqual(11);
+    for (const id of ['ORE_YIELD', 'WIDE_STORES', 'BUILD_DRONES', 'BRANCH_ATTACK', 'BRANCH_DEFENCE'] as const) {
+      const box = treeBox(id);
+      expect(worldToScreen(v, { x: box.left, y: box.top }).x, `${id} left`).toBeGreaterThanOrEqual(0);
+      expect(worldToScreen(v, { x: box.right, y: box.top }).x, `${id} right`).toBeLessThanOrEqual(FRAMED.width);
+    }
+  });
+
+  it('once a branch is open it opens on the node to research next', () => {
+    for (const id of ['THRUSTERS', 'SIEGE_MASTER', 'FORTRESS_SHIELD'] as const) {
+      const p = worldToScreen(initialTreeView(PHONE, id), TREE_POSITIONS[id]);
+      expect(p.x, id).toBeGreaterThan(50);
+      expect(p.x, id).toBeLessThan(PHONE.width - 50);
+      expect(p.y, id).toBeGreaterThan(50);
+      expect(p.y, id).toBeLessThan(PHONE.height - 50);
+    }
+  });
+
+  // T-10 (review 2026-12-11, UI-14): the whole tree, one press away, fits every column without clipping edge cards or badges.
+  it('fits every node card and its corner badge inside a 350 px phone screen from afar', () => {
+    const v = wholeTreeView(FRAMED);
     for (const id of [...TREE_NODE_IDS, 'BRANCH_ATTACK', 'BRANCH_DEFENCE'] as const) {
       const box = treeBox(id);
       const left = worldToScreen(v, { x: box.left, y: box.top }).x;
       const right = worldToScreen(v, { x: box.right + 6, y: box.top }).x;
       expect(left, `${id} left`).toBeGreaterThanOrEqual(0);
-      expect(right, `${id} right`).toBeLessThanOrEqual(PHONE.width);
+      expect(right, `${id} right`).toBeLessThanOrEqual(FRAMED.width);
     }
-    // Wide screens keep the comfortable opening zoom.
-    expect(initialTreeView({ width: 1024, height: 768 }).zoom).toBe(TREE_ZOOM.start);
   });
 
   it('one finger pans the canvas with the finger', () => {

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Contact } from '../../api/schemas.js';
-import { TimerPlate, TimerRow, artIconSrc } from '../../game-ui/index.js';
+import { GameButton, TimerPlate, TimerRow, artIconSrc } from '../../game-ui/index.js';
 import { describeNow, nowGlyph, nowSpan, nowTone, type NowEntry } from '../../lib/nowLine.js';
 import type { FlightFocus } from '../../lib/flights.js';
 import { clockTime, countdown } from '../../lib/time.js';
@@ -27,6 +27,8 @@ export interface NowLineProps {
   onOpen: () => void;
   onClose: () => void;
   onFocus?: (focus: FlightFocus) => void;
+  /** What the first timer asks for, a press of its own beside the line: the attack of a fleet waiting over its target. */
+  call?: { label: string; onPress: () => void };
 }
 
 /**
@@ -45,7 +47,7 @@ export interface NowLineProps {
  * order they are listed in, so an enemy an hour out above a transfer landing in a minute
  * reads as the rule it is.
  */
-export function NowLine({ entries, sheet = entries, now, contacts = [], open, onOpen, onClose, onFocus }: NowLineProps) {
+export function NowLine({ entries, sheet = entries, now, contacts = [], open, onOpen, onClose, onFocus, call }: NowLineProps) {
   const { t } = useTranslation();
   const head = entries[0];
   if (!head) return null;
@@ -62,7 +64,7 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
   return (
     <>
       {/* `data-now-line` is the line's handle for the shell and the visual tools; it wears the tone. */}
-      <div data-now-line="" data-tone={tone} className="px-[var(--gk-gutter)] pt-1 [&_button]:pointer-events-auto">
+      <div data-now-line="" data-tone={tone} {...(call ? { 'data-call': '' } : {})} className="px-[var(--gk-gutter)] pt-1 [&_button]:pointer-events-auto">
         <TimerPlate
           // A new head drops in, so the plate answers what just changed.
           key={`${head.kind}:${String(head.at)}:${title}`}
@@ -77,6 +79,7 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
           label={t('now.label')}
           onPress={onOpen}
         />
+        {call && <GameButton tone="action" size="sm" heavy glyph="attack" onPress={call.onPress}>{call.label}</GameButton>}
       </div>
 
       {/*

@@ -15,6 +15,7 @@
   /* ground and ink */
   --gk-void: #04060b;
   --gk-deep: #080d18;
+  --gk-window: #0f192d; /* the painted window's own ground (kit/window.webp): what sticks over its rows */
   --gk-ink: #eef3ff;
   --gk-ink-2: #b4c0da;
   --gk-ink-3: #95a3c1; /* 4.5:1 on the lit plate faces of the navy (kit audit, 2026-11-14) */

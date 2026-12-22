@@ -8,7 +8,6 @@ import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { shipLineKey, shipStats, shipTraits } from '../src/v2base/shipInfo.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
-import { treeView } from '../src/v2base/treeModel.js';
 
 // The stage's live 3D hull needs WebGL; the sheet's words are what these read.
 vi.mock('../src/v2base/ShipFigure.js', () => ({ ShipFigure: () => null }));
@@ -19,7 +18,7 @@ afterEach(cleanup);
 const T0 = Date.UTC(2026, 11, 4);
 const HELD = { alloy: 9e6, crystal: 9e6, deuterium: 9e4, gem: 0 };
 const doc = () => { const d = starterBase(T0); return settleDoc({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'rl', type: 'RESEARCH_LAB' as const, level: 1 }] } }, T0); };
-const open = (tab: ArmyTab) => render(<ArmySheet view={armyView(doc(), T0)} tree={treeView(doc(), T0)} onOpenTree={() => undefined} now={T0} tab={tab} held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+const open = (tab: ArmyTab) => render(<ArmySheet view={armyView(doc(), T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab={tab} held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
 const tile = (id: string) => document.querySelector(`[data-ship="${id}"]`);
 
 describe('what a card says', () => {

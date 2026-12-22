@@ -51,6 +51,10 @@ describe('trophy ranking UI in a base season', () => {
     expect(within(list).getByText('Ayla')).toBeInTheDocument();
     expect(within(list).getByText('Komuta Merkezi 5')).toBeInTheDocument();
     expect(within(list).getByText('1.250')).toBeInTheDocument();
+    // G-24 (visual audit 2026-12-22): a trophy count is one line, the cup and the number; no bar to measure it on.
+    expect(list.querySelector('[data-score-bar]')).toBeNull();
+    expect(list.querySelector('[data-trophy-score] .gk-scores__name')).toHaveTextContent('Kupa');
+    expect(list.querySelector('[data-trophy-score] .gk-scores__name > .sr-only')).toHaveTextContent('Kupa');
     const trophyImgs = [...list.querySelectorAll<HTMLImageElement>(`img[src="${V2_ART.trophy}"]`)];
     expect(trophyImgs.length).toBeGreaterThanOrEqual(2);
     // No Honor or Dominion tabs in a base season.

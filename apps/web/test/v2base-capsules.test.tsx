@@ -24,7 +24,6 @@ import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
 import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
 import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { planetView } from './fixtures.js';
-import { treeView } from '../src/v2base/treeModel.js';
 
 const mockApi = vi.hoisted(() => ({ launch: vi.fn(), v2Base: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => mockApi }));
@@ -100,7 +99,7 @@ describe('capsule model, shop, and ArmySheet tab', () => {
   });
 
   it('says how many capsules are out with the fleet, under the places they keep (D6-1)', () => {
-    const open = (doc: BaseDoc) => render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab="CAPSULES" held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+    const open = (doc: BaseDoc) => render(<ArmySheet view={armyView(doc, T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab="CAPSULES" held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
     open(labDoc(1, { capsulesAway: { RAGE: 2 } }));
     expect(screen.getByText('2 capsules are out with the fleet and keep their slots')).toBeInTheDocument();
     cleanup();
@@ -115,7 +114,7 @@ describe('capsule model, shop, and ArmySheet tab', () => {
       capsuleQueue: [{ capsule: 'MEND', paid: 4_000, seconds: 300, readyAt: T0 + 300_000 }],
     });
     render(
-      <ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab="CAPSULES"
+      <ArmySheet view={armyView(doc, T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab="CAPSULES"
         held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }}
         onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
     );
@@ -203,7 +202,7 @@ describe('BaseLaunchSheet includes capsules', () => {
     expect(document.querySelector('.gk-launch__price')).toBeNull();
     expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('[data-stat]')].map((e) => e.getAttribute('data-stat'))).toEqual(['attack', 'hull', 'speed', 'fuel']);
     // Each figure says its name on the card, the rocket's hold is written, and fuel and time stand once (owner 2026-12-22, D10-5).
-    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('.gk-unit__statname')].map((e) => e.textContent)).toEqual(['damage', 'hull', 'speed', 'fuel']);
+    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('.gk-unit__statname')].map((e) => e.textContent)).toEqual(['damage', 'HP', 'speed', 'fuel']);
     expect(document.querySelector('[data-rocket-hold]')).toHaveTextContent('Rocket holds1K1K20');
     expect(document.querySelector('[data-pace-comparison]')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: '50%' }));

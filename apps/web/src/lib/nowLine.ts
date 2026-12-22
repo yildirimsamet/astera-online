@@ -236,6 +236,8 @@ export type NowTone = 'self' | 'hostile' | 'warn';
 
 export function nowTone(entry: NowEntry): NowTone {
   if (entry.kind === 'incoming' || (entry.kind === 'raid' && entry.raid.view.role === 'DEFENDER')) return 'hostile';
+  // Your fleet waits over its target and its clock runs out: the one line that asks for you (G-08).
+  if (entry.kind === 'raid' && entry.raid.phase === 'ORBIT' && !entry.raid.waiting) return 'warn';
   // D212: leaving the galaxy is a warning, never an enemy. F0.9: so is a maintenance window.
   if (entry.kind === 'silentSpace' || entry.kind === 'maintenance') return 'warn';
   return 'self';

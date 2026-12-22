@@ -13,6 +13,7 @@ import { SlowMotion, lastKill } from './battleTime.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
+import { TeamBases, type TeamBasesHandle } from './TeamBases.js';
 import { BattleNumbers, type NumbersHandle } from './BattleNumbers.js';
 import { Hulls, type SideSkins } from './Hulls.js';
 import { breathesFire } from './shipSkin.js';
@@ -88,6 +89,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const exhaust = useRef<ExhaustHandle>(null);
   const rings = useRef<TauntRingsHandle>(null);
   const marks = useRef<BattleMarksHandle>(null);
+  const bases = useRef<TeamBasesHandle>(null);
   const shadows = useRef<ShadowHandle>(null);
   const numbers = useRef<NumbersHandle>(null);
   /** The Assassins that have fired in this battle, and those whose first round still flies (R8, `firstStrikes`). */
@@ -292,6 +294,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       return { ...u, x: u.x + m.dx, y: u.y + m.dz, h: u.h + m.dh, pitch: m.pitch, spin: m.spin };
     });
     shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
+    bases.current?.draw(moved.filter((u) => !u.faded && !u.fall));
     numbers.current?.frame(clock.elapsedTime);
     hulls.current?.draw(moved, headings, clock.elapsedTime);
     if (!siege) return;
@@ -401,6 +404,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       <BattleMarks ref={marks} />
       <Exhaust ref={exhaust} />
       <GroundShadows ref={shadows} />
+      <TeamBases ref={bases} />
       <Hulls ref={hulls} skins={skins} />
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}

@@ -85,6 +85,7 @@ export const skins = {
   /** The store sells (owner, 2026-09-25): price, press, the set, and only true claims. */
   premium: 'Premium',
   buy: 'Buy with Polar · {{price}}',
+  packSoon: 'Soon',
   onSaleSoon: 'On sale very soon',
   wearIt: 'Put it on a world',
   priceTitle: 'Price',
@@ -142,7 +143,6 @@ export const skins = {
   ice: 'Ice',
   toxic: 'Toxic',
   desert: 'Desert',
-  collections: 'Planet collections',
   collected: 'owned',
   elementalWorlds: 'Elemental Worlds',
   elementalDescription: 'Fire, frost, poison and sand. Four worlds shaped by raw forces.',

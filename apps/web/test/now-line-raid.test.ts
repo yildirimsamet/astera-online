@@ -28,10 +28,11 @@ describe('the Now line over a base', () => {
     expect(rest).toEqual([]);
     expect(head).toMatchObject({ kind: 'raid', tier: 2, at: T0 + 300_000, focus: { kind: 'thread' } });
     if (!head) throw new Error('no entry');
-    expect(describeNow(head)).toEqual({ title: 'Filon → Halcyon-458', detail: 'Yörüngede, emrini bekliyor' });
+    expect(describeNow(head)).toEqual({ title: 'Filon → Halcyon-458', detail: 'Emrini bekliyor' });
     expect(nowSpan(head)).toEqual({ from: T0, to: T0 + 300_000 });
     expect(nowGlyph(head)).toBe('attack');
-    expect(nowTone(head)).toBe('self');
+    // It asks for you, so it stands out from a fleet that is only flying (G-08).
+    expect(nowTone(head)).toBe('warn');
   });
 
   it('while someone else fights over the same base the clock stands', () => {

@@ -29,7 +29,7 @@ import { OutlineHost } from './OutlineHost.js';
 import { RecallHost } from '../../brand/RecallHost.js';
 import { useAttentionBusy } from '../../shell/attention/store.js';
 import { useAppScreen } from '../../lib/appHeight.js';
-import { BaseScreenContext, useBaseGame } from '../../v2base/baseGame.js';
+import { BaseScreenContext, OpenChatContext, useBaseGame } from '../../v2base/baseGame.js';
 import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 
 /** Open a page: the panel, its shelf, the report, the row — as the app's router takes it. */
@@ -330,7 +330,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
         )}
         <main className="relative min-w-0 flex-1">
           {galaxy({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel: route, onOpenChat: openChat, onOpenBell: () => { openBell('signals'); } })}
-          {baseScreen}
+          <OpenChatContext.Provider value={openChat}>{baseScreen}</OpenChatContext.Provider>
           {/* The hands on the base's field need the foot of it: the dock stands aside. */}
           {!desk && game?.handsOn !== true && <div className="absolute inset-x-0 bottom-0 z-50">{dock}</div>}
         </main>

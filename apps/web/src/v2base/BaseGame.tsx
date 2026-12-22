@@ -62,6 +62,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld,
   const closed = useRef(new Set<string>());
   const back = fighting ? null : unfinishedRaid(raids, closed.current);
   useEffect(() => { if (back) setFighting(back); }, [back]);
+  const closeFight = (raid: RaidView) => { closed.current.add(raid.id); setFighting(null); };
   const [watching, setWatching] = useState<string | null>(null);
   // An orbit ends on its own second: ask again then, for the raids and for what the fleet's going home changes.
   const now = serverNow();
@@ -159,7 +160,8 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld,
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
         {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
-        {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closed.current.add(fighting.id); setFighting(null); }} />}
+        {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }}
+          onRefit={tutorialLocked ? undefined : () => { closeFight(fighting); value.openArmy?.('SHIPYARD'); }} />}
       </Suspense>
     </BaseGameContext.Provider>
     </OwnSkins.Provider>

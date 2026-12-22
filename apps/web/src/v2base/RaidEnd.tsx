@@ -16,7 +16,7 @@ const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIU
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, offer, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, offer, onRefit, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
@@ -30,6 +30,8 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
   homeMs?: number | undefined;
   /** Over the way home: the comeback bonus ad of a won raid. */
   offer?: ReactNode;
+  /** Opens the Shipyard: offered when the raid cost ships (G-22). */
+  onRefit?: (() => void) | undefined;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -39,6 +41,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
   // The type that did the fleet the most harm wears the mark.
   const top = deeds ? fleet.reduce<ShipType | null>((a, f) => ((deeds[f.ship]?.dealt ?? 0) > (a === null ? 0 : deeds[a]?.dealt ?? 0) ? f.ship : a), null) : null;
   const warn = (r: StoredResource) => { const n = fit[r]; return n === undefined ? {} : { warn: n === 0 ? t('base2.live.noRoom') : t('base2.live.fits', { amount: full(n) }) }; };
+  const sent = fleet.reduce((n, f) => n + f.used, 0), lost = fleet.reduce((n, f) => n + f.lost, 0);
   const rows: BattleResultRow[] = [
     ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good', ...warn(l.resource) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
@@ -50,7 +53,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
       {...(filled || outcome.quit ? { aside: [filled ? t('base2.live.cargoLeft') : '', outcome.quit ? t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') : ''].filter(Boolean).join(' ') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
-      ships={{ title: t('base2.live.fleet'), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
+      ships={{ title: t('base2.live.fleet'), back: t('base2.live.fleetBack', { back: sent - lost, sent }), ...(onRefit && lost > 0 ? { refit: { label: t('base2.live.refit'), onPress: onRefit } } : {}), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}

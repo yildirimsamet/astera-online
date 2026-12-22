@@ -98,7 +98,10 @@
   gap: var(--gk-s1);
 }
 .v2-base__left { left: var(--gk-gutter); justify-items: center; }
-.v2-base__right { right: var(--gk-gutter); justify-items: center; }
+.v2-base__right { right: var(--gk-gutter); justify-items: center; grid-template-columns: auto auto; column-gap: var(--gk-s2); }
+/* The chat stands left of Build, on its foot (owner 2026-12-22); the compass keeps the column over Build. */
+.v2-base__right > * { grid-column: 2; }
+.v2-base__right > .v2-base__chat { grid-column: 1; align-self: end; }
 .v2-base__alarm {
   position: absolute;
   z-index: 4;
@@ -131,9 +134,10 @@
   top: calc(var(--v2-top-h, 48px) + 46px);
   bottom: auto;
 }
+/* Over a page it stands on the dock, which is locked then: the purses and the page's title stay in sight (G-15, visual audit 2026-12-22). */
 .v2-npc-coach[data-v2-dock='sheet'] {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  bottom: auto;
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
 }
 .v2-npc-coach[data-v2-dock='top'] .v2-npc-speech,
 .v2-npc-coach[data-v2-dock='sheet'] .v2-npc-speech {
@@ -389,15 +393,25 @@
 /* Global toasts on the base run the full width, as everywhere else (owner 2026-12-07). */
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */
-.v2-battle__top { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)) var(--gk-gutter) auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; pointer-events: none; }
-.v2-battle__clock { grid-column: 2; display: grid; justify-items: center; color: var(--gk-ink); }
+/* The haul in the left corner, the clock and the forces in the right one, before the battle and in it (owner 2026-12-22: with the clock in the middle the right third stood empty). */
+.v2-battle__top { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)) var(--gk-gutter) auto; display: grid; grid-template-columns: 1fr auto; align-items: start; pointer-events: none; }
+.v2-battle__clock { grid-column: 2; display: grid; justify-items: end; color: var(--gk-ink); }
 .v2-battle__clock .gk-force { margin-top: 2px; }
 .v2-battle__clock > * { -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .v2-battle__clock span { font-size: var(--gk-t-floor); }
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
+/* Before the battle (G-01): one dark plate, what can be taken on the left and the clock on the right, over nothing of the fleet waiting under it. */
+.v2-battle__top[data-row] { align-items: center; row-gap: var(--gk-s2); }
+.v2-battle__top[data-row]:has(> .gk-haul, > .v2-battle__clock)::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin: -4px -8px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
+.v2-battle__top[data-row] > .gk-haul { grid-area: 1 / 1; }
+.v2-battle__top[data-row] > .v2-battle__clock { grid-area: 1 / 2; }
+/* What to do while a field is chosen (G-23). */
+.v2-battle__brief { grid-column: 1 / -1; justify-self: center; margin: 4px 0 0; padding: 6px 12px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-body); line-height: 1.2; text-align: center; color: var(--gk-ink); background: var(--gk-scrim); }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
 .v2-battle__banner { position: absolute; z-index: 5; inset: 17% 0 auto; display: grid; pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
+/* No cards under the keys: they keep off the screen's last 12 px, where the phone's own gesture bar is (G-23). */
+.v2-battle__foot:not(:has(.gk-deckband)) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
 .v2-battle__foot .gk-deckband, .v2-battle__row > button { pointer-events: auto; }
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
@@ -501,6 +515,16 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-tree__root img { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
 .v2-tree__root[data-open='off'] img { filter: grayscale(1) brightness(0.6); }
 .v2-tree__root .v2-tree__label { margin-top: 1px; font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--gk-ink); text-shadow: 0 1px 2px var(--gk-outline); white-space: nowrap; }
+.v2-tree__root .v2-tree__need { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 1px 6px; border: 1px solid var(--gk-metal-edge); border-radius: 3px; background: var(--gk-void); font-size: 12px; line-height: 1.2; color: var(--gk-warn); white-space: nowrap; }
+.v2-tree__need .gk-glyph { width: 11px; height: 11px; }
+/* From afar a name would be 6 px high: the picture stands alone, larger, and its levels under it (G-10). */
+.v2-tree__world[data-far] :is(.v2-tree__name, .v2-tree__mark) { display: none; }
+.v2-tree__world[data-far] .v2-tree__node { justify-content: center; }
+.v2-tree__world[data-far] .v2-tree__icon { width: 74px; height: 74px; }
+.v2-tree__world[data-far] .v2-tree__icon img { width: 74px; height: 74px; }
+.v2-tree__world[data-far] .v2-tree__label { font-size: 19px; }
+.v2-tree__world[data-far] :is(.v2-tree__need, .v2-tree__count) { font-size: 19px; }
+.v2-tree__zoom { position: absolute; right: var(--gk-gutter); bottom: var(--gk-s3); }
 .v2-tree__root .v2-tree__count { font-size: 12px; line-height: 1.2; color: var(--gk-ink-2); }
 
 .v2-tree__node {
@@ -558,10 +582,6 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-tree-card__cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; white-space: nowrap; }
 .v2-tree-card__cost img { width: 14px; height: 14px; object-fit: contain; }
 
-.v2-tree-door { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gk-s2); }
-.v2-tree-door__branch { display: grid; justify-items: center; gap: 2px; padding: var(--gk-s2); border: 1px solid var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: var(--gk-glass); }
-.v2-tree-door__name { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
-.v2-tree-door__levels { font-size: var(--gk-t-lead); color: var(--gk-ink); }
 
 /* THE NAME OVER A CHOSEN BUILDING (owner 2026-12-09 S1, CoC's tag): white name with a hard dark outline, the level
    under it in the accent; it floats above the roof and never takes a touch. No plate, no glow. */

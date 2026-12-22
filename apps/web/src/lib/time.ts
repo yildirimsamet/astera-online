@@ -54,6 +54,17 @@ export function countdown(ms: number): string {
 }
 
 /**
+ * Time left on a chip of the HUD, the same on the galaxy and on the base (owner 2026-12-22): no minutes beside an
+ * hour, minutes in the last one. Rounded down, so it never promises time it does not have.
+ */
+export function chipTime(ms: number): string {
+  const minutes = Math.floor(ms / MINUTE);
+  if (minutes >= 24 * 60) return i18n.t('units.daysHours', { d: Math.floor(minutes / 1_440), h: Math.floor((minutes % 1_440) / 60) });
+  if (minutes >= 60) return i18n.t('units.hours', { h: Math.floor(minutes / 60) });
+  return i18n.t('units.minutes', { m: Math.max(1, minutes) });
+}
+
+/**
  * MINUTES LEFT, OFF THE INSTANT ITSELF — never off a figure the server rounded-chip.
  *
  * Every payload that carries a flight carries both: an exact `arriveAt` and a

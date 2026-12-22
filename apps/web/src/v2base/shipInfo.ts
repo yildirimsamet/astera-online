@@ -17,7 +17,7 @@ export function shipStats(ship: ShipType, level: number): ShipStat[] {
   const then = level < SHIPS[ship].maxLevel ? shipProfile(ship, level + 1) : null;
   const top = shipProfile(ship, SHIPS[ship].maxLevel);
   const rows: [ShipStat['id'], GlyphId, number, number | undefined, number][] = [
-    ['hp', 'shield', now.hp, then?.hp, top.hp], ['dps', 'attack', Math.round(now.dps), then ? Math.round(then.dps) : undefined, Math.round(top.dps)],
+    ['hp', 'heart', now.hp, then?.hp, top.hp], ['dps', 'attack', Math.round(now.dps), then ? Math.round(then.dps) : undefined, Math.round(top.dps)],
     ['heal', 'repair', Math.round(now.heal), then ? Math.round(then.heal) : undefined, Math.round(top.heal)],
     ['range', 'target', tenth(now.range), undefined, tenth(top.range)], ['splash', 'target', tenth(now.splash), undefined, tenth(top.splash)],
     ['speed', 'speed', tenth(now.speed), undefined, tenth(top.speed)], ['housing', 'bay', SHIPS[ship].housing, undefined, SHIPS[ship].housing],

@@ -32,6 +32,8 @@ export interface GameButtonProps {
   detail?: ReactNode;
   /** Set when it cannot be pressed: the reason replaces the label, so a dead button still speaks. */
   disabledReason?: string | null;
+  /** Shut, it keeps its own name and says why on the line under it, so it is never read as advice about another key (G-05). */
+  named?: boolean;
   pending?: boolean;
   className?: string;
   /**
@@ -53,7 +55,7 @@ export interface GameButtonProps {
  * `danger` spends or loses something.
  */
 export function GameButton({
-  children, onPress, tone: look = 'steel', size = 'md', wide = false, glyph, cost, detail,
+  children, onPress, tone: look = 'steel', size = 'md', wide = false, glyph, cost, detail, named = false,
   disabledReason = null, pending = false, className = '', heavy = false, spoken, marks, submit = false,
 }: GameButtonProps) {
   const own = useOwnPress(() => {
@@ -65,6 +67,7 @@ export function GameButton({
     onPress();
   });
   const sizing = size === 'md' ? '' : ` gk-btn--${size}`;
+  const under = named ? disabledReason ?? detail : detail;
   return (
     <button
       type={submit ? 'submit' : 'button'}
@@ -78,11 +81,11 @@ export function GameButton({
       onClick={own.onClick}
     >
       {pending ? <span className="gk-spin" aria-hidden="true" /> : glyph ? <span className="gk-btn__glyph"><Glyph id={glyph} /></span> : null}
-      {disabledReason ?? (
-        detail === undefined ? <span>{children}</span> : (
+      {(named ? null : disabledReason) ?? (
+        under === undefined ? <span>{children}</span> : (
           <span className="grid justify-items-center gap-0.5">
             <span>{children}</span>
-            <span className="gk-btn__detail">{detail}</span>
+            <span className="gk-btn__detail">{under}</span>
           </span>
         )
       )}

@@ -49,13 +49,12 @@ const round = (value: number): number => (value < 0 ? -Math.round(-value) : Math
 const tenth = (value: number): string => value.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 /**
- * A STORE ON THE TOP BAR (spec B1): whole up to 99,999, short above it.
+ * A STORE ON THE TOP BAR (spec B1): whole up to 9,999, short above it.
  *
- * Whole where a price is still checked against it digit by digit; past six
- * figures three meters no longer fit a 350px bar, and the economy detail one tap
- * away prints the full figure.
+ * One look for every purse (visual audit 2026-12-22, G-28): "3M" stood beside a smaller "50.000". The economy
+ * detail one tap away prints the full figure.
  */
-export const stock = (value: number): string => (Math.round(value) < 100_000 ? full(value) : compact(value));
+export const stock = (value: number): string => (Math.round(value) < 10_000 ? full(value) : compact(value));
 
 /**
  * A FIGURE TOO SMALL TO ROUND. Owner report — the per-craft fuel rate.
