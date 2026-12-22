@@ -87,10 +87,11 @@ describe('armour grows with the level', () => {
     for (const ship of SHIP_TYPES) if (FIELD_ROLE[ship].armor <= 1) for (const l of each(ship)) expect(fieldBody(ship, l).armor, ship).toBe(FIELD_ROLE[ship].armor);
   });
 
-  it('a Swarm leaves about a fifth of its blow on a Bulwark of its own level, at every level', () => {
+  it('a Swarm leaves a quarter of its blow at most on a Bulwark of its own level, at every level', () => {
+    // 11.5 a blow (v4.2.1) against whole points of armour: 22, 20, 25, 23 and 21 %; with armour that stood still, 41 % at level 5.
     for (const l of each('SWARM')) {
       const blow = fieldBody('SWARM', l).hitDamage;
-      expect(armourDealt(blow, armourAt('BULWARK', l)) / blow, `L${String(l)}`).toBeLessThan(0.22);
+      expect(armourDealt(blow, armourAt('BULWARK', l)) / blow, `L${String(l)}`).toBeLessThan(0.26);
     }
   });
 
