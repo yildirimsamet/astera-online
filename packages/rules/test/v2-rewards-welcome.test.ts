@@ -4,9 +4,11 @@ import {
   V2_REWARD_CHAINS,
   V2_REWARD_CHAIN_IDS,
   V2_WELCOME_WEEK,
+  baseProspectorHold,
   findV2RewardTier,
   v2WelcomeBox,
 } from '../src/index.js';
+import { COMMAND_CENTER_LEVELS } from '../src/base2d/asteraBuildings.js';
 
 describe('v2 welcome week table', () => {
   it('defines 7 escalating boxes with resources, 53 total gems and day-3/7 cosmetics', () => {
@@ -44,7 +46,7 @@ describe('v2 milestone reward chains', () => {
 
     expect(findV2RewardTier('CORE:2')?.tier).toEqual({
       goal: 2,
-      reward: { alloy: 1_000, crystal: 1_000, deuterium: 0 },
+      reward: { alloy: 150, crystal: 150, deuterium: 0 },
       gems: 5,
     });
     expect(findV2RewardTier('TROPHIES:1200')?.tier).toEqual({
@@ -57,5 +59,47 @@ describe('v2 milestone reward chains', () => {
     expect(findV2RewardTier('SALVAGE:1')).toBeNull();
     expect(findV2RewardTier('CORE:02')).toBeNull();
     expect(findV2RewardTier('CORE:2:extra')).toBeNull();
+  });
+});
+
+/**
+ * A REWARD IS A NUDGE, NOT A REFUND (owner 2026-12-22): both resources together pay at most 30 % of what the task cost
+ * or earned. Upgrading KM 4 used to pay back 120 % of its price, and a first probe 95 times its own.
+ */
+describe('v2 milestone rewards stay below what the task cost or earned', () => {
+  const tiers = (id: string) => V2_REWARD_CHAINS.find((c) => c.id === id)!.tiers;
+  const paid = (reward: { alloy: number; crystal: number }) => reward.alloy + reward.crystal;
+  const MOST = 0.3;
+
+  it('pays at most 30 % of the Command Center level it rewards', () => {
+    for (const { goal, reward } of tiers('CORE')) {
+      const cost = COMMAND_CENTER_LEVELS.find((l) => l.level === goal)!.cost;
+      expect(paid(reward), `KM ${String(goal)}`).toBeLessThanOrEqual(cost * MOST);
+      expect(paid(reward), `KM ${String(goal)}`).toBeGreaterThan(0);
+    }
+    expect(tiers('CORE').map((t) => t.reward.alloy)).toEqual([150, 3_500, 75_000, 250_000, 500_000]);
+    expect(tiers('CORE').every((t) => t.reward.alloy === t.reward.crystal)).toBe(true);
+  });
+
+  it('pays gems alone for probes: a probe costs too little for a resource reward', () => {
+    expect(tiers('PROBE')).toEqual([
+      { goal: 1, reward: { alloy: 0, crystal: 0, deuterium: 0 }, gems: 5 },
+      { goal: 5, reward: { alloy: 0, crystal: 0, deuterium: 0 }, gems: 8 },
+      { goal: 20, reward: { alloy: 0, crystal: 0, deuterium: 0 }, gems: 12 },
+    ]);
+  });
+
+  it('pays at most 30 % of the full holds its mining runs bring home', () => {
+    // The Mining Dock a commander has by then: level 1 for the first five runs, level 2 for twenty.
+    for (const [goal, dock] of [[1, 1], [5, 1], [20, 2]] as const) {
+      const { reward } = tiers('MINE').find((t) => t.goal === goal)!;
+      expect(paid(reward), `${String(goal)} runs`).toBeLessThanOrEqual(goal * baseProspectorHold(dock) * MOST);
+    }
+    expect(tiers('MINE').map((t) => [t.reward.alloy, t.reward.crystal])).toEqual([[100, 100], [500, 500], [10_000, 10_000], [60_000, 60_000]]);
+  });
+
+  it('leaves raid and trophy rewards as they were', () => {
+    expect(tiers('RAID').map((t) => t.reward.alloy)).toEqual([1_500, 8_000, 35_000, 100_000]);
+    expect(tiers('TROPHIES').map((t) => t.reward.alloy)).toEqual([10_000, 40_000, 120_000]);
   });
 });

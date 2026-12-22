@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Api } from '../src/api/client.js';
@@ -9,6 +10,7 @@ import { welcomeBoard } from '../src/screens/welcomeBoard.js';
 import { RewardsScreen } from '../src/screens/RewardsScreen.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
+import { planetView } from './fixtures.js';
 
 const BASE_GAME: BaseGame = {
   raids: [],
@@ -113,5 +115,39 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
     expect(gemReward).not.toBeNull();
     expect(gemReward?.classList.contains('gk-cost__part')).toBe(true);
     expect(document.querySelector('.gk-cost__art')).toBeNull();
+  });
+
+  it('names only the gems when a reward pays no resources (a probe goal, owner 2026-12-22)', async () => {
+    const probes = (state: 'claimable' | 'claimed') => ({
+      claimable: state === 'claimable' ? 1 : 0,
+      chains: [{
+        id: 'PROBE', metric: 'count', scope: 'season', progress: 1,
+        tiers: [{ id: 'PROBE:1', goal: 1, alloy: 0, crystal: 0, deuterium: 0, gems: 5, state }],
+      }],
+    });
+    const api = new Api({
+      fetch: (input) => {
+        const path = new URL(input instanceof Request ? input.url : input, 'http://x').pathname;
+        const body = path === '/api/rewards/claim'
+          ? { granted: { alloy: 0, crystal: 0, deuterium: 0, gems: 5 }, rewards: probes('claimed'), planet: planetView() }
+          : path === '/api/rewards' ? probes('claimable') : {};
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<RewardsScreen commander="Orion" />, { wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ApiProvider api={api}>
+          <ToastProvider>
+            <BaseGameContext.Provider value={BASE_GAME}>{children}</BaseGameContext.Provider>
+          </ToastProvider>
+        </ApiProvider>
+      </QueryClientProvider>
+    ) });
+    const tier = await screen.findByText(i18n.t('rewards.claim'));
+    expect(document.querySelectorAll('[data-reward-tier="PROBE:1"] .gk-cost__part')).toHaveLength(1);
+    await userEvent.setup().click(tier);
+    expect(await screen.findByText(`+5 ${i18n.t('skins.gemsTab')}`)).toBeInTheDocument();
+    expect(screen.queryByText(/\+0 /u)).toBeNull();
   });
 });

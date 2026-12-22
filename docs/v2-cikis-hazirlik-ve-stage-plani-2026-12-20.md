@@ -162,12 +162,12 @@
      - 5. Kutu: `10.000 A / 10.000 C / 250 D + 8 Elmas`
      - 6. Kutu: `15.000 A / 15.000 C / 400 D + 10 Elmas`
      - 7. Kutu: `25.000 A / 25.000 C / 750 D + 15 Elmas + engine-titan`
-   - **v2 Kilometre Taşı Ödülleri (`V2_REWARD_CHAINS` — 6 zincir, toplam 248 Elmas):**
+   - **v2 Kilometre Taşı Ödülleri (`V2_REWARD_CHAINS` — 6 zincir, toplam 248 Elmas; kaynak miktarları owner 2026-12-22 kararıyla düşürüldü: ödül itkidir, iade değil, toplamı harcananın veya kazanılanın en fazla %30'u):**
      - `SOCIAL` (hesap başı 1 kez): `@JoinAstera` takip → `2.000 A / 2.000 C + 15 Elmas`
      - `CORE` (`v2_bases.km`):
-       - KM 2 → `1.000 A / 1.000 C + 5 Elmas`
-       - KM 4 → `15.000 A / 15.000 C + 10 Elmas`
-       - KM 6 → `80.000 A / 80.000 C / 500 D + 15 Elmas`
+       - KM 2 → `150 A / 150 C + 5 Elmas`
+       - KM 4 → `3.500 A / 3.500 C + 10 Elmas`
+       - KM 6 → `75.000 A / 75.000 C / 500 D + 15 Elmas`
        - KM 8 → `250.000 A / 250.000 C / 2.000 D + 25 Elmas`
        - KM 10 → `500.000 A / 500.000 C / 5.000 D + 40 Elmas`
      - `RAID` (`v2_raids` `status='RESOLVED'` ve `stars >= 1`, nötr veya oyuncu):
@@ -176,14 +176,14 @@
        - 20 → `35.000 A / 35.000 C / 300 D + 12 Elmas`
        - 50 → `100.000 A / 100.000 C / 1.000 D + 20 Elmas`
      - `MINE` (`mining_runs` `targetKind='asteroid'` tamamlanan):
-       - 1 → `800 A / 800 C + 3 Elmas`
-       - 5 → `4.000 A / 4.000 C + 5 Elmas`
-       - 20 → `20.000 A / 20.000 C + 10 Elmas`
+       - 1 → `100 A / 100 C + 3 Elmas`
+       - 5 → `500 A / 500 C + 5 Elmas`
+       - 20 → `10.000 A / 10.000 C + 10 Elmas`
        - 50 → `60.000 A / 60.000 C + 15 Elmas`
      - `PROBE` (`missions` `kind='probe'`):
-       - 1 → `5.000 A / 5.000 C + 5 Elmas`
-       - 5 → `15.000 A / 15.000 C + 8 Elmas`
-       - 20 → `40.000 A / 40.000 C + 12 Elmas`
+       - 1 → `5 Elmas`
+       - 5 → `8 Elmas`
+       - 20 → `12 Elmas`
      - `TROPHIES` (`v2_bases.trophies`):
        - 250 → `10.000 A / 10.000 C + 5 Elmas`
        - 600 → `40.000 A / 40.000 C / 400 D + 10 Elmas`

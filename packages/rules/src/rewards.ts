@@ -481,6 +481,10 @@ export const rewardPurse = (): Resources =>
 /**
  * v2 MILESTONE REWARDS (owner 2026-12-20): 6 v2-native chains (SOCIAL, CORE, RAID, MINE, PROBE, TROPHIES)
  * scaled to the v2 base economy with modest Gem grants (248 total across all 20 tiers).
+ *
+ * A NUDGE, NOT A REFUND (owner 2026-12-22): CORE pays at most 30 % of its level's price, both resources together, and the
+ * first mining goals at most 30 % of the full holds they bring home. A probe costs too little for that, so PROBE pays
+ * gems alone.
  */
 const v2Purse = (alloy: number, crystal: number, deuterium = 0): Resources => ({ alloy, crystal, deuterium });
 
@@ -496,9 +500,9 @@ const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
     metric: 'level',
     scope: 'season',
     tiers: [
-      { goal: 2, reward: v2Purse(1_000, 1_000), gems: 5 },
-      { goal: 4, reward: v2Purse(15_000, 15_000), gems: 10 },
-      { goal: 6, reward: v2Purse(80_000, 80_000, 500), gems: 15 },
+      { goal: 2, reward: v2Purse(150, 150), gems: 5 },
+      { goal: 4, reward: v2Purse(3_500, 3_500), gems: 10 },
+      { goal: 6, reward: v2Purse(75_000, 75_000, 500), gems: 15 },
       { goal: 8, reward: v2Purse(250_000, 250_000, 2_000), gems: 25 },
       { goal: 10, reward: v2Purse(500_000, 500_000, 5_000), gems: 40 },
     ],
@@ -519,9 +523,9 @@ const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
     metric: 'count',
     scope: 'season',
     tiers: [
-      { goal: 1, reward: v2Purse(800, 800), gems: 3 },
-      { goal: 5, reward: v2Purse(4_000, 4_000), gems: 5 },
-      { goal: 20, reward: v2Purse(20_000, 20_000), gems: 10 },
+      { goal: 1, reward: v2Purse(100, 100), gems: 3 },
+      { goal: 5, reward: v2Purse(500, 500), gems: 5 },
+      { goal: 20, reward: v2Purse(10_000, 10_000), gems: 10 },
       { goal: 50, reward: v2Purse(60_000, 60_000), gems: 15 },
     ],
   },
@@ -530,9 +534,9 @@ const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
     metric: 'count',
     scope: 'season',
     tiers: [
-      { goal: 1, reward: v2Purse(5_000, 5_000), gems: 5 },
-      { goal: 5, reward: v2Purse(15_000, 15_000), gems: 8 },
-      { goal: 20, reward: v2Purse(40_000, 40_000), gems: 12 },
+      { goal: 1, reward: v2Purse(0, 0), gems: 5 },
+      { goal: 5, reward: v2Purse(0, 0), gems: 8 },
+      { goal: 20, reward: v2Purse(0, 0), gems: 12 },
     ],
   },
   TROPHIES: {

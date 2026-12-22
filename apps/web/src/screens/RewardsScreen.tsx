@@ -50,6 +50,14 @@ function PrizeLine({ alloy, crystal, deuterium = 0, gems = 0 }: { alloy: number;
   );
 }
 
+/** What a claim paid, in words. A reward of gems alone names no resources. */
+function grantedText(t: TFunction, { alloy, crystal, gems = 0 }: { alloy: number; crystal: number; gems?: number | undefined }): string {
+  return [
+    ...(alloy > 0 || crystal > 0 ? [t('rewards.granted', { alloy: compact(alloy), crystal: compact(crystal) })] : []),
+    ...(gems > 0 ? [`+${compact(gems)} ${t('skins.gemsTab')}`] : []),
+  ].join(' · ');
+}
+
 export type RewardsTab = 'daily' | 'goals';
 
 /**
@@ -145,8 +153,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
     haptic('commit');
     claim.mutate(id, {
       onSuccess: (result) => {
-        const baseMsg = t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) });
-        say(result.granted.gems ? `${baseMsg} · +${compact(result.granted.gems)} ${t('skins.gemsTab')}` : baseMsg);
+        say(grantedText(t, result.granted));
       },
       onError: (error) => { say(describe(error), 'error'); },
     });
@@ -166,8 +173,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
           gems: result.granted.gems,
           state: 'claimed',
         });
-        const baseMsg = t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) });
-        say(result.granted.gems ? `${baseMsg} · +${compact(result.granted.gems)} ${t('skins.gemsTab')}` : baseMsg);
+        say(grantedText(t, result.granted));
       },
       onError: (error) => { say(describe(error), 'error'); },
     });
