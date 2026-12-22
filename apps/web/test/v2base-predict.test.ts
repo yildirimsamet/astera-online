@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { starterBase } from '@astera/rules/base2d';
 import { baseViewSchema } from '../src/api/v2Schemas.js';
 import { commandRequest } from '../src/api/v2Commands.js';
-import { newer, predict } from '../src/v2base/commands.js';
+import { newer } from '../src/v2base/baseQuery.js';
+import { predict } from '../src/v2base/commands.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7, EN-21). A press shows its result at once: the phone applies the

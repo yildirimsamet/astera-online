@@ -1,5 +1,5 @@
 import { TrainingDoor } from './onboarding/TrainingDoor.js';
-import { onlineManager, useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { gameCovered, sceneOwnsSession, useJump, useJumpPressed } from './starter/jump.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { settleDoc } from '@astera/rules/base2d';
@@ -16,7 +16,7 @@ import { arenaDoor, pageStorage, takeArenaDoor } from './arena/freshEntry.js';
 import { roomyRenderer } from './arena/room.js';
 import { useApi } from './api/context.js';
 import { ApiError } from './api/client.js';
-import { keys } from './api/keys.js';
+import { v2BaseQuery } from './v2base/baseQuery.js';
 import { gateOf } from './v2base/gate.js';
 import { atGalaxy, opened, shownPanel, type Place } from './v2base/place.js';
 import { knownFlags, readFlags, tutorialOn, tutorialStep } from './v2base/tutorial.js';
@@ -122,8 +122,9 @@ function SessionApp() {
   const api = useApi();
   /** v2 (notebook §10.7, 4.3): signed in, ask for the v2 base; a v1 server's 404 keeps the v1 game. */
   const signedIn = session.phase === 'servers' || session.phase === 'ready';
+  const queries = useQueryClient();
   const v2Probe = useQuery({
-    queryKey: keys.v2Base, queryFn: () => api.v2Base(), enabled: signedIn,
+    ...v2BaseQuery(api, queries), enabled: signedIn,
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
   const gate = gateOf({ enabled: signedIn, hasData: v2Probe.data !== undefined, error: v2Probe.error });

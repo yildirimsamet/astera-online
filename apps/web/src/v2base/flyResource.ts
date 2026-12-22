@@ -1,5 +1,8 @@
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 
+/** The first piece reaches its pill this long after the press. */
+export const FLY_MS = 620;
+
 /** Collected: a handful of the resource flies from the building to its place in the top bar, and the place takes the knock. */
 export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium' | 'gem', from: DOMRect, count = 6): void {
   const art = resource === 'gem' ? V2_ART.gem : RESOURCE_ART[resource];
@@ -22,7 +25,7 @@ export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium' | 'gem',
       { transform: move(x0, y0, 0.4), easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
       { transform: move(bx, by, 1), offset: 0.35, easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)' },
       { transform: move(tx, ty, 0.7) },
-    ], { duration: 620 + i * 50, fill: 'forwards' }).onfinish = () => {
+    ], { duration: FLY_MS + i * 50, fill: 'forwards' }).onfinish = () => {
       img.remove();
       if (i === count - 1) slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220 });
     };

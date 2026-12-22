@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,7 @@ import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { TreeScreen } from './TreeScreen.js';
-import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
+import { readLogSeen, unseenDefences, writeLogSeen } from './battleLog.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
@@ -68,14 +68,16 @@ import { ParkedFleet } from './ParkedFleet.js';
 import { PadRocket } from './PadRocket.js';
 import { rocketHome } from './rocketHome.js';
 import { parkedShips, type ArmyCounts, type Yard } from './parkedModel.js';
+import { useV2Base } from './baseQuery.js';
 import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
 import { RampHost } from './RampSheet.js';
 import { WeaponsHost } from './WeaponsSheet.js';
 import { darkened } from './siegeView.js';
 import { machinesOf, popStretch, productionStopped, selectHop, workMotion } from './machines.js';
-import { flyResource } from './flyResource.js';
-import { busyIds, hudOf, layoutMoment, nextChange, serverClock, timeLeft } from './hudModel.js';
+import { FLY_MS, flyResource } from './flyResource.js';
+import { HaulWatch, haulDue, haulIcons, heldHaul, releaseHaul } from './haul.js';
+import { busyIds, hudOf, layoutMoment, nextChange, roomOf, serverClock, timeLeft } from './hudModel.js';
 import './v2base.css';
 
 /**
@@ -83,6 +85,9 @@ import './v2base.css';
  * dock (K5); the line under the bar holds the Command Center, trophies, free builder drones and the shield. The phone settles the base each second (EN-21).
  */
 const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
+
+/** Each resource of a haul leaves the pad this long after the one before, so none hides another. */
+const HAUL_GAP_MS = 160;
 
 /** The building a lesson asks the commander to tap, marked on the base. */
 const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = {
@@ -145,7 +150,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   useAppScreen();
   const api = useApi();
   const { t } = useTranslation();
-  const query = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base(), enabled: !sandbox });
+  const query = useV2Base(!sandbox);
   const data = sandbox ? sandbox.view : query.data;
   const dataUpdatedAt = sandbox ? sandbox.view.serverNow : query.dataUpdatedAt;
   const clock = useMemo(() => (sandbox ? (tLocal: number) => tLocal : data ? serverClock(data.serverNow, dataUpdatedAt) : null), [sandbox, data, dataUpdatedAt]);
@@ -230,9 +235,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const incoming = usePending(!sandbox).data?.pending;
   /** Defences fought since the log was last opened: news on its button (comparison row 13). */
   const logQuery = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), refetchInterval: 60_000, enabled: !sandbox });
-  const [logSeen, setLogSeen] = useState(readLogSeen);
-  const unseen = unseenDefences(logQuery.data ?? [], logSeen);
-  const openLog = () => { setLogOpen(true); setLogSeen(now); writeLogSeen(now); };
+  // Read off the phone each time: Intel's Battles tab lists the same raids and counts as having seen them.
+  const unseen = unseenDefences(logQuery.data ?? [], readLogSeen());
+  const openLog = () => { setLogOpen(true); writeLogSeen(now); };
   const alarm = baseAlarm(raids, (incoming ?? []).flatMap((f) => (f.kind === 'incoming' ? [{ arriveAt: f.arriveAt.getTime() }] : [])), now);
   const alarmOf = alarm && `${alarm.phase}:${alarm.raidId ?? ''}`;
   useEffect(() => {
@@ -245,22 +250,28 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     haptic('warn');
     setRefusal(r);
   }, []);
-  const apiSend = useBaseCommand(onRefused);
+  // The galaxy reads the commander's world by its own request (its launch sheet: ships, deuterium). It is read again as the
+  // base is left, and once more if an order was still on its way then; not at every press (state review 2026-12-23).
+  const queries = useQueryClient();
+  const readWorld = useCallback(() => { void queries.invalidateQueries({ queryKey: keys.planet }); }, [queries]);
+  const came = useRef(shown);
+  const onAnswered = useCallback(() => { if (!came.current) readWorld(); }, [readWorld]);
+  const apiSend = useBaseCommand(onRefused, onAnswered);
   const send = useCallback((cmd: BaseCommand) => (sandbox ? sandbox.send(cmd, onRefused) : apiSend(cmd)), [sandbox, onRefused, apiSend]);
   const raised = useRaised(shown ? data?.doc : undefined, moment);
   const cleared = useCleared(shown ? data?.doc : undefined, moment);
   // Away, nothing stays open or in hand; coming back, the base is asked for anew.
   const { refetch } = query;
-  const came = useRef(shown);
   useEffect(() => {
     if (shown) { if (!came.current && !sandbox) void refetch(); came.current = true; return; }
+    if (came.current && !sandbox) readWorld();
     came.current = false;
     carried.current = null;
     wallDragRef.current = null;
     setTreeOpen(false);
     for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, onShopShelf, setFocus, setInfo, setRefusal]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning, setWelcomeOpen]) close(false);
-  }, [shown, sandbox, refetch, onStory, onShopShelf]);
+  }, [shown, sandbox, refetch, readWorld, onStory, onShopShelf]);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
@@ -696,10 +707,25 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   };
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
+  // With the hangar, not with the ships: a fleet all out is seen coming home (state review 2026-12-23).
+  const hangars = standing.some((i) => i.type === 'FLEET_HANGAR' && i.level > 0);
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
+  /** The rocket is down: what it carried flies from the pad to the bar, which then counts it in. */
+  const unload = (from: DOMRect) => {
+    const haul = heldHaul();
+    if (!haul) return;
+    playSound('cargo');
+    haptic('tap');
+    hud.resources.filter(({ id }) => haul.loot[id] > 0).forEach(({ id, cap }, i) => {
+      const fly = () => { flyResource(RESOURCE_NAME[id], from, haulIcons(haul.loot[id], cap)); };
+      if (i === 0) fly();
+      else window.setTimeout(fly, i * HAUL_GAP_MS);
+    });
+    window.setTimeout(releaseHaul, FLY_MS);
+  };
   const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
@@ -744,8 +770,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={!guided && chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
-        {parked.length > 0 && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
-        <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} /></Suspense>
+        {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
+        <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
@@ -753,6 +779,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain warm={warm} caption={t('base2.preparing')} />
+      {shown && <HaulWatch due={haulDue(home, logQuery.data ?? [], now, roomOf(data, now))} />}
       <div className="v2-base__chips">
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}

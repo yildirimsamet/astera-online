@@ -5,11 +5,13 @@ import { TempoNote } from '../starter/TempoNote.js';
 import { DistributedFireRules } from '../ui/DistributedFireRules.js';
 import { BattleRetreatNote } from '../ui/BattleRetreatNote.js';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { STANDARD_PVP_BALANCE, type PvpBalance, COMBAT, DEATH_STAR, HULLS, fleetCount, fleetEntries, type Fleet, type Grade, type HullId } from '@astera/rules';
 import { useReadReportSignals } from '../session/useReadReportSignals.js';
 import { battleOutcome, monumentControlKey, monumentGradeKey, ordinaryBattleOutcome, type BattleOutcome } from '../lib/battleOutcome.js';
-import { usePlanet, useReports } from '../api/queries.js';
+import { useApi } from '../api/context.js';
+import { keys, usePlanet, useReports } from '../api/queries.js';
 import { outpostReportLines } from '../starter/outpostReport.js';
 import { vesselToPlanetView } from '../starter/adapter.js';
 import type { BattleReport, Report, StrategicBattleReport } from '../api/schemas.js';
@@ -18,7 +20,10 @@ import { moonT } from '../i18n/moon.js';
 import { buildingNameOf, hullLabel, hullName, instrumentName, monumentName, satelliteNameOf } from '../i18n/names.js';
 import { compact, decimal, full, signed } from '../lib/format.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
+import { RaidLogRow } from '../v2base/RaidLogRow.js';
+import { writeLogSeen } from '../v2base/battleLog.js';
 import { factorLabel } from '../lib/supportFactor.js';
+import { serverNow } from '../lib/clock.js';
 import { duration, staleness, useNow } from '../lib/time.js';
 import { HULL_ART, RESOURCE_ART, instrumentArt } from '../ui/assets.js';
 import { HullMark } from '../ui/icons/hulls.js';
@@ -259,6 +264,12 @@ export function BattleReports({
 } & ReportDoors = {}) {
   const { t } = useTranslation();
   const { data, isPending, isError, refetch } = useReports();
+  // On a base season the fights are raids, kept in the base's own battle log: told here too (state review 2026-12-23).
+  const api = useApi();
+  const game = useBaseGame();
+  const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: game !== null });
+  const failed = isError || (game !== null && log.isError);
+  const waiting = isPending || (game !== null && log.isPending);
   const [open, setOpen] = useState<Report | null>(null);
   const [closedRequest, setClosedRequest] = useState<number | null>(null);
   const now = useNow(30_000);
@@ -270,6 +281,15 @@ export function BattleReports({
   const shownReport = open ?? requestedReport;
   useReadReportSignals(visible && !isPending && !isError, shownReport
     ? reportReferences(shownReport) : requestedMissionId && requestedSequence !== closedRequest ? [] : reports.flatMap(reportReferences));
+  const raids = log.data;
+  useEffect(() => { if (visible && raids !== undefined) writeLogSeen(serverNow()); }, [visible, raids]);
+  const rows = [
+    ...reports.map((report) => ({ id: report.id, at: report.at.getTime(), row: report.kind === 'MONUMENT' ? <MonumentRow report={report} now={now} onOpen={() => { setOpen(report); }} />
+      : report.kind === 'STRATEGIC'
+        ? <StrategicReportRow report={report} now={now} onOpen={() => { setOpen(report); }} {...(doors.onFocusPlanet ? { onFocusPlanet: doors.onFocusPlanet } : {})} />
+        : <BattleRow report={report} now={now} onOpen={() => { setOpen(report); }} {...(doors.onFocusPlanet ? { onFocusPlanet: doors.onFocusPlanet } : {})} /> })),
+    ...(raids ?? []).map((entry) => ({ id: entry.id, at: Date.parse(entry.resolvedAt), row: <RaidLogRow entry={entry} now={now} onWatch={(id) => { game?.watch(id); }} onShowBase={doors.onFocusPlanet} /> })),
+  ].sort((a, b) => b.at - a.at);
   const closeReport = () => { setOpen(null); setClosedRequest(requestedSequence ?? null); };
 
   useEffect(() => {
@@ -287,26 +307,20 @@ export function BattleReports({
         "nothing has been fought over yet" — the interface stating a fact about the
         season on the strength of a network error.
       */}
-      {isError ? (
+      {failed ? (
         <Unreachable
           what={t('surface.whatReports')}
           onRetry={() => {
             void refetch();
+            if (game !== null) void log.refetch();
           }}
         />
-      ) : isPending ? null : reports.length === 0 ? (
+      ) : waiting ? null : rows.length === 0 ? (
         <EmptyState art={artIconSrc('menu-reports')} title={t('reports.emptyTitle')} body={t('reports.empty')} />
       ) : (
         // C14: newest first, one ledger row a fight, each row the door to its report.
         <ol className="gk-ledger gk-battles" aria-label={t('reports.heading')}>
-          {reports.map((report) => (
-            <li key={report.id}>
-              {report.kind === 'MONUMENT' ? <MonumentRow report={report} now={now} onOpen={() => { setOpen(report); }} />
-                : report.kind === 'STRATEGIC'
-                  ? <StrategicReportRow report={report} now={now} onOpen={() => { setOpen(report); }} {...(doors.onFocusPlanet ? { onFocusPlanet: doors.onFocusPlanet } : {})} />
-                  : <BattleRow report={report} now={now} onOpen={() => { setOpen(report); }} {...(doors.onFocusPlanet ? { onFocusPlanet: doors.onFocusPlanet } : {})} />}
-            </li>
-          ))}
+          {rows.map(({ id, row }) => <li key={id}>{row}</li>)}
         </ol>
       )}
 

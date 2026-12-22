@@ -11,6 +11,3 @@ export function predict(view: BaseViewWire, cmd: BaseCommand, now: number):
   const r = applyCommand(settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt)), cmd, now);
   return r.ok ? { ok: true, view: { ...view, serverNow: now, doc: r.doc } } : r;
 }
-
-/** An answer replaces what the phone holds unless the phone already holds a later version. */
-export const newer = (held: BaseViewWire | undefined, incoming: BaseViewWire): boolean => held === undefined || incoming.version >= held.version;

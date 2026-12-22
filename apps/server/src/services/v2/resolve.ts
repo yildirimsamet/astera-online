@@ -6,7 +6,7 @@ import { v2Bases, v2NeutralBases, v2Raids, type V2DefenceReport } from '../../db
 import { publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { flyHome } from './homecoming.js';
-import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raids.js';
+import { clearTheSky, giveBackTime, tellSides, type LockedRaid, type RaidRow } from './raids.js';
 
 /**
  * THE SERVER FIGHTS THE BATTLE AGAIN (plan §4.3-7, EN-21; meydan plan 2026-12-06). From the stored inputs only —
@@ -73,6 +73,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       },
     }).where(eq(v2Raids.id, r.id)).returning();
     if (!next) throw new Error(`raid ${r.id} vanished under lock`);
+    await tellSides(tx, next);
     if (won) {
       await clearTheSky(tx, target.planetId, now, 'RESTING');
       await publishShard(tx, atk.home.seasonId, 'world');
@@ -118,6 +119,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       ...(homeAt ? { homeAt: homeAt.toISOString() } : {}), defence },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
+  await tellSides(tx, next);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');
   else await giveBackTime(tx, r, def.planetId, now);
   // the galaxy reads the defender's new shield as the world's attack protection (`publicGalaxy`)
