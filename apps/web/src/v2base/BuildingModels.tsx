@@ -3,6 +3,7 @@ import { Suspense, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakeLight, renewLights } from './bakedLight.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
@@ -102,15 +103,22 @@ const lastShadowAt = new WeakMap<THREE.WebGLRenderer, number>();
 export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
   const known = rooms.get(gl);
   if (known) return known;
-  const pmrem = new THREE.PMREMGenerator(gl);
-  const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  const texture = bakeLight(gl, (pmrem) => pmrem.fromScene(new RoomEnvironment(), 0.04));
   rooms.set(gl, texture);
   return texture;
 }
 /** A restored context is a new one: the room light baked on the old one is gone with it. */
 export function forgetRoomLight(gl: THREE.WebGLRenderer): void {
   rooms.delete(gl);
+}
+/** The same for a scene that still stands: what it mirrors is baked again on the new context, and its shadows drawn. */
+export function renewBaseLights(gl: THREE.WebGLRenderer, scene: THREE.Object3D): void {
+  const renewed = renewLights(gl, scene);
+  const room = rooms.get(gl);
+  const next = room && renewed.get(room);
+  if (next) rooms.set(gl, next);
+  else forgetRoomLight(gl);
+  gl.shadowMap.needsUpdate = true;
 }
 
 export function BuildingModels(props: Props) {

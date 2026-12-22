@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js';
-import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
+import { bakeLight, bakeSky } from './bakedLight.js';
 import { REFLECTION, roomLight } from './BuildingModels.js';
 import { ORDER, RIM_FRAGMENT, RIM_VERTEX } from './Hulls.js';
 import { rimOf } from './kitModels.js';
@@ -51,11 +51,7 @@ export function useRocketLook(scale: number): RocketLook {
   const built = useMemo(() => {
     const owned: { dispose: () => void }[] = [];
     const rocket = rocketFrom(gltf.scene);
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const cube = spaceSkyCube();
-    const sky = pmrem.fromCubemap(cube).texture;
-    cube.dispose();
-    pmrem.dispose();
+    const sky = bakeLight(gl, bakeSky);
     owned.push(sky);
     // agy's baked skin, mirroring the soft room light the base's buildings mirror (it lands among them); its glow map
     // is only where the rings shine, coloured by `emissive` (NEON at rest, the loot's vein when it flashes).

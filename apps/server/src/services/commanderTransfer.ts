@@ -376,6 +376,11 @@ export function databaseCode(error: unknown): string | undefined {
   return 'cause' in error ? databaseCode(error.cause) : undefined;
 }
 
+/** Deadlock, lock timeout, serialization failure: the transaction rolled back. Scaling plan F1.9. */
+const RACE_CODES: ReadonlySet<string> = new Set(['40P01', '55P03', '40001']);
+/** A race the database lost and rolled back: the same work can succeed now. */
+export const isDatabaseRace = (error: unknown): boolean => RACE_CODES.has(databaseCode(error) ?? '');
+
 /** The audit is the outbox; crashes after COMMIT are recovered, duplicate invalidations are harmless. */
 export async function emitTransferOutbox(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
