@@ -32,7 +32,7 @@ describe('the season rules update', () => {
       return Promise.resolve(new Response('{}', { status: 409 }));
     } });
     await Promise.allSettled([
-      api.v2ScoutRaid('r1', BATTLE_ENGINE), api.v2ResumeRaid('r1', BATTLE_ENGINE), api.v2CommitRaid('r1', { side: 'S', places: [] }, BATTLE_ENGINE),
+      api.v2ScoutRaid('r1', BATTLE_ENGINE), api.v2ResumeRaid('r1', BATTLE_ENGINE), api.v2CommitRaid('r1', { tick: 0, side: 'S', places: [] }, BATTLE_ENGINE),
     ]);
     expect(sent).toEqual([BATTLE_ENGINE, BATTLE_ENGINE, BATTLE_ENGINE]);
   });
