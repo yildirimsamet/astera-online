@@ -112,8 +112,11 @@ export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const sati
  * `reach` is the corner's distance from the middle against the dot's radius 1, the two of the same area (π = 2·reach²).
  */
 export const TEAM_SHAPE = { ATTACK: { diamond: false, reach: 1 }, DEFENSE: { diamond: true, reach: Math.sqrt(Math.PI / 2) } } as const satisfies Record<Side, { diamond: boolean; reach: number }>;
-/** The side's outline on the ground under a ship (`TeamBases`): how far out it reaches and how wide its line is, tiles. Just past the hull, so it shows from above. */
-export const teamBase = (ship: ShipType): { radius: number; line: number } => ({ radius: shipLook(ship) / 2 + 0.2, line: 0.17 });
+/**
+ * The side's tint right under a ship (`TeamBases`): it fades to nothing at `reach` of the ship's own size from its middle,
+ * so a packed swarm's do not run together into a carpet; how strong it is in the middle; how far under the hull it lies, tiles.
+ */
+export const TEAM_TINT = { reach: 0.72, strength: 0.2, under: 0.4 } as const;
 /**
  * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
  * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is

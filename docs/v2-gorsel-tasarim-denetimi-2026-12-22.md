@@ -151,9 +151,11 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 **Yapılmadı:**
 
 - **G-09, G-18:** owner istemedi.
-- **G-03:** tüm üs ve filo 350 px'e birlikte sığmıyor. Kamera owner'ın 2026-12-22 seçimiyle (filo ve Komuta Merkezi) kaldı.
-- **G-13, galaksi kümesi:** iki sütun owner'ın 2026-11-16 kararı. Tek sütun için onay gerekiyor.
+- **G-03:** owner 2026-12-22: kuşatma kamerası şimdiki gibi kalır (filo ve Komuta Merkezi).
+- **G-13, galaksi kümesi:** owner 2026-12-22: tek sütun olmasın, iki sütun kalır.
 - **G-19:** bulgu yanlıştı. Boştaki tersane ve laboratuvarın işareti, plaka kenarında da aile rengi zaten var.
+
+**G-02'nin son hâli (owner 2026-12-22):** keskin çizgi yerine geminin hemen altında kenarı eriyen, %20 güçte bir taraf rengi. İlgi çekmez, savaşın üstüne çıkmaz.
 
 **Rapordan sapmalar:** G-23'te oklar yerinde kaldı, zaten meydanların ortasındalar (owner 2026-12-07). G-15'te balon, eğitimde kilitli olan alt menünün üstüne biniyor.
 

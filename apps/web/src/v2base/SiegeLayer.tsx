@@ -294,7 +294,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       return { ...u, x: u.x + m.dx, y: u.y + m.dz, h: u.h + m.dh, pitch: m.pitch, spin: m.spin };
     });
     shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
-    bases.current?.draw(drawn.filter((u) => !u.faded), headings);
+    bases.current?.draw(moved.filter((u) => !u.faded && !u.fall));
     numbers.current?.frame(clock.elapsedTime);
     hulls.current?.draw(moved, headings, clock.elapsedTime);
     if (!siege) return;
