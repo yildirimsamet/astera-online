@@ -181,8 +181,10 @@ import { recordAnalyticsFrame } from '../lib/playerAnalytics/runtime.js';
 import { perfGalaxyFrame, perfPreparationCode, setPerfExtra, setPerfGalaxyContext, usePerfSession } from '../lib/perfSession.js';
 import { anythingInFlight } from './flightRate.js';
 import { installImageRetry } from '../lib/imageRetry.js';
+import { installModelPictures } from '../lib/modelPictures.js';
 
 installImageRetry();
+installModelPictures();
 
 /**
  * THE GAME SURFACE.

@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ShipCosmeticEquipment } from '@astera/rules';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
-import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
+import { bakeLight, bakeSky } from './bakedLight.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { Banking, bakeHull, hullMatrix } from './hullModel.js';
 import { uploadFirst } from './instanceUpload.js';
@@ -171,11 +171,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     marks.visible = flying;
     root.add(marks);
     owned.push(rimMaterial, markMaterial, cloak, marks.geometry);
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const cube = spaceSkyCube();
-    const sky = pmrem.fromCubemap(cube).texture;
-    cube.dispose();
-    pmrem.dispose();
+    const sky = bakeLight(gl, bakeSky);
     owned.push(sky);
     const hulls = new Map<string, Hull>();
     looks.models.forEach((asset, i) => {
