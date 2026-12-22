@@ -9,9 +9,10 @@ import { AfterOpening, SceneLoading, ScenePending, SceneShaders, useLoadingActiv
 import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BaseFx, type SpotHandle } from './BaseFx.js';
-import { BuildingModels, forgetRoomLight, type OnSpot } from './BuildingModels.js';
+import { BuildingModels, forgetRoomLight, renewBaseLights, type OnSpot } from './BuildingModels.js';
 import { GpuLossBoundary } from './GpuLossBoundary.js';
 import { installImageRetry } from '../lib/imageRetry.js';
+import { installModelPictures } from '../lib/modelPictures.js';
 import { modelShown } from './buildingModels.js';
 import { type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
@@ -82,6 +83,7 @@ interface Props {
 }
 
 installImageRetry();
+installModelPictures();
 
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
@@ -172,6 +174,14 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
 /** The phone may take the GPU back mid-build (Sentry WEB-N): the scene waits for it instead of crashing the app. */
 function SceneGuard({ children }: { children: ReactNode }) {
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  // A scene that did not throw stands through the loss: only what it mirrors was on the lost GPU.
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const renew = (): void => { renewBaseLights(gl, scene); };
+    canvas.addEventListener('webglcontextrestored', renew);
+    return () => { canvas.removeEventListener('webglcontextrestored', renew); };
+  }, [gl, scene]);
   return <GpuLossBoundary canvas={gl.domElement} onRestored={() => { forgetRoomLight(gl); }}>{children}</GpuLossBoundary>;
 }
 

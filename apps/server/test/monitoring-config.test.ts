@@ -70,7 +70,9 @@ it('fires every alert exactly where its tests say', () => {
 it('scrapes the app with ?format=prometheus and never stage', () => {
   const scrape = readFileSync(resolve(monitoring, 'prometheus.yml'), 'utf8');
   expect(scrape).toMatch(/format: \[prometheus\]/);
-  for (const port of ['3200', '3201', '3202', '3210', '3220']) expect(scrape).toContain(`127.0.0.1:${port}`);
+  for (const port of ['3200', '3201', '3202', '3210']) expect(scrape).toContain(`127.0.0.1:${port}`);
+  // The arena is stopped on purpose (owner 2026-12-22): scraped, it would mail "service down" for ever.
+  expect(scrape).not.toMatch(/^[^#]*:3220/m);
   for (const port of ['3300', '3301', '3302', '3310']) expect(scrape).not.toContain(`:${port}`);
 });
 

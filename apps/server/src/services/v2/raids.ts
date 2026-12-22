@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { captureException } from '@sentry/node';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier, ShipCosmeticEquipment } from '@astera/rules';
@@ -8,6 +9,7 @@ import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
 import { publish, publishShard } from '../../stream/bus.js';
+import { isDatabaseRace } from '../commanderTransfer.js';
 import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
 import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
@@ -29,6 +31,8 @@ export type NeutralBaseRow = typeof v2NeutralBases.$inferSelect;
 export const SCOUT_MS = SCOUT_WINDOW_S * 1000;
 /** Plan §4.3-5: a live battle is resolved 30 s after the attacker's last word, or 225 s after the first drop. */
 export const SILENCE_MS = 30_000;
+/** A battle that still cannot be settled this long after its end is called off (owner 2026-12-22). */
+const CALL_OFF_MS = 60_000;
 
 export interface RaidView {
   id: string;
@@ -228,6 +232,12 @@ export const underAttackIdOf = (target: LockedTarget): string | null =>
 
 /** Lock a raid with both its worlds and base rows (or neutral row), moved on through every transition already due. */
 export async function lockRaid(tx: Tx, raidId: string, now: Date): Promise<LockedRaid | null> {
+  const locked = await lockRows(tx, raidId, now);
+  return locked && { ...locked, raid: await advance(tx, locked, now) };
+}
+
+/** The same locks, with the raid as it stands. */
+async function lockRows(tx: Tx, raidId: string, now: Date): Promise<LockedRaid | null> {
   const [seen] = await tx.select({ raid: v2Raids, targetPlanetId: missions.targetPlanetId })
     .from(v2Raids).innerJoin(missions, eq(missions.id, v2Raids.missionId)).where(eq(v2Raids.id, raidId));
   if (!seen) return null;
@@ -238,8 +248,7 @@ export async function lockRaid(tx: Tx, raidId: string, now: Date): Promise<Locke
     const def = bases.find((b) => b.accountId === seen.raid.defenderAccountId);
     const [raid] = await tx.select().from(v2Raids).where(eq(v2Raids.id, raidId)).for('update');
     if (!raid || !atk || !def) return null;
-    const target: LockedTarget = { kind: 'PLAYER', base: def };
-    return { raid: await advance(tx, { raid, atk, target }, now), atk, target };
+    return { raid, atk, target: { kind: 'PLAYER', base: def } };
   }
 
   const [atkMeta] = await tx.select({ planetId: v2Bases.planetId }).from(v2Bases).where(eq(v2Bases.accountId, seen.raid.attackerAccountId));
@@ -256,7 +265,7 @@ export async function lockRaid(tx: Tx, raidId: string, now: Date): Promise<Locke
   const [raid] = await tx.select().from(v2Raids).where(eq(v2Raids.id, raidId)).for('update');
   if (!raid || !world) return null;
   const target: NeutralTarget = { kind: 'NEUTRAL', planetId: seen.targetPlanetId, planetName: world.name, tier: toTier(world.tier), row: neutralRow };
-  return { raid: await advance(tx, { raid, atk, target }, now), atk, target };
+  return { raid, atk, target };
 }
 
 /** A live battle nobody will add to any more: past its TTL, or 30 s without a word. */
@@ -300,11 +309,45 @@ const due = (now: Date) => or(
   and(eq(v2Raids.status, 'ACTIVE'), or(lte(v2Raids.ttlAt, now), lte(v2Raids.lastHeartbeatAt, new Date(now.getTime() - SILENCE_MS)))),
 );
 
-/** The worker's sweep: every raid whose next step is due. */
+/** Raids whose failure this process has already reported: the sweep comes back to them several times a second. */
+const reported = new Set<string>();
+
+/**
+ * MOVE DUE RAIDS ON, EACH ON ITS OWN (owner 2026-12-22). One raid that could not be settled failed every read of both
+ * its commanders' bases for seven hours. A raid's failure is reported and stays its own: the caller goes on, the next
+ * pass tries again, and a battle that stays stuck is called off. Returns what failed.
+ */
+async function settleRaids(db: Db, ids: readonly { id: string }[], now: Date): Promise<unknown[]> {
+  const failures: unknown[] = [];
+  for (const { id } of ids) {
+    try {
+      await db.transaction((tx) => lockRaid(tx, id, now));
+    } catch (error) {
+      failures.push(error);
+      if (!isDatabaseRace(error) && !reported.has(id)) {
+        reported.add(id);
+        captureException(error, { extra: { raidId: id } });
+      }
+      await db.transaction((tx) => callOff(tx, id, now)).catch((again: unknown) => { failures.push(again); });
+    }
+  }
+  return failures;
+}
+
+/** A battle nobody could settle for a minute counts as unfought: the fleet flies home as it came, the target is free again and nothing is won or lost. */
+async function callOff(tx: Tx, raidId: string, now: Date): Promise<void> {
+  const locked = await lockRows(tx, raidId, now);
+  if (locked?.raid.status !== 'ACTIVE' || !battleOver(locked.raid, new Date(now.getTime() - CALL_OFF_MS))) return;
+  await freeDefender(tx, locked.raid, locked.target, now);
+  await turnHome(tx, locked.raid, now, 'EXPIRED');
+}
+
+/** The worker's sweep: every raid whose next step is due. What failed is thrown once the others have moved on, for the worker's log. */
 export async function sweepV2Raids(db: Db, clock: Clock, batch = 100): Promise<void> {
   const now = clock.now();
   const ids = await db.select({ id: v2Raids.id }).from(v2Raids).where(due(now)).orderBy(asc(v2Raids.arrivesAt)).limit(batch);
-  for (const { id } of ids) await db.transaction((tx) => lockRaid(tx, id, now));
+  const failures = await settleRaids(db, ids, now);
+  if (failures.length > 0) throw new AggregateError(failures, 'raids could not be settled');
 }
 
 const mineBothWays = (accountId: string) => or(eq(v2Raids.attackerAccountId, accountId), eq(v2Raids.defenderAccountId, accountId));
@@ -313,7 +356,7 @@ const mineBothWays = (accountId: string) => or(eq(v2Raids.attackerAccountId, acc
 export async function settleMyRaids(db: Db, accountId: string, clock: Clock): Promise<void> {
   const now = clock.now();
   const ids = await db.select({ id: v2Raids.id }).from(v2Raids).where(and(mineBothWays(accountId), due(now)));
-  for (const { id } of ids) await db.transaction((tx) => lockRaid(tx, id, now));
+  await settleRaids(db, ids, now);
 }
 
 /** The raids standing over a target, both ways. */
