@@ -24,7 +24,7 @@ export function sampleKm5Base(): SiegeLayoutItem[] {
     B('r4', 'ALLOY_REFINERY', 6, 35, 4), B('r5', 'ALLOY_REFINERY', 6, 35, 14),
     B('e1', 'CRYSTAL_EXTRACTOR', 6, 4, 34), B('e2', 'CRYSTAL_EXTRACTOR', 6, 14, 4), B('e3', 'CRYSTAL_EXTRACTOR', 6, 24, 4),
     B('e4', 'CRYSTAL_EXTRACTOR', 6, 35, 34), B('e5', 'CRYSTAL_EXTRACTOR', 6, 14, 35),
-    B('sy', 'SHIPYARD', 5, 25, 35), B('lab', 'RESEARCH_LAB', 3, 35, 25),
+    B('sy', 'SHIPYARD', 3, 25, 35), B('lab', 'RESEARCH_LAB', 3, 35, 25),
     B('fh1', 'FLEET_HANGAR', 3, 9, 19), B('fh2', 'FLEET_HANGAR', 3, 29, 3),
     B('ry', 'REPAIR_YARD', 3, 14, 10), B('ch', 'CLAN_HANGAR', 2, 26, 10),
     B('d1', 'BUILDER_DOCK', 1, 3, 9), B('d2', 'BUILDER_DOCK', 1, 37, 9),

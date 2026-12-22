@@ -15,7 +15,7 @@ import {
   type ArmyShip,
   type BaseDoc,
 } from '@astera/rules/base2d';
-import { accounts, buildings, missions, neutralPlanetState, planets, players, scheduledEvents, seasons, units, v2Bases, v2NeutralBases } from '../src/db/schema.js';
+import { accounts, buildings, missions, neutralPlanetState, planets, players, scheduledEvents, seasons, units, v2Bases, v2NeutralBases, v2Raids } from '../src/db/schema.js';
 import { ensureV2Neutrals } from '../src/services/v2/neutral.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -272,6 +272,55 @@ describe('v2 neutral ready bases (PvE)', () => {
     t.later(20 * MIN);
     await t.tick();
     expect((await launch(atk, { SNIPER: 1 })).json()).toMatchObject({ error: 'FLEET_UPSET' });
+  });
+
+  it('pays a commander\'s fourth haul of the day half the stores, in the scout, the probe and the log; empty-handed fights do not count (owner 2026-12-22)', async () => {
+    const orbit = async () => {
+      const launched = await launch(atk, { SNIPER: 1 });
+      expect(launched.statusCode, launched.body).toBe(200);
+      await arrive(launched.json<{ arriveAt: string }>().arriveAt);
+      return (await raidsOf(atk))[0]!;
+    };
+    const layout = templateBase(2, neutralSeed(neutralId));
+    const first = await orbit();
+    expect((await atk.call('POST', `/api/v2/raids/${first.id}/abort`)).statusCode).toBe(200);
+    t.later(2 * HOUR);
+    await t.tick();
+    const [flight] = await t.db.select().from(missions).where(eq(missions.id, first.missionId));
+    const [turned] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, first.id));
+    const haul = async (hoursAgo: number, alloy: number) => {
+      const missionId = randomUUID();
+      const at = new Date(t.clock.now().getTime() - hoursAgo * HOUR);
+      await t.db.insert(missions).values({ ...flight!, id: missionId });
+      await t.db.insert(v2Raids).values({ ...turned!, id: randomUUID(), missionId, status: 'RESOLVED', arrivesAt: at, resolvedAt: at,
+        result: { stars: 0, percent: 40, survivors: [], loot: { ALLOY: alloy, CRYSTAL: 0, DEUTERIUM: 0 } } });
+    };
+    // Two hauls, one long ago and two fights that took nothing: the next is the third, still in full.
+    for (const [hoursAgo, alloy] of [[3, 900], [5, 10], [30, 900], [1, 0], [2, 0]] as const) await haul(hoursAgo, alloy);
+    const third = await orbit();
+    const offer = async (id: string) => scoutSchema.parse((await atk.call('POST', `/api/v2/raids/${id}/scout`)).json()).base.loot;
+    expect(await offer(third.id)).toEqual(neutralLoot(layout, 2, 5).total);
+    expect((await atk.call('POST', `/api/v2/raids/${third.id}/abort`)).statusCode).toBe(200);
+    t.later(2 * HOUR);
+    await t.tick();
+
+    await haul(0.5, 900);
+    const probed = await atk.call('POST', '/api/intel/probe', { originPlanetId: (await t.row(atk)).planetId, targetPlanetId: neutralId });
+    t.clock.set(new Date(Date.parse(probed.json<{ arriveAt: string }>().arriveAt) + SEC));
+    await t.tick();
+    t.later(60 * MIN);
+    await t.tick();
+    const intel = (await atk.call('GET', '/api/intel')).json<{ probeReports: { targetPlanetId: string; base?: { loot: unknown } }[] }>();
+    expect(intel.probeReports.find((r) => r.targetPlanetId === neutralId)?.base?.loot).toEqual(neutralLoot(layout, 2, 5, 50).total);
+    expect(await offer((await orbit()).id)).toEqual(neutralLoot(layout, 2, 5, 50).total);
+
+    // Another commander's day is their own.
+    const theirs = await other.call('GET', '/api/v2/raids/log');
+    expect(theirs.json()).toEqual([]);
+    // The galaxy reads the share from the log: every fight of the day is in it, however long the log grows.
+    for (let i = 0; i < 25; i++) await haul(0.1, 0);
+    const log = z.array(raidSchema).parse((await atk.call('GET', '/api/v2/raids/log')).json());
+    expect(log.filter((r) => r.neutral && (r.result?.loot?.ALLOY ?? 0) > 0)).toHaveLength(3);
   });
 
   it('two attackers launching at once: exactly one fleet leaves and the other gets TARGET_UNDER_ATTACK (owner 2026-12-08)', async () => {

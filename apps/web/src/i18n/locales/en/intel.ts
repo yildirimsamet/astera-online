@@ -13,7 +13,7 @@ export const intel = {
   },
   rivals: {
     heading: 'Marked rivals',
-    none: 'Mark a rival from their world on the galaxy; the mark follows them to every world they hold.',
+    none: 'Tap a rival’s planet in the galaxy and mark them. The rivals you mark are listed here.',
     lost: 'off your disc',
   },
   known: {
@@ -24,6 +24,8 @@ export const intel = {
     probe: 'Probe report',
     window: 'Window {{duration}}',
     empty: 'Nothing known yet: a Telescope watches live, a probe brings back one reading.',
+    emptyBase: "Nothing known yet. Send a probe to a base to learn its defences and resources. A Radar Station also warns you of a fleet coming your way.",
+    legendBase: "A probe’s reading ages: its picture grains after an hour, fades after a day, and says how long ago.",
   },
   openOrbit: 'Open Orbit',
   coverage: {

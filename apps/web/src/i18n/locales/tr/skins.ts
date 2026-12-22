@@ -96,7 +96,7 @@ export const skins = {
   bundleWas: 'Tek tek: {{price}}',
   bundleBuy: 'Dördünü Polar ile al · {{price}}',
   valueSeen: 'Galaksideki her komutan dünyanda görür',
-  valueYours: 'Oyun sürdükçe her sezonda, tuttuğun her dünyada kullan',
+  valueYours: 'Oyun sürdükçe sende kalır',
   valueLooks: 'Toparlanma kalkanındaki görünümü de dahil',
   trust: 'Ödeme güvenli bir sayfada açılır. Ödemeden sonra görünüm {{commander}} komutanına tanımlanır.',
   shopierBuy: 'Shopier ile öde · {{price}}',

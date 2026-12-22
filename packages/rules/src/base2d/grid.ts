@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_COUNTS_PER_KM, COC_TRAPS, type CocBuildingId, type CocTrapId } from './cocData.generated.js';
-import { ASTERA_BUILDINGS, DEUTERIUM_DRILL_FROM_KM, DEUTERIUM_STORAGE_FROM_KM, isAsteraBuilding, type AsteraBuildingId } from './asteraBuildings.js';
+import { ASTERA_BUILDINGS, DEUTERIUM_DRILL_FROM_KM, DEUTERIUM_STORAGE_FROM_KM, SECOND_DRILL_FROM_KM, isAsteraBuilding, type AsteraBuildingId } from './asteraBuildings.js';
 
 /**
  * THE BASE FIELD (v2 plan §3.1). 42×42 whole tiles: a 36×36 build area on tiles 3..38 inside a
@@ -72,7 +72,7 @@ export function limitAt(type: BaseItemType, km: number): number {
   if (isAsteraBuilding(type)) return km >= ASTERA_BUILDINGS[type].levels[0]!.km ? 1 : 0;
   if (type === 'ENERGY_WALL') return WALLS_AT[km] ?? 0;
   const allowed = COC_COUNTS_PER_KM[km]?.[type] ?? 0;
-  if (type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM) return Math.max(1, allowed);
+  if (type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM) return Math.max(km >= SECOND_DRILL_FROM_KM ? 2 : 1, allowed);
   return type === 'DEUTERIUM_STORAGE' && km >= DEUTERIUM_STORAGE_FROM_KM ? Math.max(1, allowed) : allowed;
 }
 

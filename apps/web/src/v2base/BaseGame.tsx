@@ -33,13 +33,15 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: {
+export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
   warm?: boolean;
   onOpen: () => void;
   onClose: () => void;
+  /** The galaxy turned to one world. */
+  onShowWorld?: (planetId: string) => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -105,6 +107,8 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const abort = useCallback((raid: RaidView) => { turn(raid); }, [turn]);
   const closer = useRef(onClose);
   closer.current = onClose;
+  const shower = useRef(onShowWorld);
+  shower.current = onShowWorld;
   const [story, setStory] = useState<StoredResource | null>(null);
   const [shelf, setShelf] = useState<ShopTab | null>(null);
   const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
@@ -120,6 +124,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
+    showWorld: (planetId) => { shower.current?.(planetId); },
     openStore: (resource) => { opener.current(); setStory(resource); },
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },

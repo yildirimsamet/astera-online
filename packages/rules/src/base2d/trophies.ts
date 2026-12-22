@@ -18,9 +18,15 @@ export function trophyOffer(attacker: number, defender: number): { win: number; 
   return { win: Math.min(59, Math.round(WIN_K * (1 - expected))), loss: Math.min(39, Math.round(LOSS_K * expected)) };
 }
 
-/** Trophy change for each side: a third of the win offer per star; no star → the loss offer moves to the defender. */
-export function trophyResult(offer: { win: number; loss: number }, stars: number): { attacker: number; defender: number } {
-  if (stars <= 0) return { attacker: -offer.loss, defender: offer.loss };
+/**
+ * Trophy change for each side: a third of the win offer per star; no star → the loss offer moves to the defender, as far
+ * as the attacker has it (owner 2026-12-22): a second account at 0 trophies has nothing to feed a friend with.
+ */
+export function trophyResult(offer: { win: number; loss: number }, stars: number, attackerTrophies: number): { attacker: number; defender: number } {
+  if (stars <= 0) {
+    const lost = Math.min(offer.loss, attackerTrophies);
+    return { attacker: 0 - lost, defender: lost };
+  }
   const gain = Math.round((offer.win * Math.min(3, stars)) / 3);
   return { attacker: gain, defender: -gain };
 }
@@ -71,7 +77,25 @@ export function shieldAfterOwnAttack(shieldUntil: number, now: number, priorAtta
   return Math.max(now, shieldUntil - hours * HOUR);
 }
 
+/**
+ * THE SAME PLAYER AGAIN (owner 2026-12-22). A raid under 25 % leaves no shield, so nothing else stops one commander from
+ * hitting one player all day: they may fight at most this many times in the window.
+ */
+export const PAIR_RAIDS = { limit: 3, windowMs: 24 * HOUR } as const;
+/** When fewer than `limit` of these moments lie in the last `windowMs` again; null while fewer already do. */
+export function roomAt(at: readonly number[], limit: number, windowMs: number, now: number): number | null {
+  const oldest = [...at].sort((a, b) => b - a)[limit - 1];
+  return oldest !== undefined && oldest + windowMs > now ? oldest + windowMs : null;
+}
+/** When this commander may raid that player again, from the moments their fights ended; null while they still may. */
+export const pairOpensAt = (foughtAt: readonly number[], now: number): number | null => roomAt(foughtAt, PAIR_RAIDS.limit, PAIR_RAIDS.windowMs, now);
+
+/** Unopened this long, a base leaves the galaxy for Silent Space until its commander opens the game (owner 2026-12-09). */
+export const SILENT_SPACE_AFTER_MS = 3 * 24 * HOUR;
+
 /** A base whose Command Center is more than this many levels under the attacker's is left alone (owner 2026-12-03). */
 export const KM_REACH = 2;
+/** The lowest Command Center level an attacker of this level may raid. */
+export const reachFloor = (attackerKm: number): number => Math.max(1, attackerKm - KM_REACH);
 /** The defender's Command Center is out of the attacker's reach: too far below to be raided. */
-export const belowReach = (attackerKm: number, defenderKm: number): boolean => defenderKm < attackerKm - KM_REACH;
+export const belowReach = (attackerKm: number, defenderKm: number): boolean => defenderKm < reachFloor(attackerKm);

@@ -22,7 +22,7 @@ export interface Repairing { endsAt: number; ships: ArmyShip[] }
 interface Done { ok: true; doc: BaseDoc }
 
 /** v1's thresholds: a wound of 20 % or less mends on landing; at 95 % lost a ship cannot fight. */
-const AUTO_MEND = 0.2;
+export const AUTO_MEND = 0.2;
 export const CANNOT_FIGHT = 0.95;
 
 /** Hit points of one ship (one drone for SWARM) at `level`. */
@@ -193,23 +193,30 @@ export function landFleet(doc: BaseDoc, ships: readonly ArmyShip[]): BaseDoc {
   return { ...doc, army: [...doc.army, ...landed] };
 }
 
-/** The Repair Yard takes every wounded ship: its share of the training price and time; out of the army until done. */
+/** What mending every wounded ship costs and takes: each its share of its own training price and time. Zero without a wound. */
+export function repairQuote(doc: BaseDoc): { cost: Record<StoredResource, number>; seconds: number } {
+  const cost: Record<StoredResource, number> = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
+  let seconds = 0;
+  for (const s of doc.army) {
+    if (s.hpLost <= 0) continue;
+    const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level));
+    const spec = SHIPS[s.ship];
+    cost[spec.trainResource] += Math.ceil(spec.trainCost[s.level - 1]! * share);
+    seconds += spec.trainSeconds * share;
+  }
+  return { cost, seconds: Math.ceil(seconds / repairSpeed(Math.max(1, builtLevel(doc.econ, 'REPAIR_YARD')))) };
+}
+
+/** The Repair Yard takes every wounded ship at `repairQuote`'s price and time; out of the army until done. */
 export function startRepair(doc: BaseDoc, now: number): Done | { ok: false; code: 'NO_YARD' | 'BUSY' | 'NOTHING_TO_REPAIR' | 'NOT_ENOUGH' } {
-  const yard = builtLevel(doc.econ, 'REPAIR_YARD');
-  if (yard === 0) return { ok: false, code: 'NO_YARD' };
+  if (builtLevel(doc.econ, 'REPAIR_YARD') === 0) return { ok: false, code: 'NO_YARD' };
   if (doc.repair) return { ok: false, code: 'BUSY' };
   const wounded = doc.army.filter((s) => s.hpLost > 0);
   if (wounded.length === 0) return { ok: false, code: 'NOTHING_TO_REPAIR' };
-  let econ = doc.econ;
-  let seconds = 0;
-  for (const s of wounded) {
-    const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level));
-    const spec = SHIPS[s.ship];
-    econ = pay(econ, spec.trainResource, Math.ceil(spec.trainCost[s.level - 1]! * share));
-    seconds += spec.trainSeconds * share;
-  }
+  const { cost, seconds } = repairQuote(doc);
+  const econ = (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).reduce((e, r) => pay(e, r, cost[r]), doc.econ);
   if (Object.values(econ.resources).some((v) => v < 0)) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ, army: doc.army.filter((s) => s.hpLost === 0), repair: { endsAt: now + Math.ceil(seconds / repairSpeed(yard)) * 1000, ships: wounded } } };
+  return { ok: true, doc: { ...doc, econ, army: doc.army.filter((s) => s.hpLost === 0), repair: { endsAt: now + seconds * 1000, ships: wounded } } };
 }
 
 /** Finished research, training and repairs at `now` (called by `settleDoc`). */

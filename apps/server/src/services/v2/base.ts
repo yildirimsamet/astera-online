@@ -10,7 +10,7 @@ import { writeInstalled } from '../buildQueue.js';
 import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
 import { setProbeBatteryLevel } from '../probeDefence.js';
 import { wakeInboundRadarWarnings, wakeStrategicInterceptions } from '../radar.js';
-import { enemyInOrbit } from './raidRules.js';
+import { enemyInOrbit, neutralPct } from './raidRules.js';
 import { seatCommander } from './seat.js';
 import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
 
@@ -165,7 +165,7 @@ async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
  */
 export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<{ report: ProbeReport; layout: LayoutItem[] } | undefined> {
   const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.planetId, targetPlanetId));
-  const [sender] = await tx.select({ km: v2Bases.km, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
+  const [sender] = await tx.select({ accountId: v2Bases.accountId, km: v2Bases.km, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
   if (row) {
     const doc = settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime());
     return { report: probeReport(doc, sender?.km ?? 1), layout: scoutLayout(layoutOf(doc)) };
@@ -178,7 +178,7 @@ export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: 
   const tier: NeutralTier = target.tier === 2 ? 2 : target.tier === 3 ? 3 : 1;
   const km = neutralKm(tier);
   const seed = neutralSeed(targetPlanetId);
-  return { report: neutralProbeReport(km, seed, sender.km), layout: scoutLayout(templateBase(km, seed)) };
+  return { report: neutralProbeReport(km, seed, sender.km, await neutralPct(tx, sender.accountId, now)), layout: scoutLayout(templateBase(km, seed)) };
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

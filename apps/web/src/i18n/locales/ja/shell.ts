@@ -220,6 +220,8 @@ export const surface = {
  */
 export const menu = {
   navigation: {
+    rules: "しくみ",
+    rulesHint: "シールド、戦利品、トロフィー、修理のルール",
     title: "司令官メニュー",
     season: "シーズン",
     seasonHint: "名誉・報酬・銀河ランキング",

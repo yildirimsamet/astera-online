@@ -102,9 +102,9 @@ export const raidViewSchema = z.object({
   orbitExpiresAt: z.string(),
   /** Someone else is fighting over this base: the clock stands still. */
   busy: z.boolean(),
-  aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING']).nullable(),
+  aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).nullable(),
   result: z.object({
-    aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING']).optional(),
+    aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).optional(),
     survivors: z.array(armyShip).optional(),
     stars: z.number().optional(),
     percent: z.number().optional(),
@@ -196,7 +196,13 @@ export const resumeSchema = z.union([
 ]);
 export type ResumeView = z.infer<typeof resumeSchema>;
 /** `GET /api/v2/raids/log`: fought raids both ways, newest first. */
-export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ resolvedAt: z.string() }));
+export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({
+  resolvedAt: z.string(),
+  /** The other side's base; null when it no longer stands there, absent from an older server. */
+  opponentPlanetId: z.string().nullish(),
+  /** The attacker's ships that fell, by type. */
+  lost: z.record(z.string(), z.number()).optional(),
+}));
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];
 
 const amountsSchema = z.object({ ALLOY: z.number().int().nonnegative(), CRYSTAL: z.number().int().nonnegative(), DEUTERIUM: z.number().int().nonnegative() });

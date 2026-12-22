@@ -24,7 +24,7 @@ vi.mock('../src/platform/liveUpdate.js', async importOriginal => ({
 vi.mock('../src/platform/updateGate.js', async importOriginal => ({
   ...await importOriginal<typeof UpdateGateModule>(), shellBuild: () => '16',
 }));
-vi.mock('../src/lib/music.js', () => ({ useAmbientMusic: () => undefined }));
+vi.mock('../src/lib/music.js', () => ({ useOpeningQuiet: () => undefined, openingOver: () => undefined, useAmbientMusic: () => undefined }));
 vi.mock('../src/lib/sound.js', async (importOriginal) => ({ ...await importOriginal<typeof SoundModule>(), useSoundEffects: () => undefined }));
 vi.mock('../src/session/useEventStream.js', () => ({ useEventStream: () => undefined }));
 vi.mock('../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: () => undefined }));

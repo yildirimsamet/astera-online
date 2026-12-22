@@ -15,6 +15,9 @@ export const galaxy = {
   /** The Core crossed a tier, over the world on the map (owner, 2026-11-13). */
   coreTierUp: "Palier {{tier}}",
   coreTierUpLine: "Tu peux désormais croiser des rivaux plus développés",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "Centre de commandement {{level}}",
+  baseLevelUpLine: "Tu peux attaquer les bases de CC {{km}} et plus",
   deathStarAway: "Étoile de la Mort lancée vers {{world}}",
   onlineToday: "<0>{{count}}</0> en ligne sur les dernières 24 h",
   worlds: "{{count}} planètes",
@@ -401,6 +404,7 @@ export const focus = {
     attackProtectedShort: "Protégé · {{duration}}",
     attackUpset: "Flotte fâchée · {{duration}}",
     attackQuitTarget: "Retrait trop tôt · {{duration}}",
+    attackRaidLimit: "Attaques {{count}}/{{count}} · {{duration}}",
     attackShort: "Planifier l’attaque",
     probeShort: "Sonde",
     probeBatteryHint: "Dernier rapport : batterie anti-sondes {{ready}}/{{capacity}} charges",
@@ -624,6 +628,8 @@ export const focus = {
       "Dans le champ de vision du Télescope, tu vois l’appareil lui-même ; s’il s’agit d’une flotte, les types de vaisseaux et leurs nombres exacts sont visibles. Le propriétaire, l’origine et la destination restent inconnus.",
     boundaryUnknown:
       "Tu ne vois que le mouvement. Le type d’appareil, sa taille, son propriétaire, son origine et sa destination ne figurent pas dans cette lecture.",
+    boundaryBattleBase: "Une flotte est au-dessus de cette planète et ouvre le feu. Tu vois ses vaisseaux ; son propriétaire, son origine et l’issue du combat restent inconnus.",
+    boundaryFleetBase: "Tu vois les vaisseaux et les nombres de chaque flotte en route. Son propriétaire, son origine et sa destination restent inconnus.",
     telescopeHint:
       "Surveiller un monde permet de savoir si sa flotte est présente ou absente. C’est l’information qui relie un mouvement observé sur la carte à une éventuelle occasion d’attaque.",
     wreckHint:

@@ -8,6 +8,9 @@ export const galaxy = {
   /** The Core crossed a tier, over the world on the map (owner, 2026-11-13). */
   coreTierUp: "Nivel {{tier}}",
   coreTierUpLine: "Ahora puedes enfrentarte a rivales más desarrollados",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "Centro de Mando {{level}}",
+  baseLevelUpLine: "Puedes atacar bases de CM {{km}} o superior",
   deathStarAway: "Estrella de la Muerte lanzada hacia {{world}}",
   /** Rolling daily activity; the map deliberately omits the instantaneous count. */
   onlineToday: "<0>{{count}}</0> en línea en las últimas 24 h",
@@ -412,6 +415,7 @@ export const focus = {
     attackProtectedShort: "Protegido · {{duration}}",
     attackUpset: "Flota molesta · {{duration}}",
     attackQuitTarget: "Te retiraste · {{duration}}",
+    attackRaidLimit: "Ataques {{count}}/{{count}} · {{duration}}",
     attackShort: "Planear ataque",
     probeShort: "Sonda",
     probeBatteryHint: "Último informe: batería antisondas {{ready}}/{{capacity}} cargas",
@@ -664,6 +668,8 @@ export const focus = {
       "Dentro de la mira del telescopio puedes identificar la nave en sí; para una flota, sus cascos y recuentos exactos son visibles. Su dueño, origen y destino no lo son.",
     boundaryUnknown:
       "Solo puedes ver movimiento. El tipo de embarcación, el tamaño, el propietario, el origen y el destino no están incluidos en esta lectura.",
+    boundaryBattleBase: "Una flota está sobre ese mundo y dispara. Ves sus naves; no se sabe de quién es, de dónde viene ni quién ganará.",
+    boundaryFleetBase: "Ves las naves y cantidades de cada flota en camino. No se sabe su dueño, origen ni destino.",
     telescopeHint:
       "Observar un mundo te indica si su flota está en casa. Esa es la información que convierte el movimiento en el mapa en una posible ventana de ataque.",
     wreckHint:

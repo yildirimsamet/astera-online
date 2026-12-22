@@ -6,6 +6,7 @@ import { analyticsAdminSchema, analyticsTimelineSchema, anonymousVisitsSchema, t
 import { journeyReportSchema, type JourneyQuery } from './journeySchemas.js';
 import { commanderShipSchema, galaxyShipModelsSchema } from './commanderShipSchemas.js';
 import { communityPolicyConsentSchema, communityPolicyStatusSchema, type CommunityPolicyConsent } from './communityPolicySchemas.js';
+import { nameNeutrals } from '../i18n/neutralName.js';
 import { buildHeader, reportUpdateRequired } from '../platform/updateGate.js';
 import { reportIfInsideWindow, reportMaintenance } from '../platform/maintenanceGate.js';
 import { accountSecuritySchema, securityChallengeSchema, securityCompleteSchema, accountDeletionStatusSchema, accountDeletionSubmittedSchema, moonBuildSchema, moonHopSchema, moonJumpSchema, moonRetargetSchema, moonScanSchema, moonScansSchema } from './schemas.js';
@@ -602,7 +603,7 @@ export class Api {
       const parsed = errorShape(body);
       throw new ApiError(parsed.error, parsed.message, res.status, parsed.params);
     }
-    return schema.parse(body);
+    return schema.parse(nameNeutrals(body));
   }
 
   /* ── identity ─────────────────────────────────────────────── */

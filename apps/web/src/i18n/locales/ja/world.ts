@@ -8,6 +8,9 @@ export const galaxy = {
   /** The Core crossed a tier, over the world on the map (owner, 2026-11-13). */
   coreTierUp: "ティア{{tier}}",
   coreTierUpLine: "より発展した相手と戦う可能性があります",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "司令センター {{level}}",
+  baseLevelUpLine: "司令センター{{km}}以上の基地を攻撃できます",
   deathStarAway: "{{world}}に向けてデス・スターが発射されました",
   /** Rolling daily activity; the map deliberately omits the instantaneous count. */
   onlineToday: "過去24時間に<0>{{count}}</0>人がオンライン",
@@ -413,6 +416,7 @@ export const focus = {
     attackProtectedShort: "保護されています · {{duration}}",
     attackUpset: "艦隊が不満 · {{duration}}",
     attackQuitTarget: "早期撤退 · {{duration}}",
+    attackRaidLimit: "攻撃 {{count}}/{{count}} · {{duration}}",
     attackShort: "攻撃を計画する",
     probeShort: "プローブ",
     probeBatteryHint: "前回の報告：プローブ防衛砲台 弾{{ready}}/{{capacity}}",
@@ -665,6 +669,8 @@ export const focus = {
       "望遠鏡の視界内なら艦種を識別でき、艦隊の構成と隻数も分かります。所有者、出発地、目的地は分かりません。",
     boundaryUnknown:
       "動きだけが見えています。艦船の種類、規模、所有者、出発地、目的地は分かりません。",
+    boundaryBattleBase: "その惑星の上空で艦隊が攻撃中です。艦船は見えますが、所有者、出発地、勝敗は不明です。",
+    boundaryFleetBase: "移動中の艦隊はすべて、艦種と隻数が見えます。所有者、出発地、目的地は不明です。",
     telescopeHint:
       "惑星を観測すると、艦隊が駐留中か出航中か分かります。出航中は防衛の隙を狙える可能性があります。",
     wreckHint:

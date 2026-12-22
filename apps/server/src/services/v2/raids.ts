@@ -13,7 +13,7 @@ import { GameError } from '../planet.js';
 import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
 import { docOf, lockBases, type BaseRow } from './base.js';
 import { flyHome } from './homecoming.js';
-import { OVER_TARGET, protectedAt } from './raidRules.js';
+import { OVER_TARGET, clanMates, dayFights, protectedAt } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
 import { armyOf, readHome } from './world.js';
 
@@ -65,6 +65,7 @@ export async function raidSkins(q: Queryable, raid: Pick<RaidRow, 'attackerAccou
 const attackerAccount = alias(accounts, 'raid_attacker');
 const defenderAccount = alias(accounts, 'raid_defender');
 const defenderBase = alias(v2Bases, 'raid_base');
+const attackerBase = alias(v2Bases, 'raid_attacker_base');
 const targetPlanet = alias(planets, 'raid_target_planet');
 const neutralBase = alias(v2NeutralBases, 'raid_neutral');
 const seenRaids = (q: Queryable) => q.select({
@@ -72,6 +73,8 @@ const seenRaids = (q: Queryable) => q.select({
   attacker: attackerAccount.displayName,
   defender: defenderAccount.displayName,
   planetId: missions.targetPlanetId,
+  originPlanetId: missions.originPlanetId,
+  attackerPlanetId: attackerBase.planetId,
   planetName: targetPlanet.name,
   fightingId: defenderBase.underAttackRaidId,
   neutralFightingId: neutralBase.underAttackRaidId,
@@ -82,6 +85,7 @@ const seenRaids = (q: Queryable) => q.select({
   .innerJoin(attackerAccount, eq(attackerAccount.id, v2Raids.attackerAccountId))
   .leftJoin(defenderAccount, eq(defenderAccount.id, v2Raids.defenderAccountId))
   .leftJoin(defenderBase, eq(defenderBase.accountId, v2Raids.defenderAccountId))
+  .leftJoin(attackerBase, eq(attackerBase.accountId, v2Raids.attackerAccountId))
   .leftJoin(neutralBase, eq(neutralBase.planetId, missions.targetPlanetId));
 
 function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: string): RaidView {
@@ -148,7 +152,10 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
       fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
     }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
-    if (raid && protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
+    if (raid) {
+      if (protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
+      else if (await clanMates(tx, atk.planetId, def.planetId)) await turnHome(tx, raid, at, 'CLANMATE');
+    }
     if (raid) {
       await publishShard(tx, mission.seasonId, 'arrival');
       for (const base of [atk, def]) await publish(tx, base.home.playerId, 'raid');
@@ -330,18 +337,37 @@ export async function abortRaid(db: Db, accountId: string, raidId: string, clock
   });
 }
 
-export interface RaidLogEntry extends Omit<RaidView, 'fleet'> { resolvedAt: string }
+export interface RaidLogEntry extends Omit<RaidView, 'fleet'> {
+  resolvedAt: string;
+  /** The other side's base, for the way there; null once the raider's base stands somewhere else (owner 2026-12-22, D12-5). */
+  opponentPlanetId: string | null;
+  /** The attacker's own ships that did not come out of the battle, by type. */
+  lost?: ShipCounts;
+}
+type ShipCounts = Partial<Record<ArmyShip['ship'], number>>;
+function shipsLost(raid: RaidRow): ShipCounts {
+  const lost: ShipCounts = {};
+  for (const s of raid.fleet) lost[s.ship] = (lost[s.ship] ?? 0) + 1;
+  for (const s of raid.result?.survivors ?? raid.fleet) lost[s.ship] = (lost[s.ship] ?? 0) - 1;
+  return Object.fromEntries(Object.entries(lost).filter(([, n]) => n > 0));
+}
 const LOG_SIZE = 20;
 
 /** The battle log (CoC's attack and defence log): every fought raid touching the commander, newest first. */
 export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<RaidLogEntry[]> {
   await settleMyRaids(db, accountId, clock);
   // An unfought raid (turned home) is the attacker's alone: the defender never fought it (owner 2026-12-21).
-  const rows = await seenRaids(db)
-    .where(and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId))))
-    .orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
+  const mine = and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId)));
+  const newest = db.select({ id: v2Raids.id }).from(v2Raids).where(mine).orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
+  // The day's own attacks stay past that: the galaxy counts them for the attack key and the neutral bases' share.
+  const rows = await seenRaids(db).where(and(mine, or(inArray(v2Raids.id, newest), dayFights(accountId, clock.now())))).orderBy(desc(v2Raids.resolvedAt));
   return rows.map((r) => {
     const { fleet: _fleet, ...view } = viewOf(r, accountId);
-    return { ...view, resolvedAt: r.raid.resolvedAt!.toISOString() };
+    const attacker = view.role === 'ATTACKER';
+    return {
+      ...view, resolvedAt: r.raid.resolvedAt!.toISOString(),
+      opponentPlanetId: attacker ? r.planetId : r.attackerPlanetId === r.originPlanetId ? r.originPlanetId : null,
+      ...(attacker && view.status === 'RESOLVED' ? { lost: shipsLost(r.raid) } : {}),
+    };
   });
 }

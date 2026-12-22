@@ -21,7 +21,7 @@ vi.mock('@react-three/fiber', () => ({
   useFrame: fiber.frame,
 }));
 
-const { SceneLoading, ScenePending, SceneShaders, SCENE_HOLD_MS, SCENE_SETTLE_MS } = await import('../src/v2base/sceneReady.js');
+const { AfterOpening, SceneLoading, ScenePending, SceneShaders, SCENE_HOLD_MS, SCENE_SETTLE_MS } = await import('../src/v2base/sceneReady.js');
 
 /**
  * Optimisation 2026-12-18 (docs/v2-optimizasyon-plani-2026-12-15.md): a battle opening compiled 57 programs one by one
@@ -124,5 +124,24 @@ describe('the scene waits for every part still on its way', () => {
 
   it('a waiting part outside any scene counts for nothing', () => {
     expect(() => render(<Suspense fallback={<ScenePending />}><span /></Suspense>)).not.toThrow();
+  });
+});
+
+/** Owner 2026-12-22, D13-1: what the first look at the base does not need must not hold it back. */
+describe('what waits for the opening', () => {
+  const sheet = vi.fn(() => null);
+  function Sheet() { return sheet(); }
+  beforeEach(() => { sheet.mockClear(); });
+
+  it('is not asked for while the dust covers the scene, and is once it has opened', () => {
+    render(<SceneLoading covered><SceneShaders onWarm={vi.fn()} /><AfterOpening><Sheet /></AfterOpening></SceneLoading>);
+    expect(sheet).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(SCENE_HOLD_MS); });
+    expect(sheet).toHaveBeenCalled();
+  });
+
+  it('is there at once in a scene no dust covers', () => {
+    render(<SceneLoading><AfterOpening><Sheet /></AfterOpening></SceneLoading>);
+    expect(sheet).toHaveBeenCalled();
   });
 });

@@ -133,6 +133,30 @@ export function suppressMusic(): () => void {
     for (const notify of listeners) notify();
   };
 }
+
+/** The music waits no longer than this for the first screen to open. */
+export const OPENING_QUIET_MS = 12_000;
+let opened = false;
+const openers = new Set<() => void>();
+/** The first scene stands open: the line is free for a track. */
+export function openingOver(): void {
+  opened = true;
+  for (const open of openers) open();
+}
+/**
+ * No track while the first scene is loading (owner 2026-12-22, D13-1): 1.4 MB of music came down in the middle of a
+ * first visit's 8 MB. Mount it before `useAmbientMusic`; `loading` is false on a screen that opens no scene.
+ */
+export function useOpeningQuiet(loading: boolean): void {
+  useEffect(() => {
+    if (!loading || opened) return;
+    const release = suppressMusic();
+    const limit = window.setTimeout(release, OPENING_QUIET_MS);
+    openers.add(release);
+    return () => { window.clearTimeout(limit); openers.delete(release); release(); };
+  }, [loading]);
+}
+
 export const musicVolume = (): number => volume;
 
 export function setMusicEnabled(next: boolean): void {

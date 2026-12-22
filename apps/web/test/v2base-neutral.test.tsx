@@ -154,6 +154,9 @@ describe('neutral ready base UI surfaces', () => {
       />,
     );
     expect(screen.getByText(i18n.t('base2.neutral.summary', { km: 5 }))).toBeInTheDocument();
+    // Its own name leads, not "Neutral T2" (owner 2026-12-22, D11-1).
+    expect(document.querySelector('.gk-focus__title')?.textContent).toBe('Kestrel-4');
+    expect(screen.queryByText(/Neutral T/)).toBeNull();
     const attackBtn = document.querySelector<HTMLButtonElement>('[data-attack]');
     expect(attackBtn).not.toBeNull();
     expect(attackBtn?.disabled).toBe(false);
@@ -207,6 +210,30 @@ describe('neutral ready base UI surfaces', () => {
     expect(document.querySelector<HTMLButtonElement>('[data-attack]')?.disabled).toBe(false);
   });
 
+  /** Owner 2026-12-22: three fights with one player in a day; the key says so and when it opens again. */
+  it('shuts the attack key on a player fought three times today, with the time it opens', () => {
+    const H = 3_600_000;
+    const log: RaidLogEntry[] = [1, 2, 20].map((h) => ({ id: String(h), missionId: 'm', role: 'ATTACKER', status: 'RESOLVED', planetId: 'b1', opponent: 'Vex',
+      arrivesAt: iso(NOW - h * H), orbitExpiresAt: iso(NOW - h * H), busy: false, aborted: null, result: { stars: 0, percent: 10 }, resolvedAt: iso(NOW - h * H) }));
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    queries.setQueryData(keys.v2RaidLog, log);
+    wrap(<PlanetFocus target={neutralTarget({ id: 'b1', kind: 'CAPITAL', owner: 'Vex', neutralBase: undefined, coreLevel: 5 })}
+      planet={planetView({ buildings: { ...planetView().buildings, CORE: 5 } })} intel={undefined} reports={[]} rivalSlot={null}
+      now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />, { queries });
+    const key = document.querySelector<HTMLButtonElement>('[data-attack]');
+    expect(key?.disabled).toBe(true);
+    expect(key?.textContent).toContain(i18n.t('focus.planet.attackRaidLimit', { count: 3, duration: countdown(4 * H) }));
+  });
+
+  /** Owner 2026-12-22: clan mates do not raid each other. The card names the bond and offers no attack. */
+  it('offers no attack on a clan mate and says who they are', () => {
+    wrap(<PlanetFocus target={neutralTarget({ id: 'b1', kind: 'CAPITAL', owner: 'Vex', neutralBase: undefined, coreLevel: 5, clanmate: true })}
+      planet={planetView()} intel={undefined} reports={[]} rivalSlot={null}
+      now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />);
+    expect(document.querySelector('[data-attack]')).toBeNull();
+    expect(document.body.textContent).toContain(i18n.t('galaxy.clanmate'));
+  });
+
   /** Owner 2026-12-16: the focus sheet opens the base as the newest probe saw it, and says why not before one has. */
   it('opens the base as the newest probe saw it from the focus sheet, and stays shut before any probe', () => {
     const scout = vi.fn();
@@ -244,7 +271,7 @@ describe('neutral ready base UI surfaces', () => {
   it('shows the world name (not a commander) on RaidSheet and OrbitCall', () => {
     wrap(<RaidSheet raid={neutralRaid()} now={NOW} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Kestrel-4')).toBeInTheDocument();
-    expect(screen.getByText(i18n.t('base2.neutral.label'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('base2.raid.title'))).toBeInTheDocument();
 
     wrap(<OrbitCall raid={neutralRaid()} world="Kestrel-4" now={NOW} onAttack={vi.fn()} onLook={vi.fn()} />);
     expect(screen.queryByText('Kestrel-4 · Kestrel-4')).toBeNull();
@@ -327,14 +354,14 @@ describe('neutral ready base locales in all six languages', () => {
   const LOCALES = { en: enBase2, tr: trBase2, de: deBase2, es: esBase2, fr: frBase2, ja: jaBase2 } as const;
 
   it('defines exact Turkish and English copy and complete natural copy in all 6 languages without mentioning bots', () => {
-    expect(trBase2.neutral.label).toBe('Terk edilmiş üs');
-    expect(trBase2.neutral.summary).toBe('Komuta Merkezi {{km}} · Boş üs');
+    expect(trBase2.neutral.name).toBe('Terk edilmiş üs {{n}}');
+    expect(trBase2.neutral.summary).toBe('KM {{km}}');
     expect(trBase2.neutral.resting).toBe('Yağmalandı. {{time}} sonra toparlanır.');
-    expect(enBase2.neutral.label).toBe('Abandoned base');
+    expect(enBase2.neutral.name).toBe('Abandoned base {{n}}');
 
     for (const [lang, dict] of Object.entries(LOCALES)) {
       const strings = [
-        dict.neutral.label,
+        dict.neutral.name,
         dict.neutral.summary,
         dict.neutral.resting,
         dict.refuse.TARGET_RESTING,

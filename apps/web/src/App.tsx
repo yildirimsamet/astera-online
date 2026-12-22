@@ -29,7 +29,7 @@ const BaseGameHost = lazy(() => import('./v2base/BaseGame.js').then(module => ({
 const GalaxyView = lazy(() => import('./screens/GalaxyView.jsx').then(module => ({ default: module.GalaxyView })));
 import { LoadingScreen } from './shell/LoadingScreen.js';
 import { LiveUpdateGate, UpdateReadyCard } from './shell/LiveUpdate.js';
-import { useAmbientMusic } from './lib/music.js';
+import { useAmbientMusic, useOpeningQuiet } from './lib/music.js';
 import { useSoundEffects } from './lib/sound.js';
 import { WorldProvider } from './api/world.js';
 import { LocalAlertSync } from './shell/LocalAlertSync.js';
@@ -137,6 +137,7 @@ function SessionApp() {
    * would unmount and remount on every phase change, which restarts the track
    * from the top each time a player signs in.
    */
+  useOpeningQuiet(session.phase === 'starting' || session.phase === 'rehearsing' || session.phase === 'ready');
   useAmbientMusic();
   useSoundEffects();
 
@@ -370,7 +371,7 @@ function SessionApp() {
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost warm={galaxyDrawn} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

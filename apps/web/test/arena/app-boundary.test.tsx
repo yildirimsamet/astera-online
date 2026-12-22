@@ -21,7 +21,7 @@ vi.mock('../../src/api/context.js', async () => {
   // A v1 server answers the app's v2 probe with 404, which keeps the v1 game (notebook 4.3).
   return { useApi: () => ({ accessToken: null, restore: () => Promise.resolve(false), v2Base: () => Promise.reject(new ApiError('NOT_FOUND', 'Not found', 404)) }) };
 });
-vi.mock('../../src/lib/music.js', () => ({ useAmbientMusic: vi.fn() }));
+vi.mock('../../src/lib/music.js', () => ({ useOpeningQuiet: () => undefined, openingOver: () => undefined, useAmbientMusic: vi.fn() }));
 vi.mock('../../src/shell/LocalAlertSync.js', () => ({ LocalAlertSync: () => null }));
 vi.mock('../../src/shell/PushOpenRoute.js', () => ({ PushOpenRoute: () => null }));
 vi.mock('../../src/api/world.js', () => ({ WorldProvider: ({ children }: { children: ReactNode }) => children }));

@@ -96,7 +96,7 @@ export const skins = {
   bundleWas: "個別購入時：{{price}}",
   bundleBuy: "Polarで4種類すべて購入・{{price}}",
   valueSeen: "銀河の司令官全員があなたの惑星の外観を見られます",
-  valueYours: "Astera Onlineの運営期間中は毎シーズン使えます",
+  valueYours: 'Astera Onlineの運営期間中はずっと使えます',
   valueLooks: "回復シールドの姿も付属",
   trust: "安全な決済ページを開きます。支払いが完了すると、司令官{{commander}}に外観が追加されます。",
   shopierBuy: "Shopierで支払う・{{price}}",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SHIPS, cancelTraining, landFleet, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
+  SHIPS, cancelTraining, landFleet, repairQuote, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
   startResearch, starterBase, trainShips, type BaseDoc, type BaseBuilding,
 } from '../src/base2d/index.js';
 
@@ -30,6 +30,20 @@ function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
 }
 
 describe('base2d army', () => {
+  it('the repair says beforehand what it takes: the same crystal, deuterium and seconds (owner 2026-12-22, D12-3)', () => {
+    const doc = { ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 2 }]), army: [
+      { ship: 'SWARM' as const, level: 1, hpLost: shipMaxHp('SWARM', 1) / 2 }, { ship: 'SNIPER' as const, level: 2, hpLost: 40 },
+      { ship: 'EMP' as const, level: 1, hpLost: 90 }, { ship: 'BULWARK' as const, level: 1, hpLost: 0 },
+    ] };
+    const quote = repairQuote(doc);
+    const r = ok(startRepair(doc, T0));
+    for (const res of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) expect(quote.cost[res], res).toBe(doc.econ.resources[res] - r.doc.econ.resources[res]);
+    expect(quote.cost.CRYSTAL).toBeGreaterThan(0);
+    expect(quote.cost.DEUTERIUM).toBeGreaterThan(0);
+    expect(quote.seconds * 1000).toBe(r.doc.repair!.endsAt - T0);
+    expect(repairQuote({ ...doc, army: [] })).toEqual({ cost: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, seconds: 0 });
+  });
+
   it('trains ships one after another into the hangar room, paid up front', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
     expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);

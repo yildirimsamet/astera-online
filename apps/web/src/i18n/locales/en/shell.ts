@@ -220,6 +220,8 @@ export const surface = {
  */
 export const menu = {
   navigation: {
+    rules: "How it works",
+    rulesHint: "Shield, loot, trophy and repair rules",
     title: "Commander menu",
     season: "Season",
     seasonHint: "Honor, rewards and galaxy rankings",

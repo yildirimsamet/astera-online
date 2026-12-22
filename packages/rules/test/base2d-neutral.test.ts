@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COC_LOOT_PER_KM,
   NEUTRAL_REST_MS,
   SHIPS,
   SHIP_TYPES,
@@ -8,14 +7,19 @@ import {
   armyCapacity,
   buildingStorage,
   canLeave,
+  cargoHold,
+  collectorPerHour,
   housingOf,
+  isHaul,
   kmPenaltyPercent,
+  limitAt,
   neutralFleet,
   neutralKm,
   neutralLayout,
   neutralLoot,
   neutralProbeReport,
   neutralSeed,
+  neutralShare,
   researchStep,
   templateBase,
   topLevelAt,
@@ -26,6 +30,7 @@ import {
 } from '../src/base2d/index.js';
 import type { NeutralTier } from '../src/types.js';
 
+const HOUR = 3_600_000;
 const TIERS: readonly NeutralTier[] = [1, 2, 3];
 const PLANET_IDS = Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
 
@@ -162,14 +167,14 @@ describe('neutral ready bases (PvE)', () => {
     expect(km2.some((s) => s.ship === 'SNIPER')).toBe(true);
   });
 
-  it('spreads 50% of storageCap and deuteriumCap over Command Center and storages, with KM penalty', () => {
+  it('stocks each tier more than the one below it, spread over the Command Center and storages, with KM penalty (owner 2026-12-22)', () => {
+    const POOLS = { 1: { ALLOY: 40_000, DEUTERIUM: 200 }, 2: { ALLOY: 100_000, DEUTERIUM: 300 }, 3: { ALLOY: 180_000, DEUTERIUM: 500 } } as const;
     for (const tier of TIERS) {
       const km = neutralKm(tier);
       const layout = neutralLayout(tier, PLANET_IDS[0]!);
-      const rule = COC_LOOT_PER_KM[km]!;
       const full = neutralLoot(layout, km, km);
-      const wantAlloy = Math.floor(rule.storageCap * 0.5);
-      const wantDeut = Math.floor(rule.deuteriumCap * 0.5);
+      const wantAlloy = POOLS[tier].ALLOY;
+      const wantDeut = POOLS[tier].DEUTERIUM;
 
       const buildings = layout.filter((i): i is Extract<(typeof layout)[number], { kind: 'BUILDING' }> => i.kind === 'BUILDING');
       const alloyHolders = buildings.filter((b) => buildingStorage(b.type, b.level, 'ALLOY') > 0);
@@ -198,6 +203,57 @@ describe('neutral ready bases (PvE)', () => {
       expect(penalty).toBe(50);
       expect(high.total.ALLOY).toBeGreaterThanOrEqual(Math.floor((wantAlloy * penalty) / 100) - alloyHolders.length * 2);
       expect(high.total.ALLOY).toBeLessThanOrEqual(Math.floor((wantAlloy * penalty) / 100));
+    }
+  });
+
+  it('pays the first three hauls of a day in full and each later one less, so abandoned bases are no farm (owner 2026-12-22)', () => {
+    const now = 100 * HOUR;
+    const ago = (...hours: number[]) => hours.map((h) => now - h * HOUR);
+    const pcts = [0, 1, 2, 3, 4, 5, 6, 20].map((n) => neutralShare(ago(...Array.from({ length: n }, (_, i) => 1 + i / 2)), now).pct);
+    expect(pcts).toEqual([100, 100, 100, 50, 25, 10, 10, 10]);
+    // Full again once fewer than three lie in the last 24 hours: when the third newest leaves them, in any order given.
+    expect(neutralShare(ago(5, 1, 20, 9), now)).toEqual({ pct: 25, fullAt: now + 15 * HOUR });
+    expect(neutralShare(ago(5, 1), now)).toEqual({ pct: 100, fullAt: null });
+    // A haul exactly a day old counts no more.
+    expect(neutralShare(ago(24, 5, 1), now)).toEqual({ pct: 100, fullAt: null });
+    expect(neutralShare(ago(24 - 1 / 3600, 5, 1), now)).toEqual({ pct: 50, fullAt: now + 1000 });
+  });
+
+  it('counts a fight as a haul when anything at all came home', () => {
+    expect(isHaul(undefined)).toBe(false);
+    expect(isHaul({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 })).toBe(false);
+    expect(isHaul({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 1 })).toBe(true);
+  });
+
+  it('cuts every resource of the stores to the day\'s share, on top of the KM penalty', () => {
+    const layout = neutralLayout(2, PLANET_IDS[0]!);
+    const at = (attackerKm: number, pct?: number) => neutralLoot(layout, 5, attackerKm, pct).total;
+    expect(at(5, 100)).toEqual(at(5));
+    const near = (got: number, want: number) => { expect(got).toBeLessThanOrEqual(want); expect(got).toBeGreaterThan(want - 15); };
+    near(at(5, 25).ALLOY, 25_000);
+    near(at(5, 25).CRYSTAL, 25_000);
+    near(at(5, 25).DEUTERIUM, 75);
+    near(at(7, 50).ALLOY, 25_000);
+    expect(neutralProbeReport(5, neutralSeed(PLANET_IDS[0]!), 5, 25).loot).toEqual(at(5, 25));
+  });
+
+  /** THE FARM GUARD: a day of raiding abandoned bases pays about a day of the raider's own production, never several. */
+  it('five hauls a day bring at most a day and a half of a ready base\'s own production, and at least a quarter', () => {
+    const perDay = (km: number): number => limitAt('ALLOY_REFINERY', km) * collectorPerHour('ALLOY_REFINERY', topLevelAt('ALLOY_REFINERY', km)) * 24;
+    // The hardest abandoned base each Command Center beats with a full fleet (battle runs of 2026-12-22).
+    const BEATS: Readonly<Record<number, 1 | 2 | 3>> = { 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3 };
+    for (const [key, tier] of Object.entries(BEATS)) {
+      const km = Number(key);
+      const hold = cargoHold(topLevelAt('LAUNCH_PAD', km)).ALLOY;
+      const layout = neutralLayout(tier, PLANET_IDS[0]!);
+      let day = 0;
+      for (let n = 0; n < 5; n++) {
+        const { pct } = neutralShare(Array.from({ length: n }, () => 0), 1);
+        day += Math.min(hold, neutralLoot(layout, neutralKm(tier), km, pct).total.ALLOY);
+      }
+      const days = day / perDay(km);
+      expect(days, `KM ${key}: ${days.toFixed(2)} days`).toBeLessThanOrEqual(1.5);
+      expect(days, `KM ${key}: ${days.toFixed(2)} days`).toBeGreaterThanOrEqual(0.25);
     }
   });
 

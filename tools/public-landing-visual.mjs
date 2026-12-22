@@ -16,7 +16,7 @@ export async function verifyPublicLanding(output) {
       assert.equal(response?.status(), 200);
       assert.equal(await page.locator('h1').count(), 1);
       assert.ok(await page.locator('h2').count() >= 5);
-      assert.equal(await page.locator('#worlds a[href="/wiki/tr/worlds"]').count(), 1);
+      assert.equal(await page.locator('#worlds a[href="/wiki/tr/base-buildings"]').count(), 1);
       await page.screenshot({ path: `${output}/${name}-no-js-hero.png` });
       await loadBelowFoldImages(page);
       await page.screenshot({ path: `${output}/${name}-no-js.png`, fullPage: true });

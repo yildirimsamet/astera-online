@@ -38,6 +38,7 @@ body.wiki-public { margin: 0; background: var(--color-v2-void); color: var(--col
 .wiki-menu summary > span { min-width: 0; flex: 1; }
 .wiki-menu-label { display: block; font-size: 10px; line-height: 1.4; color: var(--color-v2-ink-2); }
 .wiki-menu-current { display: block; font-size: 12px; font-weight: 600; color: var(--color-v2-ink); }
+.wiki .wiki-menu summary > .wiki-menu-chevron { flex: none; }
 .wiki-menu-chevron { transform: rotate(90deg); transition: transform .18s; }
 .wiki-menu[open] .wiki-menu-chevron { transform: rotate(-90deg); }
 .wiki-menu .wiki-navigation { max-height: 42svh; overflow-y: auto; overscroll-behavior: contain; padding: 7px; border-top: 1px solid var(--color-v2-line); }

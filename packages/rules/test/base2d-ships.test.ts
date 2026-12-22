@@ -26,7 +26,7 @@ describe('base2d ships and hangars', () => {
   });
 
   it('a ship needs the first Shipyard level that its unlock KM allows', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 5, 6, 6, 7, 8, 8, 9, 10]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8]);
   });
 
   it('training costs run from the plan’s level-1 to max-level price, in crystal then deuterium', () => {

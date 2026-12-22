@@ -168,6 +168,7 @@ export const errors = {
   PERSONAL_RAID_COOLDOWN: "Du kannst diesen Kommandanten nach {{until}} erneut überfallen (deine Ortszeit).",
   FLEET_UPSET: "Deine Flotte ist verärgert, weil du einen Kampf früh abgebrochen hast. Du kannst nach {{until}} wieder angreifen (deine Ortszeit).",
   TARGET_QUIT: "Du hast gegen diesen Kommandanten früh abgebrochen. Du kannst ihn nach {{until}} wieder angreifen (deine Ortszeit).",
+  TARGET_RAID_LIMIT: "Du kannst höchstens {{count}}-mal in {{hours}} Stunden gegen diesen Kommandanten kämpfen. Du kannst ihn nach {{until}} wieder angreifen (deine Ortszeit).",
   MAINTENANCE_LANDING: "Diese Flotte würde während der Wartung landen, {{from}}–{{to}} (deine Ortszeit). Schick sie nach der Wartung.",
   MAINTENANCE_IN_FLIGHT: "Diese Waffe wäre während der Wartung noch unterwegs, {{from}}–{{to}} (deine Ortszeit). Starte sie nach der Wartung.",
   PERSONAL_RAID_PENDING: "Ein Überfall auf diesen Kommandanten ist bereits unterwegs. Warte oder rufe ihn zurück.",

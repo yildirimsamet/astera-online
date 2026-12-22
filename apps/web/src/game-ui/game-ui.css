@@ -18800,6 +18800,23 @@ html[data-hud-stage="2"] [data-dock] {
   opacity: 0.55;
   animation: gk-curtain-wait 900ms steps(15) infinite;
 }
+/* what is being made ready, and how much of it has come: in the middle of the dust, where the eye rests */
+.gk-curtain__say {
+  position: fixed;
+  z-index: 46;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(240px, 70vw);
+  translate: -50% -50%;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-body);
+  text-align: center;
+  pointer-events: none;
+}
 @keyframes gk-curtain-wait { to { background-position-x: -390px; } }
 @keyframes gk-curtain-clear { 0%, 25% { background-color: var(--gk-dust-deep); } 70%, 100% { background-color: transparent; } }
 @keyframes gk-curtain-puff {
@@ -19683,11 +19700,12 @@ html[data-hud-stage="2"] [data-dock] {
 
 /* ── THE ARMY PAGE (owner 2026-12-05, U5: "baştan, kaliteli"): CoC's Train screen in the painted kit ── */
 .gk-army-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-/* a shelf tile: how many stand ready on the picture's foot, a row of what it is, the time beside the price, its own ? key */
+/* a shelf tile: how many stand ready on the picture's foot, a row of what it is, the time in the top corner
+   (owner 2026-12-22, D10-3: on the picture's foot it ran into the count), its own ? key */
 .gk-portrait__count {
   position: absolute;
   right: 9px;
-  bottom: 46px;
+  bottom: 50px;
   color: var(--gk-ink);
   font-family: var(--gk-font-display);
   font-weight: var(--gk-display-weight);
@@ -19713,7 +19731,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-portrait__time {
   position: absolute;
   left: 9px;
-  bottom: 46px;
+  top: 10px;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -19752,7 +19770,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-portrait[data-facts] .gk-portrait__go { aspect-ratio: 1 / 1.4; }
 .gk-portrait[data-facts] .gk-portrait__art { inset: 6% 7% auto; width: 86%; height: 52%; }
 .gk-skin .gk-portrait[data-facts]:not([data-locked]) .gk-portrait__name { bottom: 43px; }
-.gk-portrait[data-facts] :is(.gk-portrait__count, .gk-portrait__time) { bottom: 60px; }
+.gk-portrait[data-facts] .gk-portrait__count { bottom: 60px; }
 .gk-portrait[data-locked] .gk-portrait__count { bottom: 24px; color: var(--gk-silver); }
 .gk-portrait[data-locked][data-facts] .gk-portrait__facts { bottom: 24px; }
 .gk-portrait[data-locked][data-facts] .gk-portrait__count { bottom: 40px; }
@@ -20269,7 +20287,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard[data-state="locked"] .gk-shipcard__art {
   filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));
 }
-.gk-shipcard__level, .gk-shipcard__count, .gk-shipcard__walls {
+.gk-shipcard__level, .gk-shipcard__count, .gk-shipcard__walls, .gk-shipcard__time {
   position: absolute;
   font-size: var(--gk-t-floor);
   font-weight: 700;
@@ -20279,6 +20297,9 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard__level .gk-stars__star { width: 11px; height: 11px; }
 .gk-shipcard__count { bottom: 6px; left: 7px; color: var(--gk-self-hi); }
 .gk-shipcard__walls { right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-info); }
+.gk-shipcard__time { right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.gk-shipcard__time .gk-glyph { width: 11px; height: 11px; color: var(--gk-stat-time); }
+.gk-shipcard__walls ~ .gk-shipcard__time { right: 30px; }
 .gk-shipcard__walls img { width: 16px; height: 16px; object-fit: contain; }
 .gk-shipcard__walls .gk-glyph { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; color: var(--gk-info); }
 .gk-shipcard__name, .gk-shipcard__role {
@@ -20290,6 +20311,8 @@ html[data-hud-stage="2"] [data-dock] {
   text-transform: uppercase;
 }
 .gk-shipcard__name { margin-top: 3px; font-family: var(--gk-font-display); font-size: var(--gk-t-small); font-weight: 700; letter-spacing: 0.04em; line-height: 1.25; }
+/* the longest ship names ("Scharfschütze", "Francotirador") only fit a 100 px card without the letters' air */
+.gk-shipcard__name:is(:lang(de), :lang(es), :lang(fr)) { letter-spacing: -0.02em; padding: 0 4px; }
 .gk-shipcard__role { text-transform: none; margin: 2px 4px 0; padding: 0 0 0 4px; font-family: var(--gk-font-display); letter-spacing: -0.01em; border-left: 3px solid var(--role); color: var(--role); font-size: var(--gk-t-floor); line-height: 1.2; }
 .gk-shipcard__stats { display: flex; justify-content: space-between; gap: 1px; padding: 4px 4px 5px; }
 .gk-shipcard__stat { display: inline-flex; align-items: center; gap: 1px; min-width: 0; font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; white-space: nowrap; }
@@ -20313,6 +20336,10 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-shipcard__price, .gk-shipcard__room, .gk-shipcard__note { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
 .gk-shipcard__price img { width: 14px; height: 14px; object-fit: contain; }
+/* two prices in one foot ("150K 1,5K"): a little less round each, so a gap stays between them at 350 px */
+.gk-shipcard__foot:has([data-price] ~ [data-price]) { padding: 0 4px; }
+.gk-shipcard__price ~ .gk-shipcard__price, .gk-shipcard__price:has(~ .gk-shipcard__price) { gap: 1px; }
+.gk-shipcard__price ~ .gk-shipcard__price img, .gk-shipcard__price:has(~ .gk-shipcard__price) img { width: 12px; height: 12px; }
 .gk-shipcard__price[data-short] { color: var(--gk-hostile-hi); }
 .gk-shipcard__room { color: var(--gk-stat-housing); }
 .gk-shipcard__room .gk-glyph, .gk-shipcard__note .gk-glyph { flex: none; width: 12px; height: 12px; }

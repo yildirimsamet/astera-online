@@ -51,6 +51,17 @@ describe('a building’s information and its upgrade', () => {
     expect(document.querySelector('.gk-factgrid')?.textContent).toContain(i18n.t('base2.info.stats.range'));
   });
 
+  it('upgrade: the Shipyard shows the ships its next level brings, by picture and name, before the press (owner 2026-12-22)', () => {
+    const start = withStarterCollectors(starterBase(T0));
+    const doc = settleDoc({ ...start, econ: { ...start.econ, buildings: [...start.econ.buildings, { id: 'sy', type: 'SHIPYARD' as const, level: 1 }] } }, T0);
+    render(<UpgradeSheet type="SHIPYARD" card={cardOf(doc, 'sy', T0)!} held={{ ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 }} gems={0} onConfirm={() => undefined} onClose={() => undefined} />);
+    expect(screen.getByText(i18n.t('base2.info.unlocks', { level: 2 }))).toBeInTheDocument();
+    for (const ship of ['SNIPER', 'SHIELD', 'REPAIR'] as const) {
+      const tile = screen.getByText(i18n.t(`base2.ships.${ship}`)).closest('.v2-info__new')!;
+      expect(tile.querySelector('img')?.getAttribute('src')).toMatch(/\/ships\//);
+    }
+  });
+
   it('upgrade: the next level on the stage and the gains on the bars', () => {
     const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0);
     const id = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!.id;

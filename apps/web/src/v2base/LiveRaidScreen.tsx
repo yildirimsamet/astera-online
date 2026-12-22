@@ -24,6 +24,7 @@ import {
   beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, quitsEarly, scoutLeft,
   scoutSession, selectCapsule, takeOutbox, type LiveRaid,
 } from './liveRaid.js';
+import { shieldCost } from './ownShield.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { ComebackOffer } from './ComebackOffer.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -337,6 +338,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const chosenName = s && s.chosen.length > 0 ? t(`base2.ships.${s.fleet[s.chosen[0]!]!.ship}`) : null;
   const scout = s && (phase === 'SCOUT' || phase === 'COMMITTING') ? scoutHud(s, t, {
     yes: toLineUp, no: () => { cancelSide(s); redraw(); }, attack: phase === 'SCOUT' ? attack : null,
+    shield: raid.neutral === true ? null : shieldCost(base?.shieldUntil, serverNow()),
   }) : null;
   const pickText = !s ? null
     : scout ? scout.pickText

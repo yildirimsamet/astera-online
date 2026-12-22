@@ -96,7 +96,7 @@ export const skins = {
   bundleWas: 'Por separado: {{price}}',
   bundleBuy: 'Los cuatro con Polar · {{price}}',
   valueSeen: 'Todos los comandantes de la galaxia lo ven en tu mundo',
-  valueYours: 'Úsalo cada temporada mientras Astera Online siga activo',
+  valueYours: 'Es tuyo mientras Astera Online siga activo',
   valueLooks: 'Incluye su aspecto con escudo de recuperación',
   trust: 'El pago se abre en una página segura. Tras pagar, el aspecto se añade al comandante {{commander}}.',
   shopierBuy: 'Pagar con Shopier · {{price}}',

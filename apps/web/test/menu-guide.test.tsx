@@ -91,13 +91,6 @@ describe('the quick-start guide row', () => {
     expect(page).toContain('<html');
   });
 
-  it('explains the one-time first-game shield, later joins and the action that spends it', () => {
-    const page = readFileSync(resolve(process.cwd(), `public${publisherUrl('guide', 'tr')}`), 'utf8');
-    expect(page).toMatch(/bir defaya mahsus 72 saat/i);
-    expect(page).toMatch(/sonraki sezon katılımları\s+.*24 saat/is);
-    expect(page).toMatch(/saldırı.*koruma.*sona erer/is);
-  });
-
   /*
     THE WAY BACK IS STICKY, and that is the point of it. Owner request. The guide
     is one long scroll, so a way back that lives at the top is a way back only
@@ -112,8 +105,9 @@ describe('the quick-start guide row', () => {
   it('carries a sticky way back into the game', () => {
     const page = readFileSync(resolve(process.cwd(), `public${publisherUrl('guide', 'tr')}`), 'utf8');
 
-    expect(page).toMatch(/<a[^>]+class="back"[^>]+href="\/"/);
-    expect(page).toContain('position:sticky');
+    expect(page).toMatch(/<a[^>]+class="brand back"[^>]+href="\/"/);
+    expect(readFileSync(resolve(process.cwd(), 'public/publisher.css'), 'utf8')).toMatch(/\.site-header \{\s+position: sticky/);
+    expect(page).toContain('<header class="site-header">');
     /*
       THE HANDLER IS A FILE, NOT AN INLINE BLOCK, and that is a production fix
       rather than tidiness. The deployed `Content-Security-Policy` grants

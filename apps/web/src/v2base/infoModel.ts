@@ -4,9 +4,9 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, V2_HIDDEN_BUILDINGS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
-  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, rampCharges, repairSpeed,
-  weaponsOf, type BaseItemType, type StoredResource, type TreeLevels,
+  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, nodeCost, rampCharges, repairSpeed, researchStep,
+  treeNodeMaxLevel, weaponsOf, type BaseItemType, type LabCapsuleType, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 
 /**
@@ -19,9 +19,40 @@ export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' |
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
 export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar' | 'padCarries'; level?: number; params?: Record<string, number> }
-export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: { type: BaseItemType; more: number }[] }
+/** A thing the next level brings: a building and how many more, a ship (the Lab: the level it may be raised to), a capsule, a research. */
+export type Unlock =
+  | { kind: 'BUILDING'; type: BaseItemType; more: number }
+  | { kind: 'SHIP'; ship: ShipType; level?: number }
+  | { kind: 'CAPSULE'; capsule: LabCapsuleType }
+  | { kind: 'NODE'; node: TreeNodeId; level: number };
+export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: Unlock[] }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
+
+/** The highest level, of those up to `max`, that a Lab at exactly `lab` opens; 0: it opens none. */
+const raisedBy = (max: number, lab: number, needs: (toLevel: number) => number | undefined): number => {
+  for (let l = max; l >= 1; l--) if (needs(l) === lab) return l;
+  return 0;
+};
+/** What `level` of a building brings, read from the rules that hold it shut below. */
+function unlocksOf(type: BaseItemType, level: number): Unlock[] {
+  switch (type) {
+    case 'COMMAND_CENTER':
+      return Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType).filter((t) => !V2_HIDDEN_BUILDINGS.has(t))
+        .flatMap((t): Unlock[] => { const more = limitAt(t, level) - limitAt(t, level - 1); return more > 0 ? [{ kind: 'BUILDING', type: t, more }] : []; });
+    case 'SHIPYARD':
+      return SHIP_TYPES.filter((ship) => SHIPS[ship].shipyardLevel === level).map((ship) => ({ kind: 'SHIP', ship }));
+    case 'CAPSULE_LAB':
+      return LAB_CAPSULES.filter((capsule) => CAPSULES[capsule].labLevel === level).map((capsule) => ({ kind: 'CAPSULE', capsule }));
+    case 'RESEARCH_LAB':
+      return [
+        ...SHIP_TYPES.flatMap((ship): Unlock[] => { const to = raisedBy(SHIPS[ship].maxLevel, level, (l) => researchStep(ship, l - 1)?.lab); return to > 0 ? [{ kind: 'SHIP', ship, level: to }] : []; }),
+        ...TREE_NODES.filter((n) => !V2_HIDDEN_TREE_NODES.has(n.id))
+          .flatMap((n): Unlock[] => { const to = raisedBy(treeNodeMaxLevel(n.id), level, (l) => nodeCost(n.id, l).lab); return to > 0 ? [{ kind: 'NODE', node: n.id, level: to }] : []; }),
+      ];
+    default: return [];
+  }
+}
 
 export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): Info {
   const levels = levelsOf(type);
@@ -100,12 +131,7 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
   if (type === 'CAPSULE_LAB') {
     add('capsuleSlots', capsuleSlots(level), next ? capsuleSlots(level + 1) : undefined, capsuleSlots(top));
   }
-  const unlocks = type === 'COMMAND_CENTER' && next
-    ? Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType)
-      .filter((t) => !V2_HIDDEN_BUILDINGS.has(t))
-      .flatMap((t) => { const more = limitAt(t, level + 1) - limitAt(t, level); return more > 0 ? [{ type: t, more }] : []; })
-    : [];
-  return { level, nextLevel: next ? level + 1 : null, stats, notes, unlocks };
+  return { level, nextLevel: next ? level + 1 : null, stats, notes, unlocks: next ? unlocksOf(type, level + 1) : [] };
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */

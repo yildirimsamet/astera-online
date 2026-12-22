@@ -84,7 +84,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
 
   const def = target.base;
   const offer = trophyOffer(atk.trophies, def.trophies);
-  const delta = quit ? quitTrophies(offer) : trophyResult(offer, fought.stars);
+  const delta = quit ? quitTrophies(offer) : trophyResult(offer, fought.stars, atk.trophies);
   const atkTrophies = Math.max(0, atk.trophies + delta.attacker);
   const defTrophies = Math.max(0, def.trophies + delta.defender);
   const guard = protectionAfterDefence(nowMs, fought.percent, fought.commandCenterDestroyed);

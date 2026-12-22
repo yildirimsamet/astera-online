@@ -3,6 +3,7 @@ import type { BaseItemType, StoredResource, TreeLevels } from '@astera/rules/bas
 import { CostLine, GameButton, Glyph, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
+import { Arrivals } from './Arrivals.js';
 import { itemArt } from './art.js';
 import { BuildingFigure } from './BuildingFigure.js';
 import type { Card } from './cardModel.js';
@@ -73,17 +74,7 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild,
           </>
         )}
         <StatBlock view={view} bars={gains} />
-        {info.unlocks.length > 0 && (
-          <>
-            <SectionTag>{t('base2.info.unlocks', { level: next.level })}</SectionTag>
-            <div className="grid grid-cols-4 gap-2">
-              {info.unlocks.map((u) => (
-                <div key={u.type} className="v2-info__new"><img src={itemArt(u.type, 1)} alt="" draggable={false} />
-                  <span className="gk-label">{t(`base2.items.${u.type}`)}</span><span className="gk-num">{`+${String(u.more)}`}</span></div>
-              ))}
-            </div>
-          </>
-        )}
+        <Arrivals unlocks={info.unlocks} level={next.level} />
       </div>
     </Sheet>
   );

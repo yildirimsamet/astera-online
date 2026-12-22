@@ -55,17 +55,7 @@ export async function verifyFirstGameShield(output) {
       results.push({ language, readings, errors });
       await page.close();
     }
-    for (const guide of ['hizli-baslangic-rehberi.html', 'quick-start-guide.html']) {
-      const page = await browser.newPage({ viewport: { width: 350, height: 812 } });
-      await page.goto(`${base}/${guide}`);
-      const text = await page.locator('body').innerText();
-      assert.match(text, /72/);
-      assert.match(text, /24/);
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await page.screenshot({ path: join(output, `${guide}.png`), fullPage: true });
-      await page.close();
-    }
   } finally { await browser.close(); }
   await writeFile(join(output, 'measurements.json'), `${JSON.stringify(results, null, 2)}\n`);
-  console.log('PASS: 72h and 24h shields in all six languages; both guides fit 350px');
+  console.log('PASS: 72h and 24h shields in all six languages');
 }

@@ -1,9 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ArmyShip } from '@astera/rules/base2d';
+import { SILENT_SPACE_AFTER_MS, type ArmyShip } from '@astera/rules/base2d';
 import { planets } from '../src/db/schema.js';
-import { SILENT_SPACE_AFTER_MS } from '../src/services/v2/silentSpace.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 

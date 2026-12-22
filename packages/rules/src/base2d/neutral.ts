@@ -1,24 +1,51 @@
 import type { NeutralTier } from '../types.js';
-import { COC_BUILDINGS, COC_LOOT_PER_KM } from './cocData.generated.js';
+import { COC_BUILDINGS } from './cocData.generated.js';
 import type { Held } from './defence.js';
 import type { ArmyShip, LayoutItem } from './doc.js';
 import type { BaseItemType } from './grid.js';
-import { spreadLootPool, type LootTable } from './loot.js';
+import { spreadLootPool, type LootTable, type ResourceAmounts } from './loot.js';
 import type { ProbeReport } from './probe.js';
-import type { BaseBuilding } from './settle.js';
+import type { BaseBuilding, StoredResource } from './settle.js';
 import { SHIPS, SHIP_TYPES, armyCapacity, researchStep, type ShipType } from './ships.js';
 import { templateBase, topLevelAt } from './templates.js';
+import { roomAt } from './trophies.js';
 
 /**
  * NEUTRAL READY BASES (PvE, G4). Every neutral world in a base season carries a deterministic
  * template base seeded by its planet id, garrisoned at 35 % of its Fleet Hangar capacity and
- * stocked with half the CoC KM storage/deuterium loot caps. After a battle with >= 1 star the
- * world rests for 12 h before it can be raided again.
+ * stocked by its tier. After a battle with >= 1 star the world rests for 12 h before it can be
+ * raided again; a commander's own hauls pay less after the third in a day (`neutralShare`).
  */
 export const NEUTRAL_REST_MS = 12 * 3_600_000;
 
-/** v2 neutral tiers (owner 2026-12-20): T1 = KM 2 (newcomer friendly), T2 = KM 5, T3 = KM 7. */
-const KM_BY_TIER: Readonly<Record<NeutralTier, number>> = { 1: 2, 2: 5, 3: 7 };
+/**
+ * v2 neutral tiers (owner 2026-12-20): T1 = KM 2 (newcomer friendly), T2 = KM 5, T3 = KM 7. What their stores hold grows
+ * with them (owner 2026-12-22: "Kademeli yap"; before, a KM 2 base held as much as a KM 5 one). T1 also feeds KM 4,
+ * which does not yet beat a KM 5 base; the deuterium pays a raid's fuel and a little over.
+ */
+const TIERS: Readonly<Record<NeutralTier, { km: number; stores: Readonly<Record<StoredResource, number>> }>> = {
+  1: { km: 2, stores: { ALLOY: 40_000, CRYSTAL: 40_000, DEUTERIUM: 200 } },
+  2: { km: 5, stores: { ALLOY: 100_000, CRYSTAL: 100_000, DEUTERIUM: 300 } },
+  3: { km: 7, stores: { ALLOY: 180_000, CRYSTAL: 180_000, DEUTERIUM: 500 } },
+};
+
+/**
+ * NO FARM (owner 2026-12-22: "Sürekli bir farm yuvasına dönüşmesin"). A commander's first three hauls from neutral bases
+ * in 24 hours are paid in full, the next ones a half, a quarter, then a tenth. Every fight that carried something home
+ * counts, starred or not: a base left standing with no star stays open, and would otherwise be emptied again and again.
+ */
+export const NEUTRAL_HAULS = { full: 3, laterPct: [50, 25, 10], windowMs: 24 * 3_600_000 } as const;
+
+/** Whether a fight at a neutral base counts toward the day: anything at all came home. */
+export const isHaul = (loot: ResourceAmounts | undefined): boolean => Object.values(loot ?? {}).some((n) => n > 0);
+
+/** The share of a neutral base's stores this commander may take now, from when their hauls came; and when it is full again. */
+export function neutralShare(hauledAt: readonly number[], now: number): { pct: number; fullAt: number | null } {
+  const fullAt = roomAt(hauledAt, NEUTRAL_HAULS.full, NEUTRAL_HAULS.windowMs, now);
+  if (fullAt === null) return { pct: 100, fullAt };
+  const over = hauledAt.filter((at) => at + NEUTRAL_HAULS.windowMs > now).length - NEUTRAL_HAULS.full;
+  return { pct: NEUTRAL_HAULS.laterPct[Math.min(over, NEUTRAL_HAULS.laterPct.length - 1)]!, fullAt };
+}
 
 /** Dynamic v2 neutral scaling (owner 2026-12-20): mirrors v1's 26 opening up to 130 cap by galaxy population. */
 export const V2_NEUTRAL_OPENING = {
@@ -36,13 +63,21 @@ export function v2NeutralDemand(playerCount: number): Record<NeutralTier, number
   return { 1: target(1), 2: target(2), 3: target(3) };
 }
 const GARRISON_FILL = 0.35;
-const LOOT_SHARE = 0.5;
 const VISIBLE_GUNS: ReadonlySet<string> = new Set(
   Object.entries(COC_BUILDINGS).flatMap(([type, b]) => (b.combat && !b.combat.hidden ? [type] : [])),
 );
 
+/**
+ * The number an abandoned base is called by (owner 2026-12-22, D11-1), from the name the server stores ("Neutral T1-07"):
+ * one of its own in the galaxy, whatever its tier. Null for any other name.
+ */
+export function neutralNumber(name: string): number | null {
+  const [, tier, ordinal] = /^Neutral T([1-3])-(\d+)$/.exec(name) ?? [];
+  return tier === undefined ? null : (Number(ordinal) - 1) * 3 + Number(tier);
+}
+
 export function neutralKm(tier: NeutralTier): number {
-  return KM_BY_TIER[tier];
+  return TIERS[tier].km;
 }
 
 /** Stable 32-bit FNV-1a hash of a planet id: same world = same base for ever. */
@@ -123,26 +158,19 @@ export function neutralFleet(km: number, seed: number, existingLayout?: readonly
     .filter((h) => h.ships.length > 0);
 }
 
-/** Full loot pool = 50 % of KM storageCap (alloy/crystal) and 50 % of deuteriumCap, spread over CC and storages. */
-export function neutralLoot(layout: readonly LayoutItem[], km: number, attackerKm: number): LootTable {
-  const rule = COC_LOOT_PER_KM[Math.max(1, Math.min(km, 10))]!;
+/** What the attacker may take: the tier's stores at the day's `sharePct`, spread over the Command Center and storages. */
+export function neutralLoot(layout: readonly LayoutItem[], km: number, attackerKm: number, sharePct = 100): LootTable {
+  const tier = Object.values(TIERS).find((t) => t.km === km);
+  if (!tier) throw new Error(`no neutral base stands at KM ${String(km)}`);
   const buildings: BaseBuilding[] = layout
     .filter((i): i is Extract<LayoutItem, { kind: 'BUILDING' }> => i.kind === 'BUILDING')
     .map((b) => ({ id: b.id, type: b.type, level: b.level }));
-  return spreadLootPool(
-    buildings,
-    km,
-    {
-      ALLOY: Math.floor(rule.storageCap * LOOT_SHARE),
-      CRYSTAL: Math.floor(rule.storageCap * LOOT_SHARE),
-      DEUTERIUM: Math.floor(rule.deuteriumCap * LOOT_SHARE),
-    },
-    attackerKm,
-  );
+  const share = (n: number): number => Math.floor((n * sharePct) / 100);
+  return spreadLootPool(buildings, km, { ALLOY: share(tier.stores.ALLOY), CRYSTAL: share(tier.stores.CRYSTAL), DEUTERIUM: share(tier.stores.DEUTERIUM) }, attackerKm);
 }
 
-/** A probe over a neutral base: exact template reading (never blurred). */
-export function neutralProbeReport(km: number, seed: number, senderKm: number): ProbeReport {
+/** A probe over a neutral base: exact template reading (never blurred), its stores at the sender's share of the day. */
+export function neutralProbeReport(km: number, seed: number, senderKm: number, sharePct = 100): ProbeReport {
   const layout = templateBase(km, seed);
   const guns = new Map<BaseItemType, { type: BaseItemType; level: number; count: number }>();
   for (const item of layout) {
@@ -156,7 +184,7 @@ export function neutralProbeReport(km: number, seed: number, senderKm: number): 
   }
   return {
     km,
-    loot: neutralLoot(layout, km, senderKm).total,
+    loot: neutralLoot(layout, km, senderKm, sharePct).total,
     guns: [...guns.values()],
     fleet,
   };

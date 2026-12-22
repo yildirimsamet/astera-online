@@ -10,7 +10,7 @@ import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import { rememberCommander } from '../src/lib/returning.js';
 
-vi.mock('../src/lib/music.js', () => ({ useAmbientMusic: () => undefined }));
+vi.mock('../src/lib/music.js', () => ({ useOpeningQuiet: () => undefined, openingOver: () => undefined, useAmbientMusic: () => undefined }));
 vi.mock('../src/lib/sound.js', () => ({ useSoundEffects: () => undefined }));
 vi.mock('../src/session/useEventStream.js', () => ({ useEventStream: () => undefined }));
 vi.mock('../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: () => undefined }));

@@ -13,7 +13,7 @@ export const intel = {
   },
   rivals: {
     heading: 'Rivales marcados',
-    none: 'Marca a un rival desde su mundo en la galaxia; la marca lo sigue a cada mundo que tenga.',
+    none: 'Toca el planeta de un rival en la galaxia y márcalo. Los rivales marcados aparecen aquí.',
     lost: 'fuera de tu disco',
   },
   known: {
@@ -24,6 +24,8 @@ export const intel = {
     probe: 'Informe de sonda',
     window: 'Ventana {{duration}}',
     empty: 'Aún no sabes nada: un telescopio vigila en vivo, una sonda trae una lectura.',
+    emptyBase: "Aún no sabes nada. Envía una sonda a una base para conocer sus defensas y recursos. Una Estación de radar también te avisa de una flota que viene hacia ti.",
+    legendBase: "La lectura de una sonda envejece: su imagen se vuelve granulada tras una hora, se desvanece tras un día y dice hace cuánto.",
   },
   openOrbit: 'Abrir órbita',
   coverage: {

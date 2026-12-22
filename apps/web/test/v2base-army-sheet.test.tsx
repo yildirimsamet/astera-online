@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
+import { repairQuote, settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
+import { countdown } from '../src/lib/time.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { treeView } from '../src/v2base/treeModel.js';
 
@@ -23,6 +24,39 @@ function open(tab: ArmyTab, doc = base(), gem = 0) {
 }
 
 describe('v2 army sheet', () => {
+  /** Owner 2026-12-22, D10-3: at 350 px the price, the deuterium and the time ran into each other on one line. */
+  it('a card keeps its time up on the picture, away from the price, and says whole minutes short', () => {
+    const doc = base();
+    const rich = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 6 } : b)), { id: 'mw', type: 'MODULE_WORKSHOP' as const, level: 1 }, { id: 'sy', type: 'SHIPYARD' as const, level: 1 }, { id: 'fh', type: 'FLEET_HANGAR' as const, level: 1 }] } };
+    for (const tab of ['SHIPYARD', 'LAB'] as const) {
+      open(tab, rich);
+      const cards = [...document.querySelectorAll('.gk-shipcard')].filter((c) => c.querySelector('[data-price]'));
+      expect(cards.length, tab).toBeGreaterThan(0);
+      for (const c of cards) {
+        expect(c.querySelector('.gk-shipcard__bay .gk-shipcard__time')?.textContent, tab).toMatch(/\d/);
+        expect(c.querySelector('.gk-shipcard__stats')!.children.length, tab).toBeLessThanOrEqual(2);
+      }
+      cleanup();
+    }
+    open('LAB', rich);
+    expect(document.querySelector('.gk-shipcard__foot[data-kind="price"] .gk-shipcard__room')).toBeNull();
+    cleanup();
+    open('WORKSHOP', rich);
+    const times = [...document.querySelectorAll('.gk-portrait__time')].map((n) => n.textContent);
+    expect(times.length).toBeGreaterThan(0);
+    for (const time of times) expect(time).not.toMatch(/\b00/);
+  });
+
+  it('the repair key wears its price and time; what the store cannot pay is marked before the press (owner 2026-12-22, D12-3)', () => {
+    const doc = { ...base(), army: [{ ship: 'SWARM' as const, level: 1, hpLost: 60 }] };
+    open('REPAIR', doc);
+    const key = screen.getByRole('button', { name: /Repair the wounded/ });
+    const { cost, seconds } = repairQuote(doc);
+    expect(key.querySelector('.gk-cost__part')?.textContent).toContain(String(cost.CRYSTAL));
+    expect(key.querySelector('.gk-cost__part')).toHaveAttribute('data-short');
+    expect(key.querySelector('.gk-cost__time')?.textContent).toContain(countdown(seconds * 1000));
+  });
+
   it('without a Repair Yard the wounded and the wrecks wait, and the shelf says what to build (owner 2026-12-04)', () => {
     const doc = base();
     open('REPAIR', { ...doc, wrecks: { SNIPER: 2 }, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((x) => x.type !== 'REPAIR_YARD') } });
@@ -186,12 +220,11 @@ describe('v2 army sheet: module workshop', () => {
     expect(within(screen.getByRole('dialog', { name: /Swarm/ })).queryByRole('button', { name: /^Fracture Amp/ })).toBeNull();
   });
 
-  it('a slot the workshop has yet to open shows a lock that names the level opening it', () => {
+  it('a ship shows only the slots a workshop level opens: no lock promises a level that cannot be built (owner 2026-12-22)', () => {
     open('WORKSHOP', withShop());
     const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
     expect(within(row).getByRole('button', { name: 'Empty slot' })).toBeInTheDocument();
-    expect(within(row).getByLabelText('Opens at Module Workshop 2')).toBeInTheDocument();
-    expect(within(row).getByLabelText('Opens at Module Workshop 3')).toBeInTheDocument();
+    expect(within(row).queryByLabelText(/^Opens at/)).toBeNull();
   });
 
   it('the Shipyard\'s ship cards show the slots too; a worn part tells what it does', () => {

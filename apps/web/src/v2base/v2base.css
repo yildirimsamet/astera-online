@@ -398,6 +398,8 @@
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
 .v2-battle__attack { margin-left: auto; }
+/* What the battle costs the own shield, on its own line over the keys: read before the press. */
+.v2-battle__shield { justify-self: center; max-width: calc(100% - 2 * var(--gk-gutter)); margin: 0; padding: 4px 9px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
 .v2-base__close { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); }
 .v2-live__tray {
   position: absolute;
@@ -734,6 +736,9 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 }
 
 /* Faz 5 G8: the defence report under a defence in the battle log: what it gave, then what it cost. */
+.v2-rules { display: grid; gap: var(--gk-s2); margin: 0; padding: 0; list-style: none; font-size: var(--gk-t-small); line-height: 1.4; color: var(--gk-ink); }
+.v2-rules li { position: relative; padding-left: var(--gk-s3); overflow-wrap: anywhere; }
+.v2-rules li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; background: var(--gk-self); transform: rotate(45deg); }
 .v2-defence { display: flex; flex-direction: column; gap: var(--gk-s1); margin-top: var(--gk-s1); }
 .v2-defence__grants { display: flex; flex-wrap: wrap; gap: var(--gk-s1); }
 .v2-defence__line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--gk-s2); }

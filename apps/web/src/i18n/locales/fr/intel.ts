@@ -17,7 +17,7 @@ export const intel = {
   },
   rivals: {
     heading: 'Rivaux marqués',
-    none: 'Marque un rival depuis son monde dans la galaxie ; la marque le suit sur chacun de ses mondes.',
+    none: 'Touchez la planète d’un rival dans la galaxie et marquez-le. Les rivaux marqués s’affichent ici.',
     lost: 'hors de ton disque',
   },
   known: {
@@ -28,6 +28,8 @@ export const intel = {
     probe: 'Rapport de sonde',
     window: 'Fenêtre {{duration}}',
     empty: 'Rien de connu pour l’instant : un télescope observe en direct, une sonde rapporte une lecture.',
+    emptyBase: "Rien de connu pour l’instant. Envoie une sonde vers une base pour connaître ses défenses et ses ressources. Une Station radar t’avertit aussi d’une flotte qui vient vers toi.",
+    legendBase: "Une lecture de sonde vieillit : son image prend du grain après une heure, pâlit après un jour, et dit depuis quand.",
   },
   openOrbit: "Ouvrir l’orbite",
   coverage: {

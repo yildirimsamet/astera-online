@@ -21,7 +21,7 @@ export async function verifyWiki(output) {
       page.on('request', request => { requests.push(request.url()); });
       page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
       const base = language === 'tr' ? '/wiki/tr' : '/wiki';
-      for (const [name, path] of [['home', base], ['quick-start', `${base}/basics/quick-start`], ['fleet', `${base}/fleet`], ['dart', `${base}/fleet/dart`], ['research', `${base}/research/gravitic-charges`], ['storage', `${base}/buildings/vault`], ['loot', `${base}/combat/loot`], ['recovery', `${base}/combat/eligibility`]]) {
+      for (const [name, path] of [['home', base], ...['first-day', 'base-buildings', 'ships', 'attack', 'battle', 'gems'].map(slug => [slug, `${base}/${slug}`])]) {
         const response = await page.goto(web + path, { waitUntil: 'networkidle' });
         assert.equal(response.status(), 200);
         assert.equal(await page.locator('h1').count(), 1);
@@ -34,18 +34,15 @@ export async function verifyWiki(output) {
       if (viewport.width === 350) {
         const menu = page.locator('.wiki-mobile-menu');
         await menu.locator('summary').click();
-        await menu.locator(`a[href="${base}/fleet"]`).click();
+        await menu.locator(`a[href="${base}/ships"]`).click();
         assert.equal(await menu.getAttribute('open'), null);
-        const heading = await page.locator('h1').boundingBox();
-        assert.ok(heading && heading.y > 0 && heading.y + heading.height < viewport.height, `${label} category heading is below the fold`);
-        await page.getByRole('link', { name: language === 'en' ? 'Dart' : 'Ok', exact: true }).click();
         const articleHeading = await page.locator('h1').boundingBox();
-        assert.ok(articleHeading && articleHeading.y + articleHeading.height < viewport.height, `${label} article is hidden below the menu`);
-        measurements.push({ label, name: 'native-category-navigation', collapsed: true, headingTop: articleHeading.y });
+        assert.ok(articleHeading && articleHeading.y > 0 && articleHeading.y + articleHeading.height < viewport.height, `${label} article is hidden below the menu`);
+        measurements.push({ label, name: 'native-navigation', collapsed: true, headingTop: articleHeading.y });
       }
       assert.ok(!requests.some(url => /\/api\/|\.(?:js|tsx)(?:\?|$)/.test(url)), 'Public Wiki fetched game JavaScript or the API');
       assert.deepEqual(errors, []);
-      const missing = await page.goto(web + `${base}/fleet/no-such-ship`);
+      const missing = await page.goto(web + `${base}/no-such-page`);
       assert.equal(missing.status(), 404);
       assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,follow');
       await context.close();

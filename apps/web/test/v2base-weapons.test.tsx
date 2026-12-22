@@ -29,7 +29,7 @@ const T0 = Date.UTC(2026, 11, 3);
 describe('the weapons workshop on the base', () => {
   it('is hidden from the army shop while strategic weapons are off, while keeping its model, name and card intact', () => {
     expect(SHOP_TABS.ARMY).not.toContain('WEAPONS_WORKSHOP');
-    expect(infoOf('COMMAND_CENTER', 5).unlocks.some((u) => u.type === 'WEAPONS_WORKSHOP')).toBe(false);
+    expect(infoOf('COMMAND_CENTER', 5).unlocks.some((u) => u.kind === 'BUILDING' && u.type === 'WEAPONS_WORKSHOP')).toBe(false);
     expect(KIT_MODELS.WEAPONS_WORKSHOP[0]?.node).toBe('WEAPONS_WORKSHOP');
     expect(i18n.t('base2.items.WEAPONS_WORKSHOP')).not.toContain('base2.');
   });

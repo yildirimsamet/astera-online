@@ -1,4 +1,5 @@
 import i18n from './index.js';
+import { PAIR_RAIDS } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { en } from './locales/en/index.js';
 import { moon as enMoon } from './locales/en/moon.js';
@@ -68,11 +69,12 @@ export function describeError(err: unknown): string {
     // OUT_OF_RANGE is shared with ships, probes and the Telescope: only the Gözcü's own refusal says Gözcü.
     if (isMoonError(err.code) && (err.code !== 'OUT_OF_RANGE' || err.params?.context === 'gozcu')) return moonT(`errors.${err.code}`);
     // The early quit's bans (owner 2026-12-08) end at a time, like the personal raid cooldown.
-    if (err.code === 'PERSONAL_RAID_COOLDOWN' || err.code === 'FLEET_UPSET' || err.code === 'TARGET_QUIT') {
+    if (err.code === 'PERSONAL_RAID_COOLDOWN' || err.code === 'FLEET_UPSET' || err.code === 'TARGET_QUIT' || err.code === 'TARGET_RAID_LIMIT') {
       const until = err.params?.until;
       const at = typeof until === 'string' ? Date.parse(until) : NaN;
       if (!Number.isFinite(at)) return i18n.t('errors.unknown');
       return i18n.t(`errors.${err.code}`, {
+        ...(err.code === 'TARGET_RAID_LIMIT' ? { count: PAIR_RAIDS.limit, hours: PAIR_RAIDS.windowMs / 3_600_000 } : {}),
         until: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' }).format(at),
       });
     }

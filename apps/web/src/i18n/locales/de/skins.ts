@@ -96,7 +96,7 @@ export const skins = {
   bundleWas: 'Einzeln: {{price}}',
   bundleBuy: 'Alle vier mit Polar kaufen · {{price}}',
   valueSeen: 'Jeder Kommandant der Galaxie sieht ihn auf deiner Welt',
-  valueYours: 'In jeder Saison nutzbar, solange Astera Online läuft',
+  valueYours: 'Gehört dir, solange Astera Online läuft',
   valueLooks: 'Die Ansicht mit Erholungsschild ist enthalten',
   trust: 'Die Zahlung öffnet sich auf einer sicheren Seite. Danach wird der Look Kommandant {{commander}} gutgeschrieben.',
   shopierBuy: 'Mit Shopier bezahlen · {{price}}',

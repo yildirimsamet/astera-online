@@ -168,6 +168,7 @@ export const errors = {
   PERSONAL_RAID_COOLDOWN: "You can raid this commander again after {{until}} (your local time).",
   FLEET_UPSET: "Your fleet is upset that you pulled out of a battle early. You can attack again after {{until}} (your local time).",
   TARGET_QUIT: "You pulled out early against this commander. You can attack them again after {{until}} (your local time).",
+  TARGET_RAID_LIMIT: "You can fight this commander at most {{count}} times in {{hours}} hours. You can attack them again after {{until}} (your local time).",
   MAINTENANCE_LANDING: "This fleet would land during maintenance, {{from}}–{{to}} (your local time). Send it after maintenance.",
   MAINTENANCE_IN_FLIGHT: "This weapon would still be flying during maintenance, {{from}}–{{to}} (your local time). Launch it after maintenance.",
   PERSONAL_RAID_PENDING: "You already have a raid on its way to this commander. Wait for it or recall it.",

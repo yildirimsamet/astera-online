@@ -52,6 +52,6 @@ describe('the battle log keeps the raids that never fought', () => {
       expect(locale.log.unfought).toContain('{{name}}');
       for (const reason of ['SHIELDED', 'RESTING', 'RECALLED', 'EXPIRED'] as const) expect(locale.raid.aborted[reason]).toBeTruthy();
     }
-    expect(trBase2.log.unfought).toBe('Filon {{name}} üssüne saldırmadan döndü');
+    expect(trBase2.log.unfought).toBe('Savaşmadan döndü: {{name}}');
   });
 });

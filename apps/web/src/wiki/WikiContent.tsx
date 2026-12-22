@@ -1,7 +1,7 @@
 import type { ComponentType, MouseEvent, ReactNode, Ref } from 'react';
 import { AlloyIcon, AttackIcon, ClanIcon, CoreIcon, GalaxyIcon, GuideIcon, HullIcon, LeaderboardIcon, PlanetIcon, ResearchIcon, TelescopeIcon, ExternalIcon, ChevronIcon, CrystalIcon, type IconProps } from '../ui/icons/index.js';
 import { getWikiArticle, wikiArticles, wikiCategories, wikiCategoryPath, wikiPath, wikiRoot } from './catalog.js';
-import type { WikiArticle, WikiBlock, WikiCategory, WikiLanguage, WikiPage } from './model.js';
+import type { WikiArticle, WikiBlock, WikiCategory, WikiLanguage, WikiPage, WikiSection } from './model.js';
 import { wikiLabels } from './labels.js';
 
 export type WikiNavigate = (path: string) => void;
@@ -43,6 +43,11 @@ function Block({ block, language, onNavigate }: { block: WikiBlock; language: Wi
   }
 }
 
+/** An article's sections, as the in-game room and the public pages both show them. */
+export function WikiSections({ sections, language, onNavigate }: { sections: readonly WikiSection[]; language: WikiLanguage; onNavigate?: WikiNavigate }) {
+  return <>{sections.map(section => <section className="wiki-section" id={section.id} key={section.id}><h2>{section.title}</h2>{section.blocks.map((block, index) => <Block key={index} block={block} language={language} onNavigate={onNavigate} />)}</section>)}</>;
+}
+
 function WikiDate({ date, language, className }: { date: string; language: WikiLanguage; className?: string }) {
   return <time className={className} dateTime={date}>{new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))}</time>;
 }
@@ -55,7 +60,7 @@ export function WikiArticleContent({ article, language, onNavigate }: { article:
         {article.image ? <img src={article.image} width={180} height={180} alt="" className="wiki-art" /> : null}
       </header>
       <nav className="wiki-toc" aria-label={words.toc}><span className="wiki-eyebrow">{words.toc}</span>{article.sections[language].map(section => <a href={`#${section.id}`} key={section.id}>{section.title}</a>)}</nav>
-      {article.sections[language].map(section => <section className="wiki-section" id={section.id} key={section.id}><h2>{section.title}</h2>{section.blocks.map((block, index) => <Block key={index} block={block} language={language} onNavigate={onNavigate} />)}</section>)}
+      <WikiSections sections={article.sections[language]} language={language} onNavigate={onNavigate} />
     </article>
     {article.related.length ? <section className="wiki-related"><h2>{words.related}</h2><div className="wiki-related-links">{article.related.map(id => { const target = getWikiArticle(id); if (!target) throw new Error(`Broken related Wiki article ${id}`); return <WikiLink key={id} href={wikiPath(id, language)} onNavigate={onNavigate}>{target.title[language]}<ChevronIcon className="wiki-icon" /></WikiLink>; })}</div></section> : null}
   </>;

@@ -17,7 +17,7 @@ export const intel = {
   },
   rivals: {
     heading: 'İşaretli rakipler',
-    none: 'Galakside bir rakibi dünyasından işaretle; işaret onu tuttuğu her dünyada izler.',
+    none: 'Galakside bir rakibin gezegenine dokunup onu işaretle. İşaretlediğin rakipler burada listelenir.',
     lost: 'diskinde değil',
   },
   known: {
@@ -28,6 +28,8 @@ export const intel = {
     probe: 'Sonda raporu',
     window: 'Pencere {{duration}}',
     empty: 'Henüz bir şey bilmiyorsun: teleskop canlı izler, sonda tek bir okuma getirir.',
+    emptyBase: "Henüz bir bilgin yok. Bir üsse sonda gönder: savunmasını ve kaynaklarını öğren. Radar İstasyonu da sana gelen filoyu haber verir.",
+    legendBase: "Sonda bilgisi eskir: resmi bir saatten sonra grenlenir, bir günden sonra solar ve ne kadar önce olduğunu söyler.",
   },
   openOrbit: 'Yörüngeyi aç',
   coverage: {

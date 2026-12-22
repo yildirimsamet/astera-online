@@ -89,23 +89,23 @@ describe('v2 builders at a glance', () => {
     expect(suggestionsOf(d, T0).some((s) => s.id === 'ref1')).toBe(false);
   });
 
-  it('suggests guns in crystal and walls in crystal when alloy is short but crystal suffices (G6)', () => {
+  it('suggests the Mortar in crystal and walls in crystal when alloy is short but crystal suffices (G6)', () => {
     const d = base();
     const withBoth: BaseDoc = {
       ...d,
       econ: {
         ...d.econ,
-        resources: { ALLOY: 0, CRYSTAL: 5000, DEUTERIUM: 0 },
+        resources: { ALLOY: 0, CRYSTAL: 30_000, DEUTERIUM: 0 },
         buildings: [
-          ...d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 2 } : b)),
-          { id: 'g1', type: 'BASTION', level: 1 },
+          ...d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 4 } : b)),
+          { id: 'g1', type: 'MORTAR', level: 1 },
           { id: 'w1', type: 'ENERGY_WALL', level: 1 },
         ],
       },
       placed: { ...d.placed, g1: { x: 10, y: 10 }, w1: { x: 4, y: 4 } },
     };
     const list = suggestionsOf(withBoth, T0);
-    expect(list.find((s) => s.type === 'BASTION')).toMatchObject({ resource: 'CRYSTAL', ready: true });
+    expect(list.find((s) => s.type === 'MORTAR')).toMatchObject({ resource: 'CRYSTAL', ready: true });
     expect(list.find((s) => s.type === 'ENERGY_WALL')).toMatchObject({ resource: 'CRYSTAL', ready: true });
   });
 });

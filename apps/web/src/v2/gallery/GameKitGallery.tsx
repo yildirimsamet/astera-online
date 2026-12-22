@@ -940,19 +940,19 @@ function Catalog() {
           </div>
           <div className="gk-army-grid gk-army-grid--cards">
             <ShipCard ship="HUNTER" art={shipArt('HUNTER')} name="Avcı" role={{ label: 'Gemi avcısı', family: 'offence' }} overWalls={true} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
-              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
-              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: false, room: '2', roomLabel: 'Hangar yeri 2' }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
+              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: false, room: { value: '2', label: 'Hangar yeri 2' } }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="BOMBER" art={shipArt('BOMBER')} name="Bombacı" role={{ label: 'Savunma avcısı', family: 'offence' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
-              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
-              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: true, room: '4', roomLabel: 'Hangar yeri 4' }} state="short" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
+              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: true, room: { value: '4', label: 'Hangar yeri 4' } }} state="short" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="SHIELD" art={shipArt('SHIELD')} name="Kalkan" role={{ label: 'Ağır zırh', family: 'armour' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
-              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
               footer={{ kind: 'note', text: 'Hangarda yer yok' }} state="full" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="EMP" art={shipArt('EMP')} name="EMP" role={{ label: 'Savunmayı susturur', family: 'control' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={0}
-              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
               footer={{ kind: 'locked', text: 'Tersane 8' }} state="locked" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="REPAIR" art={shipArt('REPAIR')} name="Tamirci" role={{ label: 'Onarır', family: 'support' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
-              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
               footer={{ kind: 'running', text: '3:12' }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
           </div>
         </Section>

@@ -8,6 +8,9 @@ export const galaxy = {
   /** The Core crossed a tier, over the world on the map (owner, 2026-11-13). */
   coreTierUp: "Stufe {{tier}}",
   coreTierUpLine: "Du kannst jetzt auf weiter entwickelte Gegner treffen",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "Kommandozentrale {{level}}",
+  baseLevelUpLine: "Du kannst Basen ab KZ {{km}} angreifen",
   deathStarAway: "Todesstern startete in Richtung {{world}}",
   /** Rolling daily activity; the map deliberately omits the instantaneous count. */
   onlineToday: "<0>{{count}}</0> online in den letzten 24 Std.",
@@ -412,6 +415,7 @@ export const focus = {
     attackProtectedShort: "Geschützt · {{duration}}",
     attackUpset: "Flotte verärgert · {{duration}}",
     attackQuitTarget: "Früh abgebrochen · {{duration}}",
+    attackRaidLimit: "Angriffe {{count}}/{{count}} · {{duration}}",
     attackShort: "Angriff planen",
     probeShort: "-Sonde",
     probeBatteryHint: "Letzter Bericht: Sondenbatterie {{ready}}/{{capacity}} Ladungen",
@@ -664,6 +668,8 @@ export const focus = {
       "Im Blickfeld des Teleskops kannst du das Fahrzeug selbst identifizieren; bei einer Flotte sind die genauen Rümpfe und Anzahlen sichtbar. Besitzer, Herkunft und Ziel nicht.",
     boundaryUnknown:
       "Du kannst nur Bewegung sehen. Art, Größe, Besitzer, Herkunft und Ziel des Fahrzeugs fehlen in dieser Messung.",
+    boundaryBattleBase: "Eine Flotte ist über dieser Welt und feuert. Du siehst ihre Schiffe; wem sie gehört, woher sie kommt und wer gewinnt, ist unbekannt.",
+    boundaryFleetBase: "Du siehst die Schiffe und Anzahlen jeder Flotte, die unterwegs ist. Besitzer, Herkunft und Ziel sind unbekannt.",
     telescopeHint:
       "Wenn du eine Welt beobachtest, erfährst du, ob ihre Flotte zu Hause ist. Genau diese Information macht aus Bewegungen auf der Karte ein mögliches Angriffsfenster.",
     wreckHint:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EARLY_QUIT } from '@astera/rules/base2d';
+import { EARLY_QUIT, PAIR_RAIDS } from '@astera/rules/base2d';
 import type { RaidLogEntry } from '../src/api/v2Schemas.js';
-import { quitBans } from '../src/v2base/raidModel.js';
+import { pairLimits, quitBans } from '../src/v2base/raidModel.js';
 
 /**
  * AN EARLY QUIT'S BANS ON THE GALAXY (owner 2026-12-08): the attack key says them before the press, read from the
@@ -32,5 +32,21 @@ describe('v2 early quit bans', () => {
     ], NOW);
     expect(bans.upsetUntil).toBeNull();
     expect([...bans.offLimits.keys()]).toEqual([]);
+  });
+});
+
+/** Three fights with one player in a day (owner 2026-12-22): the attack key says so, and when it opens, before the press. */
+describe('v2 raids on one player in a day', () => {
+  const fought = (hours: number, over: Parameters<typeof entry>[1] = {}) => entry(ago(hours * H), { id: String(hours), result: { stars: 1 }, ...over });
+  it('closes a world after the third fight, until a day after the oldest of them', () => {
+    expect(pairLimits([fought(1), fought(2)], NOW).size).toBe(0);
+    expect(pairLimits([fought(1), fought(2), fought(20)], NOW).get('p1')).toBe(NOW - 20 * H + PAIR_RAIDS.windowMs);
+    expect(pairLimits([fought(1), fought(2), fought(24)], NOW).size).toBe(0);
+  });
+  it('counts each world alone, and no defence, neutral base or raid that turned home unfought', () => {
+    const turned = { ...fought(3), status: 'TURNED' as const, aborted: 'RECALLED' as const, result: { aborted: 'RECALLED' as const } };
+    expect(pairLimits([fought(1), fought(2), fought(3, { planetId: 'p2' }), turned], NOW).size).toBe(0);
+    expect(pairLimits([1, 2, 3].map((h) => fought(h, { role: 'DEFENDER' })), NOW).size).toBe(0);
+    expect(pairLimits([1, 2, 3].map((h) => fought(h, { neutral: true })), NOW).size).toBe(0);
   });
 });

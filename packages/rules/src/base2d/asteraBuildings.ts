@@ -27,6 +27,8 @@ export const COMMAND_CENTER_LEVELS: readonly CocLevel[] = COC_BUILDINGS.COMMAND_
   return storage === l.storage ? l : { ...l, storage };
 });
 export const DEUTERIUM_DRILL_FROM_KM = 2;
+/** The second drill, two levels before CoC's: a KM 6 fleet took more than a day and a half of one drill (owner 2026-12-22). */
+export const SECOND_DRILL_FROM_KM = 6;
 const EARLY_DRILL: readonly CocLevel[] = [
   { level: 1, km: 2, cost: 1500, resource: 'CRYSTAL', seconds: 600, hp: 400, perHour: 12, collectorMax: 100 },
   { level: 2, km: 4, cost: 20_000, resource: 'CRYSTAL', seconds: 3600, hp: 550, perHour: 15, collectorMax: 125 },
@@ -59,6 +61,14 @@ export const DEUTERIUM_STORAGE_LEVELS: readonly CocLevel[] = [
 const FLEET_HANGAR_HOUSING = [30, 40, 45, 50, 55, 60, 65, 70] as const;
 export const FLEET_HANGAR_LEVELS: readonly CocLevel[] = COC_BUILDINGS.FLEET_HANGAR.levels.map((l, i) =>
   (i < FLEET_HANGAR_HOUSING.length ? { ...l, housing: FLEET_HANGAR_HOUSING[i]! } : l));
+
+/**
+ * THE SHIPYARD (owner 2026-12-22): CoC's Barracks without the levels that open no ship here (its 3, 4, 11 and 12), numbered
+ * without a gap. Migration 0286 moved the bases built on the old numbers.
+ */
+const SHIPLESS_YARD_LEVELS: ReadonlySet<number> = new Set([3, 4, 11, 12]);
+export const SHIPYARD_LEVELS: readonly CocLevel[] = COC_BUILDINGS.SHIPYARD.levels
+  .filter((l) => !SHIPLESS_YARD_LEVELS.has(l.level)).map((l, i) => ({ ...l, level: i + 1 }));
 
 /** A refinery or extractor holds twelve hours of its own output at every level (owner 2026-12-09). */
 export const COLLECTOR_HOLD_HOURS = 12;

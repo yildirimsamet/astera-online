@@ -354,7 +354,7 @@ describe('wired into the galaxy', () => {
     expect(queue).not.toMatch(/rememberCoreSeen/);
     expect(levelUps).toMatch(/rebaseStale\(/);
     expect(levelUps).toMatch(/crossesPeak\(/);
-    expect(levelUps).toMatch(/word\.peak && [\s\S]{0,260}coreTierUpLine/);
+    expect(levelUps).toMatch(/word\.peak [\s\S]{0,320}coreTierUpLine/);
   });
 
   it('plays only the player\'s own worlds: the clocks come from their own planets', () => {

@@ -220,6 +220,8 @@ export const surface = {
  */
 export const menu = {
   navigation: {
+    rules: "Cómo funciona",
+    rulesHint: "Reglas de escudo, botín, trofeos y reparación",
     title: "Menú del comandante",
     season: "Temporada",
     seasonHint: "Honor, recompensas y clasificación",

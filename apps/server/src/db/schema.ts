@@ -6516,7 +6516,7 @@ export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId:
   formation?: Formation }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
-  aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING';
+  aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING' | 'CLANMATE';
   /** Ships flying home, with their wounds; absent = the whole fleet. */
   survivors?: ArmyShip[];
   stars?: number;

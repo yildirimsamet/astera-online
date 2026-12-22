@@ -130,9 +130,9 @@ describe('v2 wall row (comparison row 21)', () => {
     expect(cardOf(withRes(200, 800), 'a', T0)?.next).toMatchObject({ pay: 'CRYSTAL', refusal: 'NOT_ENOUGH' });
     // Equal shortfall -> alloy.
     expect(cardOf(withRes(500, 500), 'a', T0)?.next).toMatchObject({ pay: 'ALLOY', refusal: 'NOT_ENOUGH' });
-    // Gun: crystal only, no altResource.
+    // Gun: alloy only, no altResource.
     const withGun: BaseDoc = { ...mixed, econ: { ...mixed.econ, buildings: [...mixed.econ.buildings, { id: 'g1', type: 'BASTION', level: 1 }] }, placed: { ...mixed.placed, g1: { x: 10, y: 10 } } };
-    expect(cardOf(withGun, 'g1', T0)?.next).toMatchObject({ resource: 'CRYSTAL', pay: 'CRYSTAL' });
+    expect(cardOf(withGun, 'g1', T0)?.next).toMatchObject({ resource: 'ALLOY', pay: 'ALLOY' });
     expect(cardOf(withGun, 'g1', T0)?.next?.altResource).toBeUndefined();
   });
 

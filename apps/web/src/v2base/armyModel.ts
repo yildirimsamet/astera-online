@@ -1,6 +1,6 @@
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
-  moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium, repairQuote,
+  levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
   type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
@@ -62,11 +62,11 @@ export interface WorkshopView {
 /** One part slot of a ship type (owner 2026-12-15, "attachment sistemi gibi"): a worn part, an open slot, or one the workshop has yet to open. */
 export type PartSlot = { kind: 'PART'; module: ModuleId; level: number } | { kind: 'EMPTY' } | { kind: 'LOCKED'; opensAt: number };
 
-/** A ship type's slots, one per workshop level up to the most; none without a workshop. */
+/** A ship type's slots, one per workshop level that can be built (owner 2026-12-22: no slot no level opens); none without a workshop. */
 export function partSlots(w: WorkshopView, ship: ShipType): PartSlot[] {
   if (w.level === 0) return [];
   const worn = w.loadouts.find((l) => l.ship === ship)?.worn ?? [];
-  return Array.from({ length: MODULE_MAX_LEVEL }, (_, i): PartSlot => {
+  return Array.from({ length: moduleSlots(levelsOf('MODULE_WORKSHOP').length) }, (_, i): PartSlot => {
     if (i >= w.slots) return { kind: 'LOCKED', opensAt: i + 1 };
     const module = worn[i];
     return module === undefined ? { kind: 'EMPTY' } : { kind: 'PART', module, level: w.rows.find((r) => r.module === module)?.level ?? 1 };
@@ -118,7 +118,7 @@ export interface ArmyView {
   queue: QueueItem<{ ship: ShipType }>[];
   ships: ShipRow[];
   lab: { researching: RunningResearch | null; rows: LabRow[] };
-  repair: { wounded: number; endsAt: number | null; refusal: string | null };
+  repair: { wounded: number; endsAt: number | null; refusal: string | null; cost: Record<StoredResource, number>; seconds: number };
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
   /** Battle capsules made in the Capsule Lab (G7). */
@@ -204,7 +204,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
       researching: doc.researching ? { ...doc.researching, finishGems: speedUpGems(Math.ceil((doc.researching.endsAt - now) / 1000)) } : null,
       rows: lab,
     },
-    repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now) },
+    repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now), ...repairQuote(doc) },
     rebuild: {
       wrecks: SHIP_TYPES.flatMap((ship) => {
         const count = doc.wrecks?.[ship] ?? 0;

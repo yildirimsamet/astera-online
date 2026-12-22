@@ -1,4 +1,5 @@
-import { COC_BUILDINGS, COC_TROOPS, type CocResource } from './cocData.generated.js';
+import { SHIPYARD_LEVELS } from './asteraBuildings.js';
+import { COC_TROOPS, type CocResource } from './cocData.generated.js';
 import { levelsOf, type BaseBuilding } from './settle.js';
 import type { BaseBuildingType } from './grid.js';
 import { FIELD_ROLE, levelMult } from '../siege2d/roles.js';
@@ -79,7 +80,7 @@ const TRAIN_TIME_FACTOR = 1.5;
 /** Owner 2026-12-09: crystal ships opening at this KM or later also pay deuterium. */
 const DEUTERIUM_FROM_KM = 4;
 
-const shipyardLevelAt = (km: number): number => COC_BUILDINGS.SHIPYARD.levels.find((l) => l.km >= km)!.level;
+const shipyardLevelAt = (km: number): number => SHIPYARD_LEVELS.find((l) => l.km >= km)!.level;
 
 function spec(t: ShipType): ShipSpec {
   const p = PLAN[t];

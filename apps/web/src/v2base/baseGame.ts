@@ -18,6 +18,8 @@ export interface BaseGame {
   openBase: () => void;
   /** Leave the base, and any page over it, for the galaxy. */
   toGalaxy: () => void;
+  /** Leave the base for the galaxy and look at one world there; test hosts may leave it out. */
+  showWorld?: (planetId: string) => void;
   /** The base is where the commander stands (a page may lie over it). */
   onBase: boolean;
   /** A store's own page, on the base: what fills it and what it keeps. */

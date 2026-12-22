@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
 import type { V2SandboxStep } from '../api/client.js';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import type { ClaimIntent } from '../api/schemas.js';
 import type { CountryCode, VesselHull } from '@astera/rules';
+import { LoadingScreen } from '../shell/LoadingScreen.js';
 
 const FlightSchool = lazy(() => import('./flightSchool/FlightSchool.js').then(module => ({ default: module.FlightSchool })));
 const Prologue = lazy(() => import('./prologue/Prologue.js').then(module => ({ default: module.Prologue })));
@@ -36,6 +38,7 @@ export function TrainingDoor(props: {
   onLeave: () => void;
   replay?: boolean;
 }) {
+  const { t } = useTranslation();
   const api = useApi();
   const [door, setDoor] = useState<'asking' | 'v2' | 'prologue' | 'school'>('asking');
   useEffect(() => {
@@ -55,10 +58,11 @@ export function TrainingDoor(props: {
     );
     return () => { settled = true; clearTimeout(timer); };
   }, [api, props.replay]);
-  if (door === 'asking') return <main data-testid="training-door" className="h-dvh w-full bg-v2-void" />;
+  // The page opened on this same screen, so the logo and its bar stay (owner 2026-12-22, D13-1).
+  if (door === 'asking') return <LoadingScreen caption={t('base2.loading')} />;
   if (door === 'v2') {
     return (
-      <Suspense fallback={<main data-testid="v2-sandbox-loading" className="h-dvh w-full bg-v2-void" />}>
+      <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
         <V2SandboxDoor
           onClaim={(username, password, country, policy, v2Commands) =>
             props.onClaim(username, password, [], country, policy, undefined, v2Commands)}

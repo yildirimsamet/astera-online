@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { SILENT_SPACE_AFTER_MS } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db } from '../../db/client.js';
 import { missions, planets, v2Bases, v2Raids } from '../../db/schema.js';
@@ -11,7 +12,6 @@ import { OVER_TARGET } from './raidRules.js';
  * game (`GET /api/v2/base`) brings it straight back. Nothing else changes: its collectors already stop a day after the
  * last collect. A base with an attack on its way, or a raid over it, waits for the next sweep.
  */
-export const SILENT_SPACE_AFTER_MS = 3 * 24 * 3_600_000;
 /** `seen_at` is written at most this often, so reading the base stays a read. */
 const SEEN_STAMP_MS = 3_600_000;
 

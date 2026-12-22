@@ -519,6 +519,13 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(theirs[0]!.opponent).toContain('Raider');
     expect(theirs[0]!.result).toEqual(mine[0]!.result);
     expect(JSON.stringify(theirs[0])).not.toContain('"fleet"');
+    // Whose base it was, for the way there, and what the raid cost the raider (owner 2026-12-22, D12-5).
+    const raid = (await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId)))[0]!;
+    expect(mine[0]!.opponentPlanetId).toBe((await t.row(def)).planetId);
+    expect(theirs[0]!.opponentPlanetId).toBe((await t.row(atk)).planetId);
+    const down = raid.fleet.length - raid.result!.survivors!.length;
+    expect(Object.values(z.record(z.number()).parse(mine[0]!.lost)).reduce((n, c) => n + c, 0)).toBe(down);
+    expect(theirs[0]).not.toHaveProperty('lost');
     const stranger = await t.commander('Stranger');
     expect((await stranger.call('GET', '/api/v2/raids/log')).json()).toEqual([]);
   });

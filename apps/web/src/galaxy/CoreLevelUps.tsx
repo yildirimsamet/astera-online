@@ -8,13 +8,14 @@ import { serverNow } from '../lib/clock.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import {
-  beginGrowth, crossesPeak, drawnRadius, landsAfter, levelFrame, levelLength, levelUpKey, mergeSeen, nextLevelUp,
-  owedLevelUps, pruneGrowth, readCoreSeen, rebaseStale, rememberCoreSeen, type CoreClock, type LevelUp,
+  beginGrowth, crossesPeak, drawnRadius, landsAfter, levelFrame, levelLength, levelUpKey, mergeSeen, levelWord, nextLevelUp,
+  owedLevelUps, pruneGrowth, readCoreSeen, rebaseStale, rememberCoreSeen, type CoreClock, type LevelUp, type LevelWord,
 } from './coreLevelUp.js';
 import { FULL_RATE_FPS, HoldRate } from './frames.jsx';
 import { screenFloorScale } from './publicMoments.js';
 import { createRehearsal, type Rehearsal } from './rehearsal.js';
 import type { PlanetNode } from './scene.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 
 /*
   THE CORE'S STEP, ON THE MAP (owner approved the lab look, 2026-11-13). Gold motes spiral in and gather
@@ -139,13 +140,16 @@ export function CoreLevelUps({ nodes, cores, selfId }: {
     }));
   }, []);
 
-  const queue = useCallback((up: LevelUp) => {
+  // The base game plays the bigger step, which carries a word, at every Command Center level: there are only ten.
+  const base = useBaseGame() !== null;
+  const queue = useCallback((step: LevelUp) => {
+    const up: LevelUp = base ? { ...step, kind: 'tier' } : step;
     if ((played.current.get(up.id) ?? -Infinity) >= up.to) return;
     played.current.set(up.id, up.to);
     grow(up, where.current);
     queued.current.push(up);
     setPlaying(true);
-  }, []);
+  }, [base]);
 
   // Levels reached while the player was elsewhere, one after another from now.
   useEffect(() => {
@@ -215,6 +219,7 @@ export function CoreLevelUps({ nodes, cores, selfId }: {
 
 function LevelUpSlot({ cell, where }: { cell: { live: Live | null }; where: { current: readonly PlanetNode[] } }) {
   const { t } = useTranslation();
+  const base = useBaseGame() !== null;
   const haloMap = useTexture(HALO);
   const motes = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
@@ -253,7 +258,7 @@ function LevelUpSlot({ cell, where }: { cell: { live: Live | null }; where: { cu
   const flash = useRef<THREE.Sprite>(null);
   const wordAnchor = useRef<THREE.Group>(null);
   const label = useRef<HTMLDivElement>(null);
-  const [word, setWord] = useState<{ tier: number; peak: boolean } | null>(null);
+  const [word, setWord] = useState<LevelWord | null>(null);
   const shown = useRef<LevelUp | null>(null);
   const toCamera = useMemo(() => new THREE.Vector3(), []);
   const up = useMemo(() => new THREE.Vector3(), []);
@@ -270,7 +275,7 @@ function LevelUpSlot({ cell, where }: { cell: { live: Live | null }; where: { cu
     const live = cell.live;
     if (live?.up !== shown.current) {
       shown.current = live?.up ?? null;
-      setWord(live?.up.kind === 'tier' ? { tier: live.up.tier, peak: live.peak } : null);
+      setWord(live ? levelWord(live.up, live.peak, base) : null);
     }
     const node = live ? where.current.find((candidate) => candidate.id === live.up.id) : undefined;
     const group = at.current;
@@ -355,12 +360,12 @@ function LevelUpSlot({ cell, where }: { cell: { live: Live | null }; where: { cu
           <Html center zIndexRange={[9, 9]} style={{ pointerEvents: 'none' }}>
             <div ref={label} className="whitespace-nowrap text-center" style={{ opacity: 0 }}>
               <p className="font-v2-ui text-readout font-bold uppercase tracking-wide text-v2-premium" style={{ textShadow: '0 0 14px rgb(255 207 107 / 0.55)' }}>
-                {t('galaxy.coreTierUp', { tier: word.tier })}
+                {word.kind === 'tier' ? t('galaxy.coreTierUp', { tier: word.tier }) : t('galaxy.baseLevelUp', { level: word.level })}
               </p>
               {/* Who you meet follows the tallest Core (D168): a colony below it changes nothing there. */}
-              {word.peak && (
+              {(word.kind === 'tier' ? word.peak : word.floor !== null) && (
                 <p className="mt-1 font-v2-ui text-label text-v2-ink-2" style={{ textShadow: '0 1px 6px rgb(0 0 0 / 0.95)' }}>
-                  {t('galaxy.coreTierUpLine')}
+                  {word.kind === 'tier' ? t('galaxy.coreTierUpLine') : t('galaxy.baseLevelUpLine', { km: word.floor ?? 1 })}
                 </p>
               )}
             </div>

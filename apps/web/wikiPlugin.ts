@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { wikiPages } from './src/wiki/catalog.js';
+import { oldWikiHome, sitePages } from './src/wiki/site.js';
 import { renderWiki404, renderWikiPage, wikiAssets, wikiSitemap } from './src/wiki/publication.js';
 
 /** Build-time HTML, independent of authentication, the API and the game bundle. */
@@ -23,8 +23,8 @@ export function wikiPlugin(): Plugin {
     for (const subset of ['latin', 'latin-ext']) resources.set(`wiki/archivo-${subset}.woff2`, { source: readFileSync(require.resolve(`@fontsource-variable/archivo/files/archivo-${subset}-standard-normal.woff2`)), type: 'font/woff2' });
     return resources;
   };
-  const pages = new Map(wikiPages.map(page => [page.path, page]));
-  const aliases = new Map<string, string>(wikiPages.flatMap(page => [[`${page.path}/`, page.path], [`/${page.fileName}`, page.path], [`${page.path}.html`, page.path]] as const));
+  const pages = new Map(sitePages.map(page => [page.path, page]));
+  const aliases = new Map<string, string>(sitePages.flatMap(page => [[`${page.path}/`, page.path], [`/${page.fileName}`, page.path], [`${page.path}.html`, page.path]] as const));
   const middleware = (request: IncomingMessage, response: ServerResponse, next: () => void): void => {
     const url = request.url ?? ''; const separator = url.indexOf('?'); const path = separator === -1 ? url : url.slice(0, separator); const query = separator === -1 ? '' : url.slice(separator);
     if (path !== '/sitemap.xml' && path !== '/wiki' && path !== '/wiki.html' && !path.startsWith('/wiki/')) { next(); return; }
@@ -41,6 +41,8 @@ export function wikiPlugin(): Plugin {
     }
     const canonical = aliases.get(path);
     if (canonical) { response.setHeader('Location', canonical + query); end(308, '', 'text/plain; charset=utf-8'); return; }
+    const home = oldWikiHome(path);
+    if (home) { response.setHeader('Location', home); end(301, '', 'text/plain; charset=utf-8'); return; }
     response.setHeader('X-Robots-Tag', 'noindex'); end(404, renderWiki404(path.startsWith('/wiki/tr/') ? 'tr' : 'en'), 'text/html; charset=utf-8');
   };
   return {

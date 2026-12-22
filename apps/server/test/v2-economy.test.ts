@@ -42,8 +42,8 @@ describe('v2 base economy', () => {
   it('places a building: paid, under construction, version bumped', async () => {
     const v = await view('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
     expect(v.doc.econ.buildings.find((b) => b.type === 'BASTION')).toMatchObject({ level: 0 });
-    expect(v.doc.econ.resources.CRYSTAL).toBe(2_250);   // 2 500 starting crystal (c014a771) less the Bastion's 250
-    expect(v.doc.econ.resources.ALLOY).toBe(750);
+    expect(v.doc.econ.resources.CRYSTAL).toBe(2_500);
+    expect(v.doc.econ.resources.ALLOY).toBe(500);   // 750 starting alloy less the Bastion's 250
     expect(v.version).toBe(1);
     t.later(5_000);
     expect((await view('GET', '/api/v2/base')).doc.econ.buildings.find((b) => b.type === 'BASTION')?.level).toBe(1);

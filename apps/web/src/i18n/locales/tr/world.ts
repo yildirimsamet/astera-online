@@ -13,6 +13,9 @@ export const galaxy = {
   /** Çekirdek kademe atladı: haritada dünyanın üstünde (owner, 2026-11-13). */
   coreTierUp: "Kademe {{tier}}",
   coreTierUpLine: "Daha gelişmiş rakiplerle karşılaşabilirsin",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "Komuta Merkezi {{level}}",
+  baseLevelUpLine: "KM {{km}} ve üstü üslere saldırabilirsin",
   deathStarAway: "Ölüm Yıldızı {{world}} yönüne fırlatıldı",
   onlineToday: "24 saatte <0>{{count}}</0> çevrimiçi",
   worlds: "{{count}} gezegen",
@@ -388,6 +391,7 @@ export const focus = {
     attackProtectedShort: "Korumalı · {{duration}}",
     attackUpset: "Filon kırgın · {{duration}}",
     attackQuitTarget: "Bu komutandan çekildin · {{duration}}",
+    attackRaidLimit: "Saldırı {{count}}/{{count}} · {{duration}}",
     attackShort: "Saldırı planla",
     probeShort: "Sonda",
     probeBatteryHint: "Son raporda sonda bataryası: {{ready}}/{{capacity}} şarj",
@@ -612,6 +616,8 @@ export const focus = {
       "Teleskop görüşünde aracın kendisini; bir filoysa gemi türlerini ve kesin adetlerini görüyorsun. Sahibi, çıkış ve varış yeri bilinmez.",
     boundaryUnknown:
       "Yalnızca hareketi görüyorsun. Araç türü, büyüklüğü, sahibi, çıkış ve varış yeri bu okumada yok.",
+    boundaryBattleBase: "O gezegenin üzerinde bir filo var ve ateş ediyor. Gemilerini görürsün; sahibi, geldiği yer ve kimin kazanacağı bilinmez.",
+    boundaryFleetBase: "Yoldaki her filonun gemilerini ve sayılarını görürsün. Sahibi, çıkış ve varış yeri bilinmez.",
     telescopeHint:
       "Bir dünyayı izlemek, filosunun evde olup olmadığını söyler. Galaksideki hareketi olası bir saldırı fırsatına bağlayan bilgi budur.",
     wreckHint:

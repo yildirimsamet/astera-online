@@ -14,7 +14,7 @@ vi.mock('../src/starter/ArrivalHost.js', () => ({ ArrivalHost: () => null }));
 vi.mock('../src/starter/NewcomerScenarioHost.js', () => ({ NewcomerScenarioLock: () => null }));
 vi.mock('../src/session/useEventStream.js', () => ({ useEventStream: vi.fn() }));
 vi.mock('../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: vi.fn() }));
-vi.mock('../src/lib/music.js', () => ({ useAmbientMusic: vi.fn() }));
+vi.mock('../src/lib/music.js', () => ({ useOpeningQuiet: () => undefined, openingOver: () => undefined, useAmbientMusic: vi.fn() }));
 // The arena door asks the API for a token only when the playtest build flag is on.
 vi.mock('../src/api/context.js', async () => {
   const { ApiError } = await import('../src/api/client.js');

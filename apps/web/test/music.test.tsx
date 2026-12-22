@@ -16,6 +16,9 @@ import {
   setMusicVolume,
   useAmbientMusic,
   suppressMusic,
+  openingOver,
+  OPENING_QUIET_MS,
+  useOpeningQuiet,
 } from '../src/lib/music.js';
 
 /**
@@ -56,6 +59,36 @@ const setHidden = (value: boolean): void => {
   hidden = value;
   document.dispatchEvent(new Event('visibilitychange'));
 };
+
+/** Owner 2026-12-22, D13-1: a track is 1.4 MB, and it came down in the middle of the very first load. */
+describe('the first load goes before the music', () => {
+  const Opening = ({ loading }: { loading: boolean }) => { useOpeningQuiet(loading); useAmbientMusic(); return null; };
+
+  it('starts at the time limit if nothing says the opening is over', () => {
+    vi.useFakeTimers();
+    render(<Opening loading />);
+    expect(fake.play).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(OPENING_QUIET_MS); });
+    expect(fake.play).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('starts at once on a screen that loads nothing', () => {
+    render(<Opening loading={false} />);
+    expect(fake.play).toHaveBeenCalled();
+  });
+
+  it('starts when the base has opened, and a later load does not hush it again', () => {
+    const { unmount } = render(<Opening loading />);
+    expect(fake.play).not.toHaveBeenCalled();
+    act(() => { openingOver(); });
+    expect(fake.play).toHaveBeenCalled();
+    unmount();
+    fake.play.mockClear();
+    render(<Opening loading />);
+    expect(fake.play).toHaveBeenCalled();
+  });
+});
 
 beforeEach(() => {
   setMusicEnabled(true);

@@ -9,6 +9,7 @@ export const wikiLabels = localized({
   priceNote: 'Each row is the separate cost to reach that level. Local levels and research affect timers and capacities. Research timing uses the capital’s Command Core.',
   edition: 'Language', articles: 'articles', categoryCount: 'categories', notFound: 'Wiki page not found', notFoundText: 'No Wiki page exists at this address. Choose a category from the Wiki home page.',
   external: 'Public Wiki · no sign-in required', facts: 'Rules & reference', updated: 'Updated',
+  site: { pages: 'Pages', next: 'Read next', lede: 'How your base, your ships and your battles work, in short pages.', description: 'The rules of Astera Online in short pages: base, ships, attack, battle, loot, shield, repair, trophies and gems.' },
 }, {
   home: 'Oyun Wiki’si', title: 'Astera Online Wiki', subtitle: 'Üretim, istihbarat, filo ve savaş kurallarını öğren. Bir sonraki eylemini seçmeden gereksinimleri, bedelleri ve riskleri karşılaştır.',
   categories: 'Wiki’yi keşfet', toc: 'Bu sayfada', related: 'İlgili konular', back: 'Geri dön:', publicPage: 'Wiki sayfasını aç',
@@ -19,4 +20,5 @@ export const wikiLabels = localized({
   priceNote: 'Her satır, o seviyeye ulaşmak için ayrı ödenecek bedeldir. Yerel seviyeler ve araştırmalar süreleri ve kapasiteleri etkiler. Araştırma süresini ana gezegendeki Komuta Çekirdeği belirler.',
   edition: 'Dil', articles: 'makale', categoryCount: 'kategori', notFound: 'Wiki sayfası bulunamadı', notFoundText: 'Bu adreste bir Wiki sayfası yok. Wiki’nin ana sayfasından bir kategori seç.',
   external: 'Herkese açık Wiki · giriş gerektirmez', facts: 'Kurallar ve referans', updated: 'Güncellendi',
+  site: { pages: 'Sayfalar', next: 'Sıradaki', lede: 'Üssün, gemilerin ve savaşların nasıl çalıştığını kısa sayfalarda oku.', description: 'Astera Online kuralları kısa sayfalarda: üs, gemiler, saldırı, savaş, ganimet, kalkan, onarım, kupa ve elmas.' },
 });

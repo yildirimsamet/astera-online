@@ -105,7 +105,7 @@ describe('BuildingActions gate tile (G1)', () => {
   });
 });
 
-describe('dual-resource wall upgrade and crystal gun upgrade UI (G6)', () => {
+describe('dual-resource wall upgrade and Mortar upgrade UI (G6)', () => {
   it('shows two price buttons (alloy and crystal) in UpgradeSheet for a wall and calls onConfirm with the chosen resource', () => {
     const onConfirm = vi.fn();
     const doc = walled();
@@ -121,16 +121,17 @@ describe('dual-resource wall upgrade and crystal gun upgrade UI (G6)', () => {
     expect(onConfirm).toHaveBeenCalledWith('CRYSTAL');
   });
 
-  it('shows one crystal price button in UpgradeSheet for a defence gun', () => {
+  it('shows one crystal price button in UpgradeSheet for the Mortar', () => {
     const onConfirm = vi.fn();
     const d = walled();
     const withGun: BaseDoc = {
       ...d,
-      econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'g1', type: 'BASTION', level: 1 }] },
+      // The Mortar's second level opens at KM 4.
+      econ: { ...d.econ, buildings: [...d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 4 } : b)), { id: 'g1', type: 'MORTAR', level: 1 }] },
       placed: { ...d.placed, g1: { x: 10, y: 10 } },
     };
     const card = cardOf(withGun, 'g1', T0)!;
-    render(<UpgradeSheet type="BASTION" card={card} held={HELD} gems={0} onConfirm={onConfirm} onClose={() => undefined} />);
+    render(<UpgradeSheet type="MORTAR" card={card} held={HELD} gems={0} onConfirm={onConfirm} onClose={() => undefined} />);
     const btn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
     expect(btn.querySelector(`img[src="${RESOURCE_ART.crystal}"]`)).not.toBeNull();
     expect(btn.querySelector(`img[src="${RESOURCE_ART.alloy}"]`)).toBeNull();

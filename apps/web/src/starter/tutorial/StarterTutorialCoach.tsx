@@ -350,9 +350,10 @@ function LiveCoach({ tutorial, onSkip }: { tutorial: CoachTutorial; onSkip: () =
   if (!step || covered || revealing || directing) return null;
   if (aside && tutorial.wait) return <AwayChip until={tutorial.wait.until} onOpen={() => { setSteppedAside(null); }} />;
   const subject = SUBJECT[step.id];
+  const navContext: string | undefined = step.nav !== 'openShip' ? undefined : JUMP_STEPS.includes(step.id) ? 'jump' : subject ? undefined : 'work';
   const text = step.nav
     // A repair is said to be done aboard; other work there (a ship to build, a crate) is no repair.
-    ? t(`starter.tutorial.nav.${step.nav}`, { base: t('dock.base'), ...(step.nav !== 'openShip' ? {} : JUMP_STEPS.includes(step.id) ? { context: 'jump' } : !subject ? { context: 'work' } : {}) })
+    ? t(`starter.tutorial.nav.${step.nav}`, { base: t('dock.base'), ...(navContext === undefined ? {} : { context: navContext }) })
     : t(`starter.tutorial.line.${step.id}`, {
       name: subject ? moduleName(subject.module) : '',
       tab: subject ? t(`starter.systemShort.${subject.tab}`) : '',

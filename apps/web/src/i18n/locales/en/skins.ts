@@ -96,7 +96,7 @@ export const skins = {
   bundleWas: 'Four apart: {{price}}',
   bundleBuy: 'Buy all four with Polar · {{price}}',
   valueSeen: 'Every commander in the galaxy sees it on your world',
-  valueYours: 'Use it every season while Astera Online operates',
+  valueYours: 'Yours to use while Astera Online operates',
   valueLooks: 'Its recovery-shield look is included',
   trust: 'Payment opens on a secure page. Once paid, the look is added to commander {{commander}}.',
   shopierBuy: 'Pay with Shopier · {{price}}',

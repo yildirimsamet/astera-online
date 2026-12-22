@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { coreTier, worldRadius } from '@astera/rules';
+import { reachFloor } from '@astera/rules/base2d';
 import type { PlanetView } from '../api/schemas.js';
 
 /*
@@ -186,6 +187,16 @@ export function nextLevelUp(cores: readonly CoreClock[], now: number, taken: Rea
 /** The game's word "you can now meet more developed rivals" is true only when the tallest Core's tier rises (D168). */
 export const crossesPeak = (up: LevelUp, cores: readonly CoreClock[], now: number): boolean =>
   up.kind === 'tier' && cores.every((core) => core.id === up.id || coreTier(coreLevelAt(core, now)) < up.tier);
+
+/**
+ * What a step says over its world. The base game (owner 2026-12-22, D1-3) has no tiers: every Command Center level says its
+ * level and, once some base falls out of reach, the lowest one that may still be raided.
+ */
+export type LevelWord = { kind: 'tier'; tier: number; peak: boolean } | { kind: 'base'; level: number; floor: number | null };
+export function levelWord(up: LevelUp, peak: boolean, base: boolean): LevelWord | null {
+  if (base) return { kind: 'base', level: up.to, floor: reachFloor(up.to) > 1 ? reachFloor(up.to) : null };
+  return up.kind === 'tier' ? { kind: 'tier', tier: up.tier, peak } : null;
+}
 
 /** A step whose slot comes this late (the map was hidden, or both slots busy) plays from its start, now. */
 export const STALE_MS = 250;

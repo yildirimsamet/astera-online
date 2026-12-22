@@ -12,8 +12,8 @@ import './v2base.css';
  * raid could have taken.
  */
 type Amounts = Report['lootLost'];
-const costOf = (r: Amounts) => ({ alloy: r.ALLOY, crystal: r.CRYSTAL, deuterium: r.DEUTERIUM });
-const total = (r: Amounts): number => r.ALLOY + r.CRYSTAL + r.DEUTERIUM;
+export const costOf = (r: Amounts) => ({ alloy: r.ALLOY, crystal: r.CRYSTAL, deuterium: r.DEUTERIUM });
+export const total = (r: Amounts): number => r.ALLOY + r.CRYSTAL + r.DEUTERIUM;
 const GRANTS: readonly { key: 'shield' | 'guard' | 'boost'; glyph: GlyphId; tone: StatusTone }[] = [
   { key: 'shield', glyph: 'shield', tone: 'good' },
   { key: 'guard', glyph: 'lock', tone: 'info' },

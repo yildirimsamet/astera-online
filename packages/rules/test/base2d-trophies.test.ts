@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EARLY_QUIT, destructionPercent, isEarlyQuit, leagueOf, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
+  belowReach, reachFloor,
+  EARLY_QUIT, PAIR_RAIDS, destructionPercent, isEarlyQuit, leagueOf, pairOpensAt, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
 } from '../src/base2d/trophies.js';
 
 /**
@@ -29,11 +30,20 @@ describe('base2d trophies, leagues and protection', () => {
 
   it('pays a third of the offer per star; no star costs the attacker the loss offer, which the defender gains', () => {
     const o = { win: 30, loss: 20 };
-    expect(trophyResult(o, 0)).toEqual({ attacker: -20, defender: 20 });
-    expect(trophyResult(o, 1)).toEqual({ attacker: 10, defender: -10 });
-    expect(trophyResult(o, 2)).toEqual({ attacker: 20, defender: -20 });
-    expect(trophyResult(o, 3)).toEqual({ attacker: 30, defender: -30 });
-    expect(trophyResult({ win: 31, loss: 20 }, 1)).toEqual({ attacker: 10, defender: -10 });
+    expect(trophyResult(o, 0, 1000)).toEqual({ attacker: -20, defender: 20 });
+    expect(trophyResult(o, 1, 1000)).toEqual({ attacker: 10, defender: -10 });
+    expect(trophyResult(o, 2, 1000)).toEqual({ attacker: 20, defender: -20 });
+    expect(trophyResult(o, 3, 1000)).toEqual({ attacker: 30, defender: -30 });
+    expect(trophyResult({ win: 31, loss: 20 }, 1, 1000)).toEqual({ attacker: 10, defender: -10 });
+  });
+
+  // Owner 2026-12-22: a second account at 0 trophies lost nothing and still fed the defender, up to 760 trophies.
+  it('gives the defender only what the attacker really had to lose', () => {
+    const o = { win: 30, loss: 20 };
+    expect(trophyResult(o, 0, 1000)).toEqual({ attacker: -20, defender: 20 });
+    expect(trophyResult(o, 0, 7)).toEqual({ attacker: -7, defender: 7 });
+    expect(trophyResult(o, 0, 0)).toEqual({ attacker: 0, defender: 0 });
+    expect(trophyResult(o, 3, 0), 'a win pays as before').toEqual({ attacker: 30, defender: -30 });
   });
 
   it('counts destruction by building, floored, so 100 % means everything fell', () => {
@@ -98,6 +108,33 @@ describe('base2d early quit', () => {
   it('costs the attacker the loss offer and gives the defender nothing', () => {
     const offer = trophyOffer(1000, 1000);
     expect(quitTrophies(offer)).toEqual({ attacker: -offer.loss, defender: 0 });
-    expect(quitTrophies(offer).attacker).toBe(trophyResult(offer, 0).attacker);
+    expect(quitTrophies(offer).attacker).toBe(trophyResult(offer, 0, 1000).attacker);
+  });
+});
+
+/**
+ * THE SAME PLAYER AGAIN (owner 2026-12-22): under 25 % a raid leaves no shield, so one commander could hit one player all
+ * day. One commander fights one player at most three times in 24 hours.
+ */
+describe('base2d whom a Command Center may raid', () => {
+  it('the lowest level in reach is the last one the reach rule lets through', () => {
+    for (let km = 1; km <= 10; km++) {
+      const floor = reachFloor(km);
+      expect(floor).toBeGreaterThanOrEqual(1);
+      expect(belowReach(km, floor)).toBe(false);
+      if (floor > 1) expect(belowReach(km, floor - 1)).toBe(true);
+    }
+    expect([reachFloor(3), reachFloor(5)]).toEqual([1, 3]);
+  });
+});
+
+describe('base2d raids on one player', () => {
+  it('opens the pair again a day after the oldest of the last three fights', () => {
+    expect(PAIR_RAIDS).toEqual({ limit: 3, windowMs: 24 * H });
+    expect(pairOpensAt([], NOW)).toBeNull();
+    expect(pairOpensAt([NOW - H, NOW - 2 * H], NOW)).toBeNull();
+    expect(pairOpensAt([NOW - 2 * H, NOW - 5 * H, NOW - H], NOW), 'in any order').toBe(NOW + 19 * H);
+    expect(pairOpensAt([NOW - H, NOW - 2 * H, NOW - 24 * H], NOW), 'a day is over at its last moment').toBeNull();
+    expect(pairOpensAt([NOW, NOW - H, NOW - 2 * H, NOW - 3 * H], NOW), 'more than three count from the third newest').toBe(NOW + 22 * H);
   });
 });

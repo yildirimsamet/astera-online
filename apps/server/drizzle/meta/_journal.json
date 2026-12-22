@@ -2003,6 +2003,13 @@
       "when": 1797551541254,
       "tag": "0285_revenuecat_iap",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1797894269978,
+      "tag": "0286_v2_shipyard_levels",
+      "breakpoints": true
     }
   ]
 }

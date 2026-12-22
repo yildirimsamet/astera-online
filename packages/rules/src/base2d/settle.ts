@@ -1,7 +1,7 @@
 import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
 import {
   ALLOY_REFINERY_LEVELS, ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, CRYSTAL_EXTRACTOR_LEVELS, DEUTERIUM_DRILL_LEVELS, DEUTERIUM_STORAGE_LEVELS,
-  FLEET_HANGAR_LEVELS, isAsteraBuilding, needsFor,
+  FLEET_HANGAR_LEVELS, SHIPYARD_LEVELS, isAsteraBuilding, needsFor,
 } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { V2_HIDDEN_BUILDINGS } from './weapons.js';
@@ -62,10 +62,11 @@ const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as cons
 export const GUN_BASE: Readonly<Record<(typeof GUN_TYPES)[number], number>> = {
   BASTION: 40, HARPOON: 39.4, MORTAR: 8.4, THORN: 24.5, ARC_PYLON: 57.6,
 };
-/** Defences and traps paid in crystal instead of alloy to balance the two sinks (G6). */
-const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
-  ...GUN_TYPES, 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP',
-]);
+/**
+ * Defences paid in crystal instead of CoC's alloy, so a base spends about as much of each metal (G6). The other guns went
+ * back to alloy (owner 2026-12-22): with walls hidden every gun in crystal asked 5.4 crystal for one alloy at KM 10.
+ */
+const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>(['MORTAR', 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP']);
 /**
  * A wall piece's first-level hp (owner 2026-12-16: "sur cok guclu, canı fazla"; Faz 5 G4). A piece is broken by the few
  * ships at it, whose blows grow +8 % a level, so a piece grows as a ship grows (levelMult), not with the whole fleet:
@@ -99,6 +100,7 @@ function rawLevelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
   if (type === 'FLEET_HANGAR') return FLEET_HANGAR_LEVELS;
+  if (type === 'SHIPYARD') return SHIPYARD_LEVELS;
   if (type === 'DEUTERIUM_DRILL') return DEUTERIUM_DRILL_LEVELS;
   if (type === 'DEUTERIUM_STORAGE') return DEUTERIUM_STORAGE_LEVELS;
   if (type === 'ALLOY_REFINERY') return ALLOY_REFINERY_LEVELS;

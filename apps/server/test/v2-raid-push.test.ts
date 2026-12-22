@@ -5,7 +5,7 @@ import { ORBIT_MS, type ArmyShip } from '@astera/rules/base2d';
 import { planets, scheduledEvents, v2Bases } from '../src/db/schema.js';
 import { registerPushDevice, setPushTransport, type PushMessage } from '../src/services/notificationCenter.js';
 import {
-  RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, scheduleRaidOrbitPushes, sendRaidApproachPush, sendRaidOrbitPush,
+  RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, raidApproachMessage, raidOrbitMessage, scheduleRaidOrbitPushes, sendRaidApproachPush, sendRaidOrbitPush,
 } from '../src/services/v2/raidPush.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -22,6 +22,19 @@ const SWARM2: ArmyShip[] = [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWA
  * THE TWO ORBIT PUSHES (owner 2026-12-05 night, #3): "your fleet is ready for battle" the moment it is over the target, and
  * again in the last minute of its wait. Both are read against the raid at the moment they are due, only for the attacker.
  */
+describe('an abandoned base in a push', () => {
+  it('is named in the reader\'s language, never "Neutral T1-07" (owner 2026-12-22, D11-1)', () => {
+    expect(raidOrbitMessage(RAID_ORBIT_READY_KIND, 'tr', 'Neutral T1-07', 'm', 'p').body).toBe('Terk edilmiş üs 19 yörüngesinde. Saldırı emrini bekliyor.');
+    for (const locale of ['tr', 'en', 'de', 'es', 'fr', 'ja'] as const) {
+      for (const m of [raidOrbitMessage(RAID_ORBIT_LAST_KIND, locale, 'Neutral T2-01', 'm', 'p'), raidApproachMessage(locale, 'Neutral T2-01', 'm', 'p')]) {
+        expect(m.body, locale).not.toContain('Neutral');
+        expect(m.body, locale).toContain('2');
+      }
+      expect(raidOrbitMessage(RAID_ORBIT_LAST_KIND, locale, 'Kestrel-4', 'm', 'p').body).toContain('Kestrel-4');
+    }
+  });
+});
+
 describe('raid orbit pushes', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
   type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;

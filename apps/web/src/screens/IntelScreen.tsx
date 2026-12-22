@@ -495,6 +495,7 @@ function Known({ watching, probes, now, aboard, onFocusPlanet }: {
   onFocusPlanet?: (planetId: string) => void;
 }) {
   const { t } = useTranslation();
+  const base = useBaseGame() !== null;
   const [legend, setLegend] = useState(false);
   const how = useOwnPress(() => { playSound('tap'); haptic('tap'); setLegend((shown) => !shown); });
   const watched = new Set(watching.map((w) => w.targetPlanetId));
@@ -517,9 +518,9 @@ function Known({ watching, probes, now, aboard, onFocusPlanet }: {
       >
         {t('intel.known.heading')}
       </SectionTag>
-      {legend && <p data-known-legend className="gk-well gk-intel__legend">{t('intel.known.legend')}</p>}
+      {legend && <p data-known-legend className="gk-well gk-intel__legend">{t(base ? 'intel.known.legendBase' : 'intel.known.legend')}</p>}
       {watching.length === 0 && probed.length === 0 ? (
-        <p className="gk-note">{t('intel.known.empty')}</p>
+        <p className="gk-note">{t(base ? 'intel.known.emptyBase' : 'intel.known.empty')}</p>
       ) : (
         <ul data-known-list className="gk-ledger">
           {watching.map((watch) => <KnownWatch aboard={aboard} key={`${watch.observerPlanetId ?? ''}-${String(watch.slot)}`} watch={watch} onFocusPlanet={onFocusPlanet} />)}

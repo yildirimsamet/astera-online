@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseItemType, TreeLevels } from '@astera/rules/base2d';
-import { Banner, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
+import { Banner, LevelBadge, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
+import { Arrivals } from './Arrivals.js';
 import { itemArt } from './art.js';
 import { BuildingFigure } from './BuildingFigure.js';
 import { infoOf } from './infoModel.js';
@@ -34,17 +35,7 @@ export function InfoSheet({ type, level, tree, warning, foot, onClose }: { type:
             ))}
           </div>
         )}
-        {info.unlocks.length > 0 && info.nextLevel !== null && (
-          <>
-            <SectionTag>{t('base2.info.unlocks', { level: info.nextLevel })}</SectionTag>
-            <div className="grid grid-cols-4 gap-2">
-              {info.unlocks.map((u) => (
-                <div key={u.type} className="v2-info__new"><img src={itemArt(u.type, 1)} alt="" draggable={false} />
-                  <span className="gk-label">{t(`base2.items.${u.type}`)}</span><span className="gk-num">{`+${String(u.more)}`}</span></div>
-              ))}
-            </div>
-          </>
-        )}
+        {info.nextLevel !== null && <Arrivals unlocks={info.unlocks} level={info.nextLevel} />}
         {foot}
       </div>
     </Sheet>

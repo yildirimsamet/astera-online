@@ -12,7 +12,7 @@ const base = (over: Partial<Props> = {}): Props => ({
   ship: 'HUNTER', art: '/x.png', name: 'Hunter', role: { label: 'Ship hunter', family: 'offence' },
   overWalls: false, overWallsLabel: 'Flies over walls', level: 3, maxLevel: 5, levelLabel: 'Lv 3', count: 2,
   stats: [{ glyph: 'hull', value: '120', label: 'Hit points' }, { glyph: 'attack', value: '14', label: 'Damage per second', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Training time' }],
-  footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, room: '2', roomLabel: 'Hangar room 2' },
+  footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, room: { value: '2', label: 'Hangar room 2' } },
   state: 'ready', info: { label: 'Information: Hunter', onPress: vi.fn() }, onPress: vi.fn(), ...over,
 });
 
@@ -36,7 +36,7 @@ describe('ShipCard', () => {
   });
 
   it('a card the player cannot pay marks its price as short', () => {
-    const { container } = render(<ShipCard {...base({ state: 'short', footer: { kind: 'price', art: '/c.png', amount: '4K', short: true, room: '2', roomLabel: 'Hangar room 2' } })} />);
+    const { container } = render(<ShipCard {...base({ state: 'short', footer: { kind: 'price', art: '/c.png', amount: '4K', short: true, room: { value: '2', label: 'Hangar room 2' } } })} />);
     expect(container.querySelector('[data-price]')).toHaveAttribute('data-short');
     cleanup();
     const ready = render(<ShipCard {...base()} />);
@@ -44,7 +44,7 @@ describe('ShipCard', () => {
   });
 
   it('a ship with a second price shows it beside the first, short on its own (owner 2026-12-09: KM 4+ ships ask deuterium)', () => {
-    const { container } = render(<ShipCard {...base({ footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, also: { art: '/d.png', amount: '7', short: true }, room: '2', roomLabel: 'Hangar room 2' } })} />);
+    const { container } = render(<ShipCard {...base({ footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, also: { art: '/d.png', amount: '7', short: true }, room: { value: '2', label: 'Hangar room 2' } } })} />);
     const prices = container.querySelectorAll('[data-price]');
     expect(prices).toHaveLength(2);
     expect(prices[0]).not.toHaveAttribute('data-short');

@@ -13,7 +13,7 @@ export const intel = {
   },
   rivals: {
     heading: 'Markierte Rivalen',
-    none: 'Markiere einen Rivalen an seiner Welt in der Galaxie; die Markierung folgt ihm auf jede seiner Welten.',
+    none: 'Tippe in der Galaxie auf den Planeten eines Rivalen und markiere ihn. Markierte Rivalen stehen hier.',
     lost: 'nicht auf deiner Scheibe',
   },
   known: {
@@ -24,6 +24,8 @@ export const intel = {
     probe: 'Sondenbericht',
     window: 'Fenster {{duration}}',
     empty: 'Noch nichts bekannt: Ein Teleskop beobachtet live, eine Sonde bringt eine Messung zurück.',
+    emptyBase: "Noch nichts bekannt. Schick eine Sonde zu einer Basis und erfahre ihre Verteidigung und Rohstoffe. Eine Radarstation meldet dir außerdem anfliegende Flotten.",
+    legendBase: "Eine Sondenmessung altert: Das Bild wird nach einer Stunde körnig und nach einem Tag blass. Das Alter steht dabei.",
   },
   openOrbit: 'Orbit öffnen',
   coverage: {

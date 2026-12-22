@@ -108,6 +108,8 @@ describe('a foreign world’s commitments on the kit', () => {
     );
     expect(screen.queryByTestId('peek-value')).toBeNull();
     expect(rail().querySelector('[data-attack]')).not.toBeNull();
+    // Every commander has one base (owner 2026-12-22, D1-3): the card does not sort it into capitals and colonies.
+    expect(document.querySelector('.gk-focus__kind')).toBeNull();
   });
 
   /** v2 H1 (owner 2026-12-03): over this very world a fleet already waits; the card starts the battle, not another flight. */

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { galaxySchema } from '../src/api/schemas.js';
-import { GalaxyCommanderName } from '../src/galaxy/GalaxyCanvas.js';
+import { GalaxyCommanderName, WorldTags } from '../src/galaxy/GalaxyCanvas.js';
 import { planetNodes } from '../src/galaxy/scene.js';
 
 const input = { id: 'world', name: 'Kestrel', owner: 'Mira', country: 'JP',
@@ -47,5 +47,25 @@ describe('the known commander beside a planet name', () => {
   it('does not attach a country to a neutral world', () => {
     render(<GalaxyCommanderName node={node({ kind: 'NEUTRAL', owner: 'Neutral T1', country: undefined })} />);
     expect(screen.queryByRole('img')).toBeNull();
+  });
+});
+
+/** Owner 2026-12-22, D1-3: the base game has no capitals, colonies or neutral tiers; the name under it says what it is. */
+describe('the line above a selected world', () => {
+  const tags = (over: Record<string, unknown>, base: boolean) => render(<WorldTags node={node(over)} base={base} />).container.textContent;
+  it('says only whose base it is in the base game', () => {
+    expect(tags({ isSelf: true, isOwned: true }, true)).toBe('Yours');
+    expect(tags({}, true)).toBe('');
+    expect(tags({ kind: 'NEUTRAL', owner: 'Neutral T1', neutralTier: 1 }, true)).toBe('');
+  });
+  it('still names the kind of world in the season game', () => {
+    expect(tags({ isSelf: true, isOwned: true }, false)).toBe('Capital· Yours');
+    expect(tags({ kind: 'NEUTRAL', owner: 'Neutral T1', neutralTier: 1 }, false)).toBe('Neutral T1');
+  });
+  it('calls a podium place by what the base game ranks: trophies', () => {
+    const { rerender } = render(<GalaxyCommanderName node={node({ dominionRank: 1 })} base />);
+    expect(screen.getByLabelText(/^Trophies · /)).toBeInTheDocument();
+    rerender(<GalaxyCommanderName node={node({ dominionRank: 1 })} />);
+    expect(screen.queryByLabelText(/^Trophies · /)).toBeNull();
   });
 });

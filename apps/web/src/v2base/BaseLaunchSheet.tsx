@@ -2,16 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { CAPSULE_TYPES, SHIP_TYPES, capsulesCount, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, NEUTRAL_HAULS, SHIP_TYPES, capsulesCount, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
-import { EmptyState, GameHold, SectionTag, SkillPick, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, Glyph, SectionTag, SkillPick, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
-import { clockTime, duration, durationPrecise } from '../lib/time.js';
+import { clockTime, countdown, duration, durationPrecise } from '../lib/time.js';
 import { PaceRow } from '../ui/PaceRow.js';
 import { SpendBar } from '../ui/SpendBar.js';
 import { describe, useToast } from '../ui/Toast.js';
@@ -20,6 +20,8 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import { CAPSULE_ART, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
+import { shieldCost, shieldLine } from './ownShield.js';
+import { neutralDay } from './raidModel.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
 import { shipStats } from './shipInfo.js';
 
@@ -64,6 +66,10 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const total = fleetCount(sending);
   const stays = types.reduce((n, s) => n + (ready[s] ?? 0), 0) - total;
   const flying = plan.minutes > 0;
+  // A neutral base costs no shield; a shield over before the fleet arrives has nothing to lose.
+  const shield = neutral ? null : shieldCost(base?.shieldUntil, serverNow(), serverNow() + plan.minutes * 60_000);
+  const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: neutral, staleTime: 60_000 }).data;
+  const day = neutral ? neutralDay(log ?? [], serverNow() + plan.minutes * 60_000) : null;
   const at = (minutes: number) => clockTime(new Date(serverNow() + minutes * 60_000));
   const commit = () => {
     const caps: CapsuleCounts = {};
@@ -82,9 +88,15 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   };
   return (
     <Sheet detents={['full']} kit={{ tone: 'hostile' }} title={title} onClose={onClose}
-      eyebrow={[t(neutral ? 'base2.neutral.label' : 'base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
+      eyebrow={[t('base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
       footer={(
         <div className="gk gk-launch__commit">
+          {shield && <p data-own-shield className="gk-inote" data-tone="warn"><Glyph id="shield" />{shieldLine(shield, t)}</p>}
+          {day?.fullAt && (
+            <p data-neutral-day className="gk-inote" data-tone="warn">
+              <Glyph id="crate" />{t('base2.neutral.day', { count: NEUTRAL_HAULS.full, pct: day.pct, time: countdown(day.fullAt - serverNow()) })}
+            </p>
+          )}
           <SpendBar inline stock={planet.planet.deuterium} spend={plan.fuel} tone="deuterium" label={t('launch.fuel')} />
           <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total })}
             disabledReason={launch.isPending ? t('launch.launching') : plan.refusal && t(`base2.launch.${plan.refusal}`)} onCommit={commit} />

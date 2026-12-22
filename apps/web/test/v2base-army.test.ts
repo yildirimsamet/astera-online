@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { SHIPS, applyCommand, levelsOf, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { armyView, hangarFleet, partEffect, partSlots, queueCards, readyArmy, refit } from '../src/v2base/armyModel.js';
 
 /**
@@ -175,18 +175,16 @@ describe('v2 module workshop view', () => {
   });
 
   /** Owner 2026-12-15: "attachment sistemi gibi" — every ship card shows its part slots, what is worn in each. */
-  it('a ship type’s slots: one open per workshop level holding what it wears, the rest shut until the workshop rises', () => {
+  it('a ship type’s slots: only those a workshop level opens; none is shown that no level brings (owner 2026-12-22, D4-1)', () => {
+    const most = levelsOf('MODULE_WORKSHOP').length;
     const at = (level: number, over: Partial<BaseDoc> = {}) => {
       const d = shop(over);
       return armyView({ ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'MODULE_WORKSHOP' ? { ...b, level } : b)) } }, T0).workshop;
     };
-    expect(partSlots(at(1, { modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), 'SNIPER')).toEqual([
-      { kind: 'PART', module: 'FRACTURE_AMP', level: 2 }, { kind: 'LOCKED', opensAt: 2 }, { kind: 'LOCKED', opensAt: 3 },
-    ]);
-    expect(partSlots(at(2, { loadouts: { SNIPER: ['POWER_CORE'] } }), 'SNIPER')).toEqual([
-      { kind: 'PART', module: 'POWER_CORE', level: 1 }, { kind: 'EMPTY' }, { kind: 'LOCKED', opensAt: 3 },
-    ]);
-    expect(partSlots(at(3), 'SWARM')).toEqual([{ kind: 'EMPTY' }, { kind: 'EMPTY' }, { kind: 'EMPTY' }]);
+    const worn = partSlots(at(1, { modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), 'SNIPER');
+    expect(worn[0]).toEqual({ kind: 'PART', module: 'FRACTURE_AMP', level: 2 });
+    expect(worn).toHaveLength(most);
+    expect(partSlots(at(most), 'SWARM')).toEqual(Array.from({ length: most }, () => ({ kind: 'EMPTY' })));
     expect(partSlots(armyView(armed(), T0).workshop, 'SNIPER')).toEqual([]);
   });
 

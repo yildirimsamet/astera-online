@@ -1,4 +1,4 @@
-import { EARLY_QUIT } from '@astera/rules/base2d';
+import { EARLY_QUIT, isHaul, neutralShare, pairOpensAt } from '@astera/rules/base2d';
 import { keys } from '../api/keys.js';
 import type { RaidLogEntry, RaidView } from '../api/v2Schemas.js';
 
@@ -117,4 +117,22 @@ export function quitBans(log: readonly RaidLogEntry[], now: number): { upsetUnti
     if (e.neutral !== true && at + EARLY_QUIT.targetMs > now) offLimits.set(e.planetId, Math.max(offLimits.get(e.planetId) ?? 0, at + EARLY_QUIT.targetMs));
   }
   return { upsetUntil, offLimits };
+}
+
+/** What the next haul from a neutral base pays this commander at `now`, and when hauls are full again (owner 2026-12-22). */
+export const neutralDay = (log: readonly RaidLogEntry[], now: number): { pct: number; fullAt: number | null } => neutralShare(
+  log.flatMap((e) => (e.role === 'ATTACKER' && e.neutral === true && e.status === 'RESOLVED' && isHaul(e.result?.loot) ? [Date.parse(e.resolvedAt)] : [])), now,
+);
+
+/** Each world whose player this commander has fought as often as a day allows, and when it opens again (owner 2026-12-22). */
+export function pairLimits(log: readonly RaidLogEntry[], now: number): ReadonlyMap<string, number> {
+  const fought = new Map<string, number[]>();
+  for (const e of log) {
+    if (e.role !== 'ATTACKER' || e.neutral === true || e.status !== 'RESOLVED') continue;
+    fought.set(e.planetId, [...(fought.get(e.planetId) ?? []), Date.parse(e.resolvedAt)]);
+  }
+  return new Map([...fought].flatMap(([planetId, at]) => {
+    const until = pairOpensAt(at, now);
+    return until === null ? [] : [[planetId, until] as const];
+  }));
 }

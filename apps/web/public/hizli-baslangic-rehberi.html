@@ -1,312 +1,83 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Astera Online hızlı başlangıç rehberi: üretimini büyüt, meteor kaz, filo kur, araştırma yap, korsanlarla savaş, istihbarat topla ve koloni kur.">
-<title>Astera Online – Hızlı Başlangıç Rehberi</title>
-<link rel="canonical" href="https://asteraonline.space/hizli-baslangic-rehberi.html">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Astera Online nasıl oynanır: kaynak topla, Tersaneni kur, terk edilmiş bir üsse saldır, ganimetini koru ve filonu onar.">
+  <title>Astera Online Hızlı Başlangıç</title>
+  <link rel="canonical" href="https://asteraonline.space/hizli-baslangic-rehberi.html">
   <link rel="alternate" hreflang="en" href="https://asteraonline.space/quick-start-guide.html">
   <link rel="alternate" hreflang="tr" href="https://asteraonline.space/hizli-baslangic-rehberi.html">
   <link rel="alternate" hreflang="x-default" href="https://asteraonline.space/quick-start-guide.html">
-<meta property="og:title" content="Astera Online Hızlı Başlangıç Rehberi">
-<meta property="og:description" content="Üretimini büyüt, meteor kaz, filo kur, araştırma yap, korsanlarla savaş, istihbarat topla ve kolonilerini savun.">
-<meta property="og:image" content="https://asteraonline.space/assets/images/general/og-image.png">
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1733">
-<meta property="og:image:height" content="907">
-<meta property="og:image:alt" content="Canlı bir galakside ilerleyen Astera Online filoları">
-<meta property="og:url" content="https://asteraonline.space/hizli-baslangic-rehberi.html">
-<meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Astera Online Hızlı Başlangıç Rehberi">
-<meta name="twitter:description" content="Üretimini büyüt, meteor kaz, filo kur, araştırma yap, korsanlarla savaş, istihbarat topla ve kolonilerini savun.">
-<meta name="twitter:image" content="https://asteraonline.space/assets/images/general/og-image.png">
-<meta name="twitter:image:alt" content="Canlı bir galakside ilerleyen Astera Online filoları">
-<style>
-  body{
-    font-family:Arial,Helvetica,sans-serif;
-    max-width:820px;
-    margin:36px auto;
-    padding:0 18px 40px;
-    line-height:1.55;
-    background:#0b1020;
-    color:#eef2ff
-  }
-  h1{font-size:30px;margin-bottom:8px}
-  h2{font-size:20px;margin:0 0 10px}
-  .sub{color:#b6c2e2;margin-bottom:22px}
-  .card{
-    background:#141b33;
-    border-radius:14px;
-    padding:18px 20px;
-    margin:14px 0
-  }
-  .resources{
-    background:#11182d;
-    border-radius:14px;
-    padding:18px 20px;
-    margin:14px 0
-  }
-  .res{
-    padding:11px 0;
-    border-bottom:1px solid rgba(255,255,255,.08)
-  }
-  .res:last-child{border-bottom:none}
-  .alloy{color:#d6a15f}
-  .crystal{color:#60c7ff}
-  .deut{color:#79e66b}
-  strong{color:#fff}
-  .muted{color:#b6c2e2}
-  .flow{
-    background:#1b2444;
-    border-radius:14px;
-    padding:18px 20px;
-    margin-top:24px;
-    font-weight:700;
-    line-height:1.8
-  }
-  .tip{color:#c7d2fe;margin-top:18px}
-  /*
-    THE WAY BACK, AND IT FOLLOWS THE READER DOWN THE PAGE.
-
-    This guide is one long scroll. A back control that lives only at the top is a
-    back control for somebody who has not read anything yet — the reader who most
-    wants to return to the game is the one furthest down it. So it sticks.
-
-    The negative margins cancel the body's own margin and padding so the bar
-    spans the full column and sits flush against the top of the viewport; without
-    them it would float in from the edges with page showing through underneath it
-    as the content scrolled past.
-
-    THE GROUND IS OPAQUE, not a 94% wash. Translucency here bought nothing and
-    cost legibility: the page's own body text is #eef2ff, so six percent of it
-    still came through and the bar read as two sentences printed on top of each
-    other. Measured at 375 before and after.
-  */
-  .back{
-    position:sticky;
-    top:0;
-    z-index:10;
-    display:flex;
-    align-items:center;
-    gap:8px;
-    margin:-36px -18px 22px;
-    padding:13px 18px;
-    background:#0b1020;
-    border-bottom:1px solid rgba(255,255,255,.09);
-    color:#c7d2fe;
-    text-decoration:none;
-    font-size:14px
-  }
-  .back:hover{color:#fff}
-  .back span{font-size:17px;line-height:1}
-  .guide-footer{
-    margin-top:34px;
-    border-top:1px solid rgb(255 255 255 / 12%);
-    padding-top:16px;
-    color:#93a0bf;
-    font-size:13px
-  }
-  .guide-footer nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px}
-  .guide-footer p{margin:0}
-</style>
+  <meta property="og:title" content="Astera Online Hızlı Başlangıç">
+  <meta property="og:description" content="İlk günün yedi adımda: üretim, gemiler, Fırlatma Rampası, ilk saldırı, ganimet ve onarım.">
+  <meta property="og:image" content="https://asteraonline.space/assets/images/general/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1733">
+  <meta property="og:image:height" content="907">
+  <meta property="og:image:alt" content="Canlı bir galakside ilerleyen Astera Online filoları">
+  <meta property="og:url" content="https://asteraonline.space/hizli-baslangic-rehberi.html">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Astera Online Hızlı Başlangıç">
+  <meta name="twitter:description" content="İlk günün yedi adımda: üretim, gemiler, Fırlatma Rampası, ilk saldırı, ganimet ve onarım.">
+  <meta name="twitter:image" content="https://asteraonline.space/assets/images/general/og-image.png">
+  <meta name="twitter:image:alt" content="Canlı bir galakside ilerleyen Astera Online filoları">
+  <link rel="stylesheet" href="/publisher.css">
 </head>
 <body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Ana gezinme">
+      <a class="brand back" href="/"><span aria-hidden="true">←</span> Oyuna dön</a>
+      <a href="/wiki/tr">Wiki</a>
+      <a class="language" href="/quick-start-guide.html" lang="en">English</a>
+    </nav>
+  </header>
 
-<a class="back" href="/"><span aria-hidden="true">←</span>Oyuna dön</a>
+  <main class="page">
+    <p class="eyebrow">İlk günün</p>
+    <h1>Astera Online Hızlı Başlangıç</h1>
+    <p class="lede">Yeni bir komutana gereken sırayla yedi adım. Arkasındaki kurallar <a href="/wiki/tr">Wiki’de</a>.</p>
 
-<h1>🚀 Astera Online – Hızlı Başlangıç</h1>
-<p class="sub">Oyuna yeni başladıysan aşağıdaki sırayı takip et.</p>
-<p class="tip">Güncel kurallar, bedeller ve ayrıntılı açıklamalar için <a href="/wiki/tr/basics/quick-start">Astera Online Wiki’yi aç</a>. Aynı içerik oyun içindeki menüden de okunabilir.</p>
+    <ol class="steps">
+      <li class="step">
+        <h2>1. Kaynaklarını topla</h2>
+        <p>Alaşım Rafinerisi ve Kristal Çıkarıcı kendiliğinden çalışır. Ürettiklerine dokununca depona girer. Depo dolunca fazlası sığmaz; bu yüzden depolarını erken yükselt.</p>
+        <p><strong>Alaşım</strong> Komuta Merkezine ve kulelerin çoğuna gider. <strong>Kristal</strong> gemilere, araştırmaya ve tuzaklara gider. <strong>Döteryum</strong> filonun yakıtıdır ve daha sonra açılır. Ayrıntısı: <a href="/wiki/tr/resources">Kaynaklar</a>.</p>
+      </li>
+      <li class="step">
+        <h2>2. Komuta Merkezini yükselt</h2>
+        <p>Yeni yapıları ve daha yüksek seviyeleri Komuta Merkezi açar. Yükseltmeden önce ona dokun: kartında sonraki seviyenin ne getireceği yazar. İnşaat dronlarını boş bırakma, çünkü inşaat sen yokken de sürer.</p>
+      </li>
+      <li class="step">
+        <h2>3. İlk gemilerini üret</h2>
+        <p>Gemi üretmek için Tersane, gemileri tutmak için Filo Hangarı gerekir. Sürü ile başla: ucuzdur ve kalabalıktır. Sonra öne dayanıklı bir gemi, arkaya uzaktan vuran bir gemi ekle. <a href="/wiki/tr/ships">Hangi gemi ne işe yarar?</a></p>
+      </li>
+      <li class="step">
+        <h2>4. Fırlatma Rampası kur</h2>
+        <p>Her saldırıda filonla birlikte bir kargo roketi uçar ve ganimeti eve getirir. Roket Fırlatma Rampasından kalkar; bu yüzden rampasız saldırı yapılamaz.</p>
+      </li>
+      <li class="step">
+        <h2>5. Terk edilmiş bir üsse saldır</h2>
+        <p>Galaksiyi aç ve bir terk edilmiş üs seç. Orada kupa kaybetmezsin, bu yüzden öğrenmek için en iyi yer orasıdır. Önce sonda gönder ve yerleşimini gör. Filon varınca bir yan seç, gemilerini diz ve savaşı başlat. <a href="/wiki/tr/attack">Saldırının bütün adımları</a>.</p>
+      </li>
+      <li class="step">
+        <h2>6. Onar ve yeniden çık</h2>
+        <p>Az hasarlı gemiler evde kendiliğinden iyileşir. Ağır hasarı Tamirhane onarır; düğmesinde fiyatı ve süresi yazar. Onarılmayan gemi savaşa hasarlı girer.</p>
+      </li>
+      <li class="step">
+        <h2>7. Üssünü güvenle bırak</h2>
+        <p>Oyunu kapatmadan önce kaynaklarını topla ve harca, uzun bir inşaat başlat ve evde gemi bırak. Evdeki gemiler üssünü savunur. Ağır bir saldırıdan sonra kalkan seni birkaç saat korur. <a href="/wiki/tr/shield">Kalkan nasıl çalışır?</a></p>
+      </li>
+    </ol>
+  </main>
 
-<div class="card">
-  <h2>🌌 Oyunun amacı</h2>
-  <p>
-    Astera'da amaç <strong>gezegenini geliştirip ekonomini büyütmek, araştırmalar yapmak,
-    filo kurmak, meteor ve korsanlardan kaynak toplamak, diğer oyuncularla mücadele etmek
-    ve yeni koloniler kurarak galakside güçlenmek.</strong>
-  </p>
-  <p><strong>Kısaca:</strong> üret → araştır → filo kur → kaynak topla → savaş → genişle.</p>
-</div>
-
-<div class="resources">
-  <h2>💎 Kaynaklar</h2>
-
-  <div class="res">
-    <strong class="alloy">● Alaşım</strong><br>
-    En temel kaynağındır. Özellikle <strong>bina geliştirmeleri, Komuta Çekirdeği,
-    madenler, Hangar/Tersane ve gemi üretiminde</strong> sık kullanılır.
-  </div>
-
-  <div class="res">
-    <strong class="crystal">● Kristal</strong><br>
-    Daha çok <strong>araştırmalar, teknoloji geliştirmeleri ve gelişmiş gemilerde</strong>
-    önem kazanır. İlerledikçe Kristal ihtiyacın belirgin şekilde artar.
-  </div>
-
-  <div class="res">
-    <strong class="deut">● Döteryum</strong><br>
-    <strong>Uçuş yakıtını</strong>, belirli yükseltmeleri ve araştırmaları öder.
-    Gönderimden önce kargodan ayrı yeterli yakıt bırak.
-  </div>
-
-  <p class="muted">
-    Başlangıçta kaynak biriktirmekten çok <strong>üretim hızını artırmaya</strong> odaklan.
-    Güçlü ekonomi, oyundaki diğer her şeyi daha hızlı yapmanı sağlar.
-  </p>
-</div>
-
-<div class="card">
-  <h2>Başlangıç koruman</h2>
-  <p>
-    Yeni bir hesapla oyuna ilk kez başladığında <strong>bir defaya mahsus 72 saat (3 gün)
-    diğer oyuncular sana saldıramaz.</strong> Mevcut hesaplar ve sonraki sezon katılımları
-    için başlangıç koruması 24 saattir.
-    Kalan süreyi oyunun üst bölümündeki Akın kalkanında görebilirsin.
-  </p>
-  <p>
-    Sen başka bir oyuncuya saldırı başlatırsan koruma erkenden sona erer. Oyun bunu
-    filonu göndermeden önce sana ayrıca onaylatır. Sonda göndermek korumayı kaldırmaz.
-  </p>
-</div>
-
-<div class="card">
-  <h2>1. Komuta Çekirdeğini ve madenlerini geliştir</h2>
-  <p><strong>Aktif dünyanı seç → Üs → Üretim.</strong></p>
-  <p>Burada <strong>Komuta Çekirdeği</strong> ve kaynak madenlerini bulabilirsin.</p>
-  <p>
-    Sipariş vermeden üretim havuzunu depoya topla. Gereken yerel yükseltme kilitliyse
-    Komuta Çekirdeğini geliştir; sonra eksik kaynağın üretimini artır.
-    Döteryum Rafinerisi ayrıca Döteryum Sentezi araştırması ister.
-  </p>
-</div>
-
-<div class="card">
-  <h2>2. Kazıcı üret ve asteroitlerden kaynak topla</h2>
-  <p><strong>Filo → Tersane.</strong></p>
-  <p>Buradan <strong>Kazıcı</strong> üretebilirsin.</p>
-  <p>
-    Kazıcın hazır olduğunda galaksi haritasında keşfettiğin bir asteroidi seç ve Kazıcı gönder.
-    Başka bir filo senden önce varıp kaynakları alabilir. Dönen yük Havuza eklenir;
-    harcamak için Depoya topla.
-  </p>
-</div>
-
-<div class="card">
-  <h2>3. Hangar ve Tersaneni geliştir</h2>
-  <p><strong>Üs → Üretim; gemiler için Filo → Tersane.</strong></p>
-  <p>Burada <strong>Hangar</strong> ve <strong>Tersane</strong> geliştirmelerini bulabilirsin.</p>
-  <p>
-    <strong>Hangar</strong> filonda kullanabileceğin toplam gemi kapasitesini artırır.
-    <strong>Tersane</strong> yeni gemileri açar, gemi ve yer savunması üretimini hızlandırır.
-    Hangar yükseltmesi Komuta Çekirdeğinin seviye sınırından bağımsızdır.
-  </p>
-</div>
-
-<div class="card">
-  <h2>4. İlk filonu kur</h2>
-  <p><strong>Filo → Tersane.</strong></p>
-  <p>Buradan savaş gemilerini üretebilirsin.</p>
-  <p>
-    Gemileri seçerken sadece saldırı gücüne değil;
-    <strong>saldırı, savunma, maliyet ve Hangarda kapladığı alana</strong> birlikte bak.
-  </p>
-</div>
-
-<div class="card">
-  <h2>5. Araştırmaları geliştir</h2>
-  <p><strong>Üs → Araştırma.</strong></p>
-  <p>
-    Araştırmalar bütün gezegenlerinde geçerlidir. Bazıları yeni gemileri açar;
-    bazıları üretim süresini, kargo kapasitesini veya gemi özelliklerini geliştirir.
-    Etkiyi ve gereken seviyeleri araştırmanın açıklamasından kontrol et.
-  </p>
-  <p>
-    Araştırmaları ihmal etme ama bütün kaynaklarını tek seferde araştırmaya da harcama.
-    <strong>Üretim + araştırma + filo</strong> arasında dengeli ilerle.
-  </p>
-</div>
-
-<div class="card">
-  <h2>6. Korsanlara saldır</h2>
-  <p><strong>Galaksi haritasına gir</strong> ve çevrendeki korsanları bul.</p>
-  <p>
-    Filon hazır olduğunda korsan hedefini seçip saldırı gönderebilirsin.
-    Ganimeti almak için savaş sonunda yeterli kargo kapasitesi sağ kalmalıdır.
-    <strong>Kesin zaferde bir gemi ele geçirme olasılığı da vardır.</strong>
-    Korsan akınını çatışma başlamadan önce bir kez geri çağırabilirsin.
-    Filo bulunduğu yerden eve döner; savaşmaz, ganimet almaz ve harcanan yakıt iade edilmez.
-  </p>
-  <p>
-    Ancak korsan savaşları risksiz değildir. Tıpkı PvP'de olduğu gibi
-    <strong>savaş sırasında kendi gemilerini de kaybedebilirsin.</strong>
-    Bu yüzden korsanın gücünü ve göndereceğin filonun değerini göz önünde bulundur.
-  </p>
-</div>
-
-<div class="card">
-  <h2>7. Galaksiyi düzenli kontrol et</h2>
-  <p>
-    Galaksi ekranında <strong>keşfedilmiş asteroitleri, korsanları, oyuncuları ve tarafsız gezegenleri</strong>
-    inceleyebilirsin. Bir gezegenin görünmesi, kaynaklarını veya savunmasını bildiğin anlamına gelmez.
-  </p>
-  <p>Boşta Kazıcın veya filon varsa onları kullan; aktif kalan filo daha hızlı gelişmeni sağlar.</p>
-</div>
-
-<div class="card">
-  <h2>8. Çevreni izle ve istihbarat topla</h2>
-  <p><strong>Üs → Üretim: Anten kur, ardından Teleskobu geliştir. Okumalar için İstihbaratı aç.</strong></p>
-  <p>
-    Teleskop sayesinde çevrendeki galaksiyi ve yakın hareketliliği daha iyi takip edebilirsin.
-    Bu, çevrende neler olduğunu görmek için kullanışlıdır.
-  </p>
-  <p>
-    Ancak belirli bir gezegenin <strong>savunması, kaynakları ve diğer spesifik bilgileri</strong>
-    hakkında bilgi almak istiyorsan yalnızca Teleskop yeterli değildir.
-  </p>
-  <p>
-    Bunun için <strong>Galaksi haritasında hedef gezegene tıkla → Sonda gönder.</strong>
-    Sondadan gelen istihbarata göre saldırıp saldırmayacağına karar ver.
-  </p>
-</div>
-
-<div class="card">
-  <h2>9. Koloni kur ve genişle</h2>
-  <p>
-    Ana gezegenindeki Komuta Çekirdeğinin 9, 13 ve 16. seviyeleri koloni yuvalarını açar.
-    Tarafsız bir gezegendeki kesin zafer koloni yarışını başlatır; gezegen sana hemen geçmez.
-    Boş koloni yuvan varsa gerekli Kuryeleri, kuruluş kaynaklarını ve yakıtı gönder.
-    Filo yarış bitmeden varmalıdır. Ayrıntılar için <a href="/wiki/tr/worlds/settlement">koloni kurma rehberini</a> oku.
-  </p>
-</div>
-
-<div class="card">
-  <h2>10. Gezegenlerini savun</h2>
-  <p><strong>Üs → Üretim; yer topları için Filo → Tersane.</strong></p>
-  <p>
-    Burada <strong>Depo</strong> ile kaynaklarının sınırlı bir tabanını koruyabilir,
-    <strong>Aegis</strong> ile gezegen kalkanını güçlendirebilir ve
-    <strong>Yerdekiler</strong> bölümünden Tabya, Zıpkın veya Kirpi üretebilirsin.
-  </p>
-  <p>
-    Özellikle çok kaynak biriktirdiğin gezegenleri savunmasız bırakma.
-  </p>
-</div>
-
-
-
-<p class="tip">
-  <strong>Küçük ipucu:</strong> Kaynaklarını uzun süre boşta bekletme.
-  Ekonomini geliştirirken Kazıcılarını ve filonu da mümkün olduğunca aktif tut.
-</p>
-
-<footer class="guide-footer">
-  <nav aria-label="Yayıncı sayfaları"><a href="/">Oyna</a><a href="/hakkinda.html">Hakkında</a><a href="/gizlilik-politikasi.html">Gizlilik</a><a href="/cerez-politikasi.html">Çerezler</a><a href="/kvkk-aydinlatma-metni.html">KVKK</a><a href="/kullanim-kosullari.html">Koşullar</a><a href="/fiyatlar.html">Fiyatlar</a><a href="/iade-politikasi.html">İade</a><a href="/topluluk-kurallari.html">Topluluk</a><a href="/iletisim.html">İletişim</a></nav>
-  <p>Astera Online · Yayıncı: Samet Yıldırım · <a href="mailto:samety3503@gmail.com">samety3503@gmail.com</a></p>
-</footer>
-
-<script src="/guide-back.js" defer></script>
-
+  <footer class="site-footer">
+    <nav class="footer-nav" aria-label="Yayıncı sayfaları">
+      <a href="/">Oyna</a><a href="/hakkinda.html">Hakkında</a><a href="/hizli-baslangic-rehberi.html" aria-current="page">Nasıl oynanır</a><a href="/gizlilik-politikasi.html">Gizlilik</a><a href="/cerez-politikasi.html">Çerezler</a><a href="/kvkk-aydinlatma-metni.html">KVKK</a><a href="/kullanim-kosullari.html">Koşullar</a><a href="/topluluk-kurallari.html">Topluluk</a><a href="/fiyatlar.html">Fiyatlar</a><a href="/iade-politikasi.html">İade</a><a href="/iletisim.html">İletişim</a>
+    </nav>
+    <p>Astera Online · Yayıncı: Samet Yıldırım · <a href="mailto:samety3503@gmail.com">samety3503@gmail.com</a></p>
+  </footer>
+  <script src="/guide-back.js" defer></script>
 </body>
 </html>

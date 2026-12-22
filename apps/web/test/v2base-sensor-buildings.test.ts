@@ -40,7 +40,7 @@ describe('the sensor buildings on the base', () => {
     expect(SHOP_TABS.DEFENSE).toContain('PROBE_BATTERY');
     const defence: readonly string[] = SHOP_TABS.DEFENSE;
     expect(defence.includes('ENERGY_WALL')).toBe(V2_WALLS_ENABLED);
-    expect(infoOf('COMMAND_CENTER', 4).unlocks.some((u) => u.type === 'INTERCEPT_RAMP')).toBe(false);
+    expect(infoOf('COMMAND_CENTER', 4).unlocks.some((u) => u.kind === 'BUILDING' && u.type === 'INTERCEPT_RAMP')).toBe(false);
     expect(KIT_MODELS.INTERCEPT_RAMP[0]?.node).toBe('INTERCEPT_RAMP');
     expect(i18n.t('base2.items.INTERCEPT_RAMP')).not.toContain('base2.');
     const two = infoOf('INTERCEPT_RAMP', 2);

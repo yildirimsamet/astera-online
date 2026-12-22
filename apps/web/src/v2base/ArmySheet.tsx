@@ -113,7 +113,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                 const about = info(s.ship, s.level);
                 const short = heldOf(held, s.resource) < s.cost;
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
-                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: cardClock(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
+                const base = { ...cardOf(s.ship, s.level, figures(s.ship, s.level, 'TRAIN'), about), time: { value: cardClock(s.seconds), label: t('base2.army.trainTime') }, count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
                 const isTarget = guideShip !== null && s.ship === guideShip;
                 const dimmed = guided && !isTarget;
                 const place = () => {
@@ -129,7 +129,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                 if (reason !== null) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />);
                 return wrap(
                   <ShipCard {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, ...also, room: String(s.housing), roomLabel: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` }}
+                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, ...also, room: { value: String(s.housing), label: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` } }}
                     onPress={place} />,
                 );
               })}
@@ -167,7 +167,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                       const also = r.next.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(r.next.deuterium), short: held.deuterium < r.next.deuterium } } : {};
                       return (
                         <ShipCard key={r.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also, room: cardClock(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
+                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
                       );
                     })}
                   </div>
@@ -203,6 +203,8 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                 <div className="grid gap-2">
                   <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
                   <GameButton tone="action" heavy glyph="repair" disabledReason={why(view.repair.refusal)}
+                    cost={<CostLine cost={{ alloy: view.repair.cost.ALLOY, crystal: view.repair.cost.CRYSTAL, deuterium: view.repair.cost.DEUTERIUM }} held={held}
+                      time={<span className="gk-cost__time"><Glyph id="clock" /><span className="gk-num">{countdown(view.repair.seconds * 1000)}</span></span>} />}
                     onPress={() => { onCommand({ kind: 'REPAIR' }); }}>{t('base2.army.repairAll')}</GameButton>
                 </div>
               )
@@ -246,7 +248,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                         {...(c.ready > 0 ? { count: `×${String(c.ready)}` } : {})}
                         info={{ label: t('base2.info.of', { name: capName }), onPress: () => { setCapsuleInfo(c.capsule); } }}
                         locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
-                        price={{ art: PRICE_ART[c.resource] ?? RESOURCE_ART.crystal, amount: compact(c.cost), short: heldOf(held, c.resource) < c.cost, time: countdown(c.seconds * 1000) }}
+                        price={{ art: PRICE_ART[c.resource] ?? RESOURCE_ART.crystal, amount: compact(c.cost), short: heldOf(held, c.resource) < c.cost, time: cardClock(c.seconds) }}
                         onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
                     );
                   })}
@@ -311,7 +313,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
           <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
             {...(r.level > 0 ? { count: `Lv ${String(r.level)}` } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
-            {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: countdown(r.next.seconds * 1000) } } : { note: t('base2.army.maxed') })}
+            {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}
             locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
             onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />
         ))}

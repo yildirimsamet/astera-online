@@ -168,6 +168,7 @@ export const errors = {
   PERSONAL_RAID_COOLDOWN: "{{until}}以降、この司令官に再び襲撃を送れます（あなたの現地時間）。",
   FLEET_UPSET: "戦闘から早く撤退したため、艦隊が不満を抱いています。{{until}}以降に再び攻撃できます（あなたの現地時間）。",
   TARGET_QUIT: "この司令官との戦闘から早く撤退しました。{{until}}以降に再び攻撃できます（あなたの現地時間）。",
+  TARGET_RAID_LIMIT: "この司令官とは{{hours}}時間に{{count}}回まで戦えます。{{until}}以降に再び攻撃できます（あなたの現地時間）。",
   MAINTENANCE_LANDING: "この艦隊はメンテナンス中（{{from}}–{{to}}、あなたの現地時間）に到着します。メンテナンス後に送ってください。",
   MAINTENANCE_IN_FLIGHT: "この兵器はメンテナンス中（{{from}}–{{to}}、あなたの現地時間）も飛行中になります。メンテナンス後に発射してください。",
   PERSONAL_RAID_PENDING: "この司令官への襲撃がすでに移動中です。結果を待つか呼び戻してください。",

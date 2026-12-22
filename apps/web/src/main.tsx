@@ -153,6 +153,8 @@ function start(): void {
     return stopActivity;
   });
   const client = createQueryClient();
+  // An answer already carries the abandoned bases' names in the player's language (`neutralName.ts`): a new one reads again.
+  i18n.on('languageChanged', () => { void client.invalidateQueries(); });
   // A session move clears the cache under a galaxy read just made: the next view's read must not wait on it.
   forgetWithQuery(client.getQueryCache(), keys.galaxy, { forget: api.forgetGalaxyRead });
 

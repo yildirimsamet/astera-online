@@ -18,7 +18,7 @@ export const UNIT = Math.SQRT1_2 / PX_PER_HALF_TILE;
 
 export type Tier = 1 | 2 | 3;
 /** The levels from which a thing wears its second and third painting. */
-const TIER_FROM: Readonly<Record<string, readonly [number, number]>> = { COMMAND_CENTER: [3, 6] };
+const TIER_FROM: Readonly<Record<string, readonly [number, number]>> = { COMMAND_CENTER: [3, 6], SHIPYARD: [3, 6] };
 export function tierOf(type: string, level: number): Tier {
   const [second, third] = TIER_FROM[type] ?? [4, 8];
   return level >= third ? 3 : level >= second ? 2 : 1;

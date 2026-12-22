@@ -42,6 +42,15 @@ describe('the battle screen', () => {
     expect(screen.queryByText('Savaş bitişi')).toBeNull();
   });
 
+  it('says what to do over the keys, never under them (owner 2026-12-22, D10-1: it stood on the last 12 px of the screen)', () => {
+    const ask = { ribbon: 'Batı meydanı', note: 'onaylarsan yön kilitlenir', yes: 'Seç', no: 'Geri', onYes: () => undefined, onNo: () => undefined };
+    const first = () => document.querySelector('.v2-battle__foot')?.firstElementChild;
+    const { rerender } = render(<BattleHud {...base} tray={[]} pickText="Saldıracağın meydana dokun" />);
+    expect(first()).toHaveTextContent('Saldıracağın meydana dokun');
+    rerender(<BattleHud {...base} tray={[]} ask={ask} />);
+    expect(first()).toHaveTextContent('Batı meydanı · onaylarsan yön kilitlenir');
+  });
+
   it('asks before it ends a battle under way, and goes on when told no', () => {
     const out = vi.fn();
     render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: out }} />);

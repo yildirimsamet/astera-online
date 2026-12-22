@@ -48,7 +48,7 @@ describe('which tutorial a newcomer gets', () => {
 
   it('does not wait on a server that never answers', async () => {
     show(() => new Promise<Response>(() => undefined));
-    expect(screen.getByTestId('training-door')).toBeTruthy();
+    expect(document.querySelector('[data-loading-screen]')).not.toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     expect(await screen.findByText('the old school')).toBeTruthy();
   });

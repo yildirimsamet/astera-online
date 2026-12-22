@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { missions, planets, players, pushDevices, v2Raids } from '../../db/schema.js';
-import { ORBIT_MS } from '@astera/rules/base2d';
+import { ORBIT_MS, neutralNumber } from '@astera/rules/base2d';
 import { schedule } from '../../worker/queue.js';
 import { sendPush, type PushMessage } from '../notificationCenter.js';
 
@@ -54,6 +54,20 @@ const ORBIT_COPY: Record<RaidOrbitKind, Record<Locale, Copy>> = {
   },
 };
 
+/** An abandoned base in the reader's language, as the game's screens name it (`neutralName.ts` in the client; owner 2026-12-22). */
+const NEUTRAL_NAME: Record<Locale, string> = {
+  tr: 'Terk edilmiş üs {n}',
+  en: 'Abandoned base {n}',
+  de: 'Verlassene Basis {n}',
+  es: 'Base abandonada {n}',
+  fr: 'Base abandonnée {n}',
+  ja: '放棄された基地{n}',
+};
+const targetIn = (locale: Locale, name: string): string => {
+  const n = neutralNumber(name);
+  return n === null ? name : NEUTRAL_NAME[locale].replace('{n}', String(n));
+};
+
 const message = (copy: Copy, target: string, missionId: string, planetId: string): PushMessage => ({
   kind: 'raid_over',
   title: copy.title,
@@ -62,10 +76,10 @@ const message = (copy: Copy, target: string, missionId: string, planetId: string
 });
 
 export const raidApproachMessage = (locale: Locale, target: string, missionId: string, planetId: string): PushMessage =>
-  message(APPROACH_COPY[locale], target, missionId, planetId);
+  message(APPROACH_COPY[locale], targetIn(locale, target), missionId, planetId);
 
 export const raidOrbitMessage = (kind: RaidOrbitKind, locale: Locale, target: string, missionId: string, planetId: string): PushMessage =>
-  message(ORBIT_COPY[kind][locale], target, missionId, planetId);
+  message(ORBIT_COPY[kind][locale], targetIn(locale, target), missionId, planetId);
 
 /** Both pushes for a fleet that has just launched; scheduling again for the same mission is a no-op (dedupe key per kind). */
 export async function scheduleRaidOrbitPushes(tx: Tx, input: { seasonId: string; missionId: string; arriveAt: Date }): Promise<void> {

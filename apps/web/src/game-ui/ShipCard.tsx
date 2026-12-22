@@ -16,7 +16,8 @@ export type ShipCardFooter =
   | { kind: 'price'; art: string; amount: string; short: boolean;
     /** A second price paid with the first (a KM 4+ ship's deuterium, owner 2026-12-09). */
     also?: { art: string; amount: string; short: boolean };
-    room: string; roomLabel: string; /** Beside the room: the hangar by default, a clock where it is a time (the Lab). */ roomGlyph?: GlyphId }
+    /** The hangar room it takes; none in the Lab. */
+    room?: { value: string; label: string } }
   | { kind: 'locked'; text: string } | { kind: 'running'; text: string } | { kind: 'note'; text: string };
 
 export interface ShipCardProps {
@@ -31,6 +32,8 @@ export interface ShipCardProps {
   /** At most three. */
   stats: readonly ShipCardStat[];
   footer: ShipCardFooter;
+  /** How long it takes, on the picture: beside the price it ran into it at 350 px (owner 2026-12-22, D10-3). */
+  time?: { value: string; label: string };
   state: ShipCardState;
   info: { label: string; onPress: () => void };
   onPress: () => void;
@@ -38,16 +41,16 @@ export interface ShipCardProps {
   parts?: readonly PartSlotView[];
 }
 
-const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}${f.also ? ` + ${f.also.amount}` : ''}. ${f.roomLabel}` : f.text);
+const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}${f.also ? ` + ${f.also.amount}` : ''}${f.room ? `. ${f.room.label}` : ''}` : f.text);
 
-export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, state, info, onPress, parts = [] }: ShipCardProps) {
+export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, time, state, info, onPress, parts = [] }: ShipCardProps) {
   const own = useOwnPress(() => {
     playSound('tap');
     haptic('tap');
     onPress();
   });
   const locked = state === 'locked';
-  const spoken = [name, role.label, ...(overWalls ? [overWallsLabel] : []), ...stats.map((s) => `${s.label} ${s.value}${s.gain === undefined ? '' : ` ${s.gain}`}`), footerText(footer)];
+  const spoken = [name, role.label, ...(overWalls ? [overWallsLabel] : []), ...stats.map((s) => `${s.label} ${s.value}${s.gain === undefined ? '' : ` ${s.gain}`}`), ...(time === undefined || locked ? [] : [`${time.label} ${time.value}`]), footerText(footer)];
   return (
     <div className="gk-shipcard" data-state={state} data-family={role.family} data-ship={ship}>
       <button type="button" {...OWN_SOUND} className="gk-shipcard__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>
@@ -56,6 +59,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
           {!locked && level !== undefined && <span className="gk-shipcard__level" role="img" aria-label={levelLabel}><LevelStars level={level} {...(maxLevel === undefined ? {} : { max: maxLevel })} /></span>}
           {!locked && count > 0 && <span className="gk-shipcard__count gk-num gk-outlined">×{count}</span>}
           {overWalls && <span className="gk-shipcard__walls" role="img" aria-label={overWallsLabel}>{overWallsArt !== undefined && <img src={overWallsArt} alt="" draggable={false} />}<Glyph id="up" /></span>}
+          {!locked && time !== undefined && <span className="gk-shipcard__time gk-num gk-outlined" title={time.label}><Glyph id="clock" />{time.value}</span>}
         </span>
         <span className="gk-shipcard__name">{name}</span>
         <span className="gk-shipcard__role">{role.label}</span>
@@ -71,7 +75,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
             <>
               <span className="gk-shipcard__price gk-num" data-price="" {...(footer.short ? { 'data-short': '' } : {})}><img src={footer.art} alt="" draggable={false} />{footer.amount}</span>
               {footer.also && <span className="gk-shipcard__price gk-num" data-price="" {...(footer.also.short ? { 'data-short': '' } : {})}><img src={footer.also.art} alt="" draggable={false} />{footer.also.amount}</span>}
-              <span className="gk-shipcard__room gk-num" title={footer.roomLabel}><Glyph id={footer.roomGlyph ?? 'bay'} />{footer.room}</span>
+              {footer.room && <span className="gk-shipcard__room gk-num" title={footer.room.label}><Glyph id="bay" />{footer.room.value}</span>}
             </>
           )}
           {footer.kind === 'locked' && <span className="gk-shipcard__note"><Glyph id="lock" /><span className="gk-shipcard__notetext">{footer.text}</span></span>}

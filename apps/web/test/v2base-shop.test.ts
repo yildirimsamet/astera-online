@@ -43,10 +43,10 @@ describe('v2 shop', () => {
     expect(mortar?.unlockKm).toBe(3);
   });
 
-  it('prices defence guns and traps in crystal (G6)', () => {
+  it('prices the first guns in alloy, traps in crystal (G6; owner 2026-12-22)', () => {
     const bastion = shopEntries(base(), 'DEFENSE').find((e) => e.type === 'BASTION');
     const mine = shopEntries(base(), 'TRAPS').find((e) => e.type === 'PLASMA_MINE');
-    expect(bastion?.resource).toBe('CRYSTAL');
+    expect(bastion?.resource).toBe('ALLOY');
     expect(mine?.resource).toBe('CRYSTAL');
   });
 

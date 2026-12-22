@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COC_BUILDINGS, isBaseItemType, levelsOf, limitAt } from '@astera/rules/base2d';
+import { CAPSULES, COC_BUILDINGS, LAB_CAPSULES, SHIPS, SHIP_TYPES, isBaseItemType, levelsOf, limitAt, nodeCost, researchStep } from '@astera/rules/base2d';
 import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
 
 /**
@@ -64,9 +64,49 @@ describe('v2 building info', () => {
   it('the Command Center names what its next level adds: each building and how many more', () => {
     const { unlocks } = infoOf('COMMAND_CENTER', 1);
     expect(unlocks.length).toBeGreaterThan(0);
-    for (const u of unlocks) expect(u.more).toBe(limitAt(u.type, 2) - limitAt(u.type, 1));
-    expect(unlocks.every((u) => u.more > 0)).toBe(true);
+    for (const u of unlocks) {
+      if (u.kind !== 'BUILDING') throw new Error(`the Command Center brings buildings, not a ${u.kind}`);
+      expect(u.more).toBe(limitAt(u.type, 2) - limitAt(u.type, 1));
+      expect(u.more).toBeGreaterThan(0);
+    }
     expect(infoOf('BASTION', 1).unlocks).toEqual([]);
+  });
+
+  /** Owner 2026-12-22 (D1-1): a level that costs hours says what it is for, before it is paid. */
+  it('the Shipyard names the ships its next level trains, at every level', () => {
+    for (let l = 1; l < levelsOf('SHIPYARD').length; l++) {
+      const ships = SHIP_TYPES.filter((s) => SHIPS[s].shipyardLevel === l + 1);
+      expect(ships.length).toBeGreaterThan(0);
+      expect(infoOf('SHIPYARD', l).unlocks).toEqual(ships.map((ship) => ({ kind: 'SHIP', ship })));
+    }
+    expect(infoOf('SHIPYARD', levelsOf('SHIPYARD').length).unlocks).toEqual([]);
+  });
+
+  it('the Capsule Lab names the capsules its next level makes', () => {
+    for (let l = 1; l < levelsOf('CAPSULE_LAB').length; l++) {
+      expect(infoOf('CAPSULE_LAB', l).unlocks).toEqual(LAB_CAPSULES.filter((c) => CAPSULES[c].labLevel === l + 1).map((capsule) => ({ kind: 'CAPSULE', capsule })));
+    }
+  });
+
+  it('the Research Lab names each ship and each research its next level raises, once, at the highest level it opens', () => {
+    for (let l = 1; l < levelsOf('RESEARCH_LAB').length; l++) {
+      const { unlocks } = infoOf('RESEARCH_LAB', l);
+      expect(unlocks.length, `Lab ${String(l + 1)}`).toBeGreaterThan(0);
+      const seen = new Set<string>();
+      for (const u of unlocks) {
+        if (u.kind === 'SHIP') {
+          expect(researchStep(u.ship, u.level! - 1)?.lab).toBe(l + 1);
+          expect(researchStep(u.ship, u.level!)?.lab).not.toBe(l + 1);
+          seen.add(u.ship);
+        } else if (u.kind === 'NODE') {
+          expect(nodeCost(u.node, u.level).lab).toBe(l + 1);
+          seen.add(u.node);
+        } else throw new Error(`the Research Lab brings no ${u.kind}`);
+      }
+      expect(seen.size).toBe(unlocks.length);
+    }
+    expect(infoOf('RESEARCH_LAB', 1).unlocks).toContainEqual({ kind: 'SHIP', ship: 'BULWARK', level: 2 });
+    expect(infoOf('RESEARCH_LAB', 2).unlocks).toContainEqual({ kind: 'NODE', node: 'THRUSTERS', level: 1 });
   });
 });
 

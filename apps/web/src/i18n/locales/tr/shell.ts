@@ -175,6 +175,8 @@ export const surface = {
  */
 export const menu = {
   navigation: {
+    rules: "Nasıl çalışır?",
+    rulesHint: "Kalkan, ganimet, kupa ve onarım kuralları",
     title: "Komutan menüsü",
     season: "Sezon",
     seasonHint: "Onur, ödüller ve galaksi sıralaması",

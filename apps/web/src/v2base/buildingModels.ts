@@ -37,7 +37,7 @@ export function siteScaleOf(item: Pick<SceneItem, 'w' | 'h'>): { sx: number; sy:
 
 /** Visual tier thresholds for 3D building models (4–5 level buildings advance at 2/4, CC at 3/6, longer ladders at 4/8). */
 const MODEL_TIER_FROM: Readonly<Record<string, readonly [number, number]>> = {
-  COMMAND_CENTER: [3, 6],
+  COMMAND_CENTER: [3, 6], SHIPYARD: [3, 6],
   BUILDER_DOCK: [2, 4],
   CAPSULE_LAB: [2, 4],
   INTERCEPT_RAMP: [2, 4],

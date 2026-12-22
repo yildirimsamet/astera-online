@@ -104,11 +104,11 @@ describe('base2d settle', () => {
     expect(stockOf(mine(r.state))).toBe(0);
   });
 
-  it('defences and traps are paid in crystal at every level with unchanged amounts; walls accept alloy or crystal at every level (G6)', () => {
+  it('guns are paid in alloy, the Mortar and traps in crystal, with unchanged amounts; walls accept either at every level (G6; owner 2026-12-22)', () => {
     for (const gun of ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const) {
       const levels = levelsOf(gun);
       expect(levels.map((l) => l.cost)).toEqual(COC_BUILDINGS[gun].levels.map((l) => l.cost));
-      expect(levels.every((l) => l.resource === 'CRYSTAL')).toBe(true);
+      expect(new Set(levels.map((l) => l.resource)), gun).toEqual(new Set([gun === 'MORTAR' ? 'CRYSTAL' : 'ALLOY']));
     }
     for (const trap of ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'] as const) {
       const levels = levelsOf(trap);
@@ -139,7 +139,7 @@ describe('base2d settle', () => {
     expect(startUpgrade(w1, 'w', T0, 'DEUTERIUM')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
     const gun = base([{ id: 'g', type: 'BASTION', level: 1 }], { resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } });
     gun.buildings[0] = cc2;
-    expect(startUpgrade(gun, 'g', T0, 'ALLOY')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
+    expect(startUpgrade(gun, 'g', T0, 'CRYSTAL')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
   });
 
   it('a finished Command Center raises the level the base counts as', () => {

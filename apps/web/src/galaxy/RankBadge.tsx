@@ -10,9 +10,9 @@ const METAL: Record<DominionPodiumRank, string> = {
 };
 
 /** A compact public trophy that sits immediately before a commander's identity. */
-export function RankBadge({ rank, honor = false }: { rank: DominionPodiumRank; honor?: boolean }) {
+export function RankBadge({ rank, honor = false, trophies = false }: { rank: DominionPodiumRank; honor?: boolean; /** The base game ranks by trophies. */ trophies?: boolean }) {
   const { t } = useTranslation();
-  const label = `${t(honor ? 'leaderboard.honorTitle' : 'leaderboard.score')} · ${t('leaderboard.rank', { rank })}`;
+  const label = `${t(trophies ? 'base2.live.trophyRow' : honor ? 'leaderboard.honorTitle' : 'leaderboard.score')} · ${t('leaderboard.rank', { rank })}`;
   return <span aria-label={label} title={label} className={`inline-flex shrink-0 items-center gap-0.5 ${honor ? 'text-v2-ink' : 'text-v2-ink-2'}`}>
     {honor ? <HonorIcon className="size-3" /> : <DominionIcon className="size-3" />}
     <span

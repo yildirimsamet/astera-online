@@ -8,6 +8,9 @@ export const galaxy = {
   /** The Core crossed a tier, over the world on the map (owner, 2026-11-13). */
   coreTierUp: "Tier {{tier}}",
   coreTierUpLine: "You can now meet more developed rivals",
+  /** The base game: a Command Center level reached, and the lowest base it may raid (owner 2026-12-22). */
+  baseLevelUp: "Command Center {{level}}",
+  baseLevelUpLine: "You can raid bases of CC {{km}} and above",
   deathStarAway: "Death Star launched toward {{world}}",
   /** Rolling daily activity; the map deliberately omits the instantaneous count. */
   onlineToday: "<0>{{count}}</0> online in 24h",
@@ -415,6 +418,7 @@ export const focus = {
     attackProtectedShort: "Protected · {{duration}}",
     attackUpset: "Fleet upset · {{duration}}",
     attackQuitTarget: "You pulled out · {{duration}}",
+    attackRaidLimit: "Attacks {{count}}/{{count}} · {{duration}}",
     attackShort: "Plan attack",
     probeShort: "Probe",
     probeBatteryHint: "Last report: probe battery {{ready}}/{{capacity}} charges",
@@ -667,6 +671,8 @@ export const focus = {
       "Inside Telescope sight you can identify the craft itself; for a fleet, its exact hulls and counts are visible. Its owner, origin and destination are not.",
     boundaryUnknown:
       "You can see movement only. Craft type, size, owner, origin and destination are absent from this reading.",
+    boundaryBattleBase: "A fleet is over that world and firing. You can see its ships; whose it is, where it came from and who wins are not known.",
+    boundaryFleetBase: "You can see the ships and counts of every fleet on its way. Its owner, origin and destination are not known.",
     telescopeHint:
       "Watching a world tells you whether its fleet is home. That is the information that turns movement on the map into a possible attack window.",
     wreckHint:

@@ -6,13 +6,13 @@ import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { COSMETICS } from '@astera/rules';
+import { COSMETICS, GEM_PACKS } from '@astera/rules';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import i18n from '../src/i18n/index.js';
 import { LandingScreen } from '../src/screens/LandingScreen.js';
 import { wikiSitemap } from '../src/wiki/publication.js';
-import { getWikiArticle, wikiPages } from '../src/wiki/catalog.js';
+import { sitePages } from '../src/wiki/site.js';
 import { PUBLISHER_ORIGIN, publisherPaths, publisherUrl } from '../src/lib/publisherPages.js';
 
 
@@ -38,14 +38,14 @@ const publicFile = (path: string): Promise<string> =>
 const parse = async (path: string): Promise<Document> =>
   new DOMParser().parseFromString(await publicFile(path), 'text/html');
 
-it.each([
-  ['/quick-start-guide.html', /72 hours/i, /24 hours/i, /once per new account/i],
-  ['/hizli-baslangic-rehberi.html', /72 saat/i, /24 saat/i, /bir defaya mahsus/i],
-] as const)('explains first-game and later-season protection in %s', async (path, first, later, once) => {
-  const text = (await parse(path)).body.textContent;
-  expect(text).toMatch(first);
-  expect(text).toMatch(later);
-  expect(text).toMatch(once);
+/** Owner 2026-12-22, D1-2: these four pages still taught colonies, pirates, seasons and a 72 hour shield nobody gets. */
+it.each(['/about.html', '/hakkinda.html', '/quick-start-guide.html', '/hizli-baslangic-rehberi.html'])('%s tells today\'s game and leads to the Wiki pages that exist', async path => {
+  const document = await parse(path);
+  expect(document.documentElement.textContent).not.toMatch(/coloni|koloni|pirate|korsan|season|sezon|telescope|teleskop|aegis|command core|komuta çekirdeği|72|prospector|kazıcı|\bcapital\b|ana gezegen|harita|\bbots?\b|\bbotlar/i);
+  for (const meta of document.querySelectorAll('meta[content]')) expect(meta.getAttribute('content')).not.toMatch(/coloni|koloni|pirate|korsan|season|sezon|capital|ana gezegen/i);
+  const wiki = [...document.querySelectorAll('a[href^="/wiki"]')].map(link => link.getAttribute('href')!);
+  expect(wiki.length).toBeGreaterThan(0);
+  for (const href of wiki) expect(sitePages.some(page => page.path === href), href).toBe(true);
 });
 
 it.each([
@@ -105,8 +105,8 @@ const PAGES = [
   { path: '/kullanim-kosullari.html', language: 'tr', heading: /kullanım koşulları/i, pair: '/terms.html' },
   { path: '/refunds.html', language: 'en', heading: /refund and cancellation policy/i, pair: '/iade-politikasi.html' },
   { path: '/iade-politikasi.html', language: 'tr', heading: /İade ve İptal Politikası/u, pair: '/refunds.html' },
-  { path: '/pricing.html', language: 'en', heading: /cosmetic pricing/i, pair: '/fiyatlar.html' },
-  { path: '/fiyatlar.html', language: 'tr', heading: /kozmetik fiyatları/i, pair: '/pricing.html' },
+  { path: '/pricing.html', language: 'en', heading: /^pricing$/i, pair: '/fiyatlar.html' },
+  { path: '/fiyatlar.html', language: 'tr', heading: /^fiyatlar$/i, pair: '/pricing.html' },
   { path: '/community-guidelines.html', language: 'en', heading: /community guidelines/i, pair: '/topluluk-kurallari.html' },
   { path: '/topluluk-kurallari.html', language: 'tr', heading: /topluluk kuralları/i, pair: '/community-guidelines.html' },
   { path: '/contact.html', language: 'en', heading: /contact/i, pair: '/iletisim.html' },
@@ -231,7 +231,7 @@ describe('crawl instructions', () => {
     expect(sitemap.querySelector('parsererror')).toBeNull();
     expect(urls[0]).toBe(`${PUBLISHER_ORIGIN}/`);
     expect([...urls.slice(1)].sort()).toEqual(
-      [...LANGUAGES.map(language => `/${language}/`), ...publisherPaths(), ...wikiPages.filter(page => page.articleId === undefined || getWikiArticle(page.articleId)?.subject === undefined).map(page => page.path)].map((path) => `${PUBLISHER_ORIGIN}${path}`).sort(),
+      [...LANGUAGES.map(language => `/${language}/`), ...publisherPaths(), ...sitePages.map(page => page.path)].map((path) => `${PUBLISHER_ORIGIN}${path}`).sort(),
     );
   });
 
@@ -323,12 +323,34 @@ describe('the legal set says what it has to say', () => {
       expect(offers.sort()).toEqual([
         'planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert',
         'planet-turkey', 'planet-germany', 'planet-france', 'planet-spain', 'planet-japan', 'bundle',
-        ...COSMETICS.filter(item => item.category !== 'PLANET' && !item.free).map(item => item.id),
+        ...COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired).map(item => item.id),
+        ...GEM_PACKS.map(pack => pack.id),
       ].sort());
       expect(page.querySelector('script[src="/publisher-pricing.js"]')).not.toBeNull();
       expect(page.querySelector('[data-pricing-status]')).not.toBeNull();
     },
   );
+
+  // Owner 2026-12-22: gems are sold on Google Play, Polar and Shopier, so the buying pages must say so.
+  it.each([
+    ['/terms.html', /\bgems\b/i], ['/refunds.html', /\bgems\b/i], ['/pricing.html', /\bgems\b/i],
+    ['/kullanim-kosullari.html', /elmas/i], ['/iade-politikasi.html', /elmas/i], ['/fiyatlar.html', /elmas/i],
+  ] as const)('%s covers gems and every way they are sold', async (path, gems) => {
+    const text = (await parse(path)).querySelector('main')?.textContent ?? '';
+    expect(text).toMatch(gems);
+    for (const store of ['Google Play', 'Polar', 'Shopier']) expect(text).toContain(store);
+    expect(text).not.toMatch(/seasonal|across seasons|sezonluk|sezonlar/i);
+  });
+
+  it('tells the buyer what a refund does to gems already spent', async () => {
+    for (const path of ['/terms.html', '/refunds.html']) expect(await publicFile(path)).toMatch(/balance can go below zero/i);
+    for (const path of ['/kullanim-kosullari.html', '/iade-politikasi.html']) expect(await publicFile(path)).toMatch(/bakiye(niz)? eksiye inebilir/i);
+  });
+
+  it('never claims that gems give no advantage', async () => {
+    expect((await parse('/terms.html')).querySelector('#gems')?.textContent).toMatch(/speeds? up/i);
+    expect((await parse('/kullanim-kosullari.html')).querySelector('#elmas')?.textContent).toMatch(/hızlandır/i);
+  });
 
   it('identifies the real data controller in both languages', async () => {
     for (const path of ['/privacy.html', '/gizlilik-politikasi.html', '/kvkk-aydinlatma-metni.html']) {
@@ -431,11 +453,11 @@ describe('the legal set says what it has to say', () => {
     },
   );
 
-  it('gives a working contact route and states the season reset', async () => {
+  it('gives a working contact route and promises no season reset', async () => {
     expect(await publicFile('/contact.html')).toContain('mailto:samety3503@gmail.com');
     expect(await publicFile('/iletisim.html')).toContain('mailto:samety3503@gmail.com');
-    expect(await publicFile('/terms.html')).toMatch(/season.*reset/is);
-    expect(await publicFile('/kullanim-kosullari.html')).toMatch(/sezon.*sıfır/is);
+    expect(await publicFile('/terms.html')).toMatch(/no season that resets/i);
+    expect(await publicFile('/kullanim-kosullari.html')).toMatch(/sıfırlayan bir sezon yoktur/i);
     expect(await publicFile('/community-guidelines.html')).toContain('samety3503@gmail.com');
     expect(await publicFile('/topluluk-kurallari.html')).toContain('samety3503@gmail.com');
   });

@@ -751,7 +751,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
         {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
-      <ArrivalCurtain warm={warm} />
+      <ArrivalCurtain warm={warm} caption={t('base2.preparing')} />
       <div className="v2-base__chips">
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
@@ -805,7 +805,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           </div>
         </div>
       )}
-      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
+      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }}
+        onShowBase={(planetId) => { setLogOpen(false); game?.showWorld?.(planetId); }} onClose={() => { setLogOpen(false); }} />}
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have}

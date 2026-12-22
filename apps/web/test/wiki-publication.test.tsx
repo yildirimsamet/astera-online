@@ -1,37 +1,28 @@
-import { LANGUAGES } from '../src/i18n/languages.js';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { ALL_HULLS, BUILDING_IDS, INSTRUMENT_IDS, MULTI_WORLD, RESEARCH_PROJECT_IDS, SATELLITE_IDS, HULLS, hullOfferedInRuleset, storageHours, PIRATE, PROSPECTOR, CLAN, TRAVEL } from '@astera/rules';
 import { subjectReference } from '../src/wiki/facts.js';
 import { wikiArticles, wikiCategories, wikiPages, wikiPath, getWikiArticle } from '../src/wiki/catalog.js';
-import { renderWikiPage, wikiAssets, wikiSitemap } from '../src/wiki/publication.js';
-import { PUBLISHER_ORIGIN, publisherPaths } from '../src/lib/publisherPages.js';
+import type { WikiPage } from '../src/wiki/model.js';
+import { WikiPageContent } from '../src/wiki/WikiContent.js';
 import { en } from '../src/i18n/locales/en/index.js';
 import { tr } from '../src/i18n/locales/tr/index.js';
 
 const documentFor = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 
-describe('the published Wiki contract', () => {
-  it('provides a collapsed native mobile menu with the current category in its summary', () => {
-    for (const language of ['en', 'tr'] as const) {
-      const page = wikiPages.find(p => p.articleId === 'hull.DART' && p.language === language);
-      if (!page) throw new Error('Missing Dart page');
-      const doc = documentFor(renderWikiPage(page));
-      const menu = doc.querySelector('details.wiki-mobile-menu');
-      expect(menu).not.toBeNull();
-      expect(menu?.hasAttribute('open')).toBe(false);
-      expect(menu?.querySelector('summary')?.textContent).toContain(language === 'en' ? 'Fleet & flights' : 'Filo ve uçuşlar');
-      expect(menu?.querySelectorAll('nav a')).toHaveLength(wikiCategories.length + 1);
-      expect(doc.querySelector('main h1')).not.toBeNull();
-    }
-  });
+/**
+ * THE SEASON GAME'S ARTICLES. Its own Wiki room still opens them; the public Wiki does not (owner 2026-12-22, D1-2: `wiki-site.test.tsx`).
+ */
+const articlePage = (page: WikiPage): Document => documentFor(renderToStaticMarkup(<WikiPageContent page={page} />));
+
+describe('the season game\'s Wiki', () => {
   it('publishes the same Command Core explanation as the in-game item sheet', () => {
     for (const [language, locale] of [['en', en], ['tr', tr]] as const) {
       const page = wikiPages.find(p => p.articleId === 'building.CORE' && p.language === language);
       if (!page) throw new Error('Missing Core page');
-      const doc = documentFor(renderWikiPage(page));
+      const doc = articlePage(page);
       expect(doc.querySelector('article')?.textContent).toContain(locale.vocabulary.building.CORE.detail);
     }
   });
@@ -47,7 +38,7 @@ describe('the published Wiki contract', () => {
       const page = wikiPages.find(p => p.articleId === article.id && p.language === language);
       expect(page, article.id).toBeDefined();
       if (!page) throw new Error(article.id);
-      const doc = documentFor(renderWikiPage(page));
+      const doc = articlePage(page);
       expect((doc.querySelector('article')?.textContent ?? '').length, article.id).toBeGreaterThan(450);
       expect(doc.querySelectorAll('article h2').length, article.id).toBeGreaterThanOrEqual(2);
       expect(doc.body.textContent, `${article.id} ${language}`).not.toMatch(/being written|yakında eklenecek|TODO|\bD\d{3}\b|packages\/rules|apps\/server|localhost|admin\/|\bbots?\b|server.played|yapay komutan/i);
@@ -64,43 +55,16 @@ describe('the published Wiki contract', () => {
     expect(wikiPath('hull.DART', 'tr')).toBe('/wiki/tr/fleet/dart');
   });
 
-  it('renders complete metadata, semantic headings, breadcrumbs and static navigation for every page', () => {
-    const titles = new Set<string>();
-    const descriptions = new Set<string>();
-    const knownPaths = new Set([...wikiPages.map(p => p.path), '/', ...publisherPaths()]);
+  it('gives every page one heading, pictures that exist and links to pages of the same room', () => {
+    const known = new Set(wikiPages.map(p => p.path));
     for (const page of wikiPages) {
-      const doc = documentFor(renderWikiPage(page));
-      const canonical = `${PUBLISHER_ORIGIN}${page.path}`;
-      expect(doc.documentElement.lang).toBe(page.language);
-      expect(doc.querySelectorAll('h1')).toHaveLength(1);
-      expect((doc.querySelector('main')?.textContent ?? '').length).toBeGreaterThan(200);
-      expect(doc.querySelector('nav[aria-label]')).not.toBeNull();
-      expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(canonical);
-      const card = page.articleId !== undefined && getWikiArticle(page.articleId)?.subject !== undefined;
-      expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content'), page.path).toBe(card ? 'noindex,follow' : 'index,follow');
-      expect(doc.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(canonical);
-      expect(doc.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(doc.title);
-      const description = doc.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
-      expect(description.length).toBeGreaterThan(50);
-      expect(description.length).toBeLessThanOrEqual(200);
-      expect(doc.querySelector('meta[property="og:description"]')?.getAttribute('content')).toBe(description);
-      expect(titles.has(doc.title)).toBe(false);
-      expect(descriptions.has(description)).toBe(false);
-      titles.add(doc.title); descriptions.add(description);
-      const raw: unknown = JSON.parse(doc.querySelector('script[type="application/ld+json"]')?.textContent ?? 'null');
-      const data = z.object({ '@context': z.literal('https://schema.org'), '@graph': z.array(z.object({ '@type': z.string() })) }).parse(raw);
-      expect(data['@graph'].some(node => node['@type'] === 'BreadcrumbList')).toBe(true);
-      const translated = doc.querySelector(`link[rel="alternate"][hreflang="${page.language === 'en' ? 'tr' : 'en'}"]`)?.getAttribute('href');
-      expect(wikiPages.some(p => `${PUBLISHER_ORIGIN}${p.path}` === translated && p.articleId === page.articleId && p.categoryId === page.categoryId)).toBe(true);
-      const icon = doc.querySelector('link[rel="icon"]')?.getAttribute('href');
-      expect(icon).toBeTruthy();
-      expect(existsSync(resolve(process.cwd(), `public${new URL(icon ?? '', 'https://asteraonline.space').pathname}`))).toBe(true);
+      const doc = articlePage(page);
+      expect(doc.querySelectorAll('h1'), page.path).toHaveLength(1);
       for (const image of doc.querySelectorAll('img[src]')) expect(existsSync(resolve(process.cwd(), `public${image.getAttribute('src')?.split('?')[0] ?? ''}`))).toBe(true);
-      expect(doc.querySelectorAll('script:not([type="application/ld+json"])')).toHaveLength(0);
       for (const link of doc.querySelectorAll('a[href]')) {
         const href = link.getAttribute('href') ?? '';
-        if (href.startsWith('#')) { expect(doc.getElementById(href.slice(1))).not.toBeNull(); continue; }
-        expect(knownPaths.has(href.split('#')[0] ?? ''), `${page.path} → ${href}`).toBe(true);
+        if (href.startsWith('#')) expect(doc.getElementById(href.slice(1))).not.toBeNull();
+        else expect(known.has(href.split('#')[0] ?? ''), `${page.path} → ${href}`).toBe(true);
       }
     }
   });
@@ -108,7 +72,7 @@ describe('the published Wiki contract', () => {
   it('uses the current base hull values, rather than the September draft', () => {
     const page = wikiPages.find(p => p.articleId === 'hull.DART' && p.language === 'en');
     if (!page) throw new Error('Dart page missing');
-    const doc = documentFor(renderWikiPage(page));
+    const doc = articlePage(page);
     expect(doc.querySelector('[data-stat="attack"]')?.textContent).toContain(String(HULLS.DART.atk));
     expect(doc.querySelector('[data-stat="hull"]')?.textContent).toContain(String(HULLS.DART.hp));
   });
@@ -154,22 +118,6 @@ describe('the published Wiki contract', () => {
     expect(values('clan.aid')).toContain(`${CLAN.aidSpeedMultiplier}×`);
   });
 
-  it('generates the entire sitemap and physical static HTML from the same page manifest', () => {
-    const doc = new DOMParser().parseFromString(wikiSitemap(), 'application/xml');
-    expect(doc.querySelector('parsererror')).toBeNull();
-    const urls = [...doc.querySelectorAll('loc')].map(n => n.textContent);
-    // Catalogue cards (one ship, building, research project…) stay published for
-    // players but are not offered for indexing: hundreds of near-identical reference
-    // cards are the thin, templated profile an AdSense site review rejects.
-    const indexed = wikiPages.filter(p => p.articleId === undefined || getWikiArticle(p.articleId)?.subject === undefined);
-    const expected = ['/', ...LANGUAGES.map(language => `/${language}/`), ...publisherPaths(), ...indexed.map(p => p.path)].map(p => `${PUBLISHER_ORIGIN}${p}`);
-    expect(urls).toEqual(expected);
-    const assets = wikiAssets();
-    expect(assets.get('sitemap.xml')).toBe(wikiSitemap());
-    for (const page of wikiPages) expect(assets.get(page.fileName)).toContain('<main');
-    expect(readFileSync(resolve(process.cwd(), 'public/robots.txt'), 'utf8')).not.toMatch(/Disallow: \/wiki/);
-  });
-
   it('explains personal-flight fuel savings and the prepaid clan exception', () => {
     const article = getWikiArticle('fleet.flights');
     if (!article) throw new Error('Missing flight guide');
@@ -208,8 +156,8 @@ describe('the published Wiki contract', () => {
     expect(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')).toContain('href="/wiki"');
     expect(readFileSync(resolve(process.cwd(), 'public/about.html'), 'utf8')).toContain('href="/wiki"');
     expect(readFileSync(resolve(process.cwd(), 'public/hakkinda.html'), 'utf8')).toContain('href="/wiki/tr"');
-    expect(readFileSync(resolve(process.cwd(), 'public/quick-start-guide.html'), 'utf8')).toContain('href="/wiki/basics/quick-start"');
-    expect(readFileSync(resolve(process.cwd(), 'public/hizli-baslangic-rehberi.html'), 'utf8')).toContain('href="/wiki/tr/basics/quick-start"');
+    expect(readFileSync(resolve(process.cwd(), 'public/quick-start-guide.html'), 'utf8')).toContain('href="/wiki/attack"');
+    expect(readFileSync(resolve(process.cwd(), 'public/hizli-baslangic-rehberi.html'), 'utf8')).toContain('href="/wiki/tr/attack"');
   });
 });
 
@@ -219,7 +167,7 @@ it('publishes tier-specific storage, Works and recovery values in both languages
     for (const id of ['combat.loot', 'combat.eligibility']) {
       const page = wikiPages.find(p => p.articleId === id && p.language === language);
       if (!page) throw new Error(`Missing ${id}`);
-      const text = documentFor(renderWikiPage(page)).querySelector('article')?.textContent ?? '';
+      const text = articlePage(page).querySelector('article')?.textContent ?? '';
       expect(text).toMatch(/1[–-]3/);
       expect(text).toMatch(/4[–-]5/);
       expect(text).toMatch(/6\+/);
@@ -229,7 +177,7 @@ it('publishes tier-specific storage, Works and recovery values in both languages
       } else {
         expect(text).toContain(language === 'en' ? '12 h' : '12 sa');
         expect(text).toContain(language === 'en' ? '2 h' : '2 sa');
-        const rows = [...documentFor(renderWikiPage(page)).querySelectorAll('article tr')];
+        const rows = [...articlePage(page).querySelectorAll('article tr')];
         const mid = rows.find(row => row.textContent.includes(language === 'en' ? 'Tier 4–5' : 'Kademe 4–5'));
         expect(mid?.lastElementChild?.textContent).toBe(language === 'en' ? '12 h' : '12 sa');
         const standard = rows.find(row => row.textContent.includes(language === 'en' ? 'Tier 6+' : 'Kademe 6+'));
@@ -248,20 +196,16 @@ describe('strategy guides', () => {
     expect(guides.length).toBeGreaterThanOrEqual(1);
   });
 
-  it.each(guides.map(guide => [guide.id, guide] as const))('%s is a long, dated, indexable article in both languages', (_id, guide) => {
+  it.each(guides.map(guide => [guide.id, guide] as const))('%s is a long, dated article in both languages', (_id, guide) => {
     expect(guide.subject).toBeUndefined();
     expect(guide.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const [language, minimum] of [['en', 1200], ['tr', 1000]] as const) {
       const page = wikiPages.find(p => p.articleId === guide.id && p.language === language);
       if (!page) throw new Error(`${guide.id} ${language}`);
-      const doc = documentFor(renderWikiPage(page));
+      const doc = articlePage(page);
       expect(words(doc.querySelector('article')?.textContent ?? ''), `${guide.id} ${language}`).toBeGreaterThanOrEqual(minimum);
       expect(doc.querySelectorAll('article h2').length).toBeGreaterThanOrEqual(4);
-      expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index,follow');
       expect(doc.querySelector('article time')?.getAttribute('datetime')).toBe(guide.updated);
-      const raw: unknown = JSON.parse(doc.querySelector('script[type="application/ld+json"]')?.textContent ?? 'null');
-      const data = z.object({ '@graph': z.array(z.object({ '@type': z.string(), dateModified: z.string().optional() })) }).parse(raw);
-      expect(data['@graph'].find(node => node['@type'] === 'Article')?.dateModified).toBe(guide.updated);
     }
   });
 });
@@ -282,7 +226,7 @@ describe('development updates', () => {
     for (const language of ['en', 'tr'] as const) {
       const page = wikiPages.find(p => p.categoryId === 'updates' && p.articleId === undefined && p.language === language);
       if (!page) throw new Error(`updates ${language}`);
-      const doc = documentFor(renderWikiPage(page));
+      const doc = articlePage(page);
       expect([...doc.querySelectorAll('.wiki-article-row time')].map(time => time.getAttribute('datetime'))).toEqual(posts.map(post => post.updated));
     }
   });
@@ -291,11 +235,10 @@ describe('development updates', () => {
     for (const [language, minimum] of [['en', 350], ['tr', 300]] as const) {
       const page = wikiPages.find(p => p.articleId === post.id && p.language === language);
       if (!page) throw new Error(`${post.id} ${language}`);
-      const doc = documentFor(renderWikiPage(page));
+      const doc = articlePage(page);
       expect(words(doc.querySelector('article')?.textContent ?? ''), `${post.id} ${language}`).toBeGreaterThanOrEqual(minimum);
       expect(doc.querySelectorAll('article h2').length).toBeGreaterThanOrEqual(3);
       expect(doc.querySelector('article time')?.getAttribute('datetime')).toBe(post.updated);
-      expect(doc.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index,follow');
     }
   });
 });
@@ -304,7 +247,7 @@ describe('development updates', () => {
 it.each(['en', 'tr'] as const)('publishes the convoy-only speed and correct radiation scope in %s', language => {
   const page = wikiPages.find(p => p.articleId === 'galaxy.convoys' && p.language === language);
   if (!page) throw new Error('Missing convoy article');
-  const doc = documentFor(renderWikiPage(page));
+  const doc = articlePage(page);
   expect(doc.body.textContent).toContain('2×');
   expect(doc.body.textContent).not.toMatch(/route radiation can|rota radyasyonu|review radiation losses|radyasyon kayıplarını/i);
 });

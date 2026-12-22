@@ -20,6 +20,16 @@ describe('early quit copy', () => {
         expect(message).not.toContain(until);
         expect(message).not.toContain('{{');
       }
+      // Three fights with one player in a day (owner 2026-12-22): how many, in how long, and when it opens.
+      const limit = describeError(new ApiError('TARGET_RAID_LIMIT', 'server fallback', 409, { until }));
+      expect(limit).toMatch(/3/);
+      expect(limit).toMatch(/24/);
+      expect(limit).not.toContain('{{');
+      expect(limit).not.toContain(until);
+      const mate = describeError(new ApiError('TARGET_CLANMATE', 'server fallback', 409, {}));
+      expect(mate).toBe(i18n.t('base2.refuse.TARGET_CLANMATE'));
+      expect(mate).not.toContain('base2.');
+      expect(i18n.t('base2.raid.aborted.CLANMATE')).not.toContain('base2.');
       for (const key of ['attackUpset', 'attackQuitTarget'] as const) {
         const line = i18n.t(`focus.planet.${key}`, { duration: '42m' });
         expect(line).toContain('42m');

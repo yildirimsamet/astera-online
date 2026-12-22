@@ -24,7 +24,9 @@ describe('deuterium early on', () => {
 
   it('one drill from KM 2, its first levels before CoC’s seven', () => {
     expect(limitAt('DEUTERIUM_DRILL', 1)).toBe(0);
-    for (const km of [2, 3, 4, 5, 6, 7]) expect(limitAt('DEUTERIUM_DRILL', km)).toBe(1);
+    for (const km of [2, 3, 4, 5]) expect(limitAt('DEUTERIUM_DRILL', km)).toBe(1);
+    // KM 6's ships burn far more than one drill makes (owner 2026-12-22: "KM6'ya ikinci sondaj").
+    for (const km of [6, 7, 8]) expect(limitAt('DEUTERIUM_DRILL', km)).toBe(2);
     expect(limitAt('DEUTERIUM_DRILL', 10)).toBe(3);
     const ladder = levelsOf('DEUTERIUM_DRILL');
     expect(ladder.map((l) => l.level)).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));

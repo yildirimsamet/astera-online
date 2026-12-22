@@ -1,0 +1,234 @@
+import {
+  MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
+  limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
+} from '@astera/rules/base2d';
+import { base2 as en } from '../i18n/locales/en/base2.js';
+import { base2 as tr } from '../i18n/locales/tr/base2.js';
+import { RULE_TOPICS, rulesFacts } from '../v2base/rulesFacts.js';
+import { shipDress } from '../v2base/shipSkin.js';
+import type { WikiBlock, WikiLanguage, WikiSection } from './model.js';
+
+/**
+ * THE PUBLIC WIKI OF THE BASE GAME (owner 2026-12-22, D1-2: "Eskiyi kaldır, kısa v2 yaz"). One page a subject, both
+ * languages. Names, ship descriptions and the shield, loot, trophy and repair rules are the game's own words, and every
+ * figure is read from the rules, so a changed rule changes the page. The season game's articles (`catalog.ts`) are not
+ * published any more; only that game's own Wiki room still opens them.
+ */
+export interface SiteArticle { slug: string; image: string; title: string; description: string; sections: readonly WikiSection[] }
+
+const WORDS = { en, tr };
+const facts = rulesFacts();
+const KMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const model = (type: string): string => `/assets/v2base/icons/model/${type}.webp`;
+
+const p = (text: string): WikiBlock => ({ kind: 'text', text });
+const list = (...items: string[]): WikiBlock => ({ kind: 'list', items });
+const section = (id: string, title: string, ...blocks: WikiBlock[]): WikiSection => ({ id, title, blocks });
+const fill = (text: string): string => text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+  const value = Object.entries(facts).find(([name]) => name === key)?.[1];
+  if (value === undefined) throw new Error(`No rule figure for ${key}`);
+  return String(value);
+});
+
+/** A heading of the game's own rules page, word for word. */
+function rule(language: WikiLanguage, id: (typeof RULE_TOPICS)[number]['id']): WikiSection {
+  const topic = RULE_TOPICS.find((t) => t.id === id)!;
+  const words: Readonly<Record<string, string>> = WORDS[language].rules[id];
+  return section(id, words.title!, list(...topic.lines.map((line) => fill(words[line]!))));
+}
+
+/** The Command Center level a building first stands at, and how many a base may hold at the top. */
+function buildingTable(language: WikiLanguage, types: readonly BaseItemType[], does: Readonly<Partial<Record<BaseItemType, string>>>): WikiBlock {
+  const columns = language === 'tr' ? ['Yapı', 'Açıldığı KM', 'En çok', 'Ne işe yarar'] : ['Building', 'Opens at CC', 'Most', 'What it does'];
+  return {
+    kind: 'table', caption: language === 'tr' ? 'Yapılar' : 'Buildings', columns,
+    rows: types.filter((type) => !V2_HIDDEN_BUILDINGS.has(type)).map((type) => [
+      WORDS[language].items[type], String(KMS.find((km) => topLevelAt(type, km) > 0 && limitAt(type, km) > 0) ?? ''), String(Math.max(...KMS.map((km) => limitAt(type, km)))), does[type] ?? '',
+    ]),
+  };
+}
+
+function shipSection(language: WikiLanguage, ship: ShipType): WikiSection {
+  const words = WORDS[language]; const spec = SHIPS[ship];
+  const plain: Readonly<Partial<Record<ShipType, string>>> = words.shipInfo.roleNoWalls;
+  const l = language === 'tr' ? ['Tersane seviyesi', 'Hangar yeri', 'En yüksek seviye'] as const : ['Shipyard level', 'Hangar room', 'Top level'] as const;
+  return section(ship.toLowerCase(), words.ships[ship], p(plain[ship] ?? words.shipInfo.role[ship]),
+    { kind: 'stats', items: [[l[0], spec.shipyardLevel], [l[1], spec.housing], [l[2], spec.maxLevel]].map(([label, value]) => ({ key: String(label), label: String(label), value: String(value) })) });
+}
+
+const minutes = ORBIT_MS / 60_000;
+
+function turkish(): SiteArticle[] {
+  const w = tr; const kapsul = w.capsules.items; const parca = w.modules.items;
+  return [
+    { slug: 'first-day', image: model('COMMAND_CENTER'), title: 'İlk günün', description: 'Astera Online’da ilk günün: neyi önce kurmalı, ilk filonu ne zaman göndermeli ve üssünü gece nasıl bırakmalısın.', sections: [
+      section('order', 'Önce ne yapmalı?', list(
+        'Alaşım Rafinerisi ve Kristal Çıkarıcı kur. Biriken kaynağı üstlerine dokunarak topla.',
+        'Depoları yükselt. Depo dolunca fazlası içeri girmez.',
+        'Tersane ve Filo Hangarı ile ilk gemilerini üret.',
+        'Fırlatma Rampası kur. Ganimeti taşıyan kargo roketi oradan kalkar, rampasız saldırı yapılamaz.',
+        'Kaynağın yetince Komuta Merkezini yükselt. Yeni yapıları ve daha yüksek seviyeleri o açar.')),
+      section('first-raid', 'İlk saldırın', p('Galakside bir terk edilmiş üs seç. Orada kupa kaybetmezsin, bu yüzden savaşı öğrenmek için en iyi yer orasıdır.')),
+      section('night', 'Oyunu kapatırken', list('İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
+    ] },
+    { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Kaynaklar', description: 'Alaşım, kristal ve döteryum nereden gelir, neye harcanır ve sen yokken üretim ne kadar sürer?', sections: [
+      section('three', 'Üç kaynak', list('Alaşım: Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır, ileri gemiler ve yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
+      section('collect', 'Toplama', p('Üretim binası ürettiğini kendi içinde tutar. Üstündeki işarete dokununca depona geçer. Yeri dolarsa üretim bekler.')),
+      rule('tr', 'offline'),
+      section('more', 'Başka kaynak yolları', list('Oyunculara ve terk edilmiş üslere saldırmak.', 'Kazı Rıhtımından asteroitlere kazıcı göndermek.', 'Üssündeki enkazı temizlemek ve ödülleri almak.')),
+    ] },
+    { slug: 'base-buildings', image: model('SHIPYARD'), title: 'Üs yapıları', description: 'Üssündeki her yapının görevi, hangi Komuta Merkezi seviyesinde açıldığı ve en çok kaç tane kurabileceğin.', sections: [
+      section('list', 'Yapılar ve görevleri', buildingTable('tr', ['COMMAND_CENTER', 'ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD', 'MINING_DOCK', 'RADAR_STATION', 'RESEARCH_LAB', 'CAPSULE_LAB', 'MODULE_WORKSHOP', 'PROBE_BATTERY'], {
+        COMMAND_CENTER: 'Öbür yapıların seviyesini ve sayısını belirler', ALLOY_REFINERY: 'Alaşım üretir', CRYSTAL_EXTRACTOR: 'Kristal üretir', DEUTERIUM_DRILL: 'Döteryum üretir', ALLOY_STORAGE: 'Alaşım saklar', CRYSTAL_STORAGE: 'Kristal saklar', DEUTERIUM_STORAGE: 'Döteryum saklar', SHIPYARD: 'Gemi üretir', FLEET_HANGAR: 'Gemilere yer açar', LAUNCH_PAD: 'Kargo roketinin evidir', REPAIR_YARD: 'Hasarlı gemileri onarır', MINING_DOCK: 'Asteroitlere kazıcı gönderir', RADAR_STATION: 'Gelen saldırıyı haber verir', RESEARCH_LAB: 'Gemileri ve araştırma ağacını geliştirir', CAPSULE_LAB: 'Savaş kapsülü üretir', MODULE_WORKSHOP: 'Gemilere takılan parçaları yapar', PROBE_BATTERY: 'Üssüne gelen sondaları vurur' })),
+      section('drones', 'İnşaat dronları', p('Her yükseltme bir dronu meşgul eder. Boş dron yoksa yeni inşaat başlamaz; biri bitince sıra açılır.')),
+    ] },
+    { slug: 'defences', image: model('BASTION'), title: 'Kuleler ve tuzaklar', description: 'Üssünü koruyan kuleler, gizli tuzaklar ve evde kalan filonun savunmadaki yeri.', sections: [
+      section('towers', 'Kuleler', buildingTable('tr', ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'], { BASTION: 'Tek hedefe güçlü atış', HARPOON: 'Uzaktan tek hedefe atış', MORTAR: 'Alan hasarı; dibine giren gemiye vuramaz', THORN: 'Yakındaki kalabalığa alan hasarı', ARC_PYLON: 'Gizlidir, gemi yaklaşınca ortaya çıkar' })),
+      section('traps', 'Tuzaklar', p('Plazma Mayını, İtici Tuzak ve EMP Tuzağı saldırana görünmez. Gemi üstüne gelince çalışır.')),
+      section('plan', 'Yerleşim', list('Depoları ve Komuta Merkezini ortaya, kuleleri çevresine koy.', 'Bir kulenin kör noktasını öbürünün menzili kapatsın.', 'Evde kalan gemiler saldırıyı üssünün önündeki meydanda karşılar.')),
+    ] },
+    { slug: 'ships', image: shipDress('SWARM').card, title: 'Gemiler', description: 'On üç gemi türünün görevi, açıldığı Tersane seviyesi ve hangarda kapladığı yer.', sections: SHIP_TYPES.map((ship) => shipSection('tr', ship)) },
+    { slug: 'attack', image: model('LAUNCH_PAD'), title: 'Saldırı adım adım', description: 'Hedef seçmekten filonun dönüşüne kadar bir saldırının bütün adımları.', sections: [
+      section('steps', 'Adımlar', list(
+        'Galakside bir hedef seç. Üsse sonda gönderirsen yerleşimini ve savunmasını önceden görürsün.',
+        'Gemileri seç ve gönder. Yakıt olarak döteryum gider. En yavaş gemi filonun hızını belirler.',
+        `Filo varınca yörüngede saldırı emrini ${String(minutes)} dakika bekler. Emir gelmezse eve döner.`,
+        'Üssün dört yanından birini seç, gemilerini diz ve savaşı başlat.',
+        'Önce meydanda savunan filoyla, sonra üssün kendisiyle savaşırsın.',
+        'Ganimet kargo roketiyle, filonla birlikte eve gelir.')),
+      section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.')),
+      section('quit', 'Erken çekilmek', p(w.live.quitNote)),
+    ] },
+    { slug: 'battle', image: shipDress('SHIELD').card, title: 'Savaş ve yıldızlar', description: 'Meydan savaşı, kuşatma, savaş kapsülleri ve yıldızların nasıl kazanıldığı.', sections: [
+      section('phases', 'İki aşama', p('Meydan: savunan filo seni üssün önünde karşılar. Kuşatma: meydanı kazanan gemilerin üsse girer ve yapıları yıkar.'), p('Dayanıklı gemileri öne, uzaktan vuranları arkaya diz. Savaş sırasında bir gemi grubuna hedef gösterebilir veya onu yönlendirebilirsin.')),
+      rule('tr', 'trophies'),
+      section('capsules', 'Savaş kapsülleri', p('Kapsülü savaş alanında istediğin yere bırakırsın.'), { kind: 'table', caption: 'Kapsüller', columns: ['Kapsül', 'Etkisi'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [kapsul[id].name, kapsul[id].effect]).concat([[kapsul.BREAKER.name, kapsul.BREAKER.effectNoWalls]]) }),
+    ] },
+    { slug: 'loot', image: model('ALLOY_STORAGE'), title: 'Ganimet', description: 'Bir saldırı ne kadar kaynak alabilir, neye bağlıdır ve kendi kaynağını nasıl korursun?', sections: [
+      rule('tr', 'loot'),
+      section('keep', 'Kaynağını koru', list('Kaynağı biriktirme, yükseltmeye harca.', 'Üretim binalarını sık topla.', 'Depoları kulelerin arasına yerleştir.')),
+    ] },
+    { slug: 'shield', image: model('RADAR_STATION'), title: 'Kalkan ve Sessiz Uzay', description: 'Saldırıya uğrayınca gelen kalkan, onu ne kısaltır ve uzun süre oynamayınca üssüne ne olur?', sections: [
+      rule('tr', 'shield'), rule('tr', 'silent'),
+      section('radar', 'Radar İstasyonu', p('Sana gelen filoyu menziline girince haber verir. Yükseldikçe filonun büyüklüğünü, nereden geldiğini ve içindeki gemileri de söyler.')),
+    ] },
+    { slug: 'repair', image: model('REPAIR_YARD'), title: 'Hasar ve onarım', description: 'Savaştan dönen gemiler nasıl iyileşir, düşen gemilere ne olur?', sections: [
+      rule('tr', 'repair'),
+      section('habit', 'Ne zaman onarmalı?', list('Yeni saldırıdan önce ağır hasarlı gemileri onar.', 'Tamirhane bir onarımı bitirmeden yenisini başlatmaz. Uzun onarımı oyunu kapatmadan önce başlat.')),
+    ] },
+    { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Terk edilmiş üsler', description: 'Sahibi olmayan üsler: ne kadar güçlüler, ne kadar kaynak verirler ve ne zaman gidilir?', sections: [
+      section('strength', 'Güçleri', p(`Üç güçte bulunurlar: Komuta Merkezi ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. Güçlü olanın deposu daha doludur. Kartında seviyesi yazar.`)),
+      section('day', 'Günlük ganimet', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('use', 'Ne zaman gidilir?', list('Yeni bir filo dizilişini denemek için.', 'Dengin bir oyuncu bulamadığında.', 'Kupa kaybetmeden kaynak toplamak için.')),
+    ] },
+    { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Araştırma ve parçalar', description: 'Araştırma Laboratuvarı, araştırma ağacı ve Modül Atölyesinde yapılan gemi parçaları.', sections: [
+      section('lab', 'Araştırma Laboratuvarı', p('Laboratuvar iki işi yapar: gemi türlerinin seviyesini yükseltir ve araştırma ağacını ilerletir. Aynı anda bir araştırma sürer.'), p('Ağacın gövdesi herkes içindir. Saldırı ve Savunma dalları oradan ayrılır.')),
+      section('parts', 'Gemi parçaları', p(`Modül Atölyesi parça üretir ve ${String(MODULE_MAX_LEVEL)}. seviyeye kadar geliştirir. Parça bir gemi türüne takılır ve o türün bütün gemilerinde çalışır.`), list(parca.POWER_CORE.name + ': daha çok hasar.', parca.REINFORCED_HULL.name + ': daha çok gövde.', parca.FRACTURE_AMP.name + ': zırhı kırılmış hedefe daha çok hasar.', parca.DEATH_SHRAPNEL.name + ': düşerken yakındaki düşmana hasar.')),
+    ] },
+    { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
+      section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
+      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', 'Aynı klandaki oyuncular birbirine saldıramaz.', 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+    ] },
+    { slug: 'gems', image: '/assets/v2base/ui/gem.webp', title: 'Elmas', description: 'Elmas nereden gelir, neye harcanır ve satın almadan nasıl kazanılır?', sections: [
+      section('earn', 'Nasıl kazanılır?', list(`Oyuna ${String(STARTING_GEMS)} elmasla başlarsın.`, `Üssündeki enkazı temizlemek ${String(Math.max(...OBSTACLE_GEMS))} elmasa kadar verir.`, 'Ödüller sayfasındaki hedefler elmas verir.', 'Mağazadan gerçek parayla alınabilir.')),
+      section('spend', 'Neye harcanır?', list('Süren inşaatı, araştırmayı veya üretimi hemen bitirmeye.', 'Yeni İnşaat Dronu İstasyonu almaya.', 'Mağazadaki görünümlere.')),
+      section('fair', 'Bilmen gereken', p('Elmas zamanı kısaltır, bu da güçlenmeni hızlandırır. Fiyatlar ve iade koşulları kendi sayfalarında yazar.')),
+    ] },
+  ];
+}
+
+function english(): SiteArticle[] {
+  const w = en; const capsule = w.capsules.items; const part = w.modules.items;
+  return [
+    { slug: 'first-day', image: model('COMMAND_CENTER'), title: 'Your first day', description: 'Your first day in Astera Online: what to build first, when to send your first fleet and how to leave your base for the night.', sections: [
+      section('order', 'What comes first?', list(
+        'Build an Alloy Refinery and a Crystal Extractor. Tap them to collect what they make.',
+        'Upgrade your storages. When a storage is full, nothing more goes in.',
+        'Make your first ships with the Shipyard and the Fleet Hangar.',
+        'Build a Launch Pad. The cargo rocket that carries loot leaves from it, so there is no attack without one.',
+        'Upgrade the Command Center when you can pay for it. It opens new buildings and higher levels.')),
+      section('first-raid', 'Your first attack', p('Pick an abandoned base in the galaxy. You cannot lose trophies there, so it is the best place to learn how a battle works.')),
+      section('night', 'Before you close the game', list('Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
+    ] },
+    { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Resources', description: 'Where alloy, crystal and deuterium come from, what they pay for and how long production runs without you.', sections: [
+      section('three', 'Three resources', list('Alloy pays for the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel, and advanced ships and upgrades need it too. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
+      section('collect', 'Collecting', p('A production building keeps what it makes. Tap the mark above it to move it into storage. When its own room is full, it waits.')),
+      rule('en', 'offline'),
+      section('more', 'Other ways to get resources', list('Attack players and abandoned bases.', 'Send miners to asteroids from the Mining Dock.', 'Clear the debris on your base and claim your rewards.')),
+    ] },
+    { slug: 'base-buildings', image: model('SHIPYARD'), title: 'Base buildings', description: 'What every building on your base does, the Command Center level that opens it and how many you can have.', sections: [
+      section('list', 'Buildings and their jobs', buildingTable('en', ['COMMAND_CENTER', 'ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD', 'MINING_DOCK', 'RADAR_STATION', 'RESEARCH_LAB', 'CAPSULE_LAB', 'MODULE_WORKSHOP', 'PROBE_BATTERY'], {
+        COMMAND_CENTER: 'Sets how many other buildings you have and how high they go', ALLOY_REFINERY: 'Makes alloy', CRYSTAL_EXTRACTOR: 'Makes crystal', DEUTERIUM_DRILL: 'Makes deuterium', ALLOY_STORAGE: 'Stores alloy', CRYSTAL_STORAGE: 'Stores crystal', DEUTERIUM_STORAGE: 'Stores deuterium', SHIPYARD: 'Makes ships', FLEET_HANGAR: 'Makes room for ships', LAUNCH_PAD: 'Home of the cargo rocket', REPAIR_YARD: 'Repairs damaged ships', MINING_DOCK: 'Sends miners to asteroids', RADAR_STATION: 'Warns you of an attack on its way', RESEARCH_LAB: 'Improves ships and the research tree', CAPSULE_LAB: 'Makes battle capsules', MODULE_WORKSHOP: 'Makes parts for your ships', PROBE_BATTERY: 'Shoots down probes sent to your base' })),
+      section('drones', 'Construction drones', p('Every upgrade keeps one drone busy. With no drone free, nothing new can start until one is done.')),
+    ] },
+    { slug: 'defences', image: model('BASTION'), title: 'Towers and traps', description: 'The towers that guard your base, the hidden traps and the part your ships at home play in defence.', sections: [
+      section('towers', 'Towers', buildingTable('en', ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'], { BASTION: 'Strong shots at one target', HARPOON: 'Shots at one target from far away', MORTAR: 'Damage to an area; cannot hit a ship right beside it', THORN: 'Damage to a crowd close by', ARC_PYLON: 'Hidden until a ship comes near' })),
+      section('traps', 'Traps', p('The mine, the spring and the EMP trap are hidden from the attacker. They go off when a ship passes over them.')),
+      section('plan', 'Where to put things', list('Keep the storages and the Command Center in the middle, with the towers round them.', 'Let the range of one tower cover the blind spot of another.', 'Ships you leave at home meet an attack on the field in front of your base.')),
+    ] },
+    { slug: 'ships', image: shipDress('SWARM').card, title: 'Ships', description: 'What each of the thirteen ship types is for, the Shipyard level that opens it and the hangar room it takes.', sections: SHIP_TYPES.map((ship) => shipSection('en', ship)) },
+    { slug: 'attack', image: model('LAUNCH_PAD'), title: 'An attack, step by step', description: 'Every step of an attack, from choosing a target to the moment your fleet comes home.', sections: [
+      section('steps', 'The steps', list(
+        'Choose a target in the galaxy. A probe shows you the base’s layout and defences beforehand.',
+        'Choose your ships and send them. The flight costs deuterium. The slowest ship sets the fleet’s speed.',
+        `When the fleet arrives, it waits ${String(minutes)} minutes in orbit for your order. Without one it flies home.`,
+        'Choose one of the four sides of the base, line up your ships and start the battle.',
+        'You fight the defending fleet on the field first, then the base itself.',
+        'The loot comes home in the cargo rocket together with your fleet.')),
+      section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.')),
+      section('quit', 'Leaving early', p(w.live.quitNote)),
+    ] },
+    { slug: 'battle', image: shipDress('SHIELD').card, title: 'Battle and stars', description: 'The battle on the field, the siege, battle capsules and how stars are won.', sections: [
+      section('phases', 'Two stages', p('The field: the defending fleet meets you in front of the base. The siege: the ships that won the field enter the base and destroy its buildings.'), p('Line up tough ships in front and long-range ships behind. During the battle you can point a group of ships at a target or move it.')),
+      rule('en', 'trophies'),
+      section('capsules', 'Battle capsules', p('You drop a capsule anywhere you like on the battlefield.'), { kind: 'table', caption: 'Capsules', columns: ['Capsule', 'Effect'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [capsule[id].name, capsule[id].effect]).concat([[capsule.BREAKER.name, capsule.BREAKER.effectNoWalls]]) }),
+    ] },
+    { slug: 'loot', image: model('ALLOY_STORAGE'), title: 'Loot', description: 'How much an attack can take, what it depends on and how to keep your own resources safe.', sections: [
+      rule('en', 'loot'),
+      section('keep', 'Keep your resources safe', list('Spend on upgrades instead of saving up.', 'Collect from your production buildings often.', 'Put your storages between your towers.')),
+    ] },
+    { slug: 'shield', image: model('RADAR_STATION'), title: 'Shield and Silent Space', description: 'The shield you get after an attack, what shortens it and what happens to your base when you stay away for days.', sections: [
+      rule('en', 'shield'), rule('en', 'silent'),
+      section('radar', 'The Radar Station', p('It warns you when a fleet flying at you comes into range. As it goes up in level it also tells you the size of the fleet, where it comes from and which ships are in it.')),
+    ] },
+    { slug: 'repair', image: model('REPAIR_YARD'), title: 'Damage and repair', description: 'How ships recover after a battle, and what happens to the ones that were shot down.', sections: [
+      rule('en', 'repair'),
+      section('habit', 'When to repair', list('Repair badly damaged ships before the next attack.', 'The Repair Yard finishes one repair before it starts another. Start a long one before you close the game.')),
+    ] },
+    { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Abandoned bases', description: 'Bases that belong to nobody: how strong they are, what they hold and when to go there.', sections: [
+      section('strength', 'How strong they are', p(`They come in three strengths: Command Center ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. A stronger one holds more. Its card shows its level.`)),
+      section('day', 'Loot in a day', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('use', 'When to go there', list('To try out a new line-up.', 'When you find no player of your strength.', 'To gather resources without risking trophies.')),
+    ] },
+    { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Research and parts', description: 'The Research Lab, the research tree and the ship parts made in the Module Workshop.', sections: [
+      section('lab', 'The Research Lab', p('The lab does two things: it raises the level of your ship types and it moves the research tree forward. One research runs at a time.'), p('The trunk of the tree is for everyone. The Attack and Defence branches grow out of it.')),
+      section('parts', 'Ship parts', p(`The Module Workshop makes parts and improves them up to level ${String(MODULE_MAX_LEVEL)}. A part is fitted to a ship type and works on every ship of that type.`), list(part.POWER_CORE.name + ': more damage.', part.REINFORCED_HULL.name + ': a stronger hull.', part.FRACTURE_AMP.name + ': more damage to a target whose armour is broken.', part.DEATH_SHRAPNEL.name + ': damages enemies close by as the ship goes down.')),
+    ] },
+    { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
+      section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
+      section('clan', 'Your clan', list('A clan has its own chat.', 'Members of a clan cannot attack each other.', 'To join one, open the Clan key beside Intel.')),
+    ] },
+    { slug: 'gems', image: '/assets/v2base/ui/gem.webp', title: 'Gems', description: 'Where gems come from, what they are spent on and how to earn them without buying any.', sections: [
+      section('earn', 'How you get them', list(`You start the game with ${String(STARTING_GEMS)} gems.`, `Clearing the debris on your base gives up to ${String(Math.max(...OBSTACLE_GEMS))} gems.`, 'Goals on the Rewards page pay gems.', 'You can buy them in the shop with real money.')),
+      section('spend', 'What they are for', list('Finishing a building, a research or an order at once.', 'Buying another Builder Dock.', 'Looks in the shop.')),
+      section('fair', 'Good to know', p('Gems save time, and that makes you stronger sooner. Prices and refund terms have pages of their own.')),
+    ] },
+  ];
+}
+
+export const siteArticles: Readonly<Record<WikiLanguage, readonly SiteArticle[]>> = { en: english(), tr: turkish() };
+
+export interface SitePage { path: string; fileName: string; language: WikiLanguage; slug?: string }
+export const siteRoot = (language: WikiLanguage): string => (language === 'en' ? '/wiki' : '/wiki/tr');
+export const sitePath = (language: WikiLanguage, slug?: string): string => (slug === undefined ? siteRoot(language) : `${siteRoot(language)}/${slug}`);
+export const sitePages: readonly SitePage[] = (['en', 'tr'] as const).flatMap((language) => [
+  { path: siteRoot(language), fileName: `${siteRoot(language).slice(1)}/index.html`, language },
+  ...siteArticles[language].map(({ slug }) => ({ path: sitePath(language, slug), fileName: `${sitePath(language, slug).slice(1)}.html`, language, slug })),
+]);
+
+/** The season game's address of an article or a subject heading: it leads to the new Wiki's front page now. */
+const OLD = /^\/wiki(\/tr)?\/(?:guides|updates|basics|worlds|economy|buildings|hardware|research|fleet|combat|intel|galaxy|clan|season)(?:\/[a-z0-9-]+)?$/;
+export function oldWikiHome(path: string): string | null {
+  const old = OLD.exec(path);
+  return old === null ? null : siteRoot(old[1] === undefined ? 'en' : 'tr');
+}

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MODULES, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { formationPlaces, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
-import { missions, planets, v2Raids } from '../src/db/schema.js';
+import { missions, neutralPlanetState, planets, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -143,5 +143,44 @@ describe('v2 raid: parts frozen at orbit, the defender’s hidden until the batt
       await t.tick();
     }
     expect((await t.view(atk)).doc.army.every((s) => !('modules' in s))).toBe(true);
+  });
+});
+
+describe('v2 raid on a neutral base: the raider’s parts fly too (owner 2026-12-22)', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  beforeEach(async () => { t = await v2App(); });
+  afterEach(async () => { await t.close(); });
+
+  it('freezes the parts on the fleet at orbit, and the ships come home bare', async () => {
+    const atk = await t.commander('Raider');
+    await atk.call('GET', '/api/v2/base');
+    await t.setHome(atk, {
+      doc: (doc) => ({ ...withWorkshop(doc), modules: { POWER_CORE: 2 }, loadouts: { SNIPER: ['POWER_CORE'] } }),
+      army: Array.from({ length: 6 }, () => ({ ship: 'SNIPER' as const, level: 1, hpLost: 0 })), resources: { DEUTERIUM: 1_000 },
+    });
+    const home = (await t.row(atk)).planetId;
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, home));
+    const [world] = await t.db.select({ seasonId: planets.seasonId }).from(planets).where(eq(planets.id, home));
+    const [neutral] = await t.db.insert(planets).values({
+      seasonId: world!.seasonId, kind: 'NEUTRAL', controllerPlayerId: null, name: 'Kestrel-4', slotIndex: 9999, x: 900, y: 0, z: 0, lastTickAt: t.clock.now(),
+    }).returning();
+    await t.db.insert(neutralPlanetState).values({ planetId: neutral!.id, tier: 1, profileSeed: 12345, economyAnchorAt: t.clock.now() });
+
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: neutral!.id, fleet: { SNIPER: 6 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
+    await t.tick();
+    const [raid] = await t.db.select().from(v2Raids);
+    expect(raid!.fleet).toHaveLength(6);
+    for (const ship of raid!.fleet) expect(ship.modules).toEqual([{ id: 'POWER_CORE', level: 2 }]);
+
+    const turned = await atk.call('POST', `/api/v2/raids/${raid!.id}/abort`);
+    expect(turned.statusCode, turned.body).toBe(200);
+    const [back] = await t.db.select().from(missions).where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight')));
+    t.clock.set(back!.arriveAt);
+    await t.tick();
+    const army = (await t.view(atk)).doc.army;
+    expect(army).toHaveLength(6);
+    expect(army.every((s) => !('modules' in s))).toBe(true);
   });
 });

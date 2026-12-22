@@ -41,6 +41,7 @@ import { InstallButton } from '../brand/Install.js';
 import { FullscreenButton } from '../brand/FullscreenButton.js';
 import { AsteraSigil } from '../brand/Identity.js';
 import { Flag } from '../v2/identity/Flag.js';
+import { RulesPage } from '../v2base/RulesPage.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeAds } from '../platform/ads.js';
@@ -54,7 +55,7 @@ import { openProfile } from './profileRoute.js';
 const SHOP_POSTER = '/assets/images/cosmetics/shop-showcase-static.webp';
 
 /** Main navigation stays short; details mount only in their selected category. */
-export type MenuPage = 'home' | 'academy' | 'community' | 'settings';
+export type MenuPage = 'home' | 'rules' | 'academy' | 'community' | 'settings';
 
 export function MenuPanel({
   galaxy,
@@ -256,6 +257,8 @@ export function MenuPanel({
             <TileGrid>
               {!seasonless && <MenuTile tile="academy" glyph="help" art={ATMOSPHERE.academy.src} artAt={ATMOSPHERE.academy.position}
                 label={t('menu.navigation.academy')} hint={t('menu.navigation.academyHint')} onPress={() => { navigate('academy'); }} />}
+              {seasonless && !gate.aboard && <MenuTile tile="rules" glyph="help" art={ATMOSPHERE.academy.src} artAt={ATMOSPHERE.academy.position}
+                label={t('menu.navigation.rules')} hint={t('menu.navigation.rulesHint')} onPress={() => { navigate('rules'); }} />}
               <MenuTile tile="community" glyph="chat" art={ATMOSPHERE.clan.src} artAt={ATMOSPHERE.clan.position}
                 label={t('menu.navigation.community')} hint={t('menu.navigation.communityHint')}
                 news={{ count: announcementWaiting, said: t('menu.announcementsWaiting', { count: announcementWaiting }) }} onPress={() => { navigate('community'); }} />
@@ -317,6 +320,7 @@ export function MenuPanel({
             {controlledPage === undefined && <RoundButton small glyph="back" label={t('menu.navigation.back')} onPress={() => { navigate('home'); }} />}
             <h2 ref={heading} tabIndex={-1} className="gk-display gk-menupage__title">{t(`menu.navigation.${page}`)}</h2>
           </div>
+          {page === 'rules' && <RulesPage />}
           {page === 'community' && (
             <section data-menu-group className="grid gap-2">
               <SectionTag>{t('menu.asteraHeading')}</SectionTag>

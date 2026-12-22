@@ -4,10 +4,11 @@ import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
 import { canFocus, focusLeft, focusWait, scoutTray, type LiveRaid } from './liveRaid.js';
-import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
+import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
+import { shieldLine, type ShieldCost } from './ownShield.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { useShipArt } from './shipSkin.js';
 import { troopPick } from './troopPick.js';
@@ -58,6 +59,8 @@ export interface PlanStep {
   onAction: (() => void) | null;
   /** Disabled until the commander places at least one ship on the field. */
   disabled?: boolean;
+  /** What starting the battle costs the commander's own shield: said over the key, and asked about (owner 2026-12-22). */
+  shield?: ShieldCost | null;
 }
 
 /** "Attack from this field?" (owner 2026-12-07): a field touched is made sure of first. */
@@ -67,7 +70,7 @@ export interface SideAsk { ribbon: string; note: string; yes: string; no: string
  * The scout's HUD (owner 2026-12-07): no buttons for the field, the ground is touched; a field touched is asked about;
  * lining up, the cards hold the ships still to place and "attack" lands the rest. One place for both raid screens.
  */
-export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null }): {
+export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null; shield?: ShieldCost | null }): {
   pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[];
 } {
   if (s.step === 'SIDE') {
@@ -83,7 +86,7 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
   return {
     pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left })
       : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
-    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced }, ask: null, tray,
+    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced, shield: on.shield ?? null }, ask: null, tray,
   };
 }
 
@@ -111,6 +114,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const [spending, setSpending] = useState(false);
   const [part, setPart] = useState<{ module: ModuleId; level: number } | null>(null);
   const { views } = usePartViews();
   const partsOf = (worn: readonly WornModule[] = []) =>
@@ -139,6 +143,8 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
         <FloatWord word={word} />
       </div>
       <div className="v2-battle__foot">
+        {/* What to do comes first, over the keys (owner 2026-12-22, D10-1): under them it stood on the screen's last 12 px. */}
+        <PickLine text={pick} />
         {/* A touched field is asked about here, not in a window: its home fleet stays in sight (owner 2026-12-08). */}
         {ask && (
           <div className="v2-battle__row" role="group" aria-label={`${ask.ribbon}: ${ask.note}`}>
@@ -146,6 +152,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" onPress={ask.onYes}>{ask.yes}</GameButton>
           </div>
         )}
+        {plan?.shield && !ask && <p data-own-shield className="gk-inote v2-battle__shield" data-tone="warn"><Glyph id="shield" />{shieldLine(plan.shield, t)}</p>}
         <div className="v2-battle__row" hidden={ask !== null}>
           {out && !ask && (
             <GameButton size="sm" tone="danger" glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
@@ -156,13 +163,12 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack"
               pending={plan.onAction === null}
               disabledReason={plan.disabled ? plan.action : null}
-              onPress={() => { if (!plan.disabled) plan.onAction?.(); }}>
+              onPress={() => { if (plan.disabled) return; if (plan.shield) setSpending(true); else plan.onAction?.(); }}>
               {plan.action}
             </GameButton>
           )}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
-        <PickLine text={pick} />
         {/* The capsules are powers, round, in their own row over the ship cards (owner 2026-12-18). */}
         {capsules.length > 0 && (
           <SkillBar label={t('base2.army.tabs.CAPSULES')}>
@@ -192,6 +198,16 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             <GameButton tone="danger" onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>
           </>}>
           <p>{out.note ?? t('base2.live.endNote')}</p>
+        </Dialog>
+      )}
+      {spending && plan?.shield && plan.onAction && (
+        <Dialog ribbon={t(plan.shield.ends ? 'base2.live.shieldEndsAsk' : 'base2.live.shieldCutAsk')} tone="hostile" onBack={() => { setSpending(false); }}
+          actions={<>
+            <GameButton tone="ghost" onPress={() => { setSpending(false); }}>{t('base2.live.shieldNo')}</GameButton>
+            <GameButton tone="action" heavy glyph="attack" onPress={() => { setSpending(false); plan.onAction?.(); }}>{t('base2.live.shieldYes')}</GameButton>
+          </>}>
+          <p>{shieldLine(plan.shield, t)}</p>
+          <p>{t('base2.live.shieldAuto')}</p>
         </Dialog>
       )}
       {part && <PartDialog module={part.module} level={part.level} onClose={() => { setPart(null); }} />}

@@ -16,7 +16,7 @@ vi.mock('../src/starter/ArrivalHost.js', () => ({ ArrivalHost: () => null }));
 vi.mock('../src/starter/NewcomerScenarioHost.js', () => ({ NewcomerScenarioLock: () => null }));
 vi.mock('../src/session/useEventStream.js', () => ({ useEventStream: vi.fn() }));
 vi.mock('../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: vi.fn() }));
-vi.mock('../src/lib/music.js', () => ({ useAmbientMusic: vi.fn() }));
+vi.mock('../src/lib/music.js', () => ({ useOpeningQuiet: () => undefined, openingOver: () => undefined, useAmbientMusic: vi.fn() }));
 vi.mock('../src/api/context.js', async () => {
   const { ApiError } = await import('../src/api/client.js');
   // A v1 server answers the app's v2 probe with 404, which keeps the v1 game (notebook 4.3).

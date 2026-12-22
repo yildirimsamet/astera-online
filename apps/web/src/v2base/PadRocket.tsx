@@ -7,6 +7,7 @@ import { ROCKET_H, descentAt, liftoffAt } from './rocket.js';
 import { hideRocket, poseRocket, useRocketLook } from './rocketLook.js';
 import type { RocketHome } from './rocketHome.js';
 import { rocketMotes } from './siegeFx.js';
+import { AfterOpening } from './sceneReady.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 
 const HALF = GRID.size / 2;
@@ -62,7 +63,7 @@ export function PadRocket({ pad, home }: { pad: SceneItem | null; home: RocketHo
   return (
     <>
       <primitive object={look.group} />
-      <SiegeFx ref={fx} />
+      <AfterOpening><SiegeFx ref={fx} /></AfterOpening>
     </>
   );
 }

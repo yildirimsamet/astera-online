@@ -170,6 +170,7 @@ import { recordAgeMinutes } from '../lib/dossier.js';
 import { RankBadge } from './RankBadge.jsx';
 import { layoutPlanetLabels, planetLabelRank, PLANET_LABEL_MAX_WIDTH, PLANET_LABEL_DETAIL_MAX_WIDTH, type PlanetLabelSize } from './planetLabels.js';
 import { Flag } from '../v2/identity/Flag.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { worldKindKey } from './worldKind.js';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -1471,6 +1472,7 @@ export function Labels({
   /** A tap on a commander's name: their Legacy showcase. */
   onOpenCommander?: (node: PlanetNode) => void;
 }) {
+  const base = useBaseGame() !== null;
   const { t } = useTranslation();
   const radiationByWorld = useMemo(() => {
     const sources = new Map<string, HpRadiationSourceView[]>();
@@ -1655,12 +1657,7 @@ export function Labels({
             ) : (
             <>
             {detail && <span className="legend text-micro flex max-w-full items-center gap-2 overflow-hidden">
-              <span className={node.kind === 'CAPITAL' ? 'text-crystal' : node.kind === 'COLONY' ? 'text-opportunity' : 'text-dim'}>
-                {node.outpost && <OutpostFlag className="mr-1 inline-block size-3 align-[-2px] text-v2-warn" />}
-                {node.outpost ? t('starter.outpost.label', { level: node.neutralTier ?? 1 }) : t(`galaxy.${worldKindKey(node)}`, { tier: node.neutralTier ?? 1 })}
-              </span>
-              {node.isOwned && <span className="text-crystal">· {t('galaxy.owned')}</span>}
-              {node.isClanmate && <span className="text-opportunity">· {t('galaxy.clanmate')}</span>}
+              <WorldTags node={node} base={base} />
               {rivalSlotOf(node, rivals) !== null && (
                 /*
                   THE LABEL WEARS THE MARK'S OWN COLOUR TOO. D183 — the reticle on
@@ -1679,7 +1676,7 @@ export function Labels({
               */}
               {claimTag(claimLabelOf(node, serverNow()), t)}
             </span>}
-            <GalaxyCommanderName node={node} {...(onOpenCommander ? { onOpen: onOpenCommander } : {})} />
+            <GalaxyCommanderName node={node} base={base} {...(onOpenCommander ? { onOpen: onOpenCommander } : {})} />
             <GalaxyPlanetName node={node} compact={!detail} />
             {/*
               A RECORD SAYS WHEN IT WAS TAKEN, AND WHAT IT IS. D127 · D151.
@@ -1736,6 +1733,20 @@ export function GalaxyPlanetName({ node, compact = false }: { node: PlanetNode; 
   );
 }
 
+/** What kind of world a label names and whose it is. The base game has one kind, and its name already says it. */
+export function WorldTags({ node, base }: { node: PlanetNode; /** Told by the scene: a label's own root carries no context. */ base: boolean }) {
+  const { t } = useTranslation();
+  const dot = base ? '' : '· ';
+  return <>
+    {!base && <span className={node.kind === 'CAPITAL' ? 'text-crystal' : node.kind === 'COLONY' ? 'text-opportunity' : 'text-dim'}>
+      {node.outpost && <OutpostFlag className="mr-1 inline-block size-3 align-[-2px] text-v2-warn" />}
+      {node.outpost ? t('starter.outpost.label', { level: node.neutralTier ?? 1 }) : t(`galaxy.${worldKindKey(node)}`, { tier: node.neutralTier ?? 1 })}
+    </span>}
+    {node.isOwned && <span className="text-crystal">{dot}{t('galaxy.owned')}</span>}
+    {node.isClanmate && <span className="text-opportunity">{dot}{t('galaxy.clanmate')}</span>}
+  </>;
+}
+
 /**
  * The flag is the same earned/frozen identity as the commander printed beside it.
  *
@@ -1744,12 +1755,12 @@ export function GalaxyPlanetName({ node, compact = false }: { node: PlanetNode; 
  * canvas (`installCommanderNameTap`) so a drag that starts on it still turns the camera. The player id is the one the galaxy
  * already sent for a seat the caller can name — the fog decides who is clickable, not this.
  */
-export function GalaxyCommanderName({ node, onOpen }: { node: PlanetNode; onOpen?: (node: PlanetNode) => void }) {
+export function GalaxyCommanderName({ node, base = false, onOpen }: { node: PlanetNode; base?: boolean; onOpen?: (node: PlanetNode) => void }) {
   const { t, i18n } = useTranslation();
   if (node.intel === 'UNKNOWN' || node.kind === 'NEUTRAL' || !node.owner) return null;
   const body = <>
     {node.honorRanking && node.honorRank ? <RankBadge rank={node.honorRank} honor /> : null}
-    {node.dominionRank ? <RankBadge rank={node.dominionRank} /> : null}
+    {node.dominionRank ? <RankBadge rank={node.dominionRank} trophies={base} /> : null}
     <span className="min-w-0 truncate"><TaggedName name={node.owner} clanTag={node.clan?.tag} clanTier={node.clan?.tier} /></span>
     {node.country && <Flag code={node.country} language={i18n.language} size="small" className="shrink-0" />}
   </>;

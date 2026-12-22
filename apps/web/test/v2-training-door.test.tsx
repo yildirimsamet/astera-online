@@ -40,6 +40,14 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); });
 
 describe('TrainingDoor in v2 mode', () => {
+  /** Owner 2026-12-22, D13-1: a first visitor saw the logo go away and three seconds of black screen in its place. */
+  it('keeps the logo and the loading bar up while it asks the server and fetches the base', () => {
+    authCapabilities.mockReturnValue(new Promise(() => undefined));
+    render(<TrainingDoor onClaim={vi.fn()} onLogin={vi.fn()} onSignIn={vi.fn()} onLeave={() => undefined} />);
+    expect(screen.getByRole('heading', { name: 'Astera Online' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  });
+
   it('opens the playable 3D V2SandboxDoor instead of v1 FlightSchool/Prologue and forwards recorded v2Commands on claim', async () => {
     authCapabilities.mockResolvedValue({ engineMode: 'v2', starterGalaxy: false });
     const onClaim = vi.fn().mockResolvedValue(undefined);

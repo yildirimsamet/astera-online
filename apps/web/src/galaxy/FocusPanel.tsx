@@ -46,7 +46,7 @@ import {
   siteCode,
   vesselHull,
 } from '@astera/rules';
-import { V2_STRATEGIC_WEAPONS_ENABLED, WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
+import { PAIR_RAIDS, V2_STRATEGIC_WEAPONS_ENABLED, WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
 import type {
   AsteroidView,
   Contact,
@@ -105,7 +105,7 @@ import {
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { ScoutDoor } from '../v2base/ScoutScreen.js';
-import { neutralBaseState, quitBans, raidStatus } from '../v2base/raidModel.js';
+import { neutralBaseState, pairLimits, quitBans, raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -734,6 +734,8 @@ export function PlanetFocus({
   const quit = baseGame ? quitBans(raidLog.data ?? [], now) : null;
   const upsetMs = quit?.upsetUntil != null ? quit.upsetUntil - now : null;
   const quitTargetUntil = quit && !target.isSelf ? quit.offLimits.get(target.id) ?? null : null;
+  // Three fights with one player in a day (owner 2026-12-22): when that player opens again.
+  const raidLimitUntil = baseGame && !target.isSelf ? pairLimits(raidLog.data ?? [], now).get(target.id) ?? null : null;
   // A commander's base whose Command Center is too far under ours: the server refuses the launch (`raidRules`), so the key says it first.
   const outOfReach = baseGame && target.kind !== 'NEUTRAL' && !target.isSelf
     && belowReach(planet.buildings.CORE ?? 0, target.coreLevel);
@@ -970,6 +972,7 @@ export function PlanetFocus({
           : underAttack ? t('base2.refuse.TARGET_UNDER_ATTACK')
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
+          : raidLimitUntil !== null ? t('focus.planet.attackRaidLimit', { count: PAIR_RAIDS.limit, duration: countdown(raidLimitUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
           : t(originSilentSpace
           ? 'focus.planet.attackSilentSpace'
@@ -989,6 +992,7 @@ export function PlanetFocus({
           : underAttack ? t('base2.refuse.TARGET_UNDER_ATTACK')
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
+          : raidLimitUntil !== null ? t('focus.planet.attackRaidLimit', { count: PAIR_RAIDS.limit, duration: countdown(raidLimitUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
           : originSilentSpace ? t('focus.planet.attackSilentSpaceShort')
           : originShipyardRevolt ? t('focus.planet.attackShipyardRevoltShort')
@@ -1048,11 +1052,12 @@ export function PlanetFocus({
       eyebrow={target.body === 'VESSEL'
         ? t('starter.eyebrow')
         // The kind and the code that tells two alike apart; the name leads (player test).
+        : neutralState !== null ? t('base2.neutral.summary', { km: neutralState.km })
         : target.body === 'OUTPOST' ? `${t('starter.outpost.title')} · ${siteCode({ id: target.id, kind: 'OUTPOST' })}`
         : anonymous
           ? t('focus.planet.unsurveyedEyebrow')
           : t('focus.planet.location', { planet: target.name })}
-      title={target.body === 'OUTPOST' ? target.name : anonymous
+      title={target.body === 'OUTPOST' || neutralState !== null ? target.name : anonymous
         ? t(target.body === 'VESSEL' ? 'starter.reading.unknownShip' : 'focus.planet.unsurveyedTitle')
         : commanderLabel(target.owner, target.clan?.tag)}
       open={open}
@@ -1062,14 +1067,12 @@ export function PlanetFocus({
         <span className="flex flex-col items-start gap-0.5">
           {target.body === 'OUTPOST'
             ? <span className="gk-label" data-tone="warn">{t('starter.readout.level', { level: Math.max(1, target.coreLevel) })}</span>
-            : neutralState !== null
-              ? <span className="gk-label">{t('base2.neutral.summary', { km: neutralState.km })}</span>
             // A ship travels with the CAPITAL kind, and is not a world's capital (player test).
-            : !unsurveyed && target.body !== 'VESSEL' && <WorldKind target={target} rivalSlot={rivalSlot} />}
+            : !unsurveyed && neutralState === null && target.body !== 'VESSEL' && <WorldKind target={target} rivalSlot={rivalSlot} />}
           <Headline of={known} />
         </span>
       )}
-      peek={target.clanmate ? undefined : (
+      peek={target.clanmate ? (baseGame ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self"><Glyph id="banner" />{t('galaxy.clanmate')}</span> : undefined) : (
         <>
           {outpostLines}
           {/* The ships' price, not the dossier's power range: one name, one measure (player test B-04). A base is fought by hand (v2 G5): no power to weigh. */}
@@ -1702,14 +1705,17 @@ function WorldKind({
   rivalSlot: number | null;
 }) {
   const { t } = useTranslation();
+  // The base game has one kind of world: only the mark is left to say.
+  const onBase = useBaseGame() !== null;
+  if (onBase && rivalSlot === null) return null;
   return (
     <span className="gk-label gk-focus__kind">
-      <span {...(target.kind === 'CAPITAL' || target.kind === 'COLONY' ? { 'data-tone': 'self' } : {})}>
+      {!onBase && <span {...(target.kind === 'CAPITAL' || target.kind === 'COLONY' ? { 'data-tone': 'self' } : {})}>
         {t(`focus.planet.${worldKindKey(target)}`)}
-      </span>
+      </span>}
       {rivalSlot !== null && (
         <span style={{ color: rivalColour(rivalSlot) }}>
-          · {t('focus.planet.rivalMarkedAction')}
+          {onBase ? '' : '· '}{t('focus.planet.rivalMarkedAction')}
         </span>
       )}
     </span>
@@ -3527,6 +3533,8 @@ export function ContactFocus({
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  /** The base game: every fleet is in plain sight, and there is no telescope to name (owner 2026-12-03, 2026-12-22). */
+  const base = useBaseGame() !== null;
   /** Radar estimates size; Telescope sight resolves the exact hull tally. */
   /**
    * BEYOND THE TELESCOPE'S REACH. D125.
@@ -3729,17 +3737,17 @@ export function ContactFocus({
           contact.kind === 'fleet' && exactFleet && contact.clanFleet
             ? 'clanWar.contactBoundary'
             : battle
-            ? 'focus.contact.boundaryBattle'
+            ? base ? 'focus.contact.boundaryBattleBase' : 'focus.contact.boundaryBattle'
             : salvage
               ? 'focus.contact.boundarySalvage'
               : mining
                 ? 'focus.contact.boundaryMining'
                 : unidentified
                   ? 'focus.contact.boundaryUnknown'
-                  : 'focus.contact.boundaryFleet',
+                  : base ? 'focus.contact.boundaryFleetBase' : 'focus.contact.boundaryFleet',
         )}
       </p>
-      {!mining && !battle && (
+      {!mining && !battle && !base && (
         <p className="gk-sub">{t('focus.contact.telescopeHint')}</p>
       )}
       {battle && (

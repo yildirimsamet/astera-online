@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
-import { SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sceneReady.js';
+import { AfterOpening, SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sceneReady.js';
 import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BaseFx, type SpotHandle } from './BaseFx.js';
@@ -123,7 +123,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
       <SceneGuard>
-      <SceneLoading>
+      <SceneLoading covered={onWarm !== undefined}>
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {onWarm && <SceneShaders onWarm={onWarm} />}
@@ -148,7 +148,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
       <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} onSpot={onSpot} />
-      <Suspense fallback={<ScenePending />}><BaseFx ref={work} /></Suspense>
+      <AfterOpening><BaseFx ref={work} /></AfterOpening>
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       {(models.length > 0 || modelsHeld.length > 0) && (
         <Suspense fallback={<ScenePending />}>

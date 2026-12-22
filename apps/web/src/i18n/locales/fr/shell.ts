@@ -173,6 +173,8 @@ export const surface = {
  */
 export const menu = {
   navigation: {
+    rules: "Comment ça marche",
+    rulesHint: "Règles du bouclier, du butin, des trophées et des réparations",
     title: "Menu du commandant",
     season: "Saison",
     seasonHint: "Honneur, récompenses et classement",
