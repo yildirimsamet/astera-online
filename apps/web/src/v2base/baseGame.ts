@@ -42,6 +42,8 @@ export interface BaseGame {
 /** The base's screen, for the shell to lay over the galaxy and under its pages and dock. */
 export const BaseScreenContext = createContext<ReactNode>(null);
 export const BaseGameContext = createContext<BaseGame | null>(null);
+/** Opens the chat page over the base: the shell's own, and null where there is no shell (the first visit's base). */
+export const OpenChatContext = createContext<(() => void) | null>(null);
 /** How long a Death Star's EMP lasts in this game: over a base (owner 2026-12-03), or over an old world. */
 export const useEmpMinutes = (): number => (useContext(BaseGameContext) ? BASE_EMP_MINUTES : DEATH_STAR.empMinutes);
 export const useBaseGame = (): BaseGame | null => useContext(BaseGameContext);

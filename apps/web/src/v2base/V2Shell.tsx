@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
@@ -11,12 +11,13 @@ import { ActionRow, ActionTile, Banner, ContextCard, CostLine, Dialog, GameButto
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full } from '../lib/format.js';
-import { countdown } from '../lib/time.js';
+import { chipTime, countdown } from '../lib/time.js';
 import { useAppScreen } from '../lib/appHeight.js';
 import { nativeMeta } from '../platform/meta.js';
 import { WelcomeWeek } from '../screens/WelcomeWeek.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { V2_ART } from '../ui/assets.js';
+import { ChatDoor } from '../v2/hud/GalaxyCorners.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingActions } from './BuildingActions.js';
@@ -41,7 +42,7 @@ import {
   consumeResumePractice, knownFlags, readFlags, unsyncedMarks, tutorialBuildTarget, tutorialBuildingId, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
   type TutorialFlags, type TutorialStep,
 } from './tutorial.js';
-import { useBaseGame } from './baseGame.js';
+import { OpenChatContext, useBaseGame } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shelfOf, shopNews, type ShopTab } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
@@ -224,6 +225,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   // The stopped chip's press: why it stopped, said for a moment on the notices' layer (owner 2026-12-18).
   const [stoppedWhy, setStoppedWhy] = useState(false);
   const game = useBaseGame();
+  const openChat = useContext(OpenChatContext);
   const raids = game?.raids ?? [];
   const incoming = usePending(!sandbox).data?.pending;
   /** Defences fought since the log was last opened: news on its button (comparison row 13). */
@@ -760,7 +762,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           <StatusChip glyph="warn" tone="hostile" label={t('base2.weapons.emp', { time: countdown(hud.empLeftMs) })} value={`EMP ${countdown(hud.empLeftMs)}`} />
         )}
         {hud.shieldLeftMs > 0 && (
-          <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
+          <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: chipTime(hud.shieldLeftMs) })} value={chipTime(hud.shieldLeftMs)} />
         )}
         {/* Stopped collectors are a state of the base, said in its row (owner 2026-12-18: no banner over the base). */}
         {stopped && (
@@ -826,6 +828,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {calm && (
         <div className="v2-base__right">
           {turnedAway && !guided && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
+          {openChat && <div className={`v2-base__chat${guided ? ' v2-tutorial-dim' : ''}`}><ChatDoor onOpen={() => { if (!guided) openChat(); }} /></div>}
           <div className={focusControl === 'BUILD' ? 'v2-tutorial__cue' : guided ? 'v2-tutorial-dim' : undefined}
             {...(focusControl === 'BUILD' ? { 'data-tutorial-cue': 'build', 'data-tutorial-target': 'active' } : {})}>
             <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
