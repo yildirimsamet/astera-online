@@ -19,7 +19,8 @@ const slot = (over: Partial<ContextSlotProps>) => (
   <ContextSlot now={T0} selected={false} threats={[]} contacts={[]} events={[]} suggestion={null} onPrepare={vi.fn()} onLook={vi.fn()}
     onShowEvent={vi.fn()} onAct={vi.fn()} onClearSelection={vi.fn()} dismissed={new Set()} onDismiss={vi.fn()} {...over} />
 );
-const attackName = i18n.t('base2.raid.begin');
+/** One action, one name: the base's strip, the fleet's card and this call all say it (owner 2026-12-23). */
+const attackName = i18n.t('base2.live.attack');
 
 describe('the fleet over its target, on the galaxy', () => {
   it('calls the raid that must be fought first, and none that is over or not the commander’s', () => {

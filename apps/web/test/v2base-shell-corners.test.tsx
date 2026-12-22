@@ -132,8 +132,8 @@ describe('V2Shell base corners', () => {
     expect(screen.queryByRole('button', { name: i18n.t('base2.edit.open') })).toBeNull();
   });
 
-  /** Owner 2026-12-22: "Chat iconunu üs ekranına da taşımak istiyorum. İnşa Et butonunun soluna koyabilirsin." */
-  it('opens the chat from the left of Build, counting every unread line as the galaxy does', async () => {
+  /** Owner 2026-12-23: "Üs ekranındaki chat icon'u -> inşa butonunun üstüne taşı." */
+  it('opens the chat from right over Build, counting every unread line as the galaxy does', async () => {
     localStorage.setItem('astera.v2.tutorial', JSON.stringify({ skipped: true }));
     const openChat = vi.fn();
     renderShell([], vi.fn(), null, vi.fn(), vi.fn(), openChat);

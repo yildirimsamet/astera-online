@@ -30,6 +30,7 @@ import { RecallHost } from '../../brand/RecallHost.js';
 import { useAttentionBusy } from '../../shell/attention/store.js';
 import { useAppScreen } from '../../lib/appHeight.js';
 import { BaseScreenContext, OpenChatContext, useBaseGame } from '../../v2base/baseGame.js';
+import { myRaids } from '../../v2base/raidModel.js';
 import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 
 /** Open a page: the panel, its shelf, the report, the row — as the app's router takes it. */
@@ -338,7 +339,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
 
       {/* E10: asked for after the galaxy is up, never before it (K5). */}
       {/* While the tutorial speaks, nothing else may open over it: its gate would lock that sheet. */}
-      <AwayHost onDoor={openAway} onAll={() => { openBell('signals'); }} held={tutoring} />
+      {/* Nor over the call of a fleet waiting on its target: its clock runs, the story keeps (owner 2026-12-23). */}
+      <AwayHost onDoor={openAway} onAll={() => { openBell('signals'); }} held={tutoring || myRaids(game?.raids ?? []).length > 0} />
       {accountId && !game && <RecallHost key={accountId} accountId={accountId} paused={busy} />}
       {tutorial && <StarterGoalPulse goal={goal} ack={tutorial.ack} />}
       {tutorial && tutoring && <StarterTutorialCoach tutorial={tutorial} {...(onGuideOff ? { onSkip: onGuideOff } : {})} />}

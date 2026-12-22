@@ -128,7 +128,7 @@ describe('a foreign world’s commitments on the kit', () => {
       </Wrapper>,
     );
     const attack = rail().querySelector<HTMLElement>('[data-attack]')!;
-    expect(attack).toHaveTextContent(i18n.t('base2.raid.begin'));
+    expect(attack).toHaveTextContent(i18n.t('base2.live.attack'));
     await userEvent.click(attack);
     expect(game.attack).toHaveBeenCalledWith(raid);
     expect(onAttack).not.toHaveBeenCalled();

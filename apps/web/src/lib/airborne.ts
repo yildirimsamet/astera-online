@@ -5,6 +5,8 @@ import { useGalaxy, useMining, useMonuments, usePending, usePlanet, useTraffic }
 import { useWorld } from '../api/world.js';
 import { useMoonT } from '../i18n/moon.js';
 import { threadKey } from '../galaxy/threadKey.js';
+import { useBaseGame } from '../v2base/baseGame.js';
+import { myRaids, raidStatus } from '../v2base/raidModel.js';
 import {
   arrivalOf,
   contactFor,
@@ -64,6 +66,8 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
   const threads = [...data?.pending ?? [], ...monumentPendingThreads(monuments.data, now)];
   const runs = (mining.data?.runs ?? []).filter((run) => run.status !== 'done');
   const seen = traffic.data?.contacts ?? [];
+  /** Your fleets over a base: the flight is spent, and the orbit's clock is the one that counts (owner 2026-12-23). */
+  const overTarget = new Map(myRaids(useBaseGame()?.raids ?? []).map((raid) => [raid.missionId, raid]));
   const moonPlanetIds = new Set(galaxy.data?.moons?.list.map((m) => m.planetId) ?? []);
   const worldKindById = new Map(galaxy.data?.planets.map((w) => [w.id, w.kind]) ?? []);
   const worldNameById = new Map(galaxy.data?.planets.map((w) => [w.id, w.name]) ?? []);
@@ -104,6 +108,8 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
         && moonPlanetIds.has(thread.targetPlanetId)
         && worldKindById.get(thread.targetPlanetId) !== 'NEUTRAL'
         && thread.arriveAt.getTime() > now;
+      const over = thread.id === undefined ? undefined : overTarget.get(thread.id);
+      const raid = over && raidStatus(over, now);
       return {
         key: `thread:${threadKey(thread, index)}`,
         title: flightTitle(thread),
@@ -111,13 +117,15 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
         detail: [incomingDetail(thread, contactFor(thread, seen)) ?? (thread.fleet
           ? fleetCount(thread.fleet) > 0 ? t('pendingStrip.craftCount', { count: fleetCount(thread.fleet) }) : null
           : t('pendingStrip.craftUnknown')), escortLine(thread)].filter(part => part !== null).join(' '),
-        arrival: arrivalOf(thread),
+        ...(raid ? { state: t(raid.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${raid.phase}`) } : {}),
+        arrival: raid ? raid.endsAt ?? now : arrivalOf(thread),
+        ...(raid && raid.endsAt === null ? { clockless: true as const } : {}),
         leg: thread.leg,
-        ...(thread.pace === undefined ? {} : { pace: thread.pace }),
+        ...(thread.pace === undefined || raid ? {} : { pace: thread.pace }),
         incoming: thread.kind === 'incoming',
         engages: thread.kind === 'fleet' && thread.leg === 'outbound',
         mark: thread.kind,
-        span: thread.path
+        span: raid ? raid.endsAt === null ? null : { from: raid.endsAt - raid.totalMs, to: raid.endsAt } : thread.path
           ? { from: thread.path.departAt.getTime(), to: thread.path.arriveAt.getTime() }
           : null,
         ...(focus ? { focus } : {}),
@@ -184,7 +192,12 @@ export interface AirborneItem {
   key: string;
   title: string;
   detail: string;
+  /** Over its target: what the raid is doing there. */
+  state?: string;
+  /** When it lands; over its target, when the orbit ends. */
   arrival: number;
+  /** Over its target with no clock running: someone else fights there, or the battle is on. */
+  clockless?: true;
   leg?: 'outbound' | 'return';
   /** The pace this leg flies at, 1 = full speed; your own threads only (S1). */
   pace?: number;

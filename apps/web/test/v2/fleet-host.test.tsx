@@ -3,8 +3,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MiningRun, PendingThread } from '../../src/api/schemas.js';
+import type { RaidView } from '../../src/api/v2Schemas.js';
+import i18n from '../../src/i18n/index.js';
 import { ToastProvider } from '../../src/ui/Toast.js';
 import { FleetHost } from '../../src/v2/shell/FleetHost.js';
+import { BaseGameContext, type BaseGame } from '../../src/v2base/baseGame.js';
 import { planetView } from '../fixtures.js';
 
 /**
@@ -208,5 +211,55 @@ describe('the wired Fleet page', () => {
     await userEvent.click(screen.getByRole('button', { name: /show thistle in the galaxy/i }));
     expect(onFocusWorld).toHaveBeenCalledWith('p-1');
     expect(order).toEqual(['close', 'focus']);
+  });
+});
+
+/**
+ * OVER ITS TARGET, A FLEET'S OWN CLOCK IS SPENT (owner 2026-12-23): the list said "now" for the whole orbit. What
+ * counts is the time left to attack, as the Now line says; with no clock running, the row shows none.
+ */
+describe('a fleet over a base, in the flights list', () => {
+  const at = (ms: number) => new Date(Date.now() + ms);
+  const over = (part: Partial<RaidView> = {}): RaidView => ({ id: 'r1', missionId: 'mission-1', role: 'ATTACKER', status: 'ORBIT_READY',
+    planetId: 'p-9', opponent: 'Vega', arrivesAt: at(-60_000).toISOString(), orbitExpiresAt: at(240_000).toISOString(),
+    busy: false, aborted: null, result: null, ...part });
+  const game = (raids: RaidView[]): BaseGame => ({ raids, attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(),
+    toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() });
+  const list = (raids: RaidView[]) => render(
+    <BaseGameContext.Provider value={game(raids)}>
+      <ToastProvider>
+        <FleetHost onFocus={vi.fn()} onClose={vi.fn()} onOpenRepairStation={vi.fn()} onFocusWorld={vi.fn()} />
+      </ToastProvider>
+    </BaseGameContext.Provider>,
+  );
+  const landed: PendingThread = { ...raid, overBase: true, arriveAt: at(-60_000), minutesRemaining: 0 };
+  const row = () => screen.getByText(/Kestrel/).closest('.gk-trow')!;
+
+  it('counts the orbit down, and says the fleet waits for its order', () => {
+    rows = [landed];
+    list([over()]);
+    // The fixtures are dated as the file loads, so a second or two may have gone.
+    expect(row().querySelector('.gk-trow__time')).toHaveTextContent(/^(4m 00s|3m 5\ds)$/);
+    expect(row()).toHaveTextContent('Awaiting your order');
+    expect(row()).toHaveTextContent('6 ships');
+    // The flight is over: the pace it flew at says nothing here.
+    expect(row()).not.toHaveTextContent('50%');
+  });
+
+  it.each([
+    ['another commander fights there', { busy: true }, 'base2.raid.waiting'],
+    ['the battle runs', { status: 'ACTIVE' }, 'base2.raid.phase.FIGHTING'],
+  ] as const)('shows no clock while %s', (_, part, said) => {
+    rows = [landed];
+    list([over(part)]);
+    expect(row()).toHaveTextContent(i18n.t(said));
+    expect(row().querySelector('.gk-trow__time')).toBeNull();
+    expect(row()).not.toHaveTextContent(/\bat \d/);
+  });
+
+  it('leaves a fleet still flying, and the enemy over your own base, to their own clocks', () => {
+    rows = [raid];
+    list([over({ role: 'DEFENDER' }), over({ id: 'r2', missionId: 'mission-2' })]);
+    expect(row().querySelector('.gk-trow__time')).toHaveTextContent(/^(12m 00s|11m 5\ds)$/);
   });
 });
