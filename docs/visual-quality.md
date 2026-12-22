@@ -48,8 +48,9 @@ trade, not a wider column.
 TABLE A PLAYER SETS.** Players reported the phone getting hot. The cost of this scene
 is per pixel and paid several times over — a multisampled half-float scene target, a
 luminance pass, a mipmap chain and a composite — so `lib/quality.ts` offers three
-ceilings (2.0 · 1.5 · 1.0) stored per device, and `balanced` is the default. Measured
-on the portrait rehearsal, the backing buffer falls from 780×1688 to 585×1141: 44% of
+ceilings (2.0 · 1.75 · 1.0) stored per device, and `balanced` is the default. It was 1.5
+until 2026-12-22, when the owner found battles out of focus; 1.75 costs 36% more than
+that and 23% less than 2.0. Measured at 1.5 on the portrait rehearsal, the backing buffer falls from 780×1688 to 585×1141: 44% of
 every per-pixel cost. Multisampling went the other way, from 2 to 4 (2 at the bottom
 rung), because the thin geometry that carries this scene — a rock's tail, the hairline
 on a world's limb — falls under one pixel of coverage as the ratio drops, and coverage

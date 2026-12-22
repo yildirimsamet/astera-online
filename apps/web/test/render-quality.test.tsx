@@ -47,6 +47,8 @@ describe('the quality ladder', () => {
   });
 
   it('falls, and only falls, as the ladder descends', () => {
+    // Owner 2026-12-22: 1.5 looked out of focus in a battle, 2 costs a phone too much heat.
+    expect(QUALITY_PRESETS.balanced.dprCap).toBe(1.75);
     const caps = RENDER_QUALITIES.map((id) => QUALITY_PRESETS[id].dprCap);
     for (const [index, cap] of caps.entries()) {
       if (index === 0) continue;

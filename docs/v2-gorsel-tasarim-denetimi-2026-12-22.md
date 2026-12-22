@@ -166,7 +166,7 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 3. Kapatma düğmesi parlatıldı (G-17'nin sönüklüğü azaldı, boyu aynı).
 4. Savaşta kargo sol köşede, saat ve güç çubuğu sağ köşede; savaştan önceki yerleriyle aynı.
 5. Savaştan önce kargo roketi, içine sığan miktarların yanında durur: roket bu üssün doldurabileceği kadar yanar, her miktarın altında üssün toplamı ve sığan payı gösteren çubuk vardır.
-6. Bulanıklık: G-02'nin yumuşak taraf izi gemi kenarlarını sisliyordu, gücü %20'den %10'a indi. Çizim çözünürlüğü bu dalda değişmedi (Dengeli, 1,5×).
+6. Bulanıklık: G-02'nin yumuşak taraf izi gemi kenarlarını sisliyordu, gücü %20'den %10'a indi. Varsayılan çizim çözünürlüğü de (Dengeli) owner kararıyla 1,5×'ten 1,75×'e çıktı: %36 daha çok piksel; telefonda ısınma ve akıcılık ölçülmedi.
 7. Diziliş ve meydan savaşı 90° yerine 85° (2026-12-09 kararını owner değiştirdi).
 8. Saldır'dan sonra donma ve gemilerin sıçraması: gemiler doğru yere konuyordu, ama saat donarken de işliyor ve fark tek karede kapanıyordu. İlk adım gemiler dururken hesaplanır, saat 0,7 sn sonra işler (`openBattle`).
 9. Küçük geminin yere konma sesi değişti: 900 Hz'de tek notada çınlayan kayıt yerine tok levha ve gövde vuruşu.
