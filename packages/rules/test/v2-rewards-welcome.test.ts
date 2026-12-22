@@ -90,12 +90,12 @@ describe('v2 milestone rewards stay below what the task cost or earned', () => {
   });
 
   it('pays at most 30 % of the full holds its mining runs bring home', () => {
-    // The Mining Dock a commander has by then: level 1 for the first five runs, level 2 for twenty.
-    for (const [goal, dock] of [[1, 1], [5, 1], [20, 2]] as const) {
+    // The Mining Dock a commander has by then: level 1 for the first five runs, level 2 from twenty on.
+    for (const [goal, dock] of [[1, 1], [5, 1], [20, 2], [50, 2]] as const) {
       const { reward } = tiers('MINE').find((t) => t.goal === goal)!;
       expect(paid(reward), `${String(goal)} runs`).toBeLessThanOrEqual(goal * baseProspectorHold(dock) * MOST);
     }
-    expect(tiers('MINE').map((t) => [t.reward.alloy, t.reward.crystal])).toEqual([[100, 100], [500, 500], [10_000, 10_000], [60_000, 60_000]]);
+    expect(tiers('MINE').map((t) => [t.reward.alloy, t.reward.crystal])).toEqual([[100, 100], [500, 500], [10_000, 10_000], [25_000, 25_000]]);
   });
 
   it('leaves raid and trophy rewards as they were', () => {

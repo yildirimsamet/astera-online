@@ -482,8 +482,8 @@ export const rewardPurse = (): Resources =>
  * v2 MILESTONE REWARDS (owner 2026-12-20): 6 v2-native chains (SOCIAL, CORE, RAID, MINE, PROBE, TROPHIES)
  * scaled to the v2 base economy with modest Gem grants (248 total across all 20 tiers).
  *
- * A NUDGE, NOT A REFUND (owner 2026-12-22): CORE pays at most 30 % of its level's price, both resources together, and the
- * first mining goals at most 30 % of the full holds they bring home. A probe costs too little for that, so PROBE pays
+ * A NUDGE, NOT A REFUND (owner 2026-12-22): CORE pays at most 30 % of its level's price, both resources together, and MINE
+ * at most 30 % of the full holds its runs bring home. A probe costs too little for that, so PROBE pays
  * gems alone.
  */
 const v2Purse = (alloy: number, crystal: number, deuterium = 0): Resources => ({ alloy, crystal, deuterium });
@@ -526,7 +526,7 @@ const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
       { goal: 1, reward: v2Purse(100, 100), gems: 3 },
       { goal: 5, reward: v2Purse(500, 500), gems: 5 },
       { goal: 20, reward: v2Purse(10_000, 10_000), gems: 10 },
-      { goal: 50, reward: v2Purse(60_000, 60_000), gems: 15 },
+      { goal: 50, reward: v2Purse(25_000, 25_000), gems: 15 },
     ],
   },
   PROBE: {

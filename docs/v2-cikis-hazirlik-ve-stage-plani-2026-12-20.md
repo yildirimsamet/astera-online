@@ -179,7 +179,7 @@
        - 1 → `100 A / 100 C + 3 Elmas`
        - 5 → `500 A / 500 C + 5 Elmas`
        - 20 → `10.000 A / 10.000 C + 10 Elmas`
-       - 50 → `60.000 A / 60.000 C + 15 Elmas`
+       - 50 → `25.000 A / 25.000 C + 15 Elmas`
      - `PROBE` (`missions` `kind='probe'`):
        - 1 → `5 Elmas`
        - 5 → `8 Elmas`
