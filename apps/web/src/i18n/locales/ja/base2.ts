@@ -10,6 +10,8 @@ export const base2 = {
   retry: "再試行",
   info: {
     open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}", fleet: "格納庫の艦隊", fleetRoom: "{{n}}枠", fleetEmpty: "格納庫は空です", fleetEmptyBody: "造船所で艦を建造すると、ここに停泊します。", fleetHurt: "{{count}}隻損傷", fleetReady: "出撃可能", buildFirst: "先にこれらを建設", noWayOut: "艦隊が出撃できません：壁が閉じています。壁をゲートにしてください。",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "耐久", dps: "火力", damage: "威力", perHour: "産出", holds: "貯蔵", housing: "枠", capsuleSlots_one: "枠", capsuleSlots_other: "枠", radarRange: "射程", charges_one: "発", charges_other: "発", refill: "補充", miners_one: "採掘機", miners_other: "採掘機", mendSpeed: "速度", storage: "貯蔵", cargo: "積荷" },
     stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
     notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの飛行速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる", padCarries: "貨物ロケットの発射場。ロケットは攻撃に同行して戦利品を運ぶ。レベルで運べる量が決まる。" },
   },
@@ -327,6 +329,10 @@ export const base2 = {
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "積載量",
+    /** One word after each figure on a ship card. */
+    card: { dps: "火力", heal: "修理", hp: "耐久", speed: "速度", fuel: "燃料" },
     title: "艦隊を送る",
     home_one: "残る{{count}}隻が基地を守ります。",
     home_other: "残る{{count}}隻が基地を守ります。",
@@ -465,6 +471,7 @@ export const base2 = {
     storyBlocked: "シールドが{{count}}発を防いだ",
     storyDeflected: "装甲が{{amount}}ダメージを弾いた",
     storyShrapnel: "破片が{{amount}}ダメージを与えた",
+    storyShips: "艦",
     storyLost: "{{time}} · {{ship}}を{{count}}隻失った",
     storyLostShield: "{{time}} · シールドが落ち、{{ship}}を{{count}}隻失った",
     storyKilled: "{{time}} · 敵は{{ship}}を{{count}}隻失った",
@@ -478,10 +485,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "シールド",
+      fresh: "新しい基地は{{newHours}}時間のシールド付きで始まります。",
       small: "基地の{{smallPct}}%以上を破壊されると、{{smallHours}}時間のシールドを得ます。",
       big: "{{bigPct}}%以上を破壊されるか司令センターが落ちると、{{bigHours}}時間のシールドと、その後{{guardHours}}時間のガードを得ます。生産も{{boostHours}}時間2倍になります。",
       hold: "シールドとガードの間は、どのプレイヤーもあなたの基地を攻撃できません。",
-      own: "シールド中に戦闘を始めると、シールドが{{ownAttackHours}}時間減ります。",
+      own: "シールド中にプレイヤーを攻撃すると、シールドが{{ownAttackHours}}時間減ります。",
     },
     loot: {
       title: "戦利品",
@@ -557,11 +565,11 @@ export const base2 = {
     start: "生産を再開",
   },
   tutorial: {
-    TOWER: "防衛タブからバスティオンを建てよう：基地を襲う艦を撃つ",
+    TOWER: "防衛タブから砦タワーを建てよう：基地を襲う艦を撃つ",
     ARMY_SHIPYARD: "軍備タブから造船所を建てよう：攻撃艦を建造できる",
     ARMY_HANGAR: "軍備タブから艦隊ハンガーを建てよう：待機中の艦を収容する",
     ARMY_TRAIN: "軍備を開いて最初のスウォームを建造しよう",
-    PRACTICE: "中立前哨基地へ5機の貸与スウォームで攻撃し、襲撃を学ぼう",
+    PRACTICE: "放棄された基地へ5機の貸与スウォームで攻撃し、襲撃を学ぼう",
     DOCK: "2機目の建設ドローンを手に入れよう：2つの作業を同時に進められる",
     COLLECT: "印の付いた精錬所をタップして合金を回収しよう",
     BUILDING: "建設中：完了するとすぐに次のステップが開きます",
@@ -574,7 +582,7 @@ export const base2 = {
     done: "基地に戻る",
     skip: "スキップ",
     step: "{{n}}/6",
-    practice: "中立前哨基地",
+    practice: "放棄された基地",
     go: "出撃する",
     npc: {
       name: "主席参謀",
@@ -586,9 +594,9 @@ export const base2 = {
       FINISH_REFINERY: "待つ必要はありません！ジェム1個で「今すぐ完了」をタップして精錬所を即座に完成させましょう。",
       EXTRACTOR: "お見事！次は艦隊用のクリスタル採掘機を建設しましょう。",
       FINISH_EXTRACTOR: "クリスタル採掘機もジェム1個ですぐ完成させましょう！",
-      TOWER: "資源が動き出しました！次は最初の防衛タレット「バスティオン」を基地に配置してください。",
+      TOWER: "資源が動き出しました！次は最初の防衛タレット「砦タワー」を基地に配置してください。",
       PLACE: "建物を好きな場所へドラッグして、緑のチェックで建設を始めましょう！",
-      FINISH_TOWER: "ジェム1個で「今すぐ完了」をタップし、バスティオンを即座に稼働させましょう！",
+      FINISH_TOWER: "ジェム1個で「今すぐ完了」をタップし、砦タワーを即座に稼働させましょう！",
       FINISH_SHIPYARD: "造船所もすぐ完成させましょう。ジェム1個で「今すぐ完了」をタップ！",
       FINISH_HANGAR: "艦隊ハンガーは1分かかります。ジェム1個で「今すぐ完了」して艦隊を整えましょう！",
       FINISH_CONFIRM: "「今すぐ完了」を確定して、すぐに稼働させましょう！",
@@ -674,6 +682,8 @@ export const base2 = {
   },
   capsules: {
     slots: "カプセル枠",
+    away_one: "{{count}}個のカプセルが艦隊に同行中（枠は使用中）",
+    away_other: "{{count}}個のカプセルが艦隊に同行中（枠は使用中）",
     noLab: "先にカプセル研究所を建ててください",
     noRoom: "カプセル枠がいっぱいです",
     labNeeds: "カプセル研究所{{level}}",

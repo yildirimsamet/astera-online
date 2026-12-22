@@ -119,8 +119,8 @@ export const galaxy = {
   claimMine: "Öncelik sende",
   claimPriority: "Öncelik akıncıda",
 
-  harvestAway: "{{count}} araç kalktı · enkaza {{minutes}} dk",
-  miningAway: "{{count}} araç kalktı · kayaya {{minutes}} dk",
+  harvestAway: "{{count}} gemi kalktı · enkaza {{minutes}} dk",
+  miningAway: "{{count}} gemi kalktı · kayaya {{minutes}} dk",
 
   panelPlanetEyebrow: "Gezegenin",
   panelCommanderEyebrow: "Komutan",
@@ -152,8 +152,8 @@ export const worlds = {
   active: "Etkin",
   kindCapital: "Ana gezegen",
   kindColony: "Koloni",
-  craft_one: "{{count}} araç",
-  craft_other: "{{count}} araç",
+  craft_one: "{{count}} gemi",
+  craft_other: "{{count}} gemi",
   bays: "Rampa",
   sendTitle: "Kolay Aktarım",
   /** Tek cümlenin iki ucu ve onu işleyen düğme. Etiketler yalnızca ekran okuyucu için. D163. */
@@ -557,7 +557,7 @@ export const focus = {
     arrivesIn: "Varışına",
     craft: "Gemi",
     craftUnknown: "—",
-    returning: "Dönüş yolundaki araçlara yeni emir verilemez.",
+    returning: "Dönüş yolundaki gemilere yeni emir verilemez.",
     outbound: "Bu uçuş geri çağrılamaz.",
     /** A raid or a transfer may be turned once before it arrives (K8). */
     recallable: "Varmadan önce bir kez geri çağırabilirsin; dönüş, o ana kadar uçtuğu kadar sürer.",
@@ -588,7 +588,8 @@ export const focus = {
     boundaryPirate:
       "Korsanı ve uçurduğu gemileri görüyorsun. Nereden geldiği ve yörüngesi görünmez — korsan bir konumdur, bir rota değil.",
     working: "Çalışıyor",
-    craftCount: "{{count}} gemi",
+    craftCount_one: "{{count}} gemi",
+    craftCount_other: "{{count}} gemi",
     massLight: "Küçük filo",
     massMedium: "Orta büyüklükte filo",
     massHeavy: "Büyük filo",

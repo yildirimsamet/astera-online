@@ -190,6 +190,8 @@ export const clan = {
     recruitingHint: 'Los jugadores pueden encontrar y postularse a este clan.',
     submit: 'Fundar clan',
     needIdentity: 'Falta nombre y etiqueta',
+    needTag: 'Etiqueta: 2–5 de A–Z, 0–9',
+    needName: 'Prueba otro nombre (3–24)',
     needGate: 'Cumple antes los requisitos',
     created: 'Clan fundado. Eres su líder.',
   },

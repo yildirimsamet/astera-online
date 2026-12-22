@@ -75,8 +75,8 @@ export function TileGrid({ label, children }: { label?: string; children: ReactN
  * done (every one the Command Center allows already stands). Only a ready card acts; the reason is in its name for a
  * reader, and the information press opens either way.
  */
-/** A figure on a card: what it is, how much, and what the level on sale adds. */
-export interface TileFact { glyph?: GlyphId; art?: string; label: string; value: string; gain?: string }
+/** A figure on a card: what it is, how much, and what the level on sale adds. `short`: its name in a word, drawn after it. */
+export interface TileFact { glyph?: GlyphId; art?: string; label: string; short?: string; value: string; gain?: string }
 
 /** The shelf a card is sold on: the colour of its bay's floor line. */
 export type ShopFamily = 'resource' | 'defense' | 'army' | 'trap' | 'gem';
@@ -137,6 +137,7 @@ export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], 
               <span key={f.label} className="gk-bshop__fact gk-num">
                 {f.art !== undefined ? <img src={f.art} alt="" draggable={false} /> : f.glyph && <Glyph id={f.glyph} />}
                 {f.value}
+                {f.short !== undefined && <span className="gk-bshop__factname">{f.short}</span>}
                 {f.gain !== undefined && <span className="gk-bshop__gain">{f.gain}</span>}
               </span>
             ))}

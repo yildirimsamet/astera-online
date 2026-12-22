@@ -10,6 +10,8 @@ export const base2 = {
   retry: "Tekrar dene",
   info: {
     open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}", fleet: "Hangardaki filo", fleetRoom: "{{n}} yer", fleetEmpty: "Hangar boş", fleetEmptyBody: "Tersanede gemi üret; buraya park eder.", fleetHurt: "{{count}} hasarlı", fleetReady: "Hazır", buildFirst: "Önce bunları kur", noWayOut: "Filo çıkamıyor: sur kapalı. Bir sur parçasını kapı yap.",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "can", dps: "hasar", damage: "hasar", perHour: "üretim", holds: "depo", housing: "yer", capsuleSlots_one: "kapsül", capsuleSlots_other: "kapsül", radarRange: "menzil", charges_one: "atış", charges_other: "atış", refill: "dolum", miners_one: "kazıcı", miners_other: "kazıcı", mendSpeed: "onarım", storage: "depo", cargo: "kargo" },
     stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", capsuleSlots: "Kapsül yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" }, cargo: { ALLOY: "Kargo: Alaşım", CRYSTAL: "Kargo: Kristal", DEUTERIUM: "Kargo: Döteryum" } },
     notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcı yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar", padCarries: "Kargo roketinin evi. Roket saldırıya filoyla gider, ganimeti taşır; seviyesi taşıyabileceğini belirler." },
   },
@@ -327,6 +329,10 @@ export const base2 = {
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "Taşıma",
+    /** One word after each figure on a ship card. */
+    card: { dps: "hasar", heal: "onarım", hp: "can", speed: "hız", fuel: "yakıt" },
     title: "Filo gönder",
     home_one: "Evde kalan {{count}} gemi üssünü savunur.",
     home_other: "Evde kalan {{count}} gemi üssünü savunur.",
@@ -465,6 +471,7 @@ export const base2 = {
     storyBlocked: "Kalkanların {{count}} atışı durdurdu",
     storyDeflected: "Zırhın {{amount}} hasarı savuşturdu",
     storyShrapnel: "Şarapnelin {{amount}} hasar verdi",
+    storyShips: "gemi",
     storyLost: "{{time}} · {{count}} {{ship}} kaybettin",
     storyLostShield: "{{time}} · Kalkanın çöktü, {{count}} {{ship}} kaybettin",
     storyKilled: "{{time}} · Düşman {{count}} {{ship}} kaybetti",
@@ -478,10 +485,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "Kalkan",
+      fresh: "Yeni üs {{newHours}} saat kalkanla açılır.",
       small: "Üssünün en az %{{smallPct}} kadarı yıkılırsa {{smallHours}} saat kalkan alırsın.",
       big: "En az %{{bigPct}} yıkılırsa veya Komuta Merkezi düşerse {{bigHours}} saat kalkan, ardından {{guardHours}} saat koruma alırsın. Üretimin de {{boostHours}} saat iki katına çıkar.",
       hold: "Kalkan ve koruma sürerken hiçbir oyuncu üssüne saldıramaz.",
-      own: "Kalkanın varken savaşa girersen kalkanından {{ownAttackHours}} saat gider.",
+      own: "Kalkanın varken bir oyuncuya saldırırsan kalkanından {{ownAttackHours}} saat gider.",
     },
     loot: {
       title: "Ganimet",
@@ -557,11 +565,11 @@ export const base2 = {
     start: "Üretimi başlat",
   },
   tutorial: {
-    TOWER: "Savunma sekmesinden bir Bastion kur: üssüne gelen gemileri vurur",
+    TOWER: "Savunma sekmesinden bir Tabya Kulesi kur: üssüne gelen gemileri vurur",
     ARMY_SHIPYARD: "Ordu sekmesinden bir Tersane kur: saldırı gemileri burada üretilir",
     ARMY_HANGAR: "Ordu sekmesinden bir Filo Hangarı kur: gemilerin burada bekler",
     ARMY_TRAIN: "Ordu’yu aç ve ilk Sürü gemini eğit: ilk saldırıya hazırlan",
-    PRACTICE: "Nötr karakola 5 kiralık Sürü ile saldır: üs baskınını burada öğren",
+    PRACTICE: "Terk edilmiş üsse 5 kiralık Sürü ile saldır: üs baskınını burada öğren",
     DOCK: "İkinci inşaat dronunu al: iki inşaat aynı anda yürür",
     COLLECT: "İşaretli rafineriye dokun ve alaşımı topla: depon dolar",
     BUILDING: "İnşaat sürüyor: tamamlanır tamamlanmaz sıradaki adım açılır",
@@ -574,7 +582,7 @@ export const base2 = {
     done: "Üssüne Dön",
     skip: "Geç",
     step: "{{n}}/6",
-    practice: "Nötr karakol",
+    practice: "Terk edilmiş üs",
     go: "Savaşa Çık",
     npc: {
       name: "Komutan Danışmanı",
@@ -599,7 +607,7 @@ export const base2 = {
       TRAIN_BULWARK: "Ön hattı korumak için 1 Zırhlı gemi üret!",
       TRAIN_SNIPER: "Şimdi uzun menzilli ateş gücü için 1 Nişancı gemisi üret!",
       TRAIN_WAIT: "Gemilerin Tersane'de üretiliyor! Süre dolunca hangara inecekler, ardından savaşa çıkacağız.",
-      PRACTICE: "Filon tam kadro hazır Komutan! Savaşa Çık tuşuna bas ve düşman karakoluna ilk baskını başlat!",
+      PRACTICE: "Filon tam kadro hazır Komutan! Savaşa Çık tuşuna bas ve terk edilmiş üsse ilk baskını başlat!",
       DOCK: "Muhteşem zafer! İnşa Et'i aç ve elmaslarınla 2. İnşaat Dronu'nu alıp iki işi aynı anda yürüt.",
       WELCOME: "Tebrikler Komutan! 7 Günlük Hoş Geldin ödülünden 1. gün kutunu aç, tüm galaksi emrine açılsın!",
     },
@@ -674,6 +682,8 @@ export const base2 = {
   },
   capsules: {
     slots: "Kapsül yeri",
+    away_one: "{{count}} kapsül filoda; yerini korur",
+    away_other: "{{count}} kapsül filoda; yerlerini korur",
     noLab: "Önce Kapsül Laboratuvarı kur",
     noRoom: "Kapsül yeri dolu",
     labNeeds: "Kapsül Lab {{level}}",

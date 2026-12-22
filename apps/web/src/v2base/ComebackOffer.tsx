@@ -28,7 +28,7 @@ function Offer({ raidId }: { raidId: string }) {
   const client = useQueryClient();
   const reward = t('ads.comebackShort');
   const onGranted = useCallback(() => { void client.invalidateQueries({ queryKey: keys.v2RaidComeback(raidId) }); }, [client, raidId]);
-  const slot = useAdSlot('v2.comeback_bonus', reward, { raidId }, onGranted);
+  const slot = useAdSlot('v2.comeback_bonus', { raidId }, onGranted);
   const { data } = useQuery({ queryKey: keys.v2RaidComeback(raidId), queryFn: () => api.v2RaidComeback(raidId), enabled: slot.shown });
   const pays = data ? RESOURCES.filter((r) => data.bonus[r] > 0) : [];
   if (!slot.shown || !data || pays.length === 0) return null;

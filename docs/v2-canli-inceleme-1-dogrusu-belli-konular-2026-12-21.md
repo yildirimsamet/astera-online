@@ -91,20 +91,20 @@ Ayrıca bakıldı: rakibe saldırıda kalkan satırı, klan arkadaşı levhası,
 
 | Madde | Owner kararı | Durum |
 | --- | --- | --- |
-| Yeni oyuncu | "24 saat kalkan ver" (yeni üs kalkanla açılır; kendi saldırısı kalkanı 3 saat kısaltır; mevcut üsler değişmez) | Bekliyor |
+| Yeni oyuncu | "24 saat kalkan ver" (yeni üs kalkanla açılır; kendi saldırısı kalkanı 3 saat kısaltır; mevcut üsler değişmez) | Yapıldı. Oyunun "Nasıl çalışır?" sayfası, Wiki "İlk günün" ve iki başlangıç rehberi de bunu söylüyor |
 | Savaş zorluğu | "Sonraki bölümde": duvarlar gizliyken her dolu karma filo 3 yıldız alıyor, hedef 1,7–2,3 idi | "Koşula bağlı" bölümüne taşındı |
-| D6-1 | Yoldaki kapsülleri de say | Bekliyor |
-| D5-2 | Onarımın fiyatını ve süresini yarıya indir | Bekliyor |
-| D2-2 | Doğru say, doğru yaz: karışık kayıpta tür adı yok, Sürü karttaki birimle sayılır | Bekliyor |
-| D10-2 | Dokunma alanı 44 piksel, mağaza sayılarının yanına kısa ad | Bekliyor |
-| D1-4 | Çerez kutusu: metin, "Ayarla" düğmesi, alt menünün üstüne taşı | Bekliyor |
-| D2-3 | Ceza hep 3 saat; kullanılmayan tablo tek sayıya iner | Bekliyor |
-| D6-5 | Yeterli: 3 saldırı sınırı bu savaşları da sayıyor; yalnız test eklenir | Bekliyor |
-| D11-2 | Seviye kısaltması her dilde kendi dilinde; filodaki birimlere hep "gemi" | Bekliyor |
-| D11-3 | Eğitim de "terk edilmiş üs" ve binanın kendi adını ("Tabya Kulesi") kullansın | Bekliyor |
-| D10-4 | Kısa adlar ("LABOR", "REPARATUR") ve altı dilde taşma ölçümü | Bekliyor |
-| D10-5 | Filo gönderme: kart sayılarına ad, tekrar eden döteryum ve süre yerine "Taşıma" | Bekliyor |
-| D2-4 | Ganimet tam sayıya yuvarlansın, gösterim düzelsin | Bekliyor |
+| D6-1 | Yoldaki kapsülleri de say | Yapıldı. Ordu sayfası yoldaki kapsülleri ayrıca yazıyor |
+| D5-2 | Onarımın fiyatını ve süresini yarıya indir | Yapıldı. Metinler fiyatı kuraldan okuyor |
+| D2-2 | Doğru say, doğru yaz: karışık kayıpta tür adı yok, Sürü karttaki birimle sayılır | Yapıldı. Kayıp ve düşen düşman karttaki gemi birimiyle sayılıyor |
+| D10-2 | Dokunma alanı 44 piksel, mağaza sayılarının yanına kısa ad | Yapıldı. Bilgi düğmeleri 44×44, savaş düğmeleri 92×44, yerleştirme onayı 46×49 dokunma alıyor; görünüm aynı. Mağaza kartında her sayı kendi satırında, adıyla. Uzun bina, kapsül ve parça adları artık kesilmiyor |
+| D1-4 | Çerez kutusu: metin, "Ayarla" düğmesi, alt menünün üstüne taşı | Yapıldı |
+| D2-3 | Ceza hep 3 saat; kullanılmayan tablo tek sayıya iner | Yapıldı |
+| D6-5 | Yeterli: 3 saldırı sınırı bu savaşları da sayıyor; yalnız test eklenir | Yapıldı (yalnız test) |
+| D11-2 | Seviye kısaltması her dilde kendi dilinde; filodaki birimlere hep "gemi" | Yapıldı |
+| D11-3 | Eğitim de "terk edilmiş üs" ve binanın kendi adını ("Tabya Kulesi") kullansın | Yapıldı |
+| D10-4 | Kısa adlar ("LABOR", "REPARATUR") ve altı dilde taşma ölçümü | Yapıldı. Ordu ve mağaza sekmeleri altı dilde 350 pikselde ölçüldü, kesilen sekme yok |
+| D10-5 | Filo gönderme: kart sayılarına ad, tekrar eden döteryum ve süre yerine "Taşıma" | Yapıldı |
+| D2-4 | Ganimet tam sayıya yuvarlansın, gösterim düzelsin | Yapıldı. Paylaştırma tam sayı, hiçbir birim kaybolmuyor |
 | D13-2 | Yapma: paneli oyuncunun telefonu zaten indirmiyor | Atlandı |
 | D1-5 | Önemli grubunda D1-3 ile düzeldi (işaret cümlesi altı dilde yenilendi) | Yapıldı |
 
@@ -428,3 +428,17 @@ Bunlara dışarıdan ya da yerelden bakarak kesin cevap verilemedi. Bulgu sayıl
 - [x] Girdap ile EMP aynı değil: Girdap atışı yavaşlatır, EMP silahı susturur. İkisi de tek başına filo olarak kazanamıyor, çünkü destek gemileri.
 - [x] Depo tavanı yükseltme fiyatlarına yetiyor. Döteryum deposunun sınırı ise hiç dolmuyor: D3-3.
 - [x] Taşıma kapasitesi aynı seviyedeki dolu üssün %56–83'ünü alıyor; KM2'de yalnız %22'sini.
+
+### Ek işlerin bulguları (22 Aralık)
+
+- **Klan kurma düğmesi (iş 3).** Kök neden sunucuda: `creationState` kaynağı üs belgesinden okuyordu; kaynaklar gezegen satırında durur, belgede hep 0 yazar. Bu yüzden canlıda hiçbir v2 oyuncusu klan kuramıyor (`8e74343d`, 20 Aralık'tan beri). Düzeltildi. Sayfa ayrıca üssün canlı kaynağını okuyor, eksik kaynağı kırmızı gösteriyor ve geçersiz ad veya etiketi düğmenin üstünde adıyla söylüyor.
+- **Aynı türden hata, Ödüller.** Kazanılan savaş ve biten Komuta Merkezi ödül listesini yeniden okutmuyordu; hak edilen ödül bir süre kilitli kalıyordu. Düzeltildi. Üs belgesini doğrudan okuyan öbür yerlerin hepsi yalnız bina, araştırma veya elmas okuyor; onlarda sorun yok.
+- **AdMob geliri (iş 4).** Canlıda bugüne dek 2 reklam izlendi, ikisi de tek hesaptan, ikisinin de ödülü verildi. Zincir çalışıyor. 16 gerçek üssün 6'sı uygulamadan giriyor. `app-ads.txt` yayında ve yayıncı numarası doğru.
+- **Reklam akışı (iş 1).** Durum düğmenin içinde yaşıyor: reklam işi bitirince düğme kalkıyor, ödül hiç gösterilmiyor. Doğrulama beklerken yazı yok. Mesaj gerçek ödülü değil düğmenin adını söylüyor. **Yapıldı:** uygulama genelinde tek reklam penceresi (`ui/AdWatch.tsx`). Reklam yüklenirken "Reklam hazırlanıyor" der ve vazgeçilebilir; 20 saniyede yüklenmeyen reklamı bırakır. Reklam kapanınca "Ödülün doğrulanıyor" der, oyuncu oyuna dönebilir. Ödül gelince sunucunun gerçekten verdiği şeyi resmi ve sayısıyla gösterir; düğme ekrandan kalksa da pencere açılır.
+- **Ödüller simgesi ve bedava elmas (iş 2). Yapıldı.** Hediye simgesi bekleyen ödül olmasa da sağ üstte durur. Bedava elmas iki yerde: mağaza rafındaki kart ve Ödüller sayfasında kendi satırı (`screens/FreeGems.tsx`). İkisi de kalan hakkı sayar ("2/3 hak"). Hak bitince kart kaybolmaz, 0/3 ve yeni hakkın süresini gösterir (19 Aralık'taki "hak bitince kart raftan kalkar" kararının yerine geçer). Yalnız reklam açılabilen Android uygulamasında görünür.
+
+### Kendi işimin incelemesi (22 Aralık)
+
+- **Yanlış kural metni, düzeltildi.** "Nasıl çalışır?" sayfası ve Wiki, kalkanın her savaşta 3 saat kısaldığını söylüyordu. Sunucu yalnız oyuncuya saldırıda kısaltır; terk edilmiş üs kalkana dokunmaz (`siege.ts` `commitRaid`). Altı dilde düzeltildi, testi var.
+- **Yayın sırası.** `feat/battle-feel` 22 Aralık'ta canlıya ayrı çıkıyor. Bu dal push veya yayından önce `origin/master` ile birleştirilmeli. Korunacaklar: bir baskında en çok 3 farklı kapsül (`RAID_CAPSULE_KINDS`), `Shot` için `LIFTOFF`, `SkillPick` `most`, `lib/sound.ts` ve `lib/haptics.ts`. Bizim yayınlanmamış geçişimiz `0286_v2_shipyard_levels`.
+- **Owner kararı (22 Aralık): yayın onayı.** "Detaylıca review yap ve düzeltmeler bitince, öbür oturum yayınını yapsın, sonra sen de onun üstüne yayınla." Sıra: (1) işi commit'le, (2) öbür yayının bitmesini bekle, (3) `origin/master` ile birleştir, (4) birleşik kodda tipler, lint ve tam testler, (5) push, (6) geçiş 0286'nın canlı yedeğin kopyasında provası, (7) rolleri tek tek yenile, sonra web + OTA, (8) `verify-ota.py`. nginx dosyası da değişti (eski Wiki adresleri), ayrıca kurulmalı.

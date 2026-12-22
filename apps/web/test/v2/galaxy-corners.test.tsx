@@ -167,10 +167,10 @@ describe('the galaxy’s tools', () => {
     expect(within(group).getAllByRole('button')).toHaveLength(2);
   });
 
-  it('offers the gift while claims wait, and opens the rewards', async () => {
+  it('keeps the gift in its place whether or not a claim waits (owner 2026-12-22), and opens the rewards', async () => {
     const onOpen = vi.fn();
     const { rerender } = render(<GiftChip waiting={0} onOpen={onOpen} />);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rewards' })).not.toHaveTextContent(/\d/);
     rerender(<GiftChip waiting={7} onOpen={onOpen} />);
     await userEvent.click(screen.getByRole('button', { name: /Rewards/ }));
     expect(onOpen).toHaveBeenCalledOnce();

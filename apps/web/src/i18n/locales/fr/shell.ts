@@ -65,8 +65,8 @@ export const statusBar = {
 } as const;
 export const pendingStrip = {
   empty: "Aucun vol en cours",
-  openFlights: "Voir les appareils en vol",
-  sheetEyebrow: "Tes appareils en vol",
+  openFlights: "Voir les vaisseaux en vol",
+  sheetEyebrow: "Tes vaisseaux en vol",
   sheetTitle: "En vol",
   sheetEmpty: "Aucun de tes appareils n’est encore en vol.",
   incoming: "Flotte en approche",
@@ -97,7 +97,8 @@ export const pendingStrip = {
   recallFleetStarted: "Retour au bercail — aussi long que le trajet déjà parcouru.",
   recallingProspectors: "Rappel en cours…",
   recallStarted: "Les Prospecteurs ont fait demi-tour · retour en cours",
-  craftCount: "{{count}} appareils",
+  craftCount_one: "{{count}} vaisseau",
+  craftCount_other: "{{count}} vaisseaux",
   craftUnknown: "Composition inconnue",
   escorted: "+ ton vaisseau du commandant · {{ship}} {{level}}",
   incomingHint: "Menace en approche · ressources masquées",

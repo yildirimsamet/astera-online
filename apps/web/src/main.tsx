@@ -27,6 +27,7 @@ import { createQueryClient } from './api/queryClient.js';
 import { ApiProvider } from './api/context.js';
 import { forgetWithQuery } from './api/gatedRead.js';
 import { keys } from './api/keys.js';
+import { AdWatchProvider } from './ui/AdWatch.js';
 import { ToastProvider } from './ui/Toast.js';
 import { ErrorBoundary } from './shell/ErrorBoundary.js';
 import { ConsentPlacement } from './landing/public/ConsentPlacement.js';
@@ -214,7 +215,7 @@ function start(): void {
             <QueryClientProvider client={client}>
               <ApiProvider api={api}>
                 <ToastProvider>
-                  <ConsentPlacement><InstallProvider><App /></InstallProvider></ConsentPlacement>
+                  <AdWatchProvider><ConsentPlacement><InstallProvider><App /></InstallProvider></ConsentPlacement></AdWatchProvider>
                 </ToastProvider>
               </ApiProvider>
             </QueryClientProvider>

@@ -1,7 +1,8 @@
 import { COMMUNITY_POLICY_VERSION } from '@astera/rules';
+import { starterBase } from '@astera/rules/base2d';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Api } from '../src/api/client.js';
@@ -10,6 +11,10 @@ import { keys } from '../src/api/keys.js';
 import i18n from '../src/i18n/index.js';
 import { ClanScreen } from '../src/screens/ClanScreen.js';
 import type { ClanHome } from '../src/api/schemas.js';
+import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
+
+const BASE_GAME: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
 
 const now = new Date(Date.now() - 1_000);
 const later = new Date(now.getTime() + 6 * 60 * 60 * 1_000);
@@ -84,7 +89,7 @@ const directory = {
 };
 
 function show(home: ClanHome, accepted = true, arena?: { credential: () => Promise<string | null>; onEnter: () => void },
-  suggestion: { id: string; name: string; tag: string; members: number; neighbours: number } | null = null) {
+  suggestion: { id: string; name: string; tag: string; members: number; neighbours: number } | null = null, base: BaseViewWire | null = null) {
   const api = new Api({ fetch: vi.fn() as unknown as typeof globalThis.fetch });
   vi.spyOn(api, 'clanSuggestion').mockResolvedValue({ clan: suggestion });
   vi.spyOn(api, 'clanHome').mockResolvedValue(home);
@@ -121,6 +126,10 @@ function show(home: ClanHome, accepted = true, arena?: { credential: () => Promi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(keys.communityPolicy, { version: COMMUNITY_POLICY_VERSION, acceptedAt: accepted ? now : null });
   client.setQueryData(keys.clanHome, home);
+  if (base) {
+    vi.spyOn(api, 'v2Base').mockResolvedValue(base);
+    client.setQueryData(keys.v2Base, base);
+  }
   client.setQueryData(keys.clanBadge, {
     available: true,
     membership: home.state === 'MEMBER'
@@ -193,7 +202,7 @@ function show(home: ClanHome, accepted = true, arena?: { credential: () => Promi
     ],
   });
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}><ApiProvider api={api}>{children}</ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={client}><ApiProvider api={api}><BaseGameContext.Provider value={base ? BASE_GAME : null}>{children}</BaseGameContext.Provider></ApiProvider></QueryClientProvider>
   );
   render(<Wrapper><ClanScreen {...(arena ? { arena } : {})} /></Wrapper>);
   return { api, client };
@@ -591,8 +600,15 @@ describe('the clan’s outside on the kit', () => {
     const submit = screen.getByRole('button', { name: 'Found a clan' });
     expect(submit).toHaveTextContent('Name it and tag it');
     await user.type(screen.getByLabelText('Clan name'), 'Nova Guard');
+    // A tag that is typed but not allowed is named, not called missing (owner 2026-12-22).
+    await user.type(screen.getByLabelText('Short tag'), 'şök');
+    expect(submit).toHaveTextContent('Tag: 2–5 of A–Z, 0–9');
+    await user.clear(screen.getByLabelText('Short tag'));
     await user.type(screen.getByLabelText('Short tag'), 'nvg');
     expect(submit).toHaveTextContent('Found a clan');
+    await user.clear(screen.getByLabelText('Clan name'));
+    await user.type(screen.getByLabelText('Clan name'), 'No');
+    expect(submit).toHaveTextContent('Try another name (3–24)');
   });
 });
 
@@ -645,6 +661,26 @@ describe('the clanless clan screen is three pages', () => {
     expect(screen.getByRole('button', { name: 'Found a clan' })).toBeDisabled();
     expect(screen.queryByLabelText('Clan name')).toBeNull();
     expect(screen.queryByRole('switch', { name: /Accept applications/ })).toBeNull();
+  });
+
+  /** Owner 2026-12-22: the button stayed shut with every condition met. The page asked the server once; the base goes on earning. */
+  it('on a base, opens the form the moment the base holds the price and its Command Center is high enough', async () => {
+    const T0 = Date.now();
+    const holding = (alloy: number, level: number) => {
+      const doc = starterBase(T0);
+      return baseViewSchema.parse({ km: level, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'planet-me', version: 1, serverNow: T0,
+        doc: { ...doc, econ: { ...doc.econ, resources: { ALLOY: alloy, CRYSTAL: 1_000, DEUTERIUM: 0 },
+          buildings: doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level } : b)) } } });
+    };
+    const { client } = show({ ...outside, creation: { ...outside.creation, coreLevel: 2, requiredCoreLevel: 3, affordable: false } }, true, undefined, null, holding(1_999, 2));
+    await userEvent.setup().click(tabs().getByRole('tab', { name: 'Found' }));
+    expect(screen.getByRole('button', { name: 'Found a clan' })).toBeDisabled();
+    expect(document.querySelector('[data-resource="alloy"]')).toHaveAttribute('data-short');
+    expect(document.querySelector('[data-resource="crystal"]')).not.toHaveAttribute('data-short');
+
+    act(() => { client.setQueryData(keys.v2Base, holding(2_000, 3)); });
+    expect(await screen.findByLabelText('Clan name')).toBeInTheDocument();
+    expect(document.querySelector('[data-short]')).toBeNull();
   });
 
   it('opens the form once the gate is met', async () => {

@@ -69,6 +69,14 @@ describe('the public Wiki', () => {
     }
   });
 
+  it('the first day and the start guides tell of the shield a new base opens under, with the rule\'s hours', () => {
+    const { newHours } = rulesFacts();
+    for (const [language, guide, says] of [['tr', 'hizli-baslangic-rehberi.html', `ilk ${newHours} saat kalkan`], ['en', 'quick-start-guide.html', `first ${newHours} hours`]] as const) {
+      expect(documentFor(renderWikiPage(sitePages.find((p) => p.slug === 'first-day' && p.language === language)!)).querySelector('main')!.textContent).toContain(says);
+      expect(documentFor(readFileSync(resolve(import.meta.dirname, '../public', guide), 'utf8')).body.textContent).toContain(says);
+    }
+  });
+
   it('the sitemap and the published files are exactly these pages', () => {
     const urls = [...new DOMParser().parseFromString(wikiSitemap(), 'application/xml').querySelectorAll('loc')].map((n) => n.textContent);
     expect(urls).toEqual(['/', ...LANGUAGES.map((l) => `/${l}/`), ...publisherPaths(), ...sitePages.map((p) => p.path)].map((p) => `${PUBLISHER_ORIGIN}${p}`));

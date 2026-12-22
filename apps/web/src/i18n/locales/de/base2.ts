@@ -10,6 +10,8 @@ export const base2 = {
   retry: "Erneut versuchen",
   info: {
     open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", fleet: "Flotte im Hangar", fleetRoom: "{{n}} Platz", fleetEmpty: "Hangar leer", fleetEmptyBody: "Bau Schiffe in der Werft; sie parken hier.", fleetHurt: "{{count}} beschädigt", fleetReady: "Bereit", buildFirst: "Erst diese bauen", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "HP", dps: "Schaden", damage: "Schaden", perHour: "Ertrag", holds: "Lager", housing: "Platz", capsuleSlots_one: "Kapsel", capsuleSlots_other: "Kapseln", radarRange: "Weite", charges_one: "Schuss", charges_other: "Schuss", refill: "Ladezeit", miners_one: "Bohrer", miners_other: "Bohrer", mendSpeed: "Tempo", storage: "Lager", cargo: "Fracht" },
     stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
     notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Dein Prospektor fliegt anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne", padCarries: "Heimat der Frachtrakete. Sie fliegt mit jedem Angriff und bringt die Beute heim; ihre Stufe bestimmt, wie viel." },
   },
@@ -320,13 +322,17 @@ export const base2 = {
     rebuilding: "Wird neu gebaut",
     tabs: {
       SHIPYARD: "Werft",
-      LAB: "Forschung",
-      REPAIR: "Reparaturwerft",
+      LAB: "Labor",
+      REPAIR: "Reparatur",
       CAPSULES: "Kapseln",
       WORKSHOP: "Werkstatt",
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "Fracht",
+    /** One word after each figure on a ship card. */
+    card: { dps: "Schaden", heal: "Reparatur", hp: "Rumpf", speed: "Tempo", fuel: "Treibstoff" },
     title: "Flotte senden",
     home_one: "Das {{count}} Schiff zu Hause verteidigt deine Basis.",
     home_other: "Die {{count}} Schiffe zu Hause verteidigen deine Basis.",
@@ -465,6 +471,7 @@ export const base2 = {
     storyBlocked: "Deine Schilde stoppten {{count}} Schüsse",
     storyDeflected: "Deine Panzerung wehrte {{amount}} Schaden ab",
     storyShrapnel: "Deine Splitter richteten {{amount}} Schaden an",
+    storyShips: "Schiffe",
     storyLost: "{{time}} · Du hast {{count}} {{ship}} verloren",
     storyLostShield: "{{time}} · Dein Schild fiel, du hast {{count}} {{ship}} verloren",
     storyKilled: "{{time}} · Der Gegner verlor {{count}} {{ship}}",
@@ -478,10 +485,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "Schild",
+      fresh: "Eine neue Basis startet mit {{newHours}} Stunden Schild.",
       small: "Werden mindestens {{smallPct}} % deiner Basis zerstört, bekommst du {{smallHours}} Stunden Schild.",
       big: "Werden mindestens {{bigPct}} % zerstört oder fällt die Kommandozentrale, bekommst du {{bigHours}} Stunden Schild und danach {{guardHours}} Stunde Schutz. Deine Produktion verdoppelt sich dazu für {{boostHours}} Stunden.",
       hold: "Solange Schild oder Schutz läuft, kann kein Spieler deine Basis angreifen.",
-      own: "Gehst du unter einem Schild in den Kampf, verlierst du {{ownAttackHours}} Stunden davon.",
+      own: "Greifst du unter einem Schild einen Spieler an, verlierst du {{ownAttackHours}} Stunden davon.",
     },
     loot: {
       title: "Beute",
@@ -557,11 +565,11 @@ export const base2 = {
     start: "Produktion starten",
   },
   tutorial: {
-    TOWER: "Bau unter Verteidigung eine Bastion: sie beschießt angreifende Schiffe",
+    TOWER: "Bau unter Verteidigung einen Bastionsturm: er beschießt angreifende Schiffe",
     ARMY_SHIPYARD: "Bau unter Armee eine Werft: hier entstehen deine Angriffsschiffe",
     ARMY_HANGAR: "Bau unter Armee einen Flottenhangar: hier warten deine Schiffe",
     ARMY_TRAIN: "Öffne Armee und bilde deinen ersten Schwarm aus",
-    PRACTICE: "Greif den neutralen Außenposten mit 5 geliehenen Schwärmen an",
+    PRACTICE: "Greif die verlassene Basis mit 5 geliehenen Schwärmen an",
     DOCK: "Hol dir eine zweite Baudrohne: zwei Aufträge laufen gleichzeitig",
     COLLECT: "Tippe auf die markierte Raffinerie und sammle Legierung ein",
     BUILDING: "Bau läuft: der nächste Schritt öffnet sich sofort nach Fertigstellung",
@@ -574,7 +582,7 @@ export const base2 = {
     done: "Zur Basis",
     skip: "Überspringen",
     step: "{{n}}/6",
-    practice: "Neutraler Außenposten",
+    practice: "Verlassene Basis",
     go: "In die Schlacht",
     npc: {
       name: "Chefberater",
@@ -586,9 +594,9 @@ export const base2 = {
       FINISH_REFINERY: "Kein Grund zu warten! Tippe auf Sofort fertig, um die Raffinerie mit 1 Edelstein abzuschließen.",
       EXTRACTOR: "Stark! Baue nun einen Kristall-Extraktor für deine Flottenproduktion.",
       FINISH_EXTRACTOR: "Schließen wir auch den Kristall-Extraktor sofort mit 1 Edelstein ab!",
-      TOWER: "Rohstoffe fließen! Öffne Bauen und platziere deinen ersten Bastion-Geschützturm.",
+      TOWER: "Rohstoffe fließen! Öffne Bauen und platziere deinen ersten Bastionsturm.",
       PLACE: "Ziehe das Gebäude an deine Wunschstelle und tippe auf das grüne Häkchen!",
-      FINISH_TOWER: "Tippe auf Sofort fertig, um den Bastion-Turm mit 1 Edelstein sofort einzusetzen.",
+      FINISH_TOWER: "Tippe auf Sofort fertig, um den Bastionsturm mit 1 Edelstein sofort einzusetzen.",
       FINISH_SHIPYARD: "Stellen wir die Werft sofort fertig. Tippe auf Sofort fertig mit 1 Edelstein!",
       FINISH_HANGAR: "Der Flottenhangar dauert eine Minute. Schließe ihn mit 1 Edelstein sofort ab!",
       FINISH_CONFIRM: "Bestätige Sofort fertig, um das Gebäude augenblicklich fertigzustellen!",
@@ -674,6 +682,8 @@ export const base2 = {
   },
   capsules: {
     slots: "Kapselplätze",
+    away_one: "{{count}} Kapsel ist bei der Flotte und behält ihren Platz",
+    away_other: "{{count}} Kapseln sind bei der Flotte und behalten ihre Plätze",
     noLab: "Baue zuerst ein Kapsellabor",
     noRoom: "Kapselplätze voll",
     labNeeds: "Kapsellabor {{level}}",

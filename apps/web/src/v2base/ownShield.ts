@@ -12,7 +12,7 @@ export interface ShieldCost { left: number; cut: number; ends: boolean }
 export function shieldCost(shieldUntil: string | null | undefined, now: number, at = now): ShieldCost | null {
   const until = shieldUntil ? Date.parse(shieldUntil) : 0;
   if (!(until > at)) return null;
-  const after = shieldAfterOwnAttack(until, at, 0);
+  const after = shieldAfterOwnAttack(until, at);
   return { left: until - now, cut: until - after, ends: after <= at };
 }
 

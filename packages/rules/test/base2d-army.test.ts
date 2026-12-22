@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SHIPS, cancelTraining, landFleet, repairQuote, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
+  REBUILD_SHARE, SHIPS, SHIP_TYPES, cancelTraining, landFleet, rebuildCost, repairQuote, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
   startResearch, starterBase, trainShips, type BaseDoc, type BaseBuilding,
 } from '../src/base2d/index.js';
 
@@ -133,13 +133,13 @@ describe('base2d army', () => {
     expect(doc.army.map((s) => s.hpLost)).toEqual([0, Math.floor(max * 0.5)]);
   });
 
-  it('the repair dock mends every wounded ship for its share of the price and time, out of the army meanwhile', () => {
+  it('the repair dock mends every wounded ship for half its share of the price and time (owner 2026-12-22, D5-2), out of the army meanwhile', () => {
     const max = shipMaxHp('SHIELD', 1);
     const doc = { ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), army: [{ ship: 'SHIELD' as const, level: 1, hpLost: max / 2 }, { ship: 'SWARM' as const, level: 1, hpLost: 0 }] };
     const r = ok(startRepair(doc, T0));
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - Math.ceil(SHIPS.SHIELD.trainCost[0]! / 2));
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - Math.ceil(SHIPS.SHIELD.trainCost[0]! / 4));
     expect(r.doc.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
-    expect(r.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 2) * 1000);
+    expect(r.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 4) * 1000);
     expect(startRepair(r.doc, T0)).toEqual({ ok: false, code: 'BUSY' });
     const healed = settleDoc(r.doc, r.doc.repair!.endsAt);
     expect(healed.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SHIELD', level: 1, hpLost: 0 }]);
@@ -147,7 +147,16 @@ describe('base2d army', () => {
     expect(startRepair(base([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), T0)).toEqual({ ok: false, code: 'NOTHING_TO_REPAIR' });
     expect(startRepair({ ...base(), army: doc.army }, T0)).toEqual({ ok: false, code: 'NO_YARD' });
     const fast = ok(startRepair({ ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 8 }]), army: doc.army }, T0));
-    expect(fast.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 4) * 1000);
+    expect(fast.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 8) * 1000);
+  });
+
+  it('mending a ship never costs more than building it again after it was shot down (owner 2026-12-22, D5-2)', () => {
+    for (const ship of SHIP_TYPES) for (const level of SHIPS[ship].trainCost.map((_, i) => i + 1)) {
+      const doc = { ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), research: { [ship]: level }, army: [{ ship, level, hpLost: shipMaxHp(ship, level) - 1 }] };
+      const mend = repairQuote(doc);
+      expect(mend.cost[SHIPS[ship].trainResource], `${ship} ${String(level)}`).toBeLessThanOrEqual(rebuildCost(doc, ship));
+      expect(mend.seconds, ship).toBeLessThanOrEqual(Math.ceil(SHIPS[ship].trainSeconds * REBUILD_SHARE));
+    }
   });
 
   it('a ship at 5 % HP or less cannot fight (v1 rule kept)', () => {

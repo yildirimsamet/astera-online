@@ -633,7 +633,8 @@ export const focus = {
     boundaryPirate:
       "海賊とその艦船は確認できますが、出発地と軌道は分かりません。見えているのは現在位置だけです。",
     working: "作業中",
-    craftCount: "{{count}}隻",
+    craftCount_one: "{{count}}隻",
+    craftCount_other: "{{count}}隻",
     /**
      * A SILHOUETTE, NOT A ROSTER. D123.
      *

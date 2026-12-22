@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NEW_BASE_SHIELD_MS } from '@astera/rules/base2d';
 import { accounts, missions, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { makeAccount, testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -20,9 +21,9 @@ describe('v2 core schema', () => {
     return { who, row: await t.row(who) };
   };
 
-  it('keeps one base per account and per world, with KM 1, 0 trophies and no shield by default', async () => {
+  it('keeps one base per account and per world, with KM 1, 0 trophies and a new commander’s shield', async () => {
     const { row } = await founded('Base');
-    expect(row).toMatchObject({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, underAttackRaidId: null, version: 0 });
+    expect(row).toMatchObject({ km: 1, trophies: 0, shieldUntil: new Date(t.clock.now().getTime() + NEW_BASE_SHIELD_MS), guardUntil: null, underAttackRaidId: null, version: 0 });
     const other = await makeAccount(t.db, 'Other');
     await expect(t.db.insert(v2Bases).values({ accountId: row.accountId, planetId: row.planetId, doc: row.doc })).rejects.toThrow();
     await expect(t.db.insert(v2Bases).values({ accountId: other.id, planetId: row.planetId, doc: row.doc })).rejects.toThrow();

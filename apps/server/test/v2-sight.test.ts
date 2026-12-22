@@ -33,6 +33,7 @@ describe('v2 public sight', () => {
     target = await t.commander('Target');
     for (const who of [far, watcher, target]) await who.call('GET', '/api/v2/base');
     await t.setHome(far, { army: ARMY, resources: { DEUTERIUM: 500 } });
+    await t.setHome(target, {});
     farPlanet = (await t.row(far)).planetId;
     await t.db.update(planets).set({ x: 8_000, y: 0, z: 0 }).where(eq(planets.id, farPlanet));
     await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, (await t.row(watcher)).planetId));

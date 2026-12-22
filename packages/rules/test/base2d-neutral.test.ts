@@ -5,7 +5,6 @@ import {
   SHIP_TYPES,
   V2_NEUTRAL_OPENING,
   armyCapacity,
-  buildingStorage,
   canLeave,
   cargoHold,
   collectorPerHour,
@@ -177,15 +176,7 @@ describe('neutral ready bases (PvE)', () => {
       const wantDeut = POOLS[tier].DEUTERIUM;
 
       const buildings = layout.filter((i): i is Extract<(typeof layout)[number], { kind: 'BUILDING' }> => i.kind === 'BUILDING');
-      const alloyHolders = buildings.filter((b) => buildingStorage(b.type, b.level, 'ALLOY') > 0);
-      const deutHolders = buildings.filter((b) => buildingStorage(b.type, b.level, 'DEUTERIUM') > 0);
-
-      expect(full.total.ALLOY).toBeGreaterThanOrEqual(wantAlloy - alloyHolders.length);
-      expect(full.total.ALLOY).toBeLessThanOrEqual(wantAlloy);
-      expect(full.total.CRYSTAL).toBeGreaterThanOrEqual(wantAlloy - alloyHolders.length);
-      expect(full.total.CRYSTAL).toBeLessThanOrEqual(wantAlloy);
-      expect(full.total.DEUTERIUM).toBeGreaterThanOrEqual(wantDeut - deutHolders.length);
-      expect(full.total.DEUTERIUM).toBeLessThanOrEqual(wantDeut);
+      expect(full.total).toEqual({ ALLOY: wantAlloy, CRYSTAL: wantAlloy, DEUTERIUM: wantDeut });
 
       // Only Command Center and storage buildings hold loot; collectors hold none.
       for (const id of Object.keys(full.perBuilding)) {
@@ -201,8 +192,7 @@ describe('neutral ready bases (PvE)', () => {
       const high = neutralLoot(layout, km, km + 2);
       const penalty = kmPenaltyPercent(km + 2, km);
       expect(penalty).toBe(50);
-      expect(high.total.ALLOY).toBeGreaterThanOrEqual(Math.floor((wantAlloy * penalty) / 100) - alloyHolders.length * 2);
-      expect(high.total.ALLOY).toBeLessThanOrEqual(Math.floor((wantAlloy * penalty) / 100));
+      expect(high.total.ALLOY).toBe(Math.floor((wantAlloy * penalty) / 100));
     }
   });
 
@@ -229,11 +219,8 @@ describe('neutral ready bases (PvE)', () => {
     const layout = neutralLayout(2, PLANET_IDS[0]!);
     const at = (attackerKm: number, pct?: number) => neutralLoot(layout, 5, attackerKm, pct).total;
     expect(at(5, 100)).toEqual(at(5));
-    const near = (got: number, want: number) => { expect(got).toBeLessThanOrEqual(want); expect(got).toBeGreaterThan(want - 15); };
-    near(at(5, 25).ALLOY, 25_000);
-    near(at(5, 25).CRYSTAL, 25_000);
-    near(at(5, 25).DEUTERIUM, 75);
-    near(at(7, 50).ALLOY, 25_000);
+    expect(at(5, 25)).toEqual({ ALLOY: 25_000, CRYSTAL: 25_000, DEUTERIUM: 75 });
+    expect(at(7, 50).ALLOY).toBe(25_000);
     expect(neutralProbeReport(5, neutralSeed(PLANET_IDS[0]!), 5, 25).loot).toEqual(at(5, 25));
   });
 

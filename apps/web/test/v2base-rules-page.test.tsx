@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_MEND, KM_REACH, NEUTRAL_HAULS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
+  AUTO_MEND, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
 } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
@@ -54,7 +54,9 @@ describe('the rules page', () => {
     expect(protectionAfterDefence(0, f.smallPct, false).shieldUntil).toBe(f.smallHours * H);
     expect(protectionAfterDefence(0, f.bigPct - 1, false).shieldUntil).toBe(f.smallHours * H);
     expect(protectionAfterDefence(0, f.bigPct, false)).toEqual({ shieldUntil: f.bigHours * H, guardUntil: (f.bigHours + f.guardHours) * H, boostUntil: f.boostHours * H });
-    expect(shieldAfterOwnAttack(20 * H, 0, 0)).toBe((20 - f.ownAttackHours) * H);
+    expect(shieldAfterOwnAttack(20 * H, 0)).toBe((20 - f.ownAttackHours) * H);
+    expect(f.newHours * H).toBe(NEW_BASE_SHIELD_MS);
+    expect(RULE_TOPICS[0].lines).toContain('fresh');
     expect(starsOf(f.starPct, false)).toBe(1);
     expect(starsOf(f.starPct - 1, false)).toBe(0);
     expect(f).toMatchObject({
@@ -62,6 +64,12 @@ describe('the rules page', () => {
       stopHours: PRODUCTION_STOP_MS / H, silentDays: SILENT_SPACE_AFTER_MS / 24 / H, neutralFull: NEUTRAL_HAULS.full,
       neutral1: NEUTRAL_HAULS.laterPct[0], neutral2: NEUTRAL_HAULS.laterPct[1], neutral3: NEUTRAL_HAULS.laterPct[2],
     });
+  });
+
+  // `siege.commitRaid` cuts the shield for a PLAYER target only; a new commander must not fear abandoned bases.
+  it('the shield is said to shorten by attacking a player, not by any battle', () => {
+    const player: [typeof en, string][] = [[en, 'player'], [tr as typeof en, 'oyuncu'], [de as typeof en, 'Spieler'], [es as typeof en, 'jugador'], [fr as typeof en, 'joueur'], [ja as typeof en, 'プレイヤー']];
+    for (const [l, word] of player) expect(l.rules.shield.own).toContain(word);
   });
 
   it('all six languages say every line, with the same figures', () => {

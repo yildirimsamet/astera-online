@@ -15,6 +15,7 @@ import { describe, useToast } from '../ui/Toast.js';
 import { nextRewardGoal, rewardGate, type RewardGate } from '../lib/rewardGates.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
 import { DailyQuests } from './DailyQuests.js';
+import { FreeGemsRow } from './FreeGems.js';
 import { useBaseGame } from '../v2base/baseGame.js';
 
 const CHAIN_GLYPH: Record<AnyRewardChainId, GlyphId> = {
@@ -215,6 +216,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
       </div>
     </dl>
     {!boxReady && <WelcomeWeek />}
+    <FreeGemsRow />
     {next && nextGate && handleGo && <div data-testid="reward-next">
       <Banner tone="info" variant="strip" glyph={CHAIN_GLYPH[next.chain.id]}
         title={t('rewards.next', { name: t(`rewards.chains.${chainCopyKey(next.chain.id, baseGame)}.name`), count: next.left })}

@@ -164,6 +164,29 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect((await t.view(atk)).doc.capsules).toEqual({ RAGE: 1 });
   });
 
+  it('capsules out with the fleet keep their place in the lab till they are home (owner 2026-12-22, D6-1)', async () => {
+    const make = async () => atk.call('POST', '/api/v2/capsules/make', { capsule: 'RAGE' });
+    for (let i = 0; i < 3; i++) expect((await make()).statusCode).toBe(200); // Lab 2: three places.
+    t.later(3 * CAPSULES.RAGE.seconds * SEC);
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SHIELD: 2 }, capsules: { RAGE: 2 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    const full = async (where: string) => {
+      expect((await t.view(atk)).doc.capsulesAway, where).toEqual({ RAGE: 2 });
+      expect((await make()).json(), where).toMatchObject({ error: 'NO_ROOM' });
+    };
+    await full('on the way out');
+    t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
+    await t.tick();
+    await full('in orbit');
+    const raidId = z.array(z.object({ id: z.string() }).passthrough()).parse((await atk.call('GET', '/api/v2/raids')).json())[0]!.id;
+    expect((await atk.call('POST', `/api/v2/raids/${raidId}/abort`)).statusCode).toBe(200);
+    await full('on the way home');
+    const [ret] = await t.db.select().from(missions).where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight')));
+    t.clock.set(ret!.arriveAt);
+    await t.tick();
+    expect((await t.view(atk)).doc).toMatchObject({ capsules: { RAGE: 3 }, capsulesAway: {} });
+  });
+
   it('returns capsules when a raid is turned back from orbit and refuses capsules when none were brought', async () => {
     await atk.call('POST', '/api/v2/capsules/make', { capsule: 'MEND' });
     t.later(CAPSULES.MEND.seconds * SEC);

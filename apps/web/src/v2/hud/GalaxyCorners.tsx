@@ -177,11 +177,11 @@ export function HudTools({ label, children }: { label: string; children: ReactNo
   return <div role="group" aria-label={label} className="gk-hudtools pointer-events-none [&_button]:pointer-events-auto">{children}</div>;
 }
 
-/** Rewards ready to claim: the gift, with its count, among the galaxy's tools (H1). */
+/** The way to the rewards, always in its place (owner 2026-12-22), with the count of those ready to claim (H1). */
 export function GiftChip({ waiting, onOpen }: { waiting: number; onOpen: () => void }) {
   const { t } = useTranslation();
-  if (waiting <= 0) return null;
-  return <RoundButton art={artIconSrc('gift')} label={`${t('rewards.title')} · ${t('rewards.waiting', { count: waiting })}`} count={waiting} onPress={onOpen} />;
+  const label = waiting > 0 ? `${t('rewards.title')} · ${t('rewards.waiting', { count: waiting })}` : t('rewards.title');
+  return <RoundButton art={artIconSrc('gift')} label={label} count={waiting} onPress={onOpen} />;
 }
 
 /**

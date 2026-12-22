@@ -2,13 +2,15 @@ import type { ShipType } from '@astera/rules/base2d';
 import type { FieldEvent } from '@astera/rules/siege2d';
 
 type Team = 'ATTACK' | 'DEFENSE';
-interface Ship { idx: number; ship: ShipType; team: Team }
+/** One craft on the field; `fleetIdx` is the ship it belongs to (a Swarm is five craft). */
+interface Ship { idx: number; ship: ShipType; team: Team; fleetIdx: number; alive: boolean }
 
 /** What the field did, kept tick by tick while it fights (the picture's events skip a catch-up; this does not). */
 export interface FieldTally {
   dealt: Record<Team, Partial<Record<ShipType, number>>>;
   blocked: Record<Team, number>;
-  downs: { tick: number; team: Team; ship: ShipType }[];
+  /** Ships lost, counted as their cards count them: a Swarm falls once, with its last craft. */
+  downs: { tick: number; team: Team; ship: ShipType; fleetIdx: number }[];
   overloads: { tick: number; team: Team }[];
   /** Damage each side's armour shrugged off (DEFLECT), and dealt by its dying ships' shrapnel (Faz 4). */
   deflected: Record<Team, number>;
@@ -27,8 +29,8 @@ export interface FieldStory {
   blocked: number;
   deflected: number;
   shrapnel: number;
-  /** The 3 s a side lost the most ships (2 or more), when it began, the type lost most, and if a Shield of theirs fell just before. */
-  moment: { tick: number; team: Team; ship: ShipType; lost: number; overload: boolean } | null;
+  /** The 3 s a side lost the most ships (2 or more), when it began, the type if they were all of one, and if a Shield of theirs fell just before. */
+  moment: { tick: number; team: Team; ship: ShipType | null; lost: number; overload: boolean } | null;
 }
 
 const TICKS = 30;
@@ -67,7 +69,9 @@ export function tallyField(t: FieldTally, tick: number, events: readonly FieldEv
       credit(t, wall, 'blocked', 1);
     } else if (e.kind === 'DOWN') {
       const u = of(e.to);
-      if (u) t.downs.push({ tick, team: u.team, ship: u.ship });
+      if (!u || ships.some((s) => s.alive && s.team === u.team && s.fleetIdx === u.fleetIdx)) continue;
+      if (t.downs.some((d) => d.team === u.team && d.fleetIdx === u.fleetIdx)) continue;   // two last craft in one tick
+      t.downs.push({ tick, team: u.team, ship: u.ship, fleetIdx: u.fleetIdx });
       const last = t.lastBy[e.to];
       if (last !== undefined) credit(t, of(last), 'kills', 1);
     } else if (e.kind === 'DEFLECT') {
@@ -97,9 +101,7 @@ function momentOf(t: FieldTally): FieldStory['moment'] {
   for (const start of t.downs) {
     const lost = t.downs.filter((d) => d.team === start.team && d.tick >= start.tick && d.tick < start.tick + WINDOW);
     if (lost.length < 2 || (found && lost.length <= found.lost)) continue;
-    const count = new Map<ShipType, number>();
-    for (const d of lost) count.set(d.ship, (count.get(d.ship) ?? 0) + 1);
-    const ship = [...count].reduce((a, c) => (c[1] > a[1] ? c : a))[0];
+    const ship = lost.every((d) => d.ship === start.ship) ? start.ship : null;
     const overload = t.overloads.some((o) => o.team === start.team && o.tick <= start.tick && o.tick >= start.tick - BEFORE);
     found = { tick: start.tick, team: start.team, ship, lost: lost.length, overload };
   }

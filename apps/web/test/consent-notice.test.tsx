@@ -87,11 +87,41 @@ describe('a first visit outside the certified regions', () => {
   });
 
   /**
+   * "SET IT" INSIDE THE NOTE (owner 2026-12-22, D1-4): someone not signed in has no menu to turn anything on in. It opens
+   * the full choice in place; leaving that unanswered still keeps only the essentials, and is remembered.
+   */
+  it('opens the full choice from the note itself, and names the real way back in', async () => {
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Menü › Ayarlar › Gizlilik');
+    await user.click(screen.getByRole('button', { name: 'Ayarla' }));
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-consent-mode', 'choice');
+    expect(readConsent()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Kabul et' }));
+    expect(readConsent()?.decision).toBe('granted');
+  });
+
+  it('keeps only the essentials when the opened choice is closed unanswered', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: 'Ayarla' }));
+    await user.click(screen.getByRole('button', { name: 'Kapat' }));
+    expect(readConsent()?.decision).toBe('denied');
+  });
+
+  it('writes the same way back in every language: Menu › Settings › Privacy', async () => {
+    for (const language of ['tr', 'en', 'de', 'fr', 'es', 'ja']) {
+      await i18n.changeLanguage(language);
+      expect(i18n.t('consent.noticeBody'), language).toContain(`› ${i18n.t('menu.navigation.settings')} › ${i18n.t('consent.menuRowLabel')}`);
+    }
+  });
+
+  /**
    * ONE CLOSE BUTTON (owner 2026-11-27). Nothing non-essential is on while the note
    * shows, so it asks for no decision: the only control is the one that puts it away,
    * and the policy is one tap deeper.
    */
-  it('offers only a close button, and the policy one tap away', () => {
+  it('asks for no decision by itself, and the policy is one tap away', () => {
     show();
 
     expect(screen.getByRole('button', { name: 'Kapat' })).toBeInTheDocument();
@@ -295,7 +325,7 @@ describe('the notice as a surface', () => {
 
     expect(dialog.textContent).toMatch(/gerekli/i);
     expect(dialog.textContent).toMatch(/ölçüm/i);
-    expect(dialog.textContent).toMatch(/Menü › Gizlilik/);
+    expect(dialog.textContent).toMatch(/Menü › Ayarlar › Gizlilik/);
   });
 
   it('says what is always kept and what the choice controls once reopened', () => {

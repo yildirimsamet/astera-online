@@ -185,6 +185,8 @@ export const clan = {
     recruitingHint: 'Oyuncular bu klanı bulup başvurabilir.',
     submit: 'Klan kur',
     needIdentity: 'Ad ve etiket gir',
+    needTag: 'Etiket: 2–5 harf (A–Z, 0–9)',
+    needName: 'Başka ad dene (3–24 harf)',
     needGate: 'Önce koşulları karşıla',
     created: 'Klan kuruldu. Artık lider sensin.',
   },

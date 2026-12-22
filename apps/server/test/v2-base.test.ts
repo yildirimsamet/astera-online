@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COMMUNITY_POLICY_VERSION } from '@astera/rules';
-import { stockOf } from '@astera/rules/base2d';
+import { NEW_BASE_SHIELD_MS, stockOf } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { v2Bases } from '../src/db/schema.js';
 import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
@@ -25,7 +25,8 @@ describe('GET /api/v2/base', () => {
     const first = await me.call('GET', '/api/v2/base');
     expect(first.statusCode).toBe(200);
     const view = baseViewSchema.parse(first.json());
-    expect(view).toMatchObject({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, version: 0 });
+    // A new commander's first day is under a shield (owner 2026-12-22).
+    expect(view).toMatchObject({ km: 1, trophies: 0, shieldUntil: new Date(t.clock.now().getTime() + NEW_BASE_SHIELD_MS).toISOString(), guardUntil: null, version: 0 });
     expect(view.doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 2500, DEUTERIUM: 50 });
     const placed = await me.call('POST', '/api/v2/base/place', {
       type: 'ALLOY_REFINERY', x: 24, y: 16,

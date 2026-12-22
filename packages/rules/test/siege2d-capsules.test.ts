@@ -118,6 +118,16 @@ describe('Capsule Lab and capsule production rules', () => {
     const returned = returnCapsules(taken.doc, { RAGE: 1 });
     expect(returned.capsules).toEqual({ MEND: 1, RAGE: 1 });
   });
+
+  it('a capsule out with the fleet keeps its place in the lab (owner 2026-12-22, D6-1)', () => {
+    const doc: BaseDoc = { ...baseWithLab(1), capsules: { RAGE: 2 } }; // Two slots, both full.
+    const out = takeCapsules(doc, { RAGE: 2 });
+    if (!out.ok) throw new Error(out.code);
+    const flying: BaseDoc = { ...out.doc, capsulesAway: { RAGE: 2 } };
+    expect(applyCommand(flying, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toMatchObject({ ok: false, code: 'NO_ROOM' });
+    // One was dropped in battle: its place is free again.
+    expect(applyCommand({ ...out.doc, capsulesAway: { RAGE: 1 } }, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toMatchObject({ ok: true });
+  });
 });
 
 describe('siege2d capsules validation and effects', () => {

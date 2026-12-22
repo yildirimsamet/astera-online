@@ -120,7 +120,9 @@ export const consent = {
   title: 'Cookies et choix publicitaires',
   /** The first visit's note (owner 2026-11-27): only the essentials are on; closing it keeps it so. */
   notice: 'Cookies essentiels uniquement',
-  noticeBody: 'La mesure et la publicité personnalisée sont désactivées. Active-les dans Menu › Confidentialité.',
+  noticeBody: "La mesure et la publicité personnalisée sont désactivées. Plus tard : Menu › Paramètres › Confidentialité.",
+  /** On the note: opens the full choice (owner 2026-12-22, D1-4). */
+  set: "Régler",
   essentials: 'La connexion nécessite toujours un cookie de session. Celui-ci est indispensable.',
   optional:
     'Les données de mesure et de publicité ne sont enregistrées qu’avec ton accord. Si tu refuses, le jeu fonctionne tout aussi bien et les publicités ne sont pas personnalisées.',

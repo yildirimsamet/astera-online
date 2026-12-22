@@ -159,13 +159,21 @@ const tileFigure = (id: StatId, n: number, t: TFunction): string =>
   (id === 'perHour' ? `${full(n)}${t('planetHero.perHourSuffix')}` : id === 'radarRange' ? full(n) : figureOf(id, n, t));
 
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
+/** A store or a hold is one word whatever it keeps: the resource is drawn beside it. */
+type CardStat = Exclude<StatId, 'range' | 'deadZone' | 'splash'>;
+const onCard = (s: Stat): s is Stat & { id: CardStat } => !TILES.includes(s.id);
+const isStore = (id: CardStat): id is `storage.${StoredResource}` => id.startsWith('storage.');
+const isCargo = (id: CardStat): id is `cargo.${StoredResource}` => id.startsWith('cargo.');
+const shortId = (id: CardStat) => (isStore(id) ? 'storage' : isCargo(id) ? 'cargo' : id);
 /** The figures on its card in the shop: what it does first, its hull last (a wall or a hangar is chosen by what it holds). */
 export function tileFacts(type: BaseItemType, t: TFunction, tree?: TreeLevels): TileFact[] {
   const { stats } = infoOf(type, 1, tree);
-  const told = [...stats.filter((s) => s.id !== 'hp' && !TILES.includes(s.id)), ...stats.filter((s) => s.id === 'hp')].slice(0, 3);
+  const shown = stats.filter(onCard);
+  const told = [...shown.filter((s) => s.id !== 'hp'), ...shown.filter((s) => s.id === 'hp')].slice(0, 3);
   // T-04: use STAT_ART.hp (heart) on shop tiles just like InfoSheet, and mark perHour with /h or /sa.
   return told.map((s) => ({
     label: t(`base2.info.stats.${s.id}`),
+    short: t(`base2.info.short.${shortId(s.id)}`, { count: s.now }),
     value: tileFigure(s.id, s.now, t),
     ...(s.resource ? { art: ART[s.resource] } : s.id === 'hp' ? { art: STAT_ART.hp } : { glyph: STAT_GLYPH[s.id] ?? 'shield' as const }),
   }));

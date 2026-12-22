@@ -67,14 +67,14 @@ describe('capsule model, shop, and ArmySheet tab', () => {
   it('computes capsule rows, unlock levels, slot counts, and refusals (NO_LAB, LOCKED, NO_ROOM, NOT_ENOUGH)', () => {
     const noLab = armyView(labDoc(0), T0);
     expect(noLab.capsules.labLevel).toBe(0);
-    expect(noLab.capsules.slots).toEqual({ used: 0, cap: 0 });
+    expect(noLab.capsules.slots).toEqual({ used: 0, cap: 0, away: 0 });
     expect(noLab.capsules.rows.every((r) => r.refusal === 'NO_LAB')).toBe(true);
 
     const lv2 = armyView(labDoc(2, {
       capsules: { RAGE: 1 },
       capsuleQueue: [{ capsule: 'MEND', paid: 4_000, seconds: 300, readyAt: T0 + 300_000 }],
     }), T0);
-    expect(lv2.capsules.slots).toEqual({ used: 2, cap: 3 });
+    expect(lv2.capsules.slots).toEqual({ used: 2, cap: 3, away: 0 });
     expect(lv2.capsules.rows.map((r) => [r.capsule, r.locked, r.refusal, r.ready])).toEqual([
       ['RAGE', null, null, 1],
       ['MEND', null, null, 0],
@@ -85,11 +85,27 @@ describe('capsule model, shop, and ArmySheet tab', () => {
     ]);   // the free FIELD_MEND is never made, so it has no row
 
     const full = armyView(labDoc(1, { capsules: { RAGE: 2 } }), T0);
-    expect(full.capsules.slots).toEqual({ used: 2, cap: 2 });
+    expect(full.capsules.slots).toEqual({ used: 2, cap: 2, away: 0 });
     expect(full.capsules.rows[0]!.refusal).toBe('NO_ROOM');
+
+    // Out with the fleet they keep their place (owner 2026-12-22, D6-1), and the lab's bar says how many are out.
+    const out = armyView(labDoc(1, { capsulesAway: { RAGE: 1, MEND: 1 } }), T0);
+    expect(out.capsules.slots).toEqual({ used: 2, cap: 2, away: 2 });
+    expect(out.capsules.rows[0]!.refusal).toBe('NO_ROOM');
+    // Siege Master's slot counts in the bar as it does in the rule.
+    expect(armyView(labDoc(1, { tree: { SIEGE_MASTER: 1 } }), T0).capsules.slots.cap).toBe(3);
 
     const broke = armyView(labDoc(1, { econ: { ...starterBase(T0).econ, buildings: [{ id: 'cc', type: 'COMMAND_CENTER', level: 4 }, { id: 'cl', type: 'CAPSULE_LAB', level: 1 }], resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }), T0);
     expect(broke.capsules.rows[0]!.refusal).toBe('NOT_ENOUGH');
+  });
+
+  it('says how many capsules are out with the fleet, under the places they keep (D6-1)', () => {
+    const open = (doc: BaseDoc) => render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab="CAPSULES" held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+    open(labDoc(1, { capsulesAway: { RAGE: 2 } }));
+    expect(screen.getByText('2 capsules are out with the fleet and keep their slots')).toBeInTheDocument();
+    cleanup();
+    open(labDoc(1, { capsules: { RAGE: 2 } }));
+    expect(screen.queryByText(/out with the fleet/)).toBeNull();
   });
 
   it('renders the 4th CAPSULES tab on ArmySheet with slots bar, queue cancel and make command', () => {
@@ -139,6 +155,13 @@ describe('BaseLaunchSheet includes capsules', () => {
     // Owner 2026-12-18: no orbit line in the footer; each ship card says what it hits and holds; a capsule reads as a power.
     expect(document.querySelector('.gk-launch__price')).toBeNull();
     expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('[data-stat]')].map((e) => e.getAttribute('data-stat'))).toEqual(['attack', 'hull', 'speed', 'fuel']);
+    // Each figure says its name on the card, the rocket's hold is written, and fuel and time stand once (owner 2026-12-22, D10-5).
+    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('.gk-unit__statname')].map((e) => e.textContent)).toEqual(['damage', 'hull', 'speed', 'fuel']);
+    expect(document.querySelector('[data-rocket-hold]')).toHaveTextContent('Rocket holds1K1K20');
+    expect(document.querySelector('[data-pace-comparison]')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: '50%' }));
+    expect(document.querySelector('[data-pace-comparison]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Full' }));
     const rage = document.querySelector('.gk-skillpick[data-capsule="RAGE"]')!;
     expect(rage).not.toBeNull();
     expect(rage.querySelector('.gk-skill__orb')).not.toBeNull();

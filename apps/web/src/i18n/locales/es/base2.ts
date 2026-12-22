@@ -10,6 +10,8 @@ export const base2 = {
   retry: "Reintentar",
   info: {
     open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}", fleet: "Flota en los hangares", fleetRoom: "{{n}} espacio", fleetEmpty: "Hangares vacíos", fleetEmptyBody: "Entrena naves en el Astillero; aparcan aquí.", fleetHurt: "{{count}} dañadas", fleetReady: "Lista", buildFirst: "Construye esto antes", noWayOut: "La flota no puede salir: el muro está cerrado. Convierte un tramo en puerta.",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "vida", dps: "daño", damage: "daño", perHour: "salida", holds: "almacén", housing: "sitio", capsuleSlots_one: "cápsula", capsuleSlots_other: "cápsulas", radarRange: "alcance", charges_one: "disparo", charges_other: "disparos", refill: "recarga", miners_one: "minero", miners_other: "mineros", mendSpeed: "ritmo", storage: "almacén", cargo: "carga" },
     stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", capsuleSlots: "Espacio de cápsulas", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", mendSpeed: "Velocidad de reparación", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" }, cargo: { ALLOY: "Carga: Aleación", CRYSTAL: "Carga: Cristal", DEUTERIUM: "Carga: Deuterio" } },
     notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", rampShoots: "Derriba una Estrella de la Muerte o una bomba de radiación que se acerca", dockDerrick: "Tu prospector vuela una vez y media más rápido", makesBomb: "Fabrica bombas de radiación de nivel {{bomb}}", makesStar: "Fabrica la Estrella de la Muerte", secondStar: "Guarda dos Estrellas de la Muerte", padCarries: "Hogar del cohete de carga. Vuela con cada ataque y trae el botín; su nivel fija cuánto lleva." },
   },
@@ -320,13 +322,17 @@ export const base2 = {
     rebuilding: "Reconstruyendo",
     tabs: {
       SHIPYARD: "Astillero",
-      LAB: "Investigación",
-      REPAIR: "Astillero de reparación",
+      LAB: "Laboratorio",
+      REPAIR: "Reparación",
       CAPSULES: "Cápsulas",
       WORKSHOP: "Taller",
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "Carga",
+    /** One word after each figure on a ship card. */
+    card: { dps: "daño", heal: "reparación", hp: "casco", speed: "velocidad", fuel: "combustible" },
     title: "Enviar flota",
     home_one: "La nave que se queda defiende tu base.",
     home_other: "Las {{count}} naves que se quedan defienden tu base.",
@@ -465,6 +471,7 @@ export const base2 = {
     storyBlocked: "Tus Escudos pararon {{count}} disparos",
     storyDeflected: "Tu blindaje desvió {{amount}} de daño",
     storyShrapnel: "Tu metralla causó {{amount}} de daño",
+    storyShips: "naves",
     storyLost: "{{time}} · Perdiste {{count}} {{ship}}",
     storyLostShield: "{{time}} · Cayó tu Escudo, perdiste {{count}} {{ship}}",
     storyKilled: "{{time}} · El enemigo perdió {{count}} {{ship}}",
@@ -478,10 +485,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "Escudo",
+      fresh: "Una base nueva empieza con {{newHours}} horas de escudo.",
       small: "Si destruyen al menos el {{smallPct}} % de tu base, recibes {{smallHours}} horas de escudo.",
       big: "Si destruyen al menos el {{bigPct}} % o cae el Centro de Mando, recibes {{bigHours}} horas de escudo y después {{guardHours}} hora de guardia. Además, tu producción se duplica durante {{boostHours}} horas.",
       hold: "Mientras duren el escudo o la guardia, ningún jugador puede atacar tu base.",
-      own: "Si entras en batalla con escudo, pierdes {{ownAttackHours}} horas de él.",
+      own: "Si atacas a un jugador con el escudo activo, pierdes {{ownAttackHours}} horas de él.",
     },
     loot: {
       title: "Botín",
@@ -557,11 +565,11 @@ export const base2 = {
     start: "Iniciar producción",
   },
   tutorial: {
-    TOWER: "Construye un bastión en Defensa: dispara a las naves que atacan tu base",
+    TOWER: "Construye una Torre bastión en Defensa: dispara a las naves que atacan tu base",
     ARMY_SHIPYARD: "Construye un astillero en Ejército: aquí se fabrican tus naves",
     ARMY_HANGAR: "Construye un hangar de flota en Ejército: tus naves esperan aquí",
     ARMY_TRAIN: "Abre Ejército y entrena tu primer enjambre",
-    PRACTICE: "Ataca el puesto neutral con 5 enjambres prestados para aprender el asalto",
+    PRACTICE: "Ataca la base abandonada con 5 enjambres prestados para aprender el asalto",
     DOCK: "Consigue un segundo dron constructor: dos obras a la vez",
     COLLECT: "Toca la refinería marcada para recoger aleación",
     BUILDING: "Construcción en curso: el siguiente paso se abre en cuanto termine",
@@ -574,7 +582,7 @@ export const base2 = {
     done: "Volver a la base",
     skip: "Saltar",
     step: "{{n}}/6",
-    practice: "Puesto neutral",
+    practice: "Base abandonada",
     go: "A la batalla",
     npc: {
       name: "Consejero Jefe",
@@ -586,9 +594,9 @@ export const base2 = {
       FINISH_REFINERY: "¡Sin esperas! Toca Terminar ya para completar la Refinería al instante con 1 Gema.",
       EXTRACTOR: "¡Bien hecho! Ahora coloca un Extractor de Cristal para producir energía para tu flota.",
       FINISH_EXTRACTOR: "¡Completemos también el Extractor de Cristal al instante con 1 Gema!",
-      TOWER: "¡Los recursos ya fluyen! Abre Construir y coloca tu primera torreta Bastión.",
+      TOWER: "¡Los recursos ya fluyen! Abre Construir y coloca tu primera Torre bastión.",
       PLACE: "Arrastra el edificio donde prefieras y toca la marca verde para empezar la obra.",
-      FINISH_TOWER: "¡Toca Terminar ya para activar tu Bastión al instante con 1 Gema!",
+      FINISH_TOWER: "¡Toca Terminar ya para activar tu Torre bastión al instante con 1 Gema!",
       FINISH_SHIPYARD: "Terminemos también el Astillero al instante: ¡toca Terminar ya con 1 Gema!",
       FINISH_HANGAR: "El Hangar de Flota tarda un minuto. ¡Usa 1 Gema en Terminar ya para alistar la flota!",
       FINISH_CONFIRM: "¡Confirma Terminar ya para completar este edificio al momento!",
@@ -674,6 +682,8 @@ export const base2 = {
   },
   capsules: {
     slots: "Espacio de cápsulas",
+    away_one: "{{count}} cápsula está con la flota y conserva su espacio",
+    away_other: "{{count}} cápsulas están con la flota y conservan su espacio",
     noLab: "Primero construye un laboratorio de cápsulas",
     noRoom: "Sin espacio para cápsulas",
     labNeeds: "Lab. de cápsulas {{level}}",

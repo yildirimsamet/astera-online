@@ -64,8 +64,8 @@ export const statusBar = {
 
 export const pendingStrip = {
   empty: 'Devam eden uçuş yok',
-  openFlights: 'Havadaki araçları aç',
-  sheetEyebrow: 'Havadaki araçların',
+  openFlights: 'Havadaki gemileri aç',
+  sheetEyebrow: 'Havadaki gemilerin',
   sheetTitle: 'Havada',
   sheetEmpty: 'Henüz havada bir aracın yok.',
   incoming: 'Filo geliyor',
@@ -96,8 +96,9 @@ export const pendingStrip = {
   recallFleetStarted: "Eve dönüyor — uçtuğu kadar sürecek.",
   recallingProspectors: 'Geri çağrılıyor…',
   recallStarted: 'Kazıcılar rotayı çevirdi · eve dönüyor',
-  craftCount: '{{count}} araç',
-  craftUnknown: 'Araç dökümü bilinmiyor',
+  craftCount_one: '{{count}} gemi',
+  craftCount_other: '{{count}} gemi',
+  craftUnknown: 'Gemi dökümü bilinmiyor',
   escorted: '+ komutan gemin · {{ship}} {{level}}',
   incomingHint: 'Yaklaşan tehdit · kaynak sisin ardında',
   /** Aynı uyarı, araç senin diskinde görünürken. D162. */

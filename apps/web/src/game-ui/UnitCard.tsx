@@ -34,8 +34,10 @@ export interface UnitCardProps {
 export interface UnitStat {
   id: string;
   glyph: GlyphId;
-  /** The figure's name, spoken with it; the column itself draws only the glyph and the figure. */
+  /** The figure's name, spoken with it. */
   label: string;
+  /** The same in a word, drawn after the figure (owner 2026-12-22, D10-5); without it the glyph stands alone. */
+  short?: string;
   value: string;
 }
 
@@ -81,6 +83,7 @@ export function UnitCard({ name, art, mark, cls, badge, home, max = home, chosen
               <div key={stat.id} data-stat={stat.id} aria-label={`${stat.label} ${stat.value}`} className="gk-unit__stat">
                 <dt><Glyph id={stat.glyph} /></dt>
                 <dd className="gk-num">{stat.value}</dd>
+                {stat.short && <dd className="gk-unit__statname" aria-hidden="true">{stat.short}</dd>}
               </div>
             ))}
           </dl>

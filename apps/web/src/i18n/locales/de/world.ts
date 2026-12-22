@@ -632,7 +632,8 @@ export const focus = {
     boundaryPirate:
       "Du kannst die Piraten selbst sehen und was sie fliegen. Nichts darüber, woher sie kamen, und nichts über ihre Umlaufbahn – ein Pirat ist eine Position, keine Route.",
     working: "Im Einsatz",
-    craftCount: "{{count}} Schiff",
+    craftCount_one: "{{count}} Schiff",
+    craftCount_other: "{{count}} Schiffe",
     /**
      * A SILHOUETTE, NOT A ROSTER. D123.
      *

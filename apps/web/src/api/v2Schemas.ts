@@ -51,6 +51,7 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   gates: z.array(z.string()).optional(),
   tree: treeSchema.optional(),
   capsules: capsuleCounts.optional(),
+  capsulesAway: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
   formation: z.enum(FORMATIONS).optional(),
   tutorial: z.object({ introDone: z.boolean().optional(), collected: z.boolean().optional(), practiced: z.boolean().optional(),

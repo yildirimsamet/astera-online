@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   belowReach, reachFloor,
-  EARLY_QUIT, PAIR_RAIDS, destructionPercent, isEarlyQuit, leagueOf, pairOpensAt, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
+  EARLY_QUIT, NEW_BASE_SHIELD_MS, PAIR_RAIDS, destructionPercent, isEarlyQuit, leagueOf, pairOpensAt, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
 } from '../src/base2d/trophies.js';
 
 /**
@@ -80,14 +80,15 @@ describe('base2d trophies, leagues and protection', () => {
     expect(protectionAfterDefence(NOW, 10, true)).toEqual(heavy);
   });
 
-  it('cuts the attacker’s own shield by 3 / 4 / 5 / 6 h per attack, never below now', () => {
-    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 0)).toBe(NOW + 17 * H);
-    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 1)).toBe(NOW + 16 * H);
-    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 2)).toBe(NOW + 15 * H);
-    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 3)).toBe(NOW + 14 * H);
-    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 9)).toBe(NOW + 14 * H);
-    expect(shieldAfterOwnAttack(NOW + 2 * H, NOW, 0)).toBe(NOW);
-    expect(shieldAfterOwnAttack(NOW - H, NOW, 0)).toBe(NOW - H);   // no shield: nothing to cut
+  it('cuts the attacker’s own shield by 3 h an attack, never below now (owner 2026-12-22, D2-3)', () => {
+    expect(shieldAfterOwnAttack(NOW + 20 * H, NOW)).toBe(NOW + 17 * H);
+    expect(shieldAfterOwnAttack(shieldAfterOwnAttack(NOW + 20 * H, NOW), NOW)).toBe(NOW + 14 * H);
+    expect(shieldAfterOwnAttack(NOW + 2 * H, NOW)).toBe(NOW);
+    expect(shieldAfterOwnAttack(NOW - H, NOW)).toBe(NOW - H);   // no shield: nothing to cut
+  });
+
+  it('a new base opens under a shield of 24 h (owner 2026-12-22)', () => {
+    expect(NEW_BASE_SHIELD_MS).toBe(24 * H);
   });
 });
 

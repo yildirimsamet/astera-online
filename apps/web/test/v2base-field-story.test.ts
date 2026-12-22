@@ -9,18 +9,22 @@ import { storyLines } from '../src/v2base/RaidEnd.js';
  * harm, what the Shields stopped, and the moment that decided it.
  */
 const ships = [
-  { idx: 0, ship: 'SNIPER' as const, team: 'ATTACK' as const },
-  { idx: 1, ship: 'SWARM' as const, team: 'ATTACK' as const },
-  { idx: 2, ship: 'SHIELD' as const, team: 'ATTACK' as const },
-  { idx: 3, ship: 'SNIPER' as const, team: 'DEFENSE' as const },
-  { idx: 4, ship: 'SNIPER' as const, team: 'DEFENSE' as const },
-  { idx: 5, ship: 'SNIPER' as const, team: 'DEFENSE' as const },
-  { idx: 6, ship: 'SHIELD' as const, team: 'DEFENSE' as const },
+  { idx: 0, ship: 'SNIPER' as const, team: 'ATTACK' as const, fleetIdx: 0, alive: true },
+  { idx: 1, ship: 'SWARM' as const, team: 'ATTACK' as const, fleetIdx: 1, alive: true },
+  { idx: 2, ship: 'SHIELD' as const, team: 'ATTACK' as const, fleetIdx: 2, alive: true },
+  { idx: 3, ship: 'SNIPER' as const, team: 'DEFENSE' as const, fleetIdx: 3, alive: true },
+  { idx: 4, ship: 'SNIPER' as const, team: 'DEFENSE' as const, fleetIdx: 4, alive: true },
+  { idx: 5, ship: 'SNIPER' as const, team: 'DEFENSE' as const, fleetIdx: 5, alive: true },
+  { idx: 6, ship: 'SHIELD' as const, team: 'DEFENSE' as const, fleetIdx: 6, alive: true },
 ];
 
-function run(steps: [number, FieldEvent[]][]) {
+function run(steps: [number, FieldEvent[]][], list: Parameters<typeof tallyField>[3] = ships) {
   const t = newTally();
-  for (const [tick, events] of steps) tallyField(t, tick, events, ships);
+  const dead = new Set<number>();
+  for (const [tick, events] of steps) {
+    for (const e of events) if (e.kind === 'DOWN') dead.add(e.to);
+    tallyField(t, tick, events, list.map((s) => ({ ...s, alive: !dead.has(s.idx) })));
+  }
   return t;
 }
 
@@ -63,6 +67,28 @@ describe('v2 battle report card', () => {
     expect(storyOf(u, 'ATTACK').moment).toEqual({ tick: 300, team: 'DEFENSE', ship: 'SNIPER', lost: 2, overload: false });
   });
 
+  /** D2-2 (owner 2026-12-22): "The enemy lost 6 Swarm" was one Swarm of five craft, a Bulwark and a Sniper. */
+  const mixed = [
+    { ...ships[0]!, idx: 0, fleetIdx: 0 },
+    ...[1, 2, 3, 4, 5].map((idx) => ({ idx, ship: 'SWARM' as const, team: 'DEFENSE' as const, fleetIdx: 0, alive: true })),
+    { idx: 6, ship: 'SHIELD' as const, team: 'DEFENSE' as const, fleetIdx: 1, alive: true },
+    { idx: 7, ship: 'SNIPER' as const, team: 'DEFENSE' as const, fleetIdx: 2, alive: true },
+  ];
+  const down = (...idx: number[]): FieldEvent[] => idx.map((to) => ({ kind: 'DOWN', to }));
+
+  it('counts ships as their cards do, a Swarm once with its last craft, and names no type when several fell', () => {
+    const t = run([[100, down(1, 2)], [110, down(3, 6)], [120, down(4, 5)], [130, down(7)]], mixed);
+    expect(storyOf(t, 'ATTACK').moment).toEqual({ tick: 110, team: 'DEFENSE', ship: null, lost: 3, overload: false });
+    expect(storyOf(run([[100, down(1, 2, 3, 4)], [110, down(6)]], mixed), 'ATTACK').moment, 'a Swarm still flying is not lost').toBeNull();
+  });
+
+  it('writes "ships" for a mixed loss and the type’s name for one of its own', () => {
+    const t = ((key: string, v?: Record<string, unknown>) => (key.startsWith('base2.live.storyKilled') || key.startsWith('base2.live.storyLost') ? `${key} ${String(v?.count)} ${String(v?.ship)}` : key)) as unknown as TFunction;
+    const line = (ship: 'SNIPER' | null) => storyLines({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: { tick: 30, team: 'DEFENSE', ship, lost: 3, overload: false } }, 'ATTACK', t);
+    expect(line(null)).toEqual(['base2.live.storyKilled 3 base2.live.storyShips']);
+    expect(line('SNIPER')).toEqual(['base2.live.storyKilled 3 base2.ships.SNIPER']);
+  });
+
   it('adds what a side’s armour shrugged off and how much its shrapnel did (Faz 4)', () => {
     const t = run([
       [10, [{ kind: 'DEFLECT', by: 3, to: 0, absorbed: 12.4 }, { kind: 'DEFLECT', by: 4, to: 0, absorbed: 8 }, { kind: 'DEFLECT', by: 0, to: 3, absorbed: 5 }]],
@@ -101,6 +127,16 @@ describe('v2 battle report: each ship type\'s part', () => {
       { kind: 'BLOCK', by: 3, to: 2, meant: 0, flight: 4, x: 0, y: 0 }, { kind: 'DEFLECT', by: 3, to: 2, absorbed: 9 },
     ]]]);
     expect(deedsOf(t, 'ATTACK').SHIELD).toMatchObject({ healed: 20, blocked: 1, absorbed: 9 });
+  });
+
+  it('counts a Swarm brought down as one, for whoever struck its last craft', () => {
+    const five = [{ ...ships[0]!, idx: 0 }, { ...ships[1]!, idx: 9, fleetIdx: 1 }, ...[1, 2, 3, 4, 5].map((idx) => ({ idx, ship: 'SWARM' as const, team: 'DEFENSE' as const, fleetIdx: 0, alive: true }))];
+    const t = run([
+      [10, [{ kind: 'HIT', by: 9, to: 1, amount: 9 }, { kind: 'DOWN', to: 1 }, { kind: 'HIT', by: 9, to: 2, amount: 9 }, { kind: 'DOWN', to: 2 }]],
+      [20, [3, 4, 5].flatMap((to): FieldEvent[] => [{ kind: 'HIT', by: 0, to, amount: 9 }, { kind: 'DOWN', to }])],
+    ], five);
+    expect(deedsOf(t, 'ATTACK').SNIPER?.kills).toBe(1);
+    expect(deedsOf(t, 'ATTACK').SWARM?.kills ?? 0).toBe(0);
   });
 
   it('gives a ship\'s fall to the type that struck it last; one that fell to nothing is no one\'s', () => {

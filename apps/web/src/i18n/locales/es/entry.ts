@@ -163,7 +163,9 @@ export const consent = {
   title: 'Cookies y opciones de publicidad',
   /** The first visit's note (owner 2026-11-27): only the essentials are on; closing it keeps it so. */
   notice: 'Solo cookies esenciales',
-  noticeBody: 'La medición y los anuncios personalizados están desactivados. Actívalos en Menú › Privacidad.',
+  noticeBody: "La medición y los anuncios personalizados están desactivados. Más tarde: Menú › Ajustes › Privacidad.",
+  /** On the note: opens the full choice (owner 2026-12-22, D1-4). */
+  set: "Ajustar",
   essentials: 'El inicio de sesión siempre almacena una cookie de sesión. Esa parte no es opcional.',
   optional:
     'Solo guardamos datos de medición y publicidad si lo permites. Si rechazas esta opción, podrás seguir jugando igual y verás anuncios sin personalizar.',

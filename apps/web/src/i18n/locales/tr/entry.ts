@@ -138,7 +138,9 @@ export const consent = {
   title: 'Çerez ve reklam tercihin',
   /** The first visit's note (owner 2026-11-27): only the essentials are on; closing it keeps it so. */
   notice: 'Yalnız gerekli çerezler',
-  noticeBody: "Ölçüm ve kişiselleştirilmiş reklam kapalı. Menü › Gizlilik'ten açabilirsin.",
+  noticeBody: "Ölçüm ve kişiselleştirilmiş reklam kapalı. Sonra: Menü › Ayarlar › Gizlilik.",
+  /** On the note: opens the full choice (owner 2026-12-22, D1-4). */
+  set: "Ayarla",
   essentials: 'Giriş yapınca her hâlükârda bir oturum çerezi saklanır; bu kısım isteğe bağlı değil.',
   optional:
     'Ölçüm ve reklam depolaması yalnızca izin verirsen kullanılır. Reddedersen oyun aynı şekilde çalışır, reklamlar kişiselleştirilmeden gösterilir.',

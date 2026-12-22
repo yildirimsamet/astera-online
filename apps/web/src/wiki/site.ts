@@ -69,7 +69,7 @@ function turkish(): SiteArticle[] {
         'Fırlatma Rampası kur. Ganimeti taşıyan kargo roketi oradan kalkar, rampasız saldırı yapılamaz.',
         'Kaynağın yetince Komuta Merkezini yükselt. Yeni yapıları ve daha yüksek seviyeleri o açar.')),
       section('first-raid', 'İlk saldırın', p('Galakside bir terk edilmiş üs seç. Orada kupa kaybetmezsin, bu yüzden savaşı öğrenmek için en iyi yer orasıdır.')),
-      section('night', 'Oyunu kapatırken', list('İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
+      section('night', 'Oyunu kapatırken', list(`Üssün ilk ${rulesFacts().newHours} saat kalkan altındadır: hiçbir oyuncu saldıramaz.`, 'İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Kaynaklar', description: 'Alaşım, kristal ve döteryum nereden gelir, neye harcanır ve sen yokken üretim ne kadar sürer?', sections: [
       section('three', 'Üç kaynak', list('Alaşım: Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır, ileri gemiler ve yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
@@ -148,7 +148,7 @@ function english(): SiteArticle[] {
         'Build a Launch Pad. The cargo rocket that carries loot leaves from it, so there is no attack without one.',
         'Upgrade the Command Center when you can pay for it. It opens new buildings and higher levels.')),
       section('first-raid', 'Your first attack', p('Pick an abandoned base in the galaxy. You cannot lose trophies there, so it is the best place to learn how a battle works.')),
-      section('night', 'Before you close the game', list('Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
+      section('night', 'Before you close the game', list(`Your base is under a shield for its first ${rulesFacts().newHours} hours: no player can attack it.`, 'Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Resources', description: 'Where alloy, crystal and deuterium come from, what they pay for and how long production runs without you.', sections: [
       section('three', 'Three resources', list('Alloy pays for the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel, and advanced ships and upgrades need it too. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),

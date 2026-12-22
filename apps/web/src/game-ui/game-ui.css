@@ -444,6 +444,26 @@
   border-top-color: var(--gk-ink);
   animation: gk-spin 700ms linear infinite;
 }
+/* The day's free gems on the rewards page (owner 2026-12-22): a goal's card with its gem where the mark stands. */
+.gk-freegems .gk-reward__mark img { width: 34px; height: 34px; object-fit: contain; }
+/* A rewarded ad's window (owner 2026-12-22): a wait with its own mark inside the turning ring, then the prize dropping in. */
+.gk-adwin { display: grid; justify-items: center; gap: var(--gk-s3); padding: var(--gk-s3) 0 var(--gk-s1); text-align: center; }
+.gk-adwin .gk-copy { margin: 0; text-wrap: balance; }
+.gk-adwin__turn { position: relative; display: grid; width: 52px; height: 52px; place-items: center; color: var(--gk-self-hi); }
+.gk-adwin__turn .gk-spin { position: absolute; inset: 0; width: auto; height: auto; border-top-color: var(--gk-self-hi); }
+.gk-adwin__turn .gk-glyph { width: 22px; height: 22px; }
+.gk-adwin__prizes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gk-s2) var(--gk-s4); margin: 0; padding: 0; list-style: none; }
+.gk-adwin__prizes li { display: grid; justify-items: center; gap: 2px; animation: gk-adwin-drop 420ms var(--gk-ease) backwards; }
+.gk-adwin__prizes li:nth-child(2) { animation-delay: 90ms; }
+.gk-adwin__prizes li:nth-child(3) { animation-delay: 180ms; }
+.gk-adwin__prizes img, .gk-adwin__prizes .gk-glyph { width: 64px; height: 64px; object-fit: contain; }
+.gk-adwin__prizes .gk-glyph { padding: 12px; box-sizing: border-box; color: var(--gk-self-hi); }
+.gk-adwin__prizes b { font-size: var(--gk-t-title); color: var(--gk-ink); }
+@keyframes gk-adwin-drop {
+  0% { opacity: 0; transform: translateY(-26px) scale(0.7); }
+  60% { opacity: 1; transform: translateY(3px) scale(1.08); }
+  100% { transform: none; }
+}
 @keyframes gk-spin {
   to { transform: rotate(360deg); }
 }
@@ -16086,6 +16106,7 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 }
 .gk-guild__price dt { color: var(--gk-ink-2); }
 .gk-guild__price dd { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: var(--gk-t-small); font-weight: 700; color: var(--gk-ink); }
+.gk-guild__price dd[data-short] { color: var(--gk-hostile-hi); }
 .gk-guild__price img { width: 16px; height: 16px; object-fit: contain; }
 .gk-guild__routes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gk-s2); }
 .gk-guild__routes .gk-btn { min-width: 0; text-decoration: none; }
@@ -18227,6 +18248,16 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-unit__stat[data-stat='speed'] .gk-glyph { color: var(--gk-info); }
 .gk-unit__stat[data-stat='fuel'] .gk-glyph { color: var(--gk-warn); }
 .gk-unit__stage--stats .gk-unit__art { width: 100%; max-width: 94px; height: 59px; }
+/* The figure's name in a word after it (owner 2026-12-22, D10-5); the ship steps right to make room. */
+.gk-unit__stat dd.gk-unit__statname { font-weight: 500; color: var(--gk-ink-3); }
+.gk-unit__stage--stats:has(.gk-unit__statname) .gk-unit__ship { justify-items: end; }
+.gk-unit__stage--stats:has(.gk-unit__statname) .gk-unit__art { max-width: 84px; }
+/* What the cargo rocket brings home at most, one line. */
+.gk-rockethold { display: flex; align-items: center; gap: var(--gk-s2); margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink); }
+.gk-rockethold .gk-glyph { width: 13px; height: 13px; color: var(--gk-ink-3); }
+.gk-rockethold .gk-label { margin-right: auto; }
+.gk-rockethold__n { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.gk-rockethold__n img { width: 15px; height: 15px; object-fit: contain; }
 .gk-unit__stage--stats .gk-unit__mult { left: auto; bottom: auto; top: 0; right: 0; }
 
 /* ── the colony route behind its ⓘ (owner 2026-11-17): one line closed; open, the steps sit in the same
@@ -18578,15 +18609,17 @@ html[data-hud-stage="2"] [data-dock] {
   line-height: 1.2;
   text-transform: uppercase;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* two lines are kept for every name; the longest ones ("Plataforma de lanzamiento") take more */
+  -webkit-line-clamp: 4;
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.gk-bshop__facts { display: flex; flex-wrap: wrap; gap: 2px 5px; padding: 3px 6px 5px; }
+.gk-bshop__facts { display: grid; justify-items: start; gap: 2px; padding: 3px 6px 5px; }
 .gk-bshop__fact { display: inline-flex; align-items: center; gap: 2px; min-width: 0; font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; white-space: nowrap; }
 .gk-bshop__fact img, .gk-bshop__fact .gk-glyph { flex: none; width: 11px; height: 11px; object-fit: contain; }
 .gk-bshop__fact .gk-glyph { color: var(--gk-ink-2); }
 .gk-bshop__gain { color: var(--gk-self-hi); }
+.gk-bshop__factname { overflow: hidden; margin-left: 1px; color: var(--gk-ink-2); font-weight: 500; text-overflow: ellipsis; }
 /* the foot: the price and the time, or the reason, on a dark strip along the bottom */
 .gk-bshop__foot {
   display: flex;
@@ -18609,8 +18642,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-bshop__unlock img { flex: none; width: 20px; height: 20px; object-fit: contain; }
 .gk-bshop__done { display: inline-flex; align-items: center; gap: 2px; color: var(--gk-good); font-size: var(--gk-t-floor); white-space: nowrap; }
 .gk-bshop__done .gk-glyph { flex: none; width: 11px; height: 11px; }
-/* A 20 px mark in a 32 px press, as on the ship card. */
-.gk-bshop__info { position: absolute; top: 2px; right: 2px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--gk-ink); -webkit-tap-highlight-color: transparent; }
+/* A 20 px mark in a full-size press in the card's corner, as on the ship card (owner 2026-12-22, D10-2). */
+.gk-bshop__info { position: absolute; top: 0; right: 0; z-index: 2; display: grid; place-items: start end; width: var(--gk-hit); height: var(--gk-hit); padding: 8px; border: 0; background: none; color: var(--gk-ink); -webkit-tap-highlight-color: transparent; }
 .gk-bshop__info .gk-glyph { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: linear-gradient(180deg, var(--gk-steel-hi), var(--gk-steel-lo)); box-shadow: 0 0 0 1px var(--gk-outline), 0 2px 0 var(--gk-outline); }
 .gk-bshop__info:active .gk-glyph { transform: translateY(1px); }
 
@@ -19695,7 +19728,7 @@ html[data-hud-stage="2"] [data-dock] {
   background: none;
 }
 .gk-skin .gk-portrait__band--run { left: 6px; right: 6px; bottom: 6px; }
-.gk-skin .gk-portrait__name { bottom: 28px; }
+.gk-skin .gk-portrait__name { bottom: 28px; display: -webkit-box; line-height: 1.1; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .gk-skin .gk-portrait__level { top: 8px; left: 8px; }
 
 /* ── THE ARMY PAGE (owner 2026-12-05, U5: "baştan, kaliteli"): CoC's Train screen in the painted kit ── */
@@ -19705,7 +19738,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-portrait__count {
   position: absolute;
   right: 9px;
-  bottom: 50px;
+  bottom: 57px;
   color: var(--gk-ink);
   font-family: var(--gk-font-display);
   font-weight: var(--gk-display-weight);
@@ -19744,14 +19777,14 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-portrait__time .gk-glyph { width: 11px; height: 11px; }
 .gk-portrait__info {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 0;
+  right: 0;
   z-index: 2;
   display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
+  place-items: start end;
+  width: var(--gk-hit);
+  height: var(--gk-hit);
+  padding: 10px;
   border: 0;
   background: none;
   color: var(--gk-ink);
@@ -20349,14 +20382,14 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard__foot[data-kind="note"] .gk-shipcard__note { color: var(--gk-gold); }
 .gk-shipcard__info {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 0;
+  right: 0;
   z-index: 2;
   display: grid;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  place-items: center;
+  width: var(--gk-hit);
+  height: var(--gk-hit);
+  padding: 8px;
+  place-items: start end;
   border: 0;
   background: none;
   color: var(--gk-ink);

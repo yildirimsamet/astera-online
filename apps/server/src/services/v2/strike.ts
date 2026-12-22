@@ -32,7 +32,7 @@ export async function openBaseStrike(tx: Tx, originPlanetId: string, targetPlane
   await assertBaseRaid(tx, originPlanetId, targetPlanetId, now, { allowNeutral: false });
   const [me] = await tx.select({ shieldUntil: v2Bases.shieldUntil }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
   if (!me?.shieldUntil) return;
-  await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(me.shieldUntil.getTime(), now.getTime(), 0)) }).where(eq(v2Bases.planetId, originPlanetId));
+  await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(me.shieldUntil.getTime(), now.getTime())) }).where(eq(v2Bases.planetId, originPlanetId));
 }
 
 /** The base a weapon reached is under a shield. */

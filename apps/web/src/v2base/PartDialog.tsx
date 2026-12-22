@@ -36,7 +36,7 @@ export function PartDialog({ module, level, onClose }: { module: ModuleId; level
       <div className="grid justify-items-center gap-2">
         <img className="h-16 w-16 object-contain" src={PART_ART[module]} alt="" draggable={false} />
         <p className="m-0 text-center">{effect(now)}</p>
-        {level > 0 && level < MODULE_MAX_LEVEL && <p className="gk-sub m-0 text-center">{`Lv ${String(level + 1)}: ${effect(level + 1)}`}</p>}
+        {level > 0 && level < MODULE_MAX_LEVEL && <p className="gk-sub m-0 text-center">{`${t('base2.army.levelShort', { level: level + 1 })}: ${effect(level + 1)}`}</p>}
       </div>
     </Dialog>
   );

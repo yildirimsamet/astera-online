@@ -71,7 +71,7 @@ export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFu
   const m = story.moment;
   if (m) {
     const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');
-    out.push(t(`base2.live.${key}`, { time: clock(m.tick), count: m.lost, ship: t(`base2.ships.${m.ship}`) }));
+    out.push(t(`base2.live.${key}`, { time: clock(m.tick), count: m.lost, ship: m.ship ? t(`base2.ships.${m.ship}`) : t('base2.live.storyShips') }));
   }
   return out;
 }

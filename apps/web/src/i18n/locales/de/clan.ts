@@ -190,6 +190,8 @@ export const clan = {
     recruitingHint: 'Spieler können diesen Clan finden und sich bei ihm bewerben.',
     submit: 'Clan gründen',
     needIdentity: 'Name und Kürzel fehlen',
+    needTag: 'Tag: 2–5 aus A–Z, 0–9',
+    needName: 'Anderer Name (3–24 Zeichen)',
     needGate: 'Erfüll erst die Bedingungen',
     created: 'Clan gegründet. Du bist sein Anführer.',
   },

@@ -11,6 +11,8 @@ export const base2 = {
   retry: "Try again",
   info: {
     open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", fleet: "Fleet in the hangars", fleetRoom: "{{n}} room", fleetEmpty: "Hangars empty", fleetEmptyBody: "Train ships at the Shipyard; they park here.", fleetHurt: "{{count}} damaged", fleetReady: "Ready", buildFirst: "Build these first", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "HP", dps: "damage", damage: "damage", perHour: "output", holds: "storage", housing: "room", capsuleSlots_one: "capsule", capsuleSlots_other: "capsules", radarRange: "range", charges_one: "shot", charges_other: "shots", refill: "refill", miners_one: "miner", miners_other: "miners", mendSpeed: "repair", storage: "storage", cargo: "cargo" },
     stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" }, cargo: { ALLOY: "Cargo: Alloy", CRYSTAL: "Cargo: Crystal", DEUTERIUM: "Cargo: Deuterium" } },
     notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Your Prospector flies half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars", padCarries: "Home of the cargo rocket. It flies with every raid and carries the loot home; its level sets how much." },
   },
@@ -328,6 +330,10 @@ export const base2 = {
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "Rocket holds",
+    /** One word after each figure on a ship card. */
+    card: { dps: "damage", heal: "repair", hp: "hull", speed: "speed", fuel: "fuel" },
     title: "Send fleet",
     home_one: "The {{count}} ship that stays defends your base.",
     home_other: "The {{count}} ships that stay defend your base.",
@@ -466,6 +472,7 @@ export const base2 = {
     storyBlocked: "Your Shields stopped {{count}} shots",
     storyDeflected: "Your armour shrugged off {{amount}} damage",
     storyShrapnel: "Your shrapnel dealt {{amount}} damage",
+    storyShips: "ships",
     storyLost: "{{time}} · You lost {{count}} {{ship}}",
     storyLostShield: "{{time}} · Your Shield fell, you lost {{count}} {{ship}}",
     storyKilled: "{{time}} · The enemy lost {{count}} {{ship}}",
@@ -479,10 +486,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "Shield",
+      fresh: "A new base opens under a {{newHours}}-hour shield.",
       small: "If at least {{smallPct}}% of your base is destroyed, you get a {{smallHours}}-hour shield.",
       big: "If at least {{bigPct}}% is destroyed or the Command Center falls, you get an {{bigHours}}-hour shield, then {{guardHours}} hour of guard. Production also doubles for {{boostHours}} hours.",
       hold: "No player can attack your base while the shield or the guard lasts.",
-      own: "If you go into battle under a shield, you lose {{ownAttackHours}} hours of it.",
+      own: "If you attack a player while your shield is up, you lose {{ownAttackHours}} hours of it.",
     },
     loot: {
       title: "Loot",
@@ -558,11 +566,11 @@ export const base2 = {
     start: "Start production",
   },
   tutorial: {
-    TOWER: "Build a Bastion from Defense: it fires on ships raiding your base",
+    TOWER: "Build a Bastion Tower from Defence: it fires on ships raiding your base",
     ARMY_SHIPYARD: "Build a Shipyard from Army: attack ships are built here",
     ARMY_HANGAR: "Build a Fleet Hangar from Army: your ready ships wait here",
     ARMY_TRAIN: "Open Army and train your first Swarm: get ready to raid",
-    PRACTICE: "Raid the neutral outpost with 5 lent Swarms: learn to attack here",
+    PRACTICE: "Raid the abandoned base with 5 lent Swarms: learn to attack here",
     DOCK: "Get a second builder drone: two jobs run at once",
     COLLECT: "Tap the marked refinery to collect alloy: your storage fills",
     BUILDING: "Building in progress: the next step opens as soon as it finishes",
@@ -575,7 +583,7 @@ export const base2 = {
     done: "Back to base",
     skip: "Skip",
     step: "{{n}}/6",
-    practice: "Neutral outpost",
+    practice: "Abandoned base",
     go: "Launch Raid",
     npc: {
       name: "Chief Advisor",
@@ -587,9 +595,9 @@ export const base2 = {
       FINISH_REFINERY: "No need to wait! Tap Finish Now to complete the Refinery immediately with 1 Gem.",
       EXTRACTOR: "Nice work! Now open Build and place a Crystal Extractor to fuel your fleet.",
       FINISH_EXTRACTOR: "Let's finish the Crystal Extractor right away with 1 Gem!",
-      TOWER: "Resources are flowing! Now open Build and place your first Bastion defence turret.",
+      TOWER: "Resources are flowing! Now open Build and place your first Bastion Tower.",
       PLACE: "Drag the building wherever you like on the grid, then tap the green check to start building!",
-      FINISH_TOWER: "Tap Finish Now to bring your Bastion turret online immediately with 1 Gem!",
+      FINISH_TOWER: "Tap Finish Now to bring your Bastion Tower online immediately with 1 Gem!",
       FINISH_SHIPYARD: "Let's finish the Shipyard right away too. Tap Finish Now to speed it up with 1 Gem!",
       FINISH_HANGAR: "The Fleet Hangar takes a minute. Tap Finish Now with 1 Gem so we can rally our fleet right away!",
       FINISH_CONFIRM: "Confirm Finish Now to complete this building immediately!",
@@ -675,6 +683,8 @@ export const base2 = {
   },
   capsules: {
     slots: "Capsule slots",
+    away_one: "{{count}} capsule is out with the fleet and keeps its slot",
+    away_other: "{{count}} capsules are out with the fleet and keep their slots",
     noLab: "Build a Capsule Lab first",
     noRoom: "Capsule slots full",
     labNeeds: "Capsule Lab {{level}}",

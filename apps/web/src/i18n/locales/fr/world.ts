@@ -599,7 +599,8 @@ export const focus = {
     boundaryPirate:
       "Tu vois le pirate et les vaisseaux qu’il utilise. Son origine et son orbite restent invisibles — un pirate est une position, pas une route.",
     working: "En activité",
-    craftCount: "{{count}} vaisseaux",
+    craftCount_one: "{{count}} vaisseau",
+    craftCount_other: "{{count}} vaisseaux",
     massLight: "Petite flotte",
     massMedium: "Flotte moyenne",
     massHeavy: "Grande flotte",

@@ -14,18 +14,18 @@ export function useAdStatus(enabled: boolean) {
 
 const wait = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
 
-/** One placement's watch flow: `start` plays an ad, `phase` is where it stands. */
-export function useRewardedAd(placement: string, context: Record<string, unknown> = {}) {
+/** The watch flow, one ad at a time: `start` plays an ad for a placement, `phase` is where it stands, `cancel` calls off one still loading. */
+export function useRewardedAd() {
   const api = useApi();
   const client = useQueryClient();
   const [phase, setPhase] = useState<RewardedPhase>({ kind: 'idle' });
   const running = useRef(false);
-  const target = useRef(context);
-  target.current = context;
+  const cancelled = useRef(false);
 
-  const start = useCallback(async (): Promise<RewardedPhase | null> => {
+  const start = useCallback(async (placement: string, context: Record<string, unknown>): Promise<RewardedPhase | null> => {
     if (running.current) return null;
     running.current = true;
+    cancelled.current = false;
     try {
       return await runRewardedAd({
         openTicket: (id, ctx) => api.openAdTicket(id, ctx),
@@ -36,15 +36,16 @@ export function useRewardedAd(placement: string, context: Record<string, unknown
         now: () => Date.now(),
       }, {
         placement,
-        context: target.current,
+        context,
         testOnly: isAdPlacementId(placement) && AD_PLACEMENTS[placement].testOnly,
+        cancelled: () => cancelled.current,
       }, setPhase);
     } finally {
       running.current = false;
       await client.invalidateQueries({ queryKey: keys.ads });
     }
-  }, [api, client, placement]);
+  }, [api, client]);
 
-  const reset = useCallback(() => { setPhase({ kind: 'idle' }); }, []);
-  return { phase, start, reset };
+  const cancel = useCallback(() => { cancelled.current = true; }, []);
+  return { phase, start, cancel };
 }

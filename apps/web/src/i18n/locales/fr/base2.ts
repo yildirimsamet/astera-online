@@ -10,6 +10,8 @@ export const base2 = {
   retry: "Réessayer",
   info: {
     open: "Infos", of: "Infos : {{name}}", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases", units: "{{n}} unités", minutes: "{{n}} min", percent: "{{n}} %", from: "Niveau {{level}}", fleet: "Flotte au hangar", fleetRoom: "{{n}} places", fleetEmpty: "Hangars vides", fleetEmptyBody: "Construis des vaisseaux au Chantier ; ils se garent ici.", fleetHurt: "{{count}} endommagés", fleetReady: "Prête", buildFirst: "Construis d’abord ceci", noWayOut: "Flotte bloquée : le mur est fermé. Transforme un morceau de mur en porte.",
+    /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
+    short: { hp: "PV", dps: "dégâts", damage: "dégâts", perHour: "produits", holds: "stock", housing: "places", capsuleSlots_one: "capsule", capsuleSlots_other: "capsules", radarRange: "portée", charges_one: "tir", charges_other: "tirs", refill: "recharge", miners_one: "foreuse", miners_other: "foreuses", mendSpeed: "vitesse", storage: "stock", cargo: "soute" },
     stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", capsuleSlots: "Places de capsules", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", mendSpeed: "Vitesse de réparation", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" }, cargo: { ALLOY: "Cargaison : Alliage", CRYSTAL: "Cargaison : Cristal", DEUTERIUM: "Cargaison : Deutérium" } },
     notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", rampShoots: "Abat une Étoile de la Mort ou une bombe à radiations en approche", dockDerrick: "Votre prospecteur vole une fois et demie plus vite", makesBomb: "Fabrique des bombes à radiation de niveau {{bomb}}", makesStar: "Fabrique l’Étoile de la Mort", secondStar: "Garde deux Étoiles de la Mort", padCarries: "Le foyer de la fusée cargo. Elle part avec chaque attaque et rapporte le butin ; son niveau fixe combien." },
   },
@@ -321,12 +323,16 @@ export const base2 = {
     tabs: {
       SHIPYARD: "Chantier",
       LAB: "Recherche",
-      REPAIR: "Chantier de réparation",
+      REPAIR: "Réparation",
       CAPSULES: "Capsules",
       WORKSHOP: "Atelier",
     },
   },
   launch: {
+    /** What the cargo rocket brings home at most, of each resource. */
+    hold: "Soute",
+    /** One word after each figure on a ship card. */
+    card: { dps: "dégâts", heal: "réparation", hp: "coque", speed: "vitesse", fuel: "carburant" },
     title: "Envoyer la flotte",
     home_one: "Le vaisseau resté défend ta base.",
     home_other: "Les {{count}} vaisseaux restés défendent ta base.",
@@ -465,6 +471,7 @@ export const base2 = {
     storyBlocked: "Tes Boucliers ont arrêté {{count}} tirs",
     storyDeflected: "Ton blindage a encaissé {{amount}} dégâts",
     storyShrapnel: "Tes éclats ont infligé {{amount}} dégâts",
+    storyShips: "vaisseaux",
     storyLost: "{{time}} · Tu as perdu {{count}} {{ship}}",
     storyLostShield: "{{time}} · Ton Bouclier est tombé, tu as perdu {{count}} {{ship}}",
     storyKilled: "{{time}} · L’ennemi a perdu {{count}} {{ship}}",
@@ -478,10 +485,11 @@ export const base2 = {
   rules: {
     shield: {
       title: "Bouclier",
+      fresh: "Une nouvelle base commence avec {{newHours}} heures de bouclier.",
       small: "Si au moins {{smallPct}} % de ta base est détruite, tu reçois {{smallHours}} heures de bouclier.",
       big: "Si au moins {{bigPct}} % est détruite ou si le Centre de commandement tombe, tu reçois {{bigHours}} heures de bouclier, puis {{guardHours}} heure de garde. Ta production double aussi pendant {{boostHours}} heures.",
       hold: "Tant que le bouclier ou la garde dure, aucun joueur ne peut attaquer ta base.",
-      own: "Si tu pars au combat sous un bouclier, tu en perds {{ownAttackHours}} heures.",
+      own: "Si tu attaques un joueur sous un bouclier, tu en perds {{ownAttackHours}} heures.",
     },
     loot: {
       title: "Butin",
@@ -557,11 +565,11 @@ export const base2 = {
     start: "Relancer la production",
   },
   tutorial: {
-    TOWER: "Construis un bastion dans Défense : il tire sur les vaisseaux ennemis",
+    TOWER: "Construis une Tour bastion dans Défense : elle tire sur les vaisseaux ennemis",
     ARMY_SHIPYARD: "Construis un chantier naval dans Armée : il produit tes vaisseaux",
     ARMY_HANGAR: "Construis un hangar de flotte dans Armée : tes vaisseaux y attendent",
     ARMY_TRAIN: "Ouvre Armée et forme ton premier essaim",
-    PRACTICE: "Attaque l’avant-poste neutre avec 5 essaims prêtés pour apprendre le raid",
+    PRACTICE: "Attaque la base abandonnée avec 5 essaims prêtés pour apprendre le raid",
     DOCK: "Prends un deuxième drone de construction : deux chantiers à la fois",
     COLLECT: "Touche la raffinerie marquée pour récolter l’alliage",
     BUILDING: "Construction en cours : l’étape suivante s’ouvre dès qu’elle est terminée",
@@ -574,7 +582,7 @@ export const base2 = {
     done: "Retour à la base",
     skip: "Passer",
     step: "{{n}}/6",
-    practice: "Avant-poste neutre",
+    practice: "Base abandonnée",
     go: "Lancer l'assaut",
     npc: {
       name: "Conseiller en chef",
@@ -586,9 +594,9 @@ export const base2 = {
       FINISH_REFINERY: "Inutile d'attendre ! Touchez Terminer pour achever la Raffinerie avec 1 Gemme.",
       EXTRACTOR: "Excellent ! Placez maintenant un Extracteur de cristal pour alimenter votre flotte.",
       FINISH_EXTRACTOR: "Achevons aussi l'Extracteur de cristal immédiatement avec 1 Gemme !",
-      TOWER: "Les ressources affluent ! Ouvrez Construire et placez votre première tourelle Bastion.",
+      TOWER: "Les ressources affluent ! Ouvrez Construire et placez votre première Tour bastion.",
       PLACE: "Déplacez le bâtiment où vous voulez sur la grille, puis validez avec la coche verte !",
-      FINISH_TOWER: "Touchez Terminer pour activer votre tourelle Bastion sur-le-champ avec 1 Gemme !",
+      FINISH_TOWER: "Touchez Terminer pour activer votre Tour bastion sur-le-champ avec 1 Gemme !",
       FINISH_SHIPYARD: "Achevons aussi le Chantier naval tout de suite : touchez Terminer avec 1 Gemme !",
       FINISH_HANGAR: "Le Hangar de flotte prend une minute. Terminez-le immédiatement avec 1 Gemme !",
       FINISH_CONFIRM: "Confirmez Terminer pour rendre ce bâtiment opérationnel sur-le-champ !",
@@ -674,6 +682,8 @@ export const base2 = {
   },
   capsules: {
     slots: "Places de capsules",
+    away_one: "{{count}} capsule est avec la flotte et garde sa place",
+    away_other: "{{count}} capsules sont avec la flotte et gardent leur place",
     noLab: "Construis d’abord un labo de capsules",
     noRoom: "Places de capsules pleines",
     labNeeds: "Labo capsules {{level}}",

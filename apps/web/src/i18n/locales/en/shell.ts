@@ -76,7 +76,7 @@ export const statusBar = {
 export const pendingStrip = {
   empty: 'Nothing in flight',
   openFlights: 'Open flights',
-  sheetEyebrow: 'Your airborne craft',
+  sheetEyebrow: 'Your ships in flight',
   sheetTitle: 'In flight',
   sheetEmpty: 'Nothing is airborne yet.',
   incoming: 'Inbound fleet',
@@ -117,8 +117,9 @@ export const pendingStrip = {
   recallFleetStarted: "Turning for home — as long again as it has flown.",
   recallingProspectors: 'Recalling…',
   recallStarted: 'Prospectors turned around · returning home',
-  craftCount: '{{count}} craft',
-  craftUnknown: 'Craft manifest unavailable',
+  craftCount_one: '{{count}} ship',
+  craftCount_other: '{{count}} ships',
+  craftUnknown: 'Ship list unavailable',
   escorted: '+ your commander ship · {{ship}} {{level}}',
   incomingHint: 'Inbound warning · origin hidden by fog',
   /**

@@ -6,7 +6,7 @@ import { buriedShare } from './tech.js';
  * LOOT (v2 plan §3.6; CoC 18.350.7). The stored pool is split over the Command Center and the
  * storages by capacity; each offers the defender-KM share of its part, the total capped per
  * resource (scaled down evenly). Refineries/extractors offer 50 % of their stock and drills 75 %,
- * uncapped. A higher attacker KM cuts every share. Whole units, `Math.floor` throughout.
+ * uncapped. A higher attacker KM cuts every share. Whole units: a sum is floored once, then split without losing any.
  */
 export type ResourceAmounts = Partial<Record<StoredResource, number>>;
 export interface LootTable {
@@ -39,6 +39,17 @@ function storageHolders(buildings: BaseState['buildings'], r: StoredResource, te
   });
 }
 
+/** `total` whole units split by weight, none lost: floors of the running sum, so the parts add up to `total`. */
+function splitWhole(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((n, w) => n + w, 0);
+  let run = 0;
+  return weights.map((w) => {
+    const before = Math.floor((total * run) / sum);
+    run += w;
+    return Math.floor((total * run) / sum) - before;
+  });
+}
+
 /** Spread fixed per-resource loot pools over a base's Command Center and storages by capacity, with the attacker KM penalty. */
 export function spreadLootPool(buildings: BaseState['buildings'], km: number, pools: Record<StoredResource, number>, attackerKm: number): LootTable {
   const rule = COC_LOOT_PER_KM[Math.max(1, Math.min(km, 10))]!;
@@ -49,10 +60,8 @@ export function spreadLootPool(buildings: BaseState['buildings'], km: number, po
     const holders = storageHolders(buildings, r);
     const room = holders.reduce((n, h) => n + h.held, 0);
     if (room <= 0) continue;
-    for (const h of holders) {
-      const share = Math.floor((pools[r] * h.held) / room);
-      add(perBuilding, h.id, r, Math.floor((share * penalty) / 100));
-    }
+    const parts = splitWhole(Math.floor((pools[r] * penalty) / 100), holders.map((h) => h.held));
+    holders.forEach((h, i) => { add(perBuilding, h.id, r, parts[i]!); });
   }
   return { perBuilding, total: totalOf(perBuilding), cap };
 }
@@ -70,12 +79,9 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
     const holders = storageHolders(defender.buildings, r, defender.tech);
     const room = holders.reduce((n, h) => n + h.held, 0);
     const pool = Math.min(defender.resources[r], room);
-    const offers = holders.map((h) => ({ id: h.id, n: Math.floor((Math.floor((pool * h.held) / room) * percent[r]) / 100) }));
-    const sum = offers.reduce((n, o) => n + o.n, 0);
-    for (const o of offers) {
-      const capped = sum > cap[r] ? Math.floor((o.n * cap[r]) / sum) : o.n;
-      add(perBuilding, o.id, r, cut(Math.floor((capped * penalty) / 100)));
-    }
+    const offer = Math.min(cap[r], Math.floor((pool * percent[r]) / 100));
+    const parts = splitWhole(cut(Math.floor((offer * penalty) / 100)), holders.map((h) => h.held));
+    holders.forEach((h, i) => { add(perBuilding, h.id, r, parts[i]!); });
   }
   for (const b of defender.buildings) {
     const c = COLLECTOR[b.type];
@@ -109,11 +115,11 @@ export function capTaken(
   hold: Readonly<Record<StoredResource, number>>,
 ): { perBuilding: Record<string, ResourceAmounts>; total: Record<StoredResource, number> } {
   const perBuilding: Record<string, ResourceAmounts> = {};
-  for (const [id, amounts] of Object.entries(taken.perBuilding)) {
-    for (const r of RESOURCES) {
-      const n = amounts[r] ?? 0;
-      add(perBuilding, id, r, taken.total[r] <= hold[r] ? n : Math.floor((n * hold[r]) / taken.total[r]));
-    }
+  const ids = Object.keys(taken.perBuilding);
+  for (const r of RESOURCES) {
+    const had = ids.map((id) => taken.perBuilding[id]![r] ?? 0);
+    const kept = taken.total[r] <= hold[r] ? had : splitWhole(hold[r], had);
+    ids.forEach((id, i) => { add(perBuilding, id, r, kept[i]!); });
   }
   return { perBuilding, total: totalOf(perBuilding) };
 }

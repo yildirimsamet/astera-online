@@ -189,6 +189,8 @@ export const clan = {
     recruitingHint: "プレイヤーはこのクランを見つけて応募できます。",
     submit: "クランを設立",
     needIdentity: '名前とタグを入力',
+    needTag: 'タグはA–Z・0–9で2–5字',
+    needName: '別の名前を入力（3–24字）',
     needGate: '先に条件を満たす',
     created: "クラン設立。あなたはそのリーダーです。",
   },

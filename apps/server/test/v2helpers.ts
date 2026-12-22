@@ -27,11 +27,17 @@ export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
     return { id: account.id, call, headers: { authorization } };
   };
   const later = (ms: number) => { clock.set(new Date(clock.now().getTime() + ms)); };
-  /** Put a commander's base in a given state, through the same door every order uses. */
+  const pastFirstDay = new Set<string>();
+  /**
+   * Put a commander's base in a given state, through the same door every order uses. The first time also ends the shield
+   * a new base opens under (owner 2026-12-22): these commanders are past their first day.
+   */
   const setHome = async (who: { id: string }, to: { doc?: (doc: BaseDoc) => BaseDoc; army?: ArmyShip[]; resources?: Partial<Record<StoredResource, number>> }) => {
     await db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [who.id]);
       if (!row) throw new Error('no base yet');
+      if (!pastFirstDay.has(who.id)) await tx.update(v2Bases).set({ shieldUntil: null }).where(eq(v2Bases.accountId, who.id));
+      pastFirstDay.add(who.id);
       const settled = await settleRow(tx, row, clock.now());
       // Every test commander has built a Launch Pad (owner 2026-12-04, L10: no raid leaves without one); a test that
       // needs a base without one takes it away in `to.doc`.

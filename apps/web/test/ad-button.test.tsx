@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Api, ApiError } from '../src/api/client.js';
@@ -10,7 +10,8 @@ import { playSound } from '../src/lib/sound.js';
 import { haptic } from '../src/lib/haptics.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { AdButton, SpeedupAd } from '../src/ui/AdButton.js';
-import { FreeGemsTile } from '../src/screens/GemShopContent.js';
+import { AdWatchProvider } from '../src/ui/AdWatch.js';
+import { FreeGemsRow, FreeGemsTile } from '../src/screens/FreeGems.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
 import { ComebackOffer } from '../src/v2base/ComebackOffer.js';
 import { machinesOf } from '../src/v2base/machines.js';
@@ -56,14 +57,14 @@ let api: Api;
 const press = (props: { onGranted?: (outcome: Record<string, unknown>) => void } = {}) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider>{children}</ToastProvider></ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider>{children}</AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>
   );
   return render(<AdButton placement={PLACEMENT} reward="−30 dk" context={{ targetKind: 'research' }} {...props} />, { wrapper });
 };
 const speedup = (props: { endsAt: number; tile?: boolean }) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider>{children}</ToastProvider></ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider>{children}</AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>
   );
   return render(<SpeedupAd target={{ targetKind: 'building', buildingId: 'b1' }} now={1_000_000} {...props} />, { wrapper });
 };
@@ -72,7 +73,7 @@ beforeEach(() => {
   api = new Api({ fetch: vi.fn<typeof globalThis.fetch>() });
   vi.spyOn(api, 'ads').mockResolvedValue(status());
   vi.spyOn(api, 'openAdTicket').mockResolvedValue({ ticketId: TICKET, adUnitId: 'u', userId: 'opaque', customData: TICKET, expiresAt: new Date(Date.now() + 900_000).toISOString() });
-  vi.spyOn(api, 'adTicket').mockResolvedValue({ id: TICKET, placement: PLACEMENT, status: 'GRANTED', outcome: { kind: 'speedup' },
+  vi.spyOn(api, 'adTicket').mockResolvedValue({ id: TICKET, placement: PLACEMENT, status: 'GRANTED', outcome: { kind: 'speedup', targetKind: 'research', seconds: 1_800, finished: false },
     issuedAt: new Date().toISOString(), expiresAt: new Date().toISOString(), verifiedAt: new Date().toISOString(), grantedAt: new Date().toISOString() });
   native.available.mockReturnValue(true);
 });
@@ -89,10 +90,10 @@ describe('the ad button', () => {
     const button = await screen.findByRole('button', { name: i18n.t('ads.watchFor', { reward: '−30 dk', left: 4 }) });
     expect(button).toHaveTextContent('−30 dk');
     fireEvent.click(button);
-    await waitFor(() => { expect(onGranted).toHaveBeenCalledWith({ kind: 'speedup' }); });
+    await waitFor(() => { expect(onGranted).toHaveBeenCalledWith(expect.objectContaining({ kind: 'speedup' })); });
     expect(api.openAdTicket).toHaveBeenCalledWith(PLACEMENT, { targetKind: 'research' });
     expect(playSound).toHaveBeenCalledWith('claim');
-    expect(await screen.findByText(i18n.t('ads.granted', { reward: '−30 dk' }))).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: i18n.t('ads.window.won') })).toHaveTextContent(i18n.t('ads.speedupShort', { minutes: 30 }));
   });
 
   it('draws nothing where the device cannot show ads', async () => {
@@ -141,19 +142,136 @@ describe('the speedup ad beside a Finish press', () => {
   });
 });
 
-describe('the free gems card on the gem shelf', () => {
-  const shelf = () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    vi.mocked(api.ads).mockResolvedValue({ ...status(), placements: [{ id: 'v2.shop_gems', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null }] });
-    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><FreeGemsTile /></ToastProvider></ApiProvider></QueryClientProvider>);
+describe('the free gems, on the gem shelf and on the rewards page', () => {
+  const offer = (over: Partial<AdStatus['placements'][number]> = {}) => {
+    vi.mocked(api.ads).mockResolvedValue({ ...status(), placements: [{ id: 'v2.shop_gems', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null, ...over }] });
   };
+  const draw = (part: ReactNode) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider>{part}</AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>);
+  };
+  const spent = () => { offer({ available: false, reason: 'PLACEMENT_DAILY_CAP', remainingToday: 0, retryAt: new Date(Date.now() + 5 * 3_600_000 + 30_000).toISOString() }); };
 
   it('stands first on the shelf as a card that pays 5 gems for an ad', async () => {
-    shelf();
+    offer();
+    draw(<FreeGemsTile />);
     const card = await screen.findByRole('button', { name: new RegExp(i18n.t('ads.freeGems')) });
     expect(card).toHaveTextContent('5');
     fireEvent.click(card);
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
+  });
+
+  it('counts the ads left of the day\'s three on the card (owner 2026-12-22: "1/3 gibi")', async () => {
+    offer({ remainingToday: 1 });
+    draw(<FreeGemsTile />);
+    expect(await screen.findByRole('button', { name: new RegExp(i18n.t('ads.freeGems')) })).toHaveTextContent(`1/3${i18n.t('ads.leftShort')}`);
+  });
+
+  it('keeps the card once the day\'s ads are spent, at 0/3 with the time the next one opens', async () => {
+    spent();
+    draw(<FreeGemsTile />);
+    const card = await screen.findByRole('button', { name: new RegExp(i18n.t('ads.freeGems')) });
+    expect(card).toHaveTextContent('0/3');
+    expect(card).toHaveTextContent(/5h/);
+    fireEvent.click(card);
+    expect(api.openAdTicket).not.toHaveBeenCalled();
+  });
+
+  it('has a place of its own on the rewards page: what it pays, the same count, and the same ad', async () => {
+    offer({ remainingToday: 2 });
+    draw(<FreeGemsRow />);
+    const row = await screen.findByRole('article', { name: i18n.t('ads.freeGems') });
+    expect(row).toHaveTextContent('2/3');
+    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 5 }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: i18n.t('ads.shopGemsReward'), left: 2 }) }));
+    await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
+  });
+
+  it('stays on the rewards page when spent, its press resting on the wait', async () => {
+    spent();
+    draw(<FreeGemsRow />);
+    expect(await screen.findByRole('article', { name: i18n.t('ads.freeGems') })).toHaveTextContent('0/3');
+    expect(screen.getByRole('button')).toBeDisabled();
+  });
+
+  it('draws nothing where no ad can run', () => {
+    native.available.mockReturnValue(false);
+    const { container } = draw(<><FreeGemsTile /><FreeGemsRow /></>);
+    expect(container.querySelector('button, article')).toBeNull();
+  });
+});
+
+/** Owner 2026-12-22: "Reklam sonrası kazanılan şey oyuncuya gösteriliyor mu?" One window for every ad, from the press to the prize. */
+describe('the ad window', () => {
+  const card = (name: string) => screen.findByRole('dialog', { name });
+  const answer = (outcome: Record<string, unknown>) => {
+    vi.mocked(api.adTicket).mockResolvedValue({ id: TICKET, placement: PLACEMENT, status: 'GRANTED', outcome,
+      issuedAt: new Date().toISOString(), expiresAt: new Date().toISOString(), verifiedAt: new Date().toISOString(), grantedAt: new Date().toISOString() });
+  };
+  const tap = async () => { fireEvent.click(await screen.findByRole('button', { name: i18n.t('ads.watchFor', { reward: '−30 dk', left: 4 }) })); };
+
+  it('says the ad is coming while it loads, and can be called off before it plays', async () => {
+    let loaded: () => void = () => undefined;
+    native.load.mockReturnValueOnce(new Promise<void>((resolve) => { loaded = resolve; }));
+    press();
+    await tap();
+    await card(i18n.t('ads.window.opening'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.window.cancel') }));
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+    await act(async () => { loaded(); await Promise.resolve(); });
+    expect(native.show).not.toHaveBeenCalled();
+  });
+
+  it('says the reward is being confirmed once the ad closes; the player may go on, and the prize still comes up', async () => {
+    let settle: () => void = () => undefined;
+    const granted = { id: TICKET, placement: PLACEMENT, status: 'GRANTED' as const, outcome: { kind: 'gems', gems: 5 },
+      issuedAt: new Date().toISOString(), expiresAt: new Date().toISOString(), verifiedAt: null, grantedAt: null };
+    vi.mocked(api.adTicket).mockReturnValueOnce(new Promise((resolve) => { settle = () => { resolve(granted); }; }));
+    press();
+    await tap();
+    await card(i18n.t('ads.window.verifying'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.window.later') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => { settle(); });
+    expect(await card(i18n.t('ads.window.won'))).toHaveTextContent('+5');
+  });
+
+  it('shows the prize although the press that asked for it has left the screen', async () => {
+    let settle: () => void = () => undefined;
+    vi.mocked(api.adTicket).mockReturnValueOnce(new Promise((resolve) => { settle = () => { resolve({ id: TICKET, placement: PLACEMENT, status: 'GRANTED',
+      outcome: { kind: 'speedup', targetKind: 'building', seconds: 900, finished: true }, issuedAt: '', expiresAt: '', verifiedAt: null, grantedAt: null }); }; }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (offered: boolean) => <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider>
+      {offered && <AdButton placement={PLACEMENT} reward="−30 dk" context={{ targetKind: 'research' }} />}
+    </AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>;
+    const view = render(page(true));
+    await tap();
+    await card(i18n.t('ads.window.verifying'));
+    view.rerender(page(false));
+    act(() => { settle(); });
+    const won = await card(i18n.t('ads.window.won'));
+    expect(won).toHaveTextContent(i18n.t('ads.window.finished'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.window.take') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows what was really paid: the stand-in gems with their reason, the hour of output by resource', async () => {
+    answer({ kind: 'gems_fallback', gems: 5 });
+    const first = press();
+    await tap();
+    const instead = await card(i18n.t('ads.window.won'));
+    expect(instead).toHaveTextContent('+5');
+    expect(instead).toHaveTextContent(i18n.t('ads.window.instead'));
+    expect(instead).not.toHaveTextContent('−30');
+    first.unmount();
+
+    answer({ kind: 'collector', gained: { ALLOY: 1_200, CRYSTAL: 800, DEUTERIUM: 0 } });
+    press();
+    await tap();
+    const hour = await card(i18n.t('ads.window.won'));
+    expect(hour).toHaveTextContent('+1,200');
+    expect(hour).toHaveTextContent('+800');
+    expect(hour).not.toHaveTextContent('+0');
   });
 });
 
@@ -165,9 +283,9 @@ describe('the collector boost on a resource\'s sheet', () => {
     const doc = settleDoc(fill ? { ...start, econ: { ...start.econ, resources: { ...cap } } } : start, T0);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     vi.mocked(api.ads).mockResolvedValue({ ...status(), placements: [{ id: 'v2.collector_boost', available: true, reason: null, retryAt: null, remainingToday: 2, lastWatchedAt: null }] });
-    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider>
+    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider>
       <ResourceSheet resource="ALLOY" doc={doc} now={T0} machines={machinesOf(doc, T0)} onCollect={vi.fn()} onClose={vi.fn()} />
-    </ToastProvider></ApiProvider></QueryClientProvider>);
+    </AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>);
   };
 
   it('offers an hour of every collector\'s output for an ad', async () => {
@@ -192,7 +310,7 @@ describe('the comeback bonus at a raid\'s end', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     vi.spyOn(api, 'v2RaidComeback').mockResolvedValue({ bonus, netLoss: { ALLOY: 9000, CRYSTAL: 2000, DEUTERIUM: 0 } });
     vi.mocked(api.ads).mockResolvedValue(adsStatus);
-    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><ComebackOffer raidId={RAID} /></ToastProvider></ApiProvider></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider><ComebackOffer raidId={RAID} /></AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>);
   };
 
   it('says why it is offered and what it pays, and the ad is for this raid', async () => {

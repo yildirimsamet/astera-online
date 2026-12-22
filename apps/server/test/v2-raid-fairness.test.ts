@@ -141,24 +141,41 @@ describe('v2 raids: the same player, a clan mate, a raider with no trophies', ()
     expect((await atk.call('POST', `/api/v2/raids/${raid.id}/abort`)).json()).toMatchObject({ status: 'TURNED' });
   });
 
-  it('a raider with no trophies who loses gives the defender none; one with a few gives those', async () => {
-    // A base that shoots back: one Swarm takes no star off it.
+  /** A base that shoots back: one Swarm takes no star off it. */
+  const fortify = async () => {
     const items = sampleKm5Base().filter((i) => i.kind !== 'OBSTACLE');
     await t.setHome(def, { doc: (doc) => ({ ...doc, econ: { ...doc.econ, buildings: items.map((i) => ({ id: i.id, type: i.type, level: i.level })) }, placed: Object.fromEntries(items.map((i) => [i.id, { x: i.x, y: i.y }])), obstacles: [] }) });
+  };
+  /** `atk` fights there for 31 s, one second past an early quit, and turns home with no star. */
+  const leaveEarly = async () => {
+    const raid = await orbit(atk, def);
+    expect((await atk.call('POST', `/api/v2/raids/${raid.id}/scout`)).statusCode).toBe(200);
+    const commit = await atk.call('POST', `/api/v2/raids/${raid.id}/commit`, { plan: await t.plan(raid.id) });
+    expect(commit.statusCode, commit.body).toBe(200);
+    t.later(29 * SEC);
+    await atk.call('POST', `/api/v2/raids/${raid.id}/checkpoint`, { commands: [] });
+    t.later(3 * SEC);
+    const out = await atk.call('POST', `/api/v2/raids/${raid.id}/finish`, { commands: [], endTick: 31 * 30 });
+    expect(out.json()).toMatchObject({ result: { stars: 0 } });
+    t.later(2 * HOUR);
+    await t.tick();
+  };
+
+  /** D6-5 (owner 2026-12-22): leaving after the 30th second costs nothing by itself, but it is still one of the day's three. */
+  it('counts a starless fight left early as one of the three', async () => {
+    await fortify();
+    for (let n = 0; n < 3; n++) await leaveEarly();
+    const raids = await t.db.select().from(v2Raids);
+    expect(raids.map((r) => [r.status, r.result?.stars, r.result?.quit])).toEqual(Array.from({ length: 3 }, () => ['RESOLVED', 0, undefined]));
+    expect((await launchAt(atk, def)).json()).toMatchObject({ error: 'TARGET_RAID_LIMIT' });
+  });
+
+  it('a raider with no trophies who loses gives the defender none; one with a few gives those', async () => {
+    await fortify();
     const lose = async (trophies: number) => {
       await t.db.update(v2Bases).set({ trophies }).where(eq(v2Bases.accountId, atk.id));
       await t.db.update(v2Bases).set({ trophies: 200 }).where(eq(v2Bases.accountId, def.id));
-      const raid = await orbit(atk, def);
-      expect((await atk.call('POST', `/api/v2/raids/${raid.id}/scout`)).statusCode).toBe(200);
-      const commit = await atk.call('POST', `/api/v2/raids/${raid.id}/commit`, { plan: await t.plan(raid.id) });
-      expect(commit.statusCode, commit.body).toBe(200);
-      t.later(29 * SEC);
-      await atk.call('POST', `/api/v2/raids/${raid.id}/checkpoint`, { commands: [] });
-      t.later(3 * SEC);
-      const out = await atk.call('POST', `/api/v2/raids/${raid.id}/finish`, { commands: [], endTick: 31 * 30 });
-      expect(out.json()).toMatchObject({ result: { stars: 0 } });
-      t.later(2 * HOUR);
-      await t.tick();
+      await leaveEarly();
       return { atk: (await t.row(atk)).trophies, def: (await t.row(def)).trophies };
     };
     expect(await lose(0)).toEqual({ atk: 0, def: 200 });

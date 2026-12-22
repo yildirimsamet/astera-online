@@ -35,6 +35,8 @@ export interface RewardedDeps {
 
 const POLL_MS = 2_000;
 const VERIFY_FOR_MS = 60_000;
+/** An ad that has not loaded by then will not be waited for; the phone keeps it for the next press if it still comes. */
+const LOAD_FOR_MS = 20_000;
 
 const failed = (error: unknown): RewardedPhase => {
   if (error instanceof ApiError) {
@@ -61,7 +63,7 @@ async function verdict(deps: RewardedDeps, ticketId: string): Promise<RewardedPh
 
 export async function runRewardedAd(
   deps: RewardedDeps,
-  request: { placement: string; context: Record<string, unknown>; testOnly: boolean },
+  request: { placement: string; context: Record<string, unknown>; testOnly: boolean; cancelled: () => boolean },
   onPhase: (phase: RewardedPhase) => void,
 ): Promise<RewardedPhase> {
   const end = (phase: RewardedPhase): RewardedPhase => { onPhase(phase); return phase; };
@@ -71,7 +73,9 @@ export async function runRewardedAd(
     ticket = await deps.openTicket(request.placement, request.context);
     const prepared = await deps.ads.prepare();
     if (!prepared.canRequestAds) return end({ kind: 'failed', code: 'CONSENT' });
-    await deps.ads.load(ticket.adUnitId);
+    await Promise.race([deps.ads.load(ticket.adUnitId), deps.wait(LOAD_FOR_MS).then(() => { throw new Error('the ad did not load in time'); })]);
+    // Called off while it loaded: the ticket was free, and nothing plays.
+    if (request.cancelled()) return end({ kind: 'idle' });
     onPhase({ kind: 'showing' });
     const shown = await deps.ads.show({ adUnitId: ticket.adUnitId, userId: ticket.userId, customData: ticket.customData });
     if (!shown.earned) return end({ kind: 'skipped' });

@@ -37,9 +37,9 @@ function deps(over: Partial<RewardedDeps> = {}, statuses: ReturnType<typeof stat
   return { ...base, ...over };
 }
 
-async function run(d: RewardedDeps, testOnly = false) {
+async function run(d: RewardedDeps, testOnly = false, cancelled = () => false) {
   const phases: RewardedPhase['kind'][] = [];
-  const end = await runRewardedAd(d, { placement: 'test.signal', context: {}, testOnly }, (phase) => { phases.push(phase.kind); });
+  const end = await runRewardedAd(d, { placement: 'test.signal', context: {}, testOnly, cancelled }, (phase) => { phases.push(phase.kind); });
   return { end, phases };
 }
 
@@ -81,6 +81,21 @@ describe('the rewarded ad flow, from a held press to a reward the server granted
     expect(d.ads.show).not.toHaveBeenCalled();
   });
 
+  it('never plays an ad the player called off while it was loading (owner 2026-12-22)', async () => {
+    const d = deps();
+    const { end } = await run(d, false, () => true);
+    expect(end).toEqual({ kind: 'idle' });
+    expect(d.ads.show).not.toHaveBeenCalled();
+  });
+
+  it('gives up on an ad that never finishes loading', async () => {
+    const d = deps({ ads: { ...deps().ads, load: vi.fn(() => new Promise<void>(() => undefined)) } });
+    const { end } = await run(d);
+    expect(end).toEqual({ kind: 'failed', code: 'FAILED' });
+    expect(d.now()).toBe(20_000);
+    expect(d.ads.show).not.toHaveBeenCalled();
+  });
+
   it('stops before an ad when the player has not consented to ads', async () => {
     const d = deps({ ads: { ...deps().ads, prepare: vi.fn(() => Promise.resolve({ canRequestAds: false, privacyOptionsRequired: true })) } });
     expect((await run(d)).end).toEqual({ kind: 'failed', code: 'CONSENT' });
@@ -102,8 +117,9 @@ describe('the rewarded ad flow, from a held press to a reward the server granted
     const d = deps({}, [status('ISSUED')]);
     const { end } = await run(d);
     expect(end).toEqual({ kind: 'pending', ticketId: TICKET.ticketId });
-    expect(d.now()).toBeGreaterThanOrEqual(60_000);
-    expect(d.now()).toBeLessThan(65_000);
+    // This clock moves with every wait asked for, the ad's 20 s to load included.
+    expect(d.now() - 20_000).toBeGreaterThanOrEqual(60_000);
+    expect(d.now() - 20_000).toBeLessThan(65_000);
   });
 
   it('keeps polling through a dropped connection while it waits', async () => {

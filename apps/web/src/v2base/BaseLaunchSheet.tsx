@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { CAPSULE_TYPES, NEUTRAL_HAULS, SHIP_TYPES, capsulesCount, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, NEUTRAL_HAULS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
@@ -12,6 +12,7 @@ import { serverNow } from '../lib/clock.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
 import { clockTime, countdown, duration, durationPrecise } from '../lib/time.js';
+import { RESOURCE_ART } from '../ui/assets.js';
 import { PaceRow } from '../ui/PaceRow.js';
 import { SpendBar } from '../ui/SpendBar.js';
 import { describe, useToast } from '../ui/Toast.js';
@@ -57,6 +58,9 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
   const flights = usePending().data?.pending;
   const hasPad = settled?.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ?? true;
+  const padLevel = Math.max(0, ...(settled?.econ.buildings ?? []).map((b) => (b.type === 'LAUNCH_PAD' ? b.level : 0)));
+  // What it brings home at most, Wide Hold's extra included, as the server pays it.
+  const hold = padLevel > 0 ? applyWideHold(cargoHold(padLevel), tree) : null;
   const rocket = rocketRefusal(rocketHome(hasPad, raids ?? [], Date.now(), flights ?? []));
   const plan = baseLaunchPlan(
     { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(tree ? { tree } : {}) },
@@ -114,10 +118,10 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
                 <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0} chosen={sending[s] ?? 0}
                   onChange={(n) => { setSending((was) => ({ ...was, [s]: n })); }}
                   stats={[
-                    ...(hits ? [{ id: 'attack', glyph: hits.glyph, label: t(`base2.shipInfo.stats.${hits.id}`), value: compact(hits.now) }] : []),
-                    ...(hull ? [{ id: 'hull', glyph: hull.glyph, label: t('base2.shipInfo.stats.hp'), value: compact(hull.now) }] : []),
-                    { id: 'speed', glyph: 'speed', label: t('action.statSpeed'), value: compact(HULLS[s].speed) },
-                    { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), value: decimal(hullFuelRate(s)) },
+                    ...(hits ? [{ id: 'attack', glyph: hits.glyph, label: t(`base2.shipInfo.stats.${hits.id}`), short: t(`base2.launch.card.${hits.id === 'heal' ? 'heal' : 'dps'}`), value: compact(hits.now) }] : []),
+                    ...(hull ? [{ id: 'hull', glyph: hull.glyph, label: t('base2.shipInfo.stats.hp'), short: t('base2.launch.card.hp'), value: compact(hull.now) }] : []),
+                    { id: 'speed', glyph: 'speed', label: t('action.statSpeed'), short: t('base2.launch.card.speed'), value: compact(HULLS[s].speed) },
+                    { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), short: t('base2.launch.card.fuel'), value: decimal(hullFuelRate(s)) },
                   ]} />
               );
             })}
@@ -137,8 +141,17 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
             </div>
           </div>
         )}
+        {/* At full speed the fuel is in the footer and the time just below: the row speaks only of what another speed changes. */}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
-          {...(flying ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />
+          {...(flying && plan.pace !== 1 ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />
+        {hold && (
+          <p data-rocket-hold className="gk-rockethold">
+            <Glyph id="crate" /><span className="gk-label">{t('base2.launch.hold')}</span>
+            {([['ALLOY', 'alloy'], ['CRYSTAL', 'crystal'], ['DEUTERIUM', 'deuterium']] as const).map(([r, word]) => (
+              <span key={r} className="gk-rockethold__n gk-num"><img src={RESOURCE_ART[word]} alt={t(`vocabulary.resource.${word}`)} />{compact(hold[r])}</span>
+            ))}
+          </p>
+        )}
         <Figures>
           <Figure label={t('launch.arrive')} value={flying ? durationPrecise(plan.minutes) : t('launch.oneWayUnknown')} {...(flying ? { sub: t('now.at', { time: at(plan.minutes) }) } : {})} />
           <Figure label={t('launch.homeLabel')} value={flying ? at(plan.minutes * 2) : t('launch.oneWayUnknown')} {...(flying ? { sub: t('launch.exposedShort', { duration: duration(plan.minutes * 2) }) } : {})} />

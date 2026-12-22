@@ -115,7 +115,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, plan
     if (raid.status !== 'SCOUTING' || !raid.snapshot) throw new GameError('NOT_SCOUTING', 'Scout the base first', 409);
     const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places }], 0, 0);
     if (target.kind === 'PLAYER' && atk.shieldUntil) {
-      await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
+      await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime())) })
         .where(eq(v2Bases.accountId, accountId));
       await publishShard(tx, atk.home.seasonId, 'world');
     }

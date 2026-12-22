@@ -32,6 +32,7 @@ describe('v2 a fleet over a base, in the galaxy', () => {
     await atk.call('GET', '/api/v2/base');
     await def.call('GET', '/api/v2/base');
     await t.setHome(atk, { army: ARMY, resources: { DEUTERIUM: 100 } });
+    await t.setHome(def, {});
     const home = (await t.row(atk)).planetId;
     const target = (await t.row(def)).planetId;
     await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, home));

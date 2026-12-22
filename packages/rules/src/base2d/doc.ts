@@ -73,6 +73,8 @@ export interface BaseDoc {
   tree?: TreeLevels;
   /** Ready battle capsules held in the Capsule Lab (G7). */
   capsules?: CapsuleCounts;
+  /** Capsules out with a fleet: they keep their place in the lab. Read from the galaxy, never stored. */
+  capsulesAway?: CapsuleCounts;
   /** Battle capsules queued in the Capsule Lab, made one after another (G7). */
   capsuleQueue?: CapsuleQueueItem[];
   /** Module Workshop parts owned, by level 1..3 (filo-savas plan §4.3); the free parts count as 1 once it stands. */

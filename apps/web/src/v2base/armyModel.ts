@@ -1,5 +1,5 @@
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium, repairQuote,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, capsulesHeld, rebuildCost, rebuildDeuterium, repairQuote,
   levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
   type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
@@ -124,7 +124,7 @@ export interface ArmyView {
   /** Battle capsules made in the Capsule Lab (G7). */
   /** The Module Workshop (Faz 4): parts to level, and what each ship type wears. */
   workshop: WorkshopView;
-  capsules: { labLevel: number; slots: { used: number; cap: number }; queue: QueueItem<{ capsule: CapsuleType }>[]; rows: CapsuleRow[] };
+  capsules: { labLevel: number; slots: { used: number; cap: number; away: number }; queue: QueueItem<{ capsule: CapsuleType }>[]; rows: CapsuleRow[] };
 }
 /** One order in a queue: what it is, what was paid for it (half comes back on a cancel), how long it takes and when it is done. */
 export type QueueItem<T> = T & { paid: number; resource: StoredResource; seconds: number; readyAt: number };
@@ -215,7 +215,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     workshop: workshopOf(doc, now),
     capsules: {
       labLevel: capLab,
-      slots: { used: capsulesCount(doc.capsules) + (doc.capsuleQueue ?? []).length, cap: capsuleCapacity(doc.econ.buildings) },
+      slots: { used: capsulesHeld(doc), cap: capsuleCapacity(doc.econ.buildings, doc.tree), away: capsulesCount(doc.capsulesAway) },
       queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: q.paid, resource: CAPSULES[q.capsule].resource, seconds: q.seconds, readyAt: q.readyAt })),
       rows: LAB_CAPSULES.map((capsule): CapsuleRow => {
         const spec = CAPSULES[capsule];

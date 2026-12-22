@@ -74,6 +74,9 @@
   pointer-events: none;
 }
 .v2-place > * { pointer-events: auto; }
+/* Drawn as small as the zoom makes them, touched as large as any key (owner 2026-12-22, D10-2): `findSceneTap` reads
+   this box, and the sides stop half way to the next. */
+.v2-place > [data-scene-tap] { padding: 8px 6px; margin: -8px -6px; }
 .v2-up__hero { display: grid; place-items: center; height: 128px; border-radius: var(--gk-r-md); background: url('/assets/v2base/art/GROUND_FIELD.webp') center / 260px; box-shadow: inset 0 0 0 1px var(--gk-metal-edge), inset 0 -18px 26px var(--gk-metal-shadow); }
 .v2-up__hero img { height: 122px; object-fit: contain; }
 .v2-base__toast {
@@ -398,6 +401,19 @@
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
 .v2-battle__attack { margin-left: auto; }
+/* The small way out keeps its 28 px face inside a full-size press (owner 2026-12-22, D10-2): the press grows
+   upward, for the face stands on the screen's edge. */
+.v2-battle__row > .gk-btn--compact { isolation: isolate; min-height: var(--gk-hit); margin-top: -16px; padding-top: 16px; overflow: visible; clip-path: none; background: none; box-shadow: none; }
+.v2-battle__row > .gk-btn--compact::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 16px 0 0;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-ink) 35%, transparent) 0 1px, transparent 1px), linear-gradient(180deg, var(--face) 0%, var(--face-lo) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--face-hi) 45%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--lip) 60%, transparent);
+}
+.v2-battle__row > .gk-btn--compact.gk-btn--ghost::before { content: none; }
 /* What the battle costs the own shield, on its own line over the keys: read before the press. */
 .v2-battle__shield { justify-self: center; max-width: calc(100% - 2 * var(--gk-gutter)); margin: 0; padding: 4px 9px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
 .v2-base__close { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); }

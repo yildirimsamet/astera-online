@@ -90,7 +90,10 @@ function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt
   return out;
 }
 
-/** What a wreck costs to rebuild against a new ship, in price and time (owner 2026-12-03). */
+/**
+ * What the Repair Yard asks against a new ship, in price and time: for a wreck the whole of it (owner 2026-12-03), for a
+ * wound its share (owner 2026-12-22), so a ship that came home never costs more than one shot down.
+ */
 export const REBUILD_SHARE = 0.5;
 export const rebuildCost = (doc: BaseDoc, ship: ShipType): number => Math.ceil(SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]! * REBUILD_SHARE);
 export const rebuildDeuterium = (ship: ShipType): number => Math.ceil(SHIPS[ship].trainDeuterium * REBUILD_SHARE);
@@ -193,13 +196,13 @@ export function landFleet(doc: BaseDoc, ships: readonly ArmyShip[]): BaseDoc {
   return { ...doc, army: [...doc.army, ...landed] };
 }
 
-/** What mending every wounded ship costs and takes: each its share of its own training price and time. Zero without a wound. */
+/** What mending every wounded ship costs and takes: each its share of a rebuild's price and time. Zero without a wound. */
 export function repairQuote(doc: BaseDoc): { cost: Record<StoredResource, number>; seconds: number } {
   const cost: Record<StoredResource, number> = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
   let seconds = 0;
   for (const s of doc.army) {
     if (s.hpLost <= 0) continue;
-    const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level));
+    const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level)) * REBUILD_SHARE;
     const spec = SHIPS[s.ship];
     cost[spec.trainResource] += Math.ceil(spec.trainCost[s.level - 1]! * share);
     seconds += spec.trainSeconds * share;

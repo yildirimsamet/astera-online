@@ -22,6 +22,6 @@ describe('the Now line under a flight', () => {
 
   it('still counts the ships of a fleet', () => {
     expect(describeNow({ tier: 3, kind: 'flight', at: 0, thread: thread({ kind: 'fleet', fleet: { DART: 4 } }) }).detail)
-      .toBe('4 araç');
+      .toBe('4 gemi');
   });
 });

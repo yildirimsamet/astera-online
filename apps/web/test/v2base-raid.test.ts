@@ -64,7 +64,7 @@ describe('v2 raid status', () => {
   });
 
   it('a raid turned back or fought re-reads the fleet flying home, so the galaxy and the base draw it at once (A)', () => {
-    expect(RAID_READS).toEqual(expect.arrayContaining([keys.v2Raids, keys.v2Base, keys.pending, keys.v2RaidLog]));
+    expect(RAID_READS).toEqual(expect.arrayContaining([keys.v2Raids, keys.v2Base, keys.pending, keys.v2RaidLog, keys.rewards]));
   });
 
   it('a page that dropped mid-raid finds its own scout or battle again, unless it closed that one itself (A)', () => {

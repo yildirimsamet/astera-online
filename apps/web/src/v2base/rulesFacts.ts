@@ -1,12 +1,12 @@
 import {
-  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, KM_REACH, NEUTRAL_HAULS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
+  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
   kmPenaltyPercent, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
 } from '@astera/rules/base2d';
 import type { GlyphId } from '../game-ui/index.js';
 
 /** The rules page's headings and their lines (`base2.rules.<id>.<line>`), in reading order (owner 2026-12-22, D12-1). */
 export const RULE_TOPICS = [
-  { id: 'shield', glyph: 'shield', lines: ['small', 'big', 'hold', 'own'] },
+  { id: 'shield', glyph: 'shield', lines: ['fresh', 'small', 'big', 'hold', 'own'] },
   { id: 'loot', glyph: 'crate', lines: ['from', 'storage', 'collectors', 'km', 'rocket', 'neutral'] },
   { id: 'trophies', glyph: 'ranking', lines: ['stars', 'gain', 'none', 'neutral', 'pair', 'reach'] },
   { id: 'repair', glyph: 'repair', lines: ['light', 'heavy', 'lost', 'defence'] },
@@ -30,9 +30,10 @@ export function rulesFacts() {
   const big = protectionAfterDefence(0, bigPct, false);
   const perKm = Object.values(COC_LOOT_PER_KM);
   return {
+    newHours: hours(NEW_BASE_SHIELD_MS),
     smallPct, smallHours: hours(protectionAfterDefence(0, smallPct, false).shieldUntil),
     bigPct, bigHours: hours(big.shieldUntil), guardHours: hours(big.guardUntil) - hours(big.shieldUntil), boostHours: hours(big.boostUntil),
-    ownAttackHours: 100 - hours(shieldAfterOwnAttack(100 * HOUR, 0, 0)),
+    ownAttackHours: 100 - hours(shieldAfterOwnAttack(100 * HOUR, 0)),
     storageMax: Math.max(...perKm.map((r) => r.storagePercent)), deuteriumMax: Math.max(...perKm.map((r) => r.deuteriumPercent)),
     collectorPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE, drillPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE_DARK_ELIXIR,
     km1: kmPenaltyPercent(2, 1), km2: kmPenaltyPercent(3, 1),

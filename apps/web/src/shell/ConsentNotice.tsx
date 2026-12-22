@@ -38,14 +38,14 @@ import {
  *
  * TWO FACES (owner, 2026-11-27).
  *
- *   · THE FIRST VISIT gets a thin note with one close button: only the essentials
+ *   · THE FIRST VISIT gets a thin note with a close button and "Set" (owner 2026-12-22): only the essentials
  *     are on, measurement and personalised ads are off, and the menu is where they
  *     are turned on. Closing it — or touching anything else on the page, which is
  *     the owner's "if they play on, it goes away" — keeps exactly that and is
  *     remembered. The owner asked for "a touch means yes" first and chose this
  *     instead once told KVKK does not count carrying on as consent: the note asks
  *     no decision because nothing non-essential happens until one is made.
- *   · REOPENED FROM THE MENU it is the full choice, allow and refuse side by side
+ *   · REOPENED FROM THE MENU, or by "Set" on the note, it is the full choice, allow and refuse side by side
  *     and the same size, because that is the one place a yes is given.
  *
  * THE FOUR QUESTIONS (CLAUDE.md). What does it mean — the note says what is on and
@@ -123,9 +123,9 @@ function WebConsentNotice({ inlineHost, onVisibilityChange }: { inlineHost?: HTM
     };
   }, [open]);
 
-  /** Put away: the first visit's note keeps only the essentials; a reopened choice keeps whatever stands. */
+  /** Put away: with no answer yet only the essentials are kept; a reopened choice keeps whatever stands. */
   const putAway = useCallback((): void => {
-    if (mode === 'notice') recordConsent('denied');
+    if (readConsent() === null) recordConsent('denied');
     setState({ open: false, mode });
   }, [mode]);
 
@@ -166,8 +166,9 @@ function WebConsentNotice({ inlineHost, onVisibilityChange }: { inlineHost?: HTM
       data-consent-mode={mode}
       aria-labelledby="consent-title"
       // Public landing supplies a normal-flow host; game retains its safe-area bar. The frame lets
-      // touches through around the note, so a touch beside it reaches the game and puts it away.
-      className="gk pointer-events-none fixed inset-x-0 bottom-0 z-50 px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+      // touches through around the note, so a touch beside it reaches the game and puts it away. Over the
+      // game's bottom bar, never on it (`--v2-dock-h`, surfaces.css; owner 2026-12-22, D1-4).
+      className="gk pointer-events-none fixed inset-x-0 bottom-0 z-50 px-2 pb-[max(0.375rem,env(safe-area-inset-bottom),calc(var(--v2-dock-h,0px)+0.375rem))]"
     >
       <div className="pointer-events-auto mx-auto w-full max-w-md">
         {mode === 'notice' ? (
@@ -176,7 +177,12 @@ function WebConsentNotice({ inlineHost, onVisibilityChange }: { inlineHost?: HTM
             glyph="shield"
             title={<span id="consent-title">{t('consent.notice')}</span>}
             body={<>{t('consent.noticeBody')} {policy}</>}
-            action={<RoundButton glyph="close" small label={t('consent.close')} onPress={putAway} />}
+            action={(
+              <span className="flex items-center gap-1.5">
+                <GameButton size="sm" onPress={() => { setState({ open: true, mode: 'choice' }); }}>{t('consent.set')}</GameButton>
+                <RoundButton glyph="close" small label={t('consent.close')} onPress={putAway} />
+              </span>
+            )}
           />
         ) : (
           <Plate className="space-y-2 p-2.5">

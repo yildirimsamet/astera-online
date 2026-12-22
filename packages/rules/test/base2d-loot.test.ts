@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLootLoss, kmPenaltyPercent, lootLost, lootTable, lootTaken } from '../src/base2d/loot.js';
+import { applyLootLoss, capTaken, kmPenaltyPercent, lootLost, lootTable, lootTaken, spreadLootPool } from '../src/base2d/loot.js';
 import { settleBaseAt, stockOf, type BaseBuilding, type BaseState } from '../src/base2d/settle.js';
 
 /**
@@ -31,8 +31,7 @@ describe('base2d loot', () => {
   it('caps the stored share at the KM cap, and leaves collector stock uncapped', () => {
     const storages: BaseBuilding[] = [1, 2, 3, 4].map((i) => ({ id: `gs${String(i)}`, type: 'ALLOY_STORAGE', level: 11 }));
     const t = lootTable(base(10, storages, { ALLOY: 8_000_000, CRYSTAL: 0, DEUTERIUM: 0 }), 10);
-    expect(t.total.ALLOY).toBeLessThanOrEqual(t.cap.ALLOY);
-    expect(t.total.ALLOY).toBeGreaterThan(t.cap.ALLOY - 5);          // floors lose at most one unit per container
+    expect(t.total.ALLOY).toBe(t.cap.ALLOY);
   });
 
   it('offers 50 % of a refinery’s stock and 75 % of a drill’s', () => {
@@ -48,6 +47,26 @@ describe('base2d loot', () => {
   it('applies the KM penalty to every share', () => {
     const s = base(1, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }], { ALLOY: 1000, CRYSTAL: 0, DEUTERIUM: 0 });
     expect(lootTable(s, 3).total.ALLOY).toBe(100);                    // +2 KM → 50 %
+  });
+
+  /** D2-4 (owner 2026-12-22): 25 000 split over five containers paid 24 999. No unit is lost in a split. */
+  it('loses no unit however many containers share a pool, a cap or the rocket’s hold', () => {
+    const three: BaseBuilding[] = [1, 2, 3].map((i) => ({ id: `gs${String(i)}`, type: 'ALLOY_STORAGE', level: i }));
+    const cc: BaseBuilding = { id: 'cc', type: 'COMMAND_CENTER', level: 2 };
+    for (const pool of [25_000, 40_000, 99_999, 7]) {
+      expect(spreadLootPool([cc, ...three], 2, { ALLOY: pool, CRYSTAL: 0, DEUTERIUM: 0 }, 2).total.ALLOY).toBe(pool);
+      expect(spreadLootPool([cc, ...three], 2, { ALLOY: pool, CRYSTAL: 0, DEUTERIUM: 0 }, 4).total.ALLOY).toBe(Math.floor(pool / 2));
+    }
+    const s = base(2, three, { ALLOY: 7001, CRYSTAL: 0, DEUTERIUM: 0 });
+    const t = lootTable(s, 2);
+    expect(t.total.ALLOY).toBe(1400);                                 // 20 % of 7 001
+    const all = lootTaken(t, { cc: 1, gs1: 1, gs2: 1, gs3: 1 });
+    for (const hold of [1399, 1000, 13, 1]) {
+      const carried = capTaken(all, { ALLOY: hold, CRYSTAL: 0, DEUTERIUM: 0 });
+      expect(carried.total.ALLOY).toBe(hold);
+      for (const [id, n] of Object.entries(carried.perBuilding)) expect(n.ALLOY).toBeLessThanOrEqual(all.perBuilding[id]!.ALLOY!);
+      expect(s.resources.ALLOY - applyLootLoss(s, carried).resources.ALLOY).toBe(hold);
+    }
   });
 
   it('takes loot in proportion to the damage done, and the defender loses exactly that', () => {

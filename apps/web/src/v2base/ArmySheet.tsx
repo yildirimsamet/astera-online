@@ -234,6 +234,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
               <>
                 <ProgressBar value={view.capsules.slots.used} max={view.capsules.slots.cap} label={t('base2.capsules.slots')}
                   text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
+                {view.capsules.slots.away > 0 && <p className="gk-sub m-0">{t('base2.capsules.away', { count: view.capsules.slots.away })}</p>}
                 <SectionTag>{t('base2.army.queue')}</SectionTag>
                 <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
                   empty={t('base2.capsules.emptyQueue')}
@@ -296,7 +297,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
   return (
     <>
       {running && (
-        <Running art={PART_ART[running.module]} title={`${t('base2.modules.upgrading')}: ${partName(running.module)} · Lv ${String(running.toLevel)}`}
+        <Running art={PART_ART[running.module]} title={`${t('base2.modules.upgrading')}: ${partName(running.module)} · ${t('base2.army.levelShort', { level: running.toLevel })}`}
           left={countdown(timeLeft(running.endsAt - now))} action={(
                 <span className="gk-srow__acts">
                 <SpeedupAd target={{ targetKind: 'module' }} endsAt={running.endsAt} now={now} />
@@ -311,7 +312,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
       <div className="gk-army-grid">
         {shop.rows.map((r) => (
           <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
-            {...(r.level > 0 ? { count: `Lv ${String(r.level)}` } : {})}
+            {...(r.level > 0 ? { count: t('base2.army.levelShort', { level: r.level }) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}
             locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
@@ -363,7 +364,7 @@ function FitDialog({ view, ship, slot, onCommand, onClose }: { view: ArmyView; s
             <span className="gk-army-fit__ship">{t(`base2.modules.items.${id}.name`)}
               <span className="gk-sub block">{t(`base2.modules.items.${id}.effect`, { value: partEffect(id, levelOf(id)) })}</span>
             </span>
-            <span className="gk-num">{`Lv ${String(levelOf(id))}`}</span>
+            <span className="gk-num">{t('base2.army.levelShort', { level: levelOf(id) })}</span>
           </button>
         ))}
       </div>

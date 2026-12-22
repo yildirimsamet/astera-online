@@ -1,4 +1,4 @@
-import { COC_ATTACK_SHIELD_REDUCE_HOURS, COC_LEAGUES } from './cocData.generated.js';
+import { COC_LEAGUES } from './cocData.generated.js';
 
 /**
  * TROPHIES, STARS, LEAGUES AND PROTECTION (v2 plan §3.6). Server-side settlement only — the
@@ -70,11 +70,14 @@ export function protectionAfterDefence(now: number, percent: number, commandCent
   return percent >= 25 ? { shieldUntil: now + 4 * HOUR } : {};
 }
 
-/** The attacker's shield after their (`priorAttacks` + 1)-th attack from under it; the guard is untouched. */
-export function shieldAfterOwnAttack(shieldUntil: number, now: number, priorAttacks: number): number {
-  if (shieldUntil <= now) return shieldUntil;
-  const hours = COC_ATTACK_SHIELD_REDUCE_HOURS[Math.min(priorAttacks, COC_ATTACK_SHIELD_REDUCE_HOURS.length - 1)]!;
-  return Math.max(now, shieldUntil - hours * HOUR);
+/** A new base opens under a shield this long (owner 2026-12-22); its commander's own attacks shorten it like any other. */
+export const NEW_BASE_SHIELD_MS = 24 * HOUR;
+
+/** What an attack from under a shield takes off it, every time the same (owner 2026-12-22). */
+const OWN_ATTACK_SHIELD_MS = 3 * HOUR;
+/** The attacker's shield after an attack of their own; the guard is untouched. */
+export function shieldAfterOwnAttack(shieldUntil: number, now: number): number {
+  return shieldUntil <= now ? shieldUntil : Math.max(now, shieldUntil - OWN_ATTACK_SHIELD_MS);
 }
 
 /**

@@ -70,6 +70,8 @@ import { QuantityStepper } from '../ui/QuantityStepper.js';
 import { SpendBar } from '../ui/SpendBar.js';
 import { HULL_ART, RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { baseStock } from '../v2base/hudModel.js';
+import { useBaseHud } from '../v2base/useBaseHud.js';
 import { HullMark } from '../ui/icons/hulls.js';
 import { Cells, type Cell } from '../ui/ArmCard.js';
 import { artIconSrc, Banner, CostLine, GameButton, GameHold, GameTabs, Glyph, Picker, SectionTag, Slider, Toggle, type GlyphId } from '../game-ui/index.js';
@@ -570,14 +572,14 @@ function ClanOutside({
   );
 }
 
-/** The founding price to the unit: a decision this size is not read off "2K". */
-function FoundingPrice({ cost }: { cost: Resources }) {
+/** The founding price to the unit: a decision this size is not read off "2K". What the base lacks is drawn as lacking. */
+function FoundingPrice({ cost, held }: { cost: Resources; held: Resources | null }) {
   const { t } = useTranslation();
   return (
     <dl className="gk-guild__price">
       <dt className="gk-label">{t('clan.found.cost')}</dt>
       {(['alloy', 'crystal', 'deuterium'] as const).filter((of) => cost[of] > 0).map((of) => (
-        <dd key={of} className="gk-num" data-resource={of}>
+        <dd key={of} className="gk-num" data-resource={of} {...(held && held[of] < cost[of] ? { 'data-short': '' } : {})}>
           <img src={RESOURCE_ART[of]} alt={t(`clan.resources.${of}`)} />{full(cost[of])}
         </dd>
       ))}
@@ -729,14 +731,23 @@ function FoundClan({ home, actions }: { home: ClanOutsideHome; actions: Actions 
   const [created, setCreated] = useState(false);
   const now = useNow(30_000);
   const locked = recruitmentLocked(home, now);
-  const coreReady = home.creation.coreLevel >= home.creation.requiredCoreLevel;
+  // A base earns and builds while this page stands open: read it live, not as the page's one answer had it.
+  const hud = useBaseHud(baseGame);
+  const stock = hud ? baseStock(hud) : null;
+  const held = stock ? { alloy: stock.alloy.value, crystal: stock.crystal.value, deuterium: stock.deuterium.value } : null;
+  const { cost } = home.creation;
+  const affordable = held ? held.alloy >= cost.alloy && held.crystal >= cost.crystal && held.deuterium >= cost.deuterium : home.creation.affordable;
+  const coreLevel = hud?.km ?? home.creation.coreLevel;
+  const coreReady = coreLevel >= home.creation.requiredCoreLevel;
   const identityReady = clanNameIsValid(name) && clanTagIsValid(tag);
   // E4: the form opens once the gate is met; until then the page says only what is missing.
-  const gateOpen = coreReady && home.creation.affordable && !locked;
+  const gateOpen = coreReady && affordable && !locked;
   // The button says what is still missing: the gate above first, then the identity below.
-  const refusal = !coreReady || !home.creation.affordable || locked ? t('clan.found.needGate')
-    : !identityReady ? t('clan.found.needIdentity')
-      : null;
+  const refusal = !coreReady || !affordable || locked ? t('clan.found.needGate')
+    : identityReady ? null
+      : name.trim() !== '' && !clanNameIsValid(name) ? t('clan.found.needName')
+        : tag.trim() !== '' && !clanTagIsValid(tag) ? t('clan.found.needTag')
+          : t('clan.found.needIdentity');
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -752,9 +763,9 @@ function FoundClan({ home, actions }: { home: ClanOutsideHome; actions: Actions 
         <div className="gk-guild__gates">
           <span className="gk-chip gk-crewlist__chip" data-tone={coreReady ? 'self' : 'warn'}>
             <Glyph id={coreReady ? 'check' : 'lock'} />
-            {t(baseGame ? 'clan.found.v2Core' : 'clan.found.core', { current: home.creation.coreLevel, required: home.creation.requiredCoreLevel })}
+            {t(baseGame ? 'clan.found.v2Core' : 'clan.found.core', { current: coreLevel, required: home.creation.requiredCoreLevel })}
           </span>
-          <FoundingPrice cost={home.creation.cost} />
+          <FoundingPrice cost={cost} held={held} />
         </div>
         {locked ? (
           <p className="gk-inote" data-tone="hostile"><Glyph id="clock" />

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { applyCommand, baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseCommand, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
+import { applyCommand, baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, NEW_BASE_SHIELD_MS, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseCommand, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
@@ -48,6 +48,9 @@ export interface BaseView {
   doc: BaseDoc;
 }
 
+/** A new commander's first day: nobody raids the base while it lasts (owner 2026-12-22). */
+const openingShield = (now: Date): Date => new Date(now.getTime() + NEW_BASE_SHIELD_MS);
+
 /** The commander's base, built on first use inside an existing transaction; returns it locked for update. */
 export async function ensureBaseInTx(tx: Tx, accountId: string, now: Date): Promise<BaseRow> {
   const existing = await lockBases(tx, [accountId]);
@@ -56,7 +59,7 @@ export async function ensureBaseInTx(tx: Tx, accountId: string, now: Date): Prom
   const found = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.accountId, accountId));
   if (found.length === 0) {
     const planetId = await seatCommander(tx, accountId, now);
-    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())), seenAt: now });
+    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())), seenAt: now, shieldUntil: openingShield(now) });
   }
   const [row] = await lockBases(tx, [accountId]);
   if (!row) throw new Error('v2 base vanished after insert');
@@ -224,7 +227,7 @@ export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, s
     const totalElapsed = steps.reduce((max, s) => Math.max(max, Math.min(MAX_SANDBOX_ELAPSED_MS, Math.max(0, Math.trunc(s.elapsedMs)))), 0);
     const startedAt = nowMs - totalElapsed;
     const planetId = await seatCommander(tx, accountId, now);
-    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(startedAt)), seenAt: now });
+    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(startedAt)), seenAt: now, shieldUntil: openingShield(now) });
     const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new Error('v2 base vanished after sandbox insert');
 

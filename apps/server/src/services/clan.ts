@@ -690,14 +690,13 @@ async function creationState(db: Queryable, actor: ClanActor, rulesetVersion: nu
       .where(eq(v2Bases.accountId, actor.accountId)).limit(1);
     const settled = base ? settleDoc(base.doc, Math.max(now.getTime(), base.doc.econ.settledAt)) : null;
     const km = settled ? Math.max(base?.km ?? 1, commandCenterLevel(settled.econ)) : 1;
-    const alloy = settled ? settled.econ.resources.ALLOY : capital.alloy;
-    const crystal = settled ? settled.econ.resources.CRYSTAL : capital.crystal;
     return {
       capitalPlanetId: capital.id,
       coreLevel: km,
       requiredCoreLevel: CLAN.founderKmLevel,
       cost: CLAN.creationCost,
-      affordable: alloy >= CLAN.creationCost.alloy && crystal >= CLAN.creationCost.crystal,
+      // A base's resources stand on its planet; its document holds none (`v2/world.ts`).
+      affordable: capital.alloy >= CLAN.creationCost.alloy && capital.crystal >= CLAN.creationCost.crystal,
       unlockedAt: actor.clanLockedUntil?.toISOString() ?? null,
     };
   }
