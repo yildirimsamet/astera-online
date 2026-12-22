@@ -1,6 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
+import { MOST } from './Fleet.js';
 import { uploadFirst } from './instanceUpload.js';
 import { TEAM_MARK, TEAM_TINT, shipLook } from './shipLook.js';
 import { SHIP_H } from './siegeFx.js';
@@ -18,7 +19,6 @@ import type { UnitSprite } from './siegeView.js';
  *   shape (dot, diamond) stays with the mark over the ship.
  */
 const HALF = GRID.size / 2;
-const MOST = 400;
 const SIDE = { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } as const;
 
 export interface TeamBasesHandle { draw: (units: readonly UnitSprite[]) => void }

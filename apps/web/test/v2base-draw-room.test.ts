@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHIPS, SHIP_TYPES, levelsOf, limitAt } from '@astera/rules/base2d';
 import { bodiesOf } from '@astera/rules/siege2d';
@@ -12,6 +13,12 @@ const full = (ship: (typeof SHIP_TYPES)[number]): number => Math.floor(FULL_ROOM
 describe('room to draw two full fleets of the biggest base', () => {
   it('has a hull, a flame and a shadow for every body of both sides', () => {
     expect(MOST).toBeGreaterThanOrEqual(2 * Math.max(...SHIP_TYPES.map((t) => full(t) * bodiesOf(t))));
+  });
+
+  it.each(['GroundShadows', 'TeamBases'])('%s, drawn once under every body, has the same room as the hulls', (layer) => {
+    const source = readFileSync(new URL(`../src/v2base/${layer}.tsx`, import.meta.url), 'utf8');
+    expect(source).toContain("import { MOST } from './Fleet.js';");
+    expect(source).not.toMatch(/const MOST = /);
   });
 
   it('drags as many drones as a Swarm lands with', () => {
