@@ -642,9 +642,10 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
       const middle = { x: fleet.reduce((n, u) => n + u.x, 0) / fleet.length, y: fleet.reduce((n, u) => n + u.y, 0) / fleet.length };
       for (const p of [middle, { x: FIELD, y: FIELD }]) {
         const at = onScreen(frame, ISO, p);
-        // The fleet may start nearer the edge than the base's heart: it flies in, the camera stays.
-        expect(at.x, side).toBeGreaterThanOrEqual(p === middle ? 30 : size.width / 5 - 1);
-        expect(at.x, side).toBeLessThanOrEqual(size.width - (p === middle ? 30 : size.width / 5 - 1));
+        // The fleet may start nearer the edge than the base's heart: it flies in, the camera stays. Its middle 25 px in
+        // (30 before engine v4.2.1, 2026-12-23: this fleet ends its field 2 px nearer the edge).
+        expect(at.x, side).toBeGreaterThanOrEqual(p === middle ? 25 : size.width / 5 - 1);
+        expect(at.x, side).toBeLessThanOrEqual(size.width - (p === middle ? 25 : size.width / 5 - 1));
         expect(at.y, side).toBeGreaterThanOrEqual(clear.top + 30);
         expect(at.y, side).toBeLessThanOrEqual(size.height - clear.bottom - 30);
       }
