@@ -110,9 +110,10 @@ const strategicView = (row: StrategicRow) => ({
 
 function departureOf(
   player: Pick<typeof players.$inferSelect, 'lastProgressAt' | 'joinedAt' | 'mainEnteredAt' | 'silentSpaceResetAt' | 'newcomerShieldUntil'> | undefined,
-  p: Pick<LockedPlanet, 'silentSpace' | 'seasonEndsAt' | 'vacationUntil'>,
+  p: Pick<LockedPlanet, 'silentSpace' | 'seasonEndsAt' | 'vacationUntil' | 'rulesetVersion'>,
 ): Date | null {
-  if (!player || p.silentSpace || p.vacationUntil) return null;
+  // A v2 base leaves only after three days unopened (`v2/silentSpace.ts`), so whoever reads this is not leaving.
+  if (!player || p.silentSpace || p.vacationUntil || baseApplies(p.rulesetVersion)) return null;
   const at = silentSpaceDueAt({
     lastProgressAt: player.lastProgressAt?.getTime() ?? null,
     resetAt: player.silentSpaceResetAt?.getTime(),

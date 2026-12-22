@@ -84,6 +84,16 @@ describe('v2 Silent Space', () => {
     expect((await t.row(def)).silentSince).toBeNull();
   });
 
+  /**
+   * The v1 clock (30 hours without an order) moves nobody here and no base order touches it: published, it counted down
+   * a departure over a commander who was playing (owner report, 2026-12-22).
+   */
+  it('publishes no departure time to a commander who has the game open', async () => {
+    t.later(20 * H);
+    const world = z.object({ silentSpaceAt: z.string().nullable() }).passthrough().parse((await def.call('GET', '/api/planet')).json());
+    expect(world.silentSpaceAt).toBeNull();
+  });
+
   it('does not take a base with a fleet on its way to it', async () => {
     // Far enough that the fleet is still in the air when the three days run out.
     await t.db.update(planets).set({ x: 400_000 }).where(eq(planets.id, (await t.row(def)).planetId));
