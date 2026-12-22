@@ -45,10 +45,33 @@ describe('the battle screen', () => {
   it('says what to do over the keys, never under them (owner 2026-12-22, D10-1: it stood on the last 12 px of the screen)', () => {
     const ask = { ribbon: 'Batı meydanı', note: 'onaylarsan yön kilitlenir', yes: 'Seç', no: 'Geri', onYes: () => undefined, onNo: () => undefined };
     const first = () => document.querySelector('.v2-battle__foot')?.firstElementChild;
-    const { rerender } = render(<BattleHud {...base} tray={[]} pickText="Saldıracağın meydana dokun" />);
-    expect(first()).toHaveTextContent('Saldıracağın meydana dokun');
+    const { rerender } = render(<BattleHud {...base} score={null} pickText="Önce gemi kartını seç" />);
+    expect(first()).toHaveTextContent('Önce gemi kartını seç');
     rerender(<BattleHud {...base} tray={[]} ask={ask} />);
     expect(first()).toHaveTextContent('Batı meydanı · onaylarsan yön kilitlenir');
+  });
+
+  /** G-23 (visual audit 2026-12-22): on the choice of a field the line lay bare over the rocks, far from the fields. */
+  it('choosing a field, the one thing to do stands on a plate at the top, not over the keys', () => {
+    render(<BattleHud {...base} score={null} tray={[]} pickText="Saldıracağın meydana dokun" />);
+    const brief = document.querySelector('.v2-battle__top .v2-battle__brief');
+    expect(brief).toHaveTextContent('Saldıracağın meydana dokun');
+    expect(document.querySelector('.v2-battle__foot')).not.toHaveTextContent('Saldıracağın meydana dokun');
+  });
+
+  /** G-01: the haul's column, its rocket and the clock lay over the fleet the line-up answers. */
+  it('before the battle the haul is one short line and no rocket stands beside it; in the battle its column and rocket are back', () => {
+    const haul = { title: 'Alınabilecek', amounts: { ALLOY: 144_000, CRYSTAL: 143_960, DEUTERIUM: 400 }, fill: 0 };
+    const { rerender } = render(<BattleHud {...base} score={null} haul={haul} />);
+    const list = () => screen.getByRole('list', { name: 'Alınabilecek' });
+    expect(list().closest('.gk-haul')).toHaveAttribute('data-row');
+    expect(list()).toHaveTextContent('144K144K400');
+    // Spoken whole: the short figure is for the eye.
+    expect(within(list()).getAllByRole('listitem')[0]).toHaveAccessibleName(/144,000/);
+    expect(document.querySelector('.gk-cargo')).toBeNull();
+    rerender(<BattleHud {...base} haul={haul} />);
+    expect(list().closest('.gk-haul')).not.toHaveAttribute('data-row');
+    expect(document.querySelector('.gk-cargo')).not.toBeNull();
   });
 
   it('asks before it ends a battle under way, and goes on when told no', () => {

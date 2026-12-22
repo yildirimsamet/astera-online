@@ -604,6 +604,26 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     }
   });
 
+  /** G-01 (visual audit 2026-12-22): the haul and the clock lay over the very fleet the line-up answers. */
+  it('the line-up: the home fleet waits under the clock, not behind it, and the ships stay big enough to tap', () => {
+    const clear = { top: 42, bottom: 209 };
+    const usual = sampleKm5Garrisons().flatMap((h) => h.ships), largest = HOME.flatMap((h) => h.ships);
+    for (const side of BASE_SIDES) for (const formation of ['STANDARD', 'PINCER'] as const) for (const fleet of [usual, largest]) {
+      const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, defence: { fleet, formation } });
+      chooseSide(s, side);
+      confirmSide(s);
+      const home = battleSprites(s).filter((u) => u.team === 'DEFENSE');
+      const frame = lineUpFrame(side, size, clear, home);
+      const ys = home.map((u) => onScreen(frame, tacticalPose(side), u).y);
+      expect(frame.zoom).toBeGreaterThanOrEqual(SHIP_PX - 1e-9);
+      expect(frame.zoom).toBeLessThanOrEqual(lineUpZoom(size.width) + 1e-9);
+      // Whole under the clock, or as far out as a ship may go and the front of it in sight.
+      const under = ys.filter((y) => y >= clear.top).length / ys.length;
+      expect(under === 1 || Math.abs(frame.zoom - SHIP_PX) < 1e-6, `${side} ${formation} ${String(under)}`).toBe(true);
+      expect(under, `${side} ${formation}`).toBeGreaterThan(fleet === usual ? 0.8 : 0.6);
+    }
+  });
+
   it('the line-up where the strip is taller than the screen: its middle in the middle of the free part', () => {
     const desk = { width: 1400, height: 900 };
     const frame = lineUpFrame('S', desk, { top: 70, bottom: 170 });

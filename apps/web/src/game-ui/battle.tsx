@@ -168,11 +168,11 @@ function HaulLine({ row }: { row: HaulRow }) {
  * The rocket is the raid's own model; it stands dark and lights up from its engines to its nose as it fills with what
  * was taken (`fill` 0–1), its cargo glowing gold behind the hull; `label` says how full.
  */
-export function HaulList({ title, rows, cargo }: { title: string; rows: readonly HaulRow[]; cargo?: { fill: number; label: string } }) {
+export function HaulList({ title, rows, cargo, row = false }: { title: string; rows: readonly HaulRow[]; cargo?: { fill: number; label: string }; /** One line on a plate: before the battle it must not stand over the fleet waiting there. */ row?: boolean }) {
   const fill = cargo ? Math.min(1, Math.max(0, cargo.fill)) : 0;
   const level: CssVars = { '--fill': `${String(Math.round(fill * 1000) / 10)}%` };
   return (
-    <div className="gk-haul" data-cargo={cargo !== undefined || undefined}>
+    <div className="gk-haul" data-cargo={cargo !== undefined || undefined} data-row={row || undefined}>
       {cargo && (
         <span className="gk-cargo" role="img" aria-label={cargo.label} style={level} {...(fill >= 1 ? { 'data-full': '' } : {})}>
           <img className="gk-cargo__hull" src={CARGO_ROCKET} alt="" draggable={false} />

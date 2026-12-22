@@ -69,6 +69,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   const { cardOf, figures } = useShipCards();
   const running = view.lab.researching;
+  const capsulesFull = view.capsules.rows.some((c) => c.locked === null && c.refusal === 'NO_ROOM');
   if (about) {
     const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;
     const next = row?.next ?? null;
@@ -233,7 +234,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
             {view.capsules.labLevel === 0 ? <EmptyState art={itemArt('CAPSULE_LAB', 1)} title={t('base2.capsules.noLab')} body="" /> : (
               <>
                 <ProgressBar value={view.capsules.slots.used} max={view.capsules.slots.cap} label={t('base2.capsules.slots')}
-                  text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
+                  text={`${t(capsulesFull ? 'base2.capsules.noRoom' : 'base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
                 {view.capsules.slots.away > 0 && <p className="gk-sub m-0">{t('base2.capsules.away', { count: view.capsules.slots.away })}</p>}
                 <SectionTag>{t('base2.army.queue')}</SectionTag>
                 <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
@@ -248,7 +249,8 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                       <PortraitTile key={c.capsule} tile={`cap-${c.capsule}`} family="scout" art={capsuleArt(c.capsule)} name={capName}
                         {...(c.ready > 0 ? { count: `×${String(c.ready)}` } : {})}
                         info={{ label: t('base2.info.of', { name: capName }), onPress: () => { setCapsuleInfo(c.capsule); } }}
-                        locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
+                        locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? null : why(c.refusal)}
+                        dim={c.locked === null && c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : null}
                         price={{ art: PRICE_ART[c.resource] ?? RESOURCE_ART.crystal, amount: compact(c.cost), short: heldOf(held, c.resource) < c.cost, time: cardClock(c.seconds) }}
                         onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
                     );
@@ -311,7 +313,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
       <SectionTag>{t('base2.modules.parts')}</SectionTag>
       <div className="gk-army-grid">
         {shop.rows.map((r) => (
-          <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
+          <PortraitTile key={r.module} tile={`part-${r.module}`} family="ships" art={PART_ART[r.module]} name={partName(r.module)}
             {...(r.level > 0 ? { count: t('base2.army.levelShort', { level: r.level }) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}

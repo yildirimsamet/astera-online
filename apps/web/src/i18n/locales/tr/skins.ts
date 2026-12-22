@@ -85,6 +85,7 @@ export const skins = {
   /** The store sells (owner, 2026-09-25): price, press, the set, and only true claims. */
   premium: 'Premium',
   buy: 'Polar ile satın al · {{price}}',
+  packSoon: 'Yakında',
   onSaleSoon: 'Satışa çok yakında',
   wearIt: 'Bir dünyana giydir',
   priceTitle: 'Fiyat',

@@ -72,7 +72,7 @@ describe('Gem shop UI and TopBar gem entry', () => {
     const { container } = wrap(<GemShopContent enabled prices={{ 'gems-80': PRICES['gems-80'] }} onPurchase={onPurchase} />);
     const card = container.querySelector('[data-tile="gems-500"]');
     expect(card).toHaveAttribute('data-state', 'locked');
-    expect(card).toHaveTextContent(i18n.t('skins.onSaleSoon'));
+    expect(card).toHaveTextContent(i18n.t('skins.packSoon'));
     fireEvent.click(card?.querySelector('button') ?? document.body);
     expect(onPurchase).not.toHaveBeenCalled();
   });

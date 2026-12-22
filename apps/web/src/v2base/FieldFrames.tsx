@@ -14,7 +14,8 @@ const GAP = 0.55;
 const LOOK: Readonly<Record<FieldFrame['kind'], { width: number; color: string; opacity: number }>> = {
   CHOSEN: { width: 0.12, color: '#5fd0ff', opacity: 0.3 },
   STRIP: { width: 0.14, color: '#5fd0ff', opacity: 0.55 },
-  OTHER: { width: 0.14, color: '#d6e2ee', opacity: 0.5 },
+  // Where a finger may go, in our colour and wide enough for the farthest view (G-23: grey hairlines were lost on the rocks).
+  OTHER: { width: 0.34, color: '#5fd0ff', opacity: 0.7 },
   // The neutral strip (owner 2026-12-09): no one lines up there; its edges dashed, hatched inside like a no-stand deck marking.
   NEUTRAL: { width: 0.12, color: '#d6e2ee', opacity: 0.42 },
 };

@@ -44,7 +44,8 @@ export interface BattleResultProps {
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
   /** `hint` says what a press on a card does. */
-  ships?: { title: string; hint?: string; list: readonly BattleResultShip[] };
+  /** `back`, how many came through; `refit`, the way to make good the losses. */
+  ships?: { title: string; back?: string; hint?: string; refit?: { label: string; onPress: () => void }; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
   story?: { title: string; lines: readonly string[] };
   /** One offer over the way home (the comeback bonus ad, owner 2026-12-19). */
@@ -99,7 +100,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
         {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
-            <span className="gk-label">{ships.title}</span>
+            <span className="gk-result__fleethead"><span className="gk-label">{ships.title}</span>{ships.back !== undefined && <b className="gk-num">{ships.back}</b>}</span>
             <ul aria-label={ships.title}>
               {ships.list.map((s) => {
                 const face = (<>
@@ -116,6 +117,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
               })}
             </ul>
             {ships.hint !== undefined && <span className="gk-result__hint">{ships.hint}</span>}
+            {ships.refit && <GameButton tone="steel" size="sm" glyph="rocket" wide onPress={ships.refit.onPress}>{ships.refit.label}</GameButton>}
           </div>
         )}
         {story && story.lines.length > 0 && (

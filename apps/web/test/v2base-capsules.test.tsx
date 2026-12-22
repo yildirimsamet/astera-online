@@ -203,7 +203,7 @@ describe('BaseLaunchSheet includes capsules', () => {
     expect(document.querySelector('.gk-launch__price')).toBeNull();
     expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('[data-stat]')].map((e) => e.getAttribute('data-stat'))).toEqual(['attack', 'hull', 'speed', 'fuel']);
     // Each figure says its name on the card, the rocket's hold is written, and fuel and time stand once (owner 2026-12-22, D10-5).
-    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('.gk-unit__statname')].map((e) => e.textContent)).toEqual(['damage', 'hull', 'speed', 'fuel']);
+    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('.gk-unit__statname')].map((e) => e.textContent)).toEqual(['damage', 'HP', 'speed', 'fuel']);
     expect(document.querySelector('[data-rocket-hold]')).toHaveTextContent('Rocket holds1K1K20');
     expect(document.querySelector('[data-pace-comparison]')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: '50%' }));

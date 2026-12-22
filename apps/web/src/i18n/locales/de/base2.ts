@@ -12,7 +12,7 @@ export const base2 = {
     open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", fleet: "Flotte im Hangar", fleetRoom: "{{n}} Platz", fleetEmpty: "Hangar leer", fleetEmptyBody: "Bau Schiffe in der Werft; sie parken hier.", fleetHurt: "{{count}} beschädigt", fleetReady: "Bereit", buildFirst: "Erst diese bauen", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
     short: { hp: "HP", dps: "Schaden", damage: "Schaden", perHour: "Ertrag", holds: "Lager", housing: "Platz", capsuleSlots_one: "Kapsel", capsuleSlots_other: "Kapseln", radarRange: "Weite", charges_one: "Schuss", charges_other: "Schuss", refill: "Ladezeit", miners_one: "Bohrer", miners_other: "Bohrer", mendSpeed: "Tempo", storage: "Lager", cargo: "Fracht" },
-    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
+    stats: { hp: "Trefferpunkte", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
     notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Dein Prospektor fliegt anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne", padCarries: "Heimat der Frachtrakete. Sie fliegt mit jedem Angriff und bringt die Beute heim; ihre Stufe bestimmt, wie viel." },
   },
   site: { cleared: "Geräumt", won: "+{{count}} Edelsteine", idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
@@ -237,7 +237,7 @@ export const base2 = {
       ASSASSIN: "Stürzt sich direkt auf die Türme.",
       EMP: "Legt Türme kurz lahm.",
     },
-    stats: { hp: "Rumpf", dps: "Schaden pro Sekunde", heal: "Reparatur pro Sekunde", range: "Reichweite", splash: "Fläche", speed: "Tempo", housing: "Hangarplatz" },
+    stats: { hp: "Trefferpunkte", dps: "Schaden pro Sekunde", heal: "Reparatur pro Sekunde", range: "Reichweite", splash: "Fläche", speed: "Tempo", housing: "Hangarplatz" },
     perSecond: "{{n}} Felder/s",
     trait: "Merkmal",
     traits: {
@@ -332,7 +332,7 @@ export const base2 = {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Fracht",
     /** One word after each figure on a ship card. */
-    card: { dps: "Schaden", heal: "Reparatur", hp: "Rumpf", speed: "Tempo", fuel: "Treibstoff" },
+    card: { dps: "Schaden", heal: "Reparatur", hp: "HP", speed: "Tempo", fuel: "Treibstoff" },
     title: "Flotte senden",
     home_one: "Das {{count}} Schiff zu Hause verteidigt deine Basis.",
     home_other: "Die {{count}} Schiffe zu Hause verteidigen deine Basis.",
@@ -452,6 +452,8 @@ export const base2 = {
     scoreOf: "{{percent}} % zerstört, {{stars}} von 3 Sternen",
     starsOf: "{{stars}} von 3 Sternen",
     trophyRow: "Trophäen",
+    fleetBack: "Schiffe zurück: {{back}}/{{sent}}",
+    refit: "Flotte auffüllen",
     homeIn: "Die Flotte landet in {{time}} mit der Beute",
     homeNow: "Die Flotte ist mit der Beute gelandet",
     noRoom: "Lager voll, geht verloren",
@@ -471,7 +473,7 @@ export const base2 = {
     home: "Zurück zur Basis",
     destroyed: "{{percent}} % zerstört",
     storyTitle: "Was ist passiert?",
-    report: { figure: "{{value}} · {{share}} %", hint: "Tippe ein Schiff an: sieh, was es getan hat", dealt: "Verursachter Schaden", healed: "Reparierte Hülle", blocked: "Abgewehrte Schüsse", absorbed: "Von der Panzerung abgefangen", taken: "Erlittener Schaden", kills: "Abschüsse: {{count}}", sent: "{{used}} geschickt · {{lost}} verloren", prev: "Vorheriges Schiff", next: "Nächstes Schiff", note: "Zahlen der Feldschlacht; Schaden an Gebäuden in der Belagerung zählt nicht mit.", best: { dealt: "Meister Schaden deiner Flotte", healed: "Meiste Reparatur deiner Flotte", blocked: "Meiste abgewehrte Schüsse deiner Flotte", absorbed: "Meiste abgefangene Schäden deiner Flotte" } },
+    report: { figure: "{{value}} · {{share}} %", hint: "Tippe ein Schiff an: sieh, was es getan hat", dealt: "Verursachter Schaden", healed: "Reparierte HP", blocked: "Abgewehrte Schüsse", absorbed: "Von der Panzerung abgefangen", taken: "Erlittener Schaden", kills: "Abschüsse: {{count}}", sent: "{{used}} geschickt · {{lost}} verloren", prev: "Vorheriges Schiff", next: "Nächstes Schiff", note: "Zahlen der Feldschlacht; Schaden an Gebäuden in der Belagerung zählt nicht mit.", best: { dealt: "Meister Schaden deiner Flotte", healed: "Meiste Reparatur deiner Flotte", blocked: "Meiste abgewehrte Schüsse deiner Flotte", absorbed: "Meiste abgefangene Schäden deiner Flotte" } },
     storyTop: "Größter Schaden: {{ship}}, {{amount}}",
     storyBlocked: "Deine Schilde stoppten {{count}} Schüsse",
     storyDeflected: "Deine Panzerung wehrte {{amount}} Schaden ab",
@@ -657,7 +659,7 @@ export const base2 = {
       FUEL_CYCLE: { name: "Treibstoffkreislauf", what: "Treibstoff der Überfälle" },
       FAST_PROBE: { name: "Schnelle Sonde", what: "Sondentempo" },
       SHIP_GUNS: { name: "Schiffskanonen", what: "Schiffsschaden" },
-      HULL_PLATE: { name: "Rumpfpanzer", what: "Schiffsstabilität" },
+      HULL_PLATE: { name: "Rumpfpanzer", what: "Trefferpunkte der Schiffe" },
       WIDE_HOLD: { name: "Breiter Laderaum", what: "Beute der Überfälle" },
       FIELD_REPAIR: { name: "Feldreparatur", what: "Verlorene Schiffe, die heimkehren" },
       SIEGE_MASTER: { name: "Belagerungsmeister", what: "Kapselplätze" },
@@ -680,9 +682,9 @@ export const base2 = {
     upgrading: "Wird verbessert",
     items: {
       POWER_CORE: { name: "Energiekern", effect: "+{{value}} % Schaden (Reparatur beim Reparaturschiff)" },
-      REINFORCED_HULL: { name: "Verstärkte Hülle", effect: "+{{value}} % Hülle" },
+      REINFORCED_HULL: { name: "Verstärkte Hülle", effect: "+{{value}} % HP" },
       FRACTURE_AMP: { name: "Bruchverstärker", effect: "+{{value}} % Schaden gegen Ziele mit gebrochener Panzerung oder gefallener Barriere" },
-      DEATH_SHRAPNEL: { name: "Todessplitter", effect: "Beim Untergang Schockschaden an nahen Feinden: {{value}} % der eigenen Hülle" },
+      DEATH_SHRAPNEL: { name: "Todessplitter", effect: "Beim Untergang Schockschaden an nahen Feinden: {{value}} % der eigenen HP" },
     },
   },
   capsules: {

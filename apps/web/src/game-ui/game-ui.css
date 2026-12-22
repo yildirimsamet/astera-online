@@ -18243,8 +18243,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-unit__stat dt { display: contents; }
 .gk-unit__stat .gk-glyph { width: 8px; height: 8px; flex: none; }
 .gk-unit__stat dd { margin: 0; font-weight: 600; color: var(--gk-ink-2); text-shadow: 0 1px 2px var(--gk-outline); }
-.gk-unit__stat[data-stat='attack'] .gk-glyph { color: var(--gk-hostile); }
-.gk-unit__stat[data-stat='hull'] .gk-glyph { color: var(--gk-self); }
+.gk-unit__stat[data-stat='attack'] .gk-glyph { color: var(--gk-stat-dps); }
+.gk-unit__stat[data-stat='hull'] .gk-glyph { color: var(--gk-stat-hp); }
 .gk-unit__stat[data-stat='speed'] .gk-glyph { color: var(--gk-info); }
 .gk-unit__stat[data-stat='fuel'] .gk-glyph { color: var(--gk-warn); }
 .gk-unit__stage--stats .gk-unit__art { width: 100%; max-width: 94px; height: 59px; }
@@ -20381,9 +20381,10 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard__stats { display: flex; justify-content: space-between; gap: 1px; padding: 4px 4px 5px; }
 .gk-shipcard__stat { display: inline-flex; align-items: center; gap: 1px; min-width: 0; font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; white-space: nowrap; }
 .gk-shipcard__stat .gk-glyph { flex: none; width: 11px; height: 11px; }
-.gk-shipcard__stat:nth-child(1) .gk-glyph { color: var(--gk-stat-hp); }
-.gk-shipcard__stat:nth-child(2) .gk-glyph { color: var(--gk-stat-dps); }
-.gk-shipcard__stat:nth-child(3) .gk-glyph { color: var(--gk-stat-time); }
+/* by what the figure is, not by its place in the row (G-14) */
+.gk-shipcard__stat .gk-glyph { color: var(--gk-stat-time); }
+.gk-shipcard__stat[data-stat='heart'] .gk-glyph { color: var(--gk-stat-hp); }
+.gk-shipcard__stat[data-stat='attack'] .gk-glyph { color: var(--gk-stat-dps); }
 .gk-shipcard__stat[data-lit] { color: var(--gk-self-hi); }
 .gk-shipcard__gain { color: var(--gk-self-hi); font-size: var(--gk-t-floor); }
 .gk-shipcard__foot {
@@ -20528,3 +20529,18 @@ html[data-hud-stage="2"] [data-dock] {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 28%, transparent), inset 0 -2px 0 var(--gk-steel-lip);
 }
 .gk-shipcard__go:active .gk-shipcard__foot[data-kind='price'] { box-shadow: inset 0 2px 3px var(--gk-metal-shadow); }
+
+/* G-01: before the battle the haul is one line (`HaulList row`); in the siege its column keeps one width, so the bar beside it never moves under it. */
+.gk-haul[data-row] ul { display: flex; gap: 10px; }
+.gk-haul[data-row] li { gap: 3px; }
+.gk-haul[data-row] img { width: 18px; height: 18px; }
+.gk-haul[data-cargo] { min-width: 112px; }
+.gk-haul[data-cargo] li { white-space: nowrap; }
+
+/* G-27: no room for one more is said once by the bar; the cards step back but still read. */
+.gk-portrait[data-dim] .gk-portrait__go { opacity: 0.6; }
+/* G-30: a gem pack that cannot be bought yet keeps its picture. */
+.gk-bshop[data-family='gem'][data-state='locked'] .gk-bshop__art { filter: brightness(0.45); }
+/* G-22: how many came back stands across from the fleet's title. */
+.gk-result__fleethead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gk-result__fleethead > b { font-size: var(--gk-t-body); color: var(--gk-ink); }

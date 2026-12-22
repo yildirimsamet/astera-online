@@ -148,7 +148,7 @@ export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels)
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', holds: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'heart', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', holds: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */

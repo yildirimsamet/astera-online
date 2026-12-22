@@ -12,7 +12,7 @@ export const base2 = {
     open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}", fleet: "格納庫の艦隊", fleetRoom: "{{n}}枠", fleetEmpty: "格納庫は空です", fleetEmptyBody: "造船所で艦を建造すると、ここに停泊します。", fleetHurt: "{{count}}隻損傷", fleetReady: "出撃可能", buildFirst: "先にこれらを建設", noWayOut: "艦隊が出撃できません：壁が閉じています。壁をゲートにしてください。",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
     short: { hp: "耐久", dps: "火力", damage: "威力", perHour: "産出", holds: "貯蔵", housing: "枠", capsuleSlots_one: "枠", capsuleSlots_other: "枠", radarRange: "射程", charges_one: "発", charges_other: "発", refill: "補充", miners_one: "採掘機", miners_other: "採掘機", mendSpeed: "速度", storage: "貯蔵", cargo: "積荷" },
-    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
+    stats: { hp: "耐久", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
     notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの飛行速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる", padCarries: "貨物ロケットの発射場。ロケットは攻撃に同行して戦利品を運ぶ。レベルで運べる量が決まる。" },
   },
   site: { cleared: "撤去完了", won: "ジェム +{{count}}", idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
@@ -452,6 +452,8 @@ export const base2 = {
     scoreOf: "破壊率{{percent}}%、星{{stars}}/3",
     starsOf: "3つ中{{stars}}つの星",
     trophyRow: "トロフィー",
+    fleetBack: "帰還する艦：{{back}}/{{sent}}",
+    refit: "艦隊を補充",
     homeIn: "艦隊は戦利品とともに{{time}}後に帰還",
     homeNow: "艦隊が戦利品とともに帰還した",
     noRoom: "倉庫が満杯のため失われる",

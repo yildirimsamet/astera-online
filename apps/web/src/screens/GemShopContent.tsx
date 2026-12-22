@@ -82,7 +82,7 @@ export function GemShopContent({
               facts={[{ art: V2_ART.gem, label: t('skins.gemsTab'), value: full(pack.gems) }]}
               cost={price === undefined ? null : <span className="gk-num">{price}</span>}
               {...(price === undefined ? {} : { costLabel: price })}
-              locked={price === undefined ? t('skins.onSaleSoon') : null}
+              locked={price === undefined ? t('skins.packSoon') : null}
               onPress={() => {
                 if (pending) return;
                 if (lira !== undefined) {

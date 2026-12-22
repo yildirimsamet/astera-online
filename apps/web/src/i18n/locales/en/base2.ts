@@ -238,7 +238,7 @@ export const base2 = {
       ASSASSIN: "Dives straight at the towers.",
       EMP: "Silences towers for a moment.",
     },
-    stats: { hp: "Hull", dps: "Damage per second", heal: "Repair per second", range: "Range", splash: "Area", speed: "Speed", housing: "Hangar room" },
+    stats: { hp: "Hit points", dps: "Damage per second", heal: "Repair per second", range: "Range", splash: "Area", speed: "Speed", housing: "Hangar room" },
     perSecond: "{{n}} tiles/s",
     trait: "Trait",
     traits: {
@@ -333,7 +333,7 @@ export const base2 = {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Rocket holds",
     /** One word after each figure on a ship card. */
-    card: { dps: "damage", heal: "repair", hp: "hull", speed: "speed", fuel: "fuel" },
+    card: { dps: "damage", heal: "repair", hp: "HP", speed: "speed", fuel: "fuel" },
     title: "Send fleet",
     home_one: "The {{count}} ship that stays defends your base.",
     home_other: "The {{count}} ships that stay defend your base.",
@@ -453,6 +453,8 @@ export const base2 = {
     scoreOf: "{{percent}}% destroyed, {{stars}} of 3 stars",
     starsOf: "{{stars}} of 3 stars",
     trophyRow: "Trophies",
+    fleetBack: "Ships coming home: {{back}}/{{sent}}",
+    refit: "Rebuild the fleet",
     homeIn: "Fleet lands with the loot in {{time}}",
     homeNow: "The fleet has landed with the loot",
     noRoom: "Store full, it is lost",
@@ -472,7 +474,7 @@ export const base2 = {
     home: "Back to base",
     destroyed: "{{percent}}% destroyed",
     storyTitle: "What happened?",
-    report: { figure: "{{value}} · {{share}}%", hint: "Tap a ship: see what it did", dealt: "Damage dealt", healed: "Hull repaired", blocked: "Shots stopped", absorbed: "Shrugged off by armour", taken: "Damage taken", kills: "Ships downed: {{count}}", sent: "{{used}} sent · {{lost}} lost", prev: "Previous ship", next: "Next ship", note: "Field battle figures; damage to buildings in the siege is not included.", best: { dealt: "Most damage in your fleet", healed: "Most repair in your fleet", blocked: "Stopped the most shots in your fleet", absorbed: "Shrugged off the most in your fleet" } },
+    report: { figure: "{{value}} · {{share}}%", hint: "Tap a ship: see what it did", dealt: "Damage dealt", healed: "HP repaired", blocked: "Shots stopped", absorbed: "Shrugged off by armour", taken: "Damage taken", kills: "Ships downed: {{count}}", sent: "{{used}} sent · {{lost}} lost", prev: "Previous ship", next: "Next ship", note: "Field battle figures; damage to buildings in the siege is not included.", best: { dealt: "Most damage in your fleet", healed: "Most repair in your fleet", blocked: "Stopped the most shots in your fleet", absorbed: "Shrugged off the most in your fleet" } },
     storyTop: "Most damage: {{ship}}, {{amount}}",
     storyBlocked: "Your Shields stopped {{count}} shots",
     storyDeflected: "Your armour shrugged off {{amount}} damage",
@@ -681,9 +683,9 @@ export const base2 = {
     upgrading: "Upgrading",
     items: {
       POWER_CORE: { name: "Power Core", effect: "+{{value}}% damage (mending on a Repair ship)" },
-      REINFORCED_HULL: { name: "Reinforced Hull", effect: "+{{value}}% hull" },
+      REINFORCED_HULL: { name: "Reinforced Hull", effect: "+{{value}}% HP" },
       FRACTURE_AMP: { name: "Fracture Amp", effect: "+{{value}}% damage to a target with broken armour or a downed barrier" },
-      DEATH_SHRAPNEL: { name: "Death Shrapnel", effect: "On death, shock to nearby foes worth {{value}}% of its hull" },
+      DEATH_SHRAPNEL: { name: "Death Shrapnel", effect: "On death, shock to nearby foes worth {{value}}% of its HP" },
     },
   },
   capsules: {
@@ -701,7 +703,7 @@ export const base2 = {
     items: {
       RAGE: { name: "Rage", effect: "Ships +35% damage, +25% speed (8 s)" },
       MEND: { name: "Mend Field", effect: "Heals ships 5%/s (8 s)" },
-      PLASMA: { name: "Plasma Strike", effect: "3 bolts, each 12% of max hp to buildings & defenders" },
+      PLASMA: { name: "Plasma Strike", effect: "3 bolts, each 12% of max HP to buildings & defenders" },
       BLIGHT: { name: "Blight Cloud", effect: "Corrodes defending ships, slows guns (10 s)" },
       BREAKER: { name: "Shield Breaker", effect: "40% dmg to walls, 10% to buildings", effectNoWalls: "10% dmg to buildings" },
       SMOKE: { name: "Smoke", effect: "Defences can’t fire across the cloud’s edge (8 s)" },

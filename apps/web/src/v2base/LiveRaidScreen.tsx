@@ -65,7 +65,7 @@ function overField(side: BaseSide, deep: number): Focus {
   return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
 }
 
-export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; onRefused: (r: Refusal) => void; onDone: () => void }) {
+export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: RaidView; onRefused: (r: Refusal) => void; onDone: () => void; onRefit?: (() => void) | undefined }) {
   // The dust parts once the scene's shaders are compiled behind it (optimisation 2026-12-18, `SceneShaders`).
   const [warm, setWarm] = useState(false);
   const warmed = useCallback(() => { setWarm(true); }, []);
@@ -364,7 +364,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result?.result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
-        room={room} full={filled} offer={(result.result.stars ?? 0) > 0 ? <ComebackOffer raidId={raid.id} /> : undefined} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
+        room={room} full={filled} offer={(result.result.stars ?? 0) > 0 ? <ComebackOffer raidId={raid.id} /> : undefined} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onRefit={onRefit} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} target={raid.opponent} gone={gone} onDone={onDone} />

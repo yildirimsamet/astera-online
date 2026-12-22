@@ -7,10 +7,15 @@ import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import type { RaidView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
+import { stock } from '../src/lib/format.js';
 import { nowTone, type NowEntry } from '../src/lib/nowLine.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
+import { outcomeOf } from '../src/v2base/outcome.js';
+import { RaidEnd } from '../src/v2base/RaidEnd.js';
+import { STAT_GLYPH } from '../src/v2base/infoModel.js';
+import { shipStats } from '../src/v2base/shipInfo.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { RaidSheet } from '../src/v2base/RaidSheet.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
@@ -151,5 +156,62 @@ describe('G-25: an English world\'s name is never raised by Turkish rules', () =
     await i18n.changeLanguage('tr');
     render(wired(<RaidSheet raid={raid({ opponent: 'ali' })} now={T0} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />));
     expect(screen.getByRole('heading', { name: 'ali' })).not.toHaveAttribute('lang');
+  });
+});
+
+describe('G-14: health is a heart and one word, damage a sword, wherever a ship or a building is read', () => {
+  it('the heart marks health; the shield is left to protection', () => {
+    expect(shipStats('SWARM', 1).find((s) => s.id === 'hp')?.glyph).toBe('heart');
+    expect(STAT_GLYPH.hp).toBe('heart');
+    expect(shipStats('SWARM', 1).find((s) => s.id === 'dps')?.glyph).toBe('attack');
+  });
+
+  it('a ship\'s health and a building\'s are the same word, and so is the short one on their cards', async () => {
+    for (const lng of ['en', 'tr', 'de', 'es', 'fr', 'ja']) {
+      await i18n.changeLanguage(lng);
+      expect(i18n.t('base2.shipInfo.stats.hp'), lng).toBe(i18n.t('base2.info.stats.hp'));
+      expect(i18n.t('base2.launch.card.hp'), lng).toBe(i18n.t('base2.info.short.hp', { count: 2 }));
+    }
+  });
+});
+
+describe('G-22: a win says what it cost', () => {
+  const outcome = outcomeOf({ stars: 3, percent: 100, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 5 });
+  const fleet = [{ ship: 'SWARM' as const, used: 30, lost: 25 }, { ship: 'SHIELD' as const, used: 12, lost: 10 }];
+
+  it('how many of the ships sent come back stands beside the fleet, and the way to train more under it', () => {
+    const onRefit = vi.fn();
+    render(<RaidEnd outcome={outcome} fleet={fleet} onRefit={onRefit} onDone={vi.fn()} />);
+    expect(screen.getByText(i18n.t('base2.live.fleetBack', { back: 7, sent: 42 }))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.live.refit') }));
+    expect(onRefit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a raid that lost nothing offers no refit', () => {
+    render(<RaidEnd outcome={outcome} fleet={[{ ship: 'SWARM', used: 3, lost: 0 }]} onRefit={vi.fn()} onDone={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: i18n.t('base2.live.refit') })).toBeNull();
+    expect(screen.getByText(i18n.t('base2.live.fleetBack', { back: 3, sent: 3 }))).toBeInTheDocument();
+  });
+});
+
+describe('G-27: a full capsule store is said once, by its bar', () => {
+  it('the cards keep their picture and price, and are dimmed instead of each saying it', () => {
+    const doc = army();
+    const full: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'cl', type: 'CAPSULE_LAB', level: 10 }] }, capsules: { ...doc.capsules, PLASMA: 99 } };
+    render(<ArmySheet view={armyView(full, T0)} tree={treeView(full, T0)} onOpenTree={vi.fn()} now={T0} tab="CAPSULES" held={{ alloy: 1e6, crystal: 1e6, deuterium: 1e6, gem: 0 }} onTab={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getAllByText(new RegExp(i18n.t('base2.capsules.noRoom')))).toHaveLength(1);
+    const card = document.querySelector('[data-tile="cap-PLASMA"]');
+    expect(card).toHaveAttribute('data-dim');
+    expect(card).not.toHaveAttribute('data-locked');
+    // Spoken on the card still: nothing else tells a screen reader why the press is refused.
+    expect(within(card as HTMLElement).getAllByRole('button')[0]).toHaveAccessibleName(new RegExp(i18n.t('base2.capsules.noRoom')));
+  });
+});
+
+describe('G-28: the top bar writes every purse the same way', () => {
+  it('whole up to 9,999, short from ten thousand', () => {
+    expect(stock(9_999)).toBe('9,999');
+    expect(stock(50_000)).toBe('50K');
+    expect(stock(12_340)).toBe('12.3K');
   });
 });
