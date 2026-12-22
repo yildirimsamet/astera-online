@@ -950,7 +950,7 @@ export function PlanetFocus({
   /** THE COMMITMENT, drawn in the open dossier and on the closed card alike (the mock). */
   const attackControl = overTarget && game ? (
     <GameButton tone="action" heavy glyph="attack" size="sm" className="gk-focus__grow" marks={{ 'data-attack': '', 'data-primary': '' }}
-      onPress={() => { game.attack(overTarget); }}>{t('base2.raid.begin')}</GameButton>
+      onPress={() => { game.attack(overTarget); }}>{t('base2.live.attack')}</GameButton>
   ) : !target.clanmate && (!gate.open(outpostTarget ? 'fleet' : 'attack')
     // A closed attack says why and how it opens (player test A-05, owner K1 2026-11-05).
     ? <p data-testid="attack-locked" className="gk-inote gk-focus__wide gk-focus__locked"><Glyph id="lock" />{t(outpostTarget ? 'starter.outpostLocked' : 'starter.attackLocked')}</p>

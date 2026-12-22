@@ -358,7 +358,6 @@ export const base2 = {
     },
   },
   raid: {
-    begin: "戦闘開始",
     called: "艦隊が目標の上空に到着",
     waiting: "他の司令官が攻撃中、待機",
     title: "襲撃",

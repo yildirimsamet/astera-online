@@ -38,7 +38,7 @@ export function OrbitCall({ raid, world, now, onAttack, onLook }: {
       {...(left === null ? {} : { timer: { remaining: left, total: status.totalMs, text: countdown(left) } })}
       tools={<RoundButton small glyph="eye" label={t('slot.look')} onPress={onLook} />}
       dismissLabel={t('slot.dismiss')} onDismiss={() => { setFolded(true); }}
-      {...(status.canAttack ? { actions: <GameButton tone="action" size="sm" heavy glyph="attack" onPress={onAttack}>{t('base2.raid.begin')}</GameButton> } : {})}
+      {...(status.canAttack ? { actions: <GameButton tone="action" size="sm" heavy glyph="attack" onPress={onAttack}>{t('base2.live.attack')}</GameButton> } : {})}
     >
       {status.waiting ? t('base2.raid.waiting') : undefined}
     </ContextCard>
@@ -49,5 +49,5 @@ export function OrbitCall({ raid, world, now, onAttack, onLook }: {
 export function OrbitPill({ raid, now, onPress }: { raid: RaidView; now: number; onPress: () => void }) {
   const { t } = useTranslation();
   const { endsAt } = raidStatus(raid, now);
-  return <StatusChip glyph="attack" tone="self" label={t('base2.raid.begin')} value={endsAt === null ? raid.opponent : countdown(Math.max(0, endsAt - now))} onPress={onPress} />;
+  return <StatusChip glyph="attack" tone="self" label={t('base2.live.attack')} value={endsAt === null ? raid.opponent : countdown(Math.max(0, endsAt - now))} onPress={onPress} />;
 }

@@ -98,10 +98,7 @@
   gap: var(--gk-s1);
 }
 .v2-base__left { left: var(--gk-gutter); justify-items: center; }
-.v2-base__right { right: var(--gk-gutter); justify-items: center; grid-template-columns: auto auto; column-gap: var(--gk-s2); }
-/* The chat stands left of Build, on its foot (owner 2026-12-22); the compass keeps the column over Build. */
-.v2-base__right > * { grid-column: 2; }
-.v2-base__right > .v2-base__chat { grid-column: 1; align-self: end; }
+.v2-base__right { right: var(--gk-gutter); justify-items: center; }
 .v2-base__alarm {
   position: absolute;
   z-index: 4;

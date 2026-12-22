@@ -1576,3 +1576,7 @@
 .v2-shell:has([data-outline]) [data-now-float] {
   left: 234px;
 }
+/* The base covers the Outline: over it the line starts at the edge, over the badges (owner 2026-12-23). */
+.v2-under[data-covered='base'] .v2-shell [data-now-float] {
+  left: 0;
+}

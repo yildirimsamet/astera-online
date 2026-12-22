@@ -855,7 +855,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {calm && (
         <div className="v2-base__right">
           {turnedAway && !guided && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
-          {openChat && <div className={`v2-base__chat${guided ? ' v2-tutorial-dim' : ''}`}><ChatDoor onOpen={() => { if (!guided) openChat(); }} /></div>}
+          {/* The chat stands right over Build (owner 2026-12-23), as the log does over the Army. */}
+          {openChat && <div className={guided ? 'v2-tutorial-dim' : undefined}><ChatDoor onOpen={() => { if (!guided) openChat(); }} /></div>}
           <div className={focusControl === 'BUILD' ? 'v2-tutorial__cue' : guided ? 'v2-tutorial-dim' : undefined}
             {...(focusControl === 'BUILD' ? { 'data-tutorial-cue': 'build', 'data-tutorial-target': 'active' } : {})}>
             <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}

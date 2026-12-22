@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RaidView } from '../../src/api/v2Schemas.js';
 import type { Panel } from '../../src/screens/GalaxyView.js';
 import type { StarterTutorial } from '../../src/starter/tutorial/useStarterTutorial.js';
 import { BaseGameContext, BaseScreenContext, type BaseGame } from '../../src/v2base/baseGame.js';
@@ -96,8 +97,8 @@ vi.mock('../../src/v2/shell/ChatHost.js', () => ({
 }));
 
 vi.mock('../../src/v2/shell/AwayHost.js', () => ({
-  AwayHost: ({ onDoor, onAll }: { onDoor: (door: string, planetId?: string) => void; onAll: () => void }) => (
-    <div aria-label="away story">
+  AwayHost: ({ onDoor, onAll, held }: { onDoor: (door: string, planetId?: string) => void; onAll: () => void; held?: boolean }) => (
+    <div aria-label="away story" data-held={held === true}>
       {['report', 'intel', 'base', 'orbit', 'signals'].map((door) => (
         <button key={door} type="button" onClick={() => { onDoor(door); }}>{`away ${door}`}</button>
       ))}
@@ -354,6 +355,27 @@ describe('the v2 shell', () => {
     expect(game.toGalaxy).toHaveBeenCalledTimes(1);
     rerender(on({ ...game, handsOn: true }));
     expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  /** Owner 2026-12-23: back after two hours, the return story stood over the call of a fleet whose orbit was running out. */
+  it('holds the return story while a fleet of yours is over its target, and not for an enemy over yours', () => {
+    const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
+      arrivesAt: new Date().toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
+    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const on = (raids: RaidView[]) => (
+      <BaseGameContext.Provider value={{ ...game, raids }}>
+        <GameShell commander="Samet" panel={null} onPanel={onPanel} onFocusPlanet={vi.fn()} onFocusCraft={vi.fn()} galaxy={() => null} />
+      </BaseGameContext.Provider>
+    );
+    const { rerender } = render(on([raid]));
+    const story = () => screen.getByLabelText('away story');
+    expect(story()).toHaveAttribute('data-held', 'true');
+    rerender(on([{ ...raid, status: 'ACTIVE' }]));
+    expect(story()).toHaveAttribute('data-held', 'true');
+    rerender(on([{ ...raid, role: 'DEFENDER' }]));
+    expect(story()).toHaveAttribute('data-held', 'false');
+    rerender(on([]));
+    expect(story()).toHaveAttribute('data-held', 'false');
   });
 
   it('opens the fleet page from the dock and lights Fleet', async () => {

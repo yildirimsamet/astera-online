@@ -391,7 +391,7 @@ function ContextParts() {
       <ContextCard
         tone="hostile" inline glyph="attack" eyebrow="Filon hedefin üstünde" title="Thistle-263"
         timer={{ remaining: 265, total: 300, text: '4 dk 25 sn' }}
-        actions={<GameButton tone="action" size="sm" heavy glyph="attack" onPress={noop}>Savaşı başlat</GameButton>}
+        actions={<GameButton tone="action" size="sm" heavy glyph="attack" onPress={noop}>Saldır</GameButton>}
         tools={<RoundButton small glyph="eye" label="Bak" onPress={noop} />}
         dismissLabel="Kapat" onDismiss={noop}
       />
