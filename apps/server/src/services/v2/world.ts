@@ -60,8 +60,11 @@ export const woundOf = (s: ArmyShip): HpDamageLot => {
   const bp = (s.hpLost * FULL_BP) / shipMaxHp(s.ship, s.level);
   return { hull: s.ship, count: 1, damageBp: Math.floor(bp), remainderBp: bp - Math.floor(bp) };
 };
-export const hpLostOf = (ship: ShipType, level: number, lot: Pick<HpDamageLot, 'damageBp' | 'remainderBp'>): number =>
-  Math.round(((lot.damageBp + (lot.remainderBp ?? 0)) * shipMaxHp(ship, level)) / FULL_BP);
+/** In whole hit points, never all of them: a ship that is kept is alive, and a whole wound could not be saved again (2026-12-22). */
+export const hpLostOf = (ship: ShipType, level: number, lot: Pick<HpDamageLot, 'damageBp' | 'remainderBp'>): number => {
+  const max = shipMaxHp(ship, level);
+  return Math.min(Math.ceil(max) - 1, Math.round(((lot.damageBp + (lot.remainderBp ?? 0)) * max) / FULL_BP));
+};
 
 /** Ships as the galaxy counts them, as the base's own: one by one, each at its type's research level. */
 export function armyOf(doc: BaseDoc, ships: Home['ships']): ArmyShip[] {
