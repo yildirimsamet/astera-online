@@ -5,11 +5,12 @@ import { measure, metricBattles, pct, type FleetMetrics } from './fleetMetrics.j
 
 /**
  * THE FLEET'S CRAFT (docs/savas-zekasi-plani-2026-12-16.md §6): every ship does its own job well and the fleet plays
- * as a team. The fleet gates are measured over the same 100 battles (`fleetMetrics.ts`, seed 1: five fleets × two
- * formations, both ways round). The numbers are the plan's targets; a gate is never loosened to pass.
+ * as a team. The fleet gates are measured over the same 300 battles (`fleetMetrics.ts`, seeds 1–3: five fleets × two
+ * formations, both ways round). The numbers are the plan's targets; a gate is never loosened to pass. One seed alone is
+ * within luck of the line: v4.2 passed on seed 1 and failed two gates on seed 2 (measured 2026-12-22), so three count.
  */
 let m: FleetMetrics;
-beforeAll(() => { m = measure(metricBattles([1])); }, 180_000);
+beforeAll(() => { m = measure(metricBattles([1, 2, 3])); }, 300_000);
 
 const perMinute = (n: number, seconds: number): number => n / Math.max(1e-9, seconds / 60);
 
@@ -425,7 +426,7 @@ describe('F4 gates: each ship stands where its job wants it, the fleet together'
 });
 
 describe('F4 crowd: a ship keeps its room from its own ships as it goes (Reynolds separation), not by being shoved', () => {
-  it('five drones on one still tank stand round it side by side: none turns its way to and fro, none pushed into another', () => {
+  it('four drones on one still tank stand round it side by side: none turns its way to and fro, none pushed into another', () => {
     const s = createField({
       seed: 1,
       attack: { fleet: fleet(['SWARM', 0]), places: [{ x: 24, y: 46 }] },
@@ -436,7 +437,7 @@ describe('F4 crowd: a ship keeps its room from its own ships as it goes (Reynold
     tank.speed = 0;
     tank.hitDamage = 1e-6; // the tank only stands there: the drones live to show how they stand
     const drones = s.ships.filter((u) => u.team === 'ATTACK');
-    expect(drones).toHaveLength(5);
+    expect(drones).toHaveLength(4);
     let reached = false;
     const lastX = drones.map((u) => u.x), lastSide = drones.map(() => 0), flips = drones.map(() => 0);
     let overlap = 0;

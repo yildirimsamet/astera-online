@@ -3,6 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { MARK, TRAIL, orderTrail, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
+import { MOST_CHOSEN } from './Fleet.js';
 import { OWN_RIM } from './kitModels.js';
 
 /**
@@ -29,7 +30,6 @@ const HALF = GRID.size / 2;
 const CHEVRON_TEX = '/assets/v2base/battle/field-chevron.webp';
 const CHEVRONS = 3;
 const TARGET_TEX = '/assets/v2base/battle/target-lock.webp';
-const MOST_RINGS = 64;
 const MOST_TARGETS = 6;
 const MOST_TRAIL = MOST_TARGETS * TRAIL.most;
 /** The trail stands while a mark's ships are given (`LINE_TICKS` of `MARK_TICKS`, 0.8 of 2.5 s) and fades out over its last 0.2 s. */
@@ -63,14 +63,14 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
     }));
     const ringGeometry = new THREE.RingGeometry(0.84, 1, 48, 1);
     const ringMaterial = new THREE.MeshBasicMaterial({ color: OURS, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MOST_RINGS);
+    const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MOST_CHOSEN);
     rings.count = 0;
     rings.frustumCulled = false;
     rings.renderOrder = 3;
     // The dark rim under it, a little wider each way, so the band reads on a bright deck too.
     const rimGeometry = new THREE.RingGeometry(0.78, 1.06, 48, 1);
     const rimMaterial = new THREE.MeshBasicMaterial({ color: RIM, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const rims = new THREE.InstancedMesh(rimGeometry, rimMaterial, MOST_RINGS);
+    const rims = new THREE.InstancedMesh(rimGeometry, rimMaterial, MOST_CHOSEN);
     rims.count = 0;
     rims.frustumCulled = false;
     rims.renderOrder = 2;
@@ -123,7 +123,7 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
         });
       });
       let n = 0;
-      for (const r of rings.slice(0, MOST_RINGS)) {
+      for (const r of rings.slice(0, MOST_CHOSEN)) {
         M.compose(AT.set(r.x - HALF, 0.07, r.y - HALF), TURN, SIZE.set(r.radius, r.radius, r.radius));
         parts.rings.setMatrixAt(n, M);
         parts.rims.setMatrixAt(n++, M);

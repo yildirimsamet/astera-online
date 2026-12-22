@@ -55,7 +55,7 @@ export interface FieldShip {
   /** Team-local sequential index (0..N-1) so symmetric tie-breaking never favours ATTACK over DEFENSE. */
   localId: number;
   team: SiegeTeam; ship: ShipType; level: number;
-  /** Its place in its side's fleet list (a Swarm's five drones share one). */
+  /** Its place in its side's fleet list (a Swarm's four drones share one). */
   fleetIdx: number;
   /** Public field coordinates: x ∈ [0, width], y ∈ [0, depth]. */
   x: number; y: number;
@@ -331,7 +331,7 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 
 // ── Setup ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-const RING: readonly (readonly [number, number])[] = [[0, 0], [0.875, 0], [-0.875, 0], [0.5, 0.75], [-0.5, 0.75]];
+const RING: readonly (readonly [number, number])[] = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]];
 
 
 function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], boosts: SiegeBoosts = {}): void {

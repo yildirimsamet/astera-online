@@ -31,8 +31,8 @@ export const HUNT_RADIUS = 6;
 const ESCORT_LEASH = 1.4;
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
-/** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
-const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
+/** Ships a drop puts on the field: a Swarm is four drones, one for each of its hangar room (owner 2026-12-22; five before). */
+const BODIES: Partial<Record<ShipType, number>> = { SWARM: 4 };
 export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
 /**
  * WHAT A SHIP DOES AT A BASE, on top of its stat line (plan §3.5): verbs that only a base has a target for. The

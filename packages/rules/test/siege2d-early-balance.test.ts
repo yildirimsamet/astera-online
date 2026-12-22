@@ -36,11 +36,12 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     expect(SHIPS.REPAIR.unlockKm).toBe(2);
     expect(SHIPS.SHREDDER.unlockKm).toBe(3);
 
-    expect(SHIPS.SNIPER.housing).toBe(4);
-    expect(SHIPS.BULWARK.housing).toBe(6);
-    expect(SHIPS.SHIELD.housing).toBe(6);
-    expect(SHIPS.REPAIR.housing).toBe(6);
-    expect(SHIPS.SHREDDER.housing).toBe(6);
+    // One room less each (owner 2026-12-22).
+    expect(SHIPS.SNIPER.housing).toBe(3);
+    expect(SHIPS.BULWARK.housing).toBe(5);
+    expect(SHIPS.SHIELD.housing).toBe(5);
+    expect(SHIPS.REPAIR.housing).toBe(5);
+    expect(SHIPS.SHREDDER.housing).toBe(5);
 
     // REPAIR must be trainable at KM 2 (storage cap 3,000) and researchable at KM 3 (Lab Lv 1).
     expect(SHIPS.REPAIR.trainCost[0]).toBeLessThanOrEqual(1000);
@@ -50,7 +51,7 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
 
   it('enforces the locked monotonic FLEET_HANGAR ladder (KM 1: 30, KM 2: 40, KM 3: 2x45 = 90)', () => {
     const lvls = levelsOf('FLEET_HANGAR');
-    expect(lvls.map((l) => l.housing)).toEqual([30, 40, 45, 50, 55, 60, 65, 70]);
+    expect(lvls.map((l) => l.housing)).toEqual([30, 40, 45, 55, 61, 68, 76, 84]);   // owner 2026-12-22: a big fourth step, then a growing one
     expect(armyCapacity([{ id: 'h1', type: 'FLEET_HANGAR', level: 1 }])).toBe(30);
     expect(armyCapacity([{ id: 'h1', type: 'FLEET_HANGAR', level: 2 }])).toBe(40);
     expect(
@@ -82,9 +83,7 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
   });
 
   it('keeps 10/10 bit-exact mirror draws with all 6 Early Game ships at 90 housing', () => {
-    const mir = fleetOf({ SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 5, REPAIR: 2, SHREDDER: 2 }); // 18+18+20+20+12+12=100? keep <=90: 3+3+4+4+1+1 = 86h
-    const mir90 = fleetOf({ SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 4, REPAIR: 1, SHREDDER: 2 }); // 18+18+20+16+6+12=90h
-    expect(mir.length).toBeGreaterThan(0);
+    const mir90 = fleetOf({ SHIELD: 4, BULWARK: 4, SWARM: 4, SNIPER: 6, REPAIR: 1, SHREDDER: 2 }); // 20+20+16+18+5+10=89h
     for (let seed = 1; seed <= 5; seed++) {
       const s = duel(mir90, mir90, seed);
       expect(s.winner, `seed ${String(seed)}`).toBeNull();
@@ -96,15 +95,15 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
 
   it('preserves observable physical RPS & synergy counters (zero hidden multipliers)', () => {
     // 1. BULWARK beats SWARM at equal 60h (flat armor + cleave).
-    expect(duel(fleetOf({ BULWARK: 10 }), fleetOf({ SWARM: 12 }), 1).winner).toBe('ATTACK');
+    expect(duel(fleetOf({ BULWARK: 12 }), fleetOf({ SWARM: 15 }), 1).winner).toBe('ATTACK');
     // 2. SNIPER beats BULWARK at equal 60h (heavy shot penetrates armor from 19.5 range).
-    expect(duel(fleetOf({ SNIPER: 15 }), fleetOf({ BULWARK: 10 }), 1).winner).toBe('ATTACK');
+    expect(duel(fleetOf({ SNIPER: 20 }), fleetOf({ BULWARK: 12 }), 1).winner).toBe('ATTACK');
     // 3. Three-ship synergy (SHIELD + SHREDDER + SWARM) breaks BULWARK + REPAIR + SNIPER Iron Wall:
     //    Without Shredder, SHIELD + SWARM (90h) bounces off Bulwark's armor and loses;
-    //    adding 3 Shredders (86h total) strips Bulwark's armor and flips the fight to a decisive win!
-    const ironWallSniper = fleetOf({ BULWARK: 6, REPAIR: 2, SNIPER: 10 }); // 88h
-    const shieldSwarmNoShred = fleetOf({ SHIELD: 5, SWARM: 12 });          // 90h
-    const corrosiveSwarm = fleetOf({ SHIELD: 3, SHREDDER: 3, SWARM: 10 }); // 86h
+    //    adding 4 Shredders (87h total) strips Bulwark's armor and flips the fight to a decisive win!
+    const ironWallSniper = fleetOf({ BULWARK: 7, REPAIR: 2, SNIPER: 15 }); // 90h
+    const shieldSwarmNoShred = fleetOf({ SHIELD: 6, SWARM: 15 });          // 90h
+    const corrosiveSwarm = fleetOf({ SHIELD: 3, SHREDDER: 4, SWARM: 13 }); // 87h
     expect(duel(shieldSwarmNoShred, ironWallSniper, 1).winner).toBe('DEFENSE');
     expect(duel(corrosiveSwarm, ironWallSniper, 1).winner).toBe('ATTACK');
   });
@@ -142,13 +141,13 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     };
 
     const km2 = runMeta({
-      IRON_WALL_SNIPER: fleetOf({ BULWARK: 2, REPAIR: 2, SNIPER: 4 }), // 40h
-      IRON_WALL_SWARM:  fleetOf({ BULWARK: 3, REPAIR: 1, SWARM: 3 }),  // 39h
-      BARRIER_SNIPER:   fleetOf({ SHIELD: 3, SNIPER: 5 }),             // 38h
-      SHIELD_SWARM:     fleetOf({ SHIELD: 2, SWARM: 5 }),              // 37h
-      MONO_SWARM:       fleetOf({ SWARM: 8 }),                         // 40h
-      MONO_SNIPER:      fleetOf({ SNIPER: 10 }),                       // 40h
-      MONO_BULWARK:     fleetOf({ BULWARK: 6 }),                       // 36h
+      IRON_WALL_SNIPER: fleetOf({ BULWARK: 2, REPAIR: 2, SNIPER: 6 }), // 38h
+      IRON_WALL_SWARM:  fleetOf({ BULWARK: 3, REPAIR: 1, SWARM: 5 }),  // 40h
+      BARRIER_SNIPER:   fleetOf({ SHIELD: 3, SNIPER: 8 }),             // 39h
+      SHIELD_SWARM:     fleetOf({ SHIELD: 2, SWARM: 7 }),              // 38h
+      MONO_SWARM:       fleetOf({ SWARM: 10 }),                        // 40h
+      MONO_SNIPER:      fleetOf({ SNIPER: 13 }),                       // 39h
+      MONO_BULWARK:     fleetOf({ BULWARK: 8 }),                       // 40h
     }, [1, 2]);
     expect(km2.timeouts, 'KM 2 stalemates').toBe(0);
     expect(km2.ranked[0]!.wr, `KM 2 top: ${km2.ranked[0]!.name}`).toBeLessThanOrEqual(0.84);
@@ -157,14 +156,14 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     for (const r of km2.ranked) if (r.name.startsWith('MONO_')) expect(r.wr, `KM 2 ${r.name}`).toBeLessThanOrEqual(0.7);
 
     const km3 = runMeta({
-      CORROSIVE_SWARM:  fleetOf({ SHIELD: 3, SHREDDER: 3, SWARM: 10 }),             // 86h
-      IRON_WALL_SWARM:  fleetOf({ BULWARK: 6, REPAIR: 2, SWARM: 8 }),               // 88h
-      IRON_WALL_SNIPER: fleetOf({ BULWARK: 6, REPAIR: 2, SNIPER: 10 }),             // 88h
-      BARRIER_SNIPER:   fleetOf({ SHIELD: 6, SNIPER: 13 }),                         // 88h
-      SHRED_BULW_SWARM: fleetOf({ BULWARK: 5, SHREDDER: 3, SWARM: 8 }),             // 88h
-      SHIELD_SWARM:     fleetOf({ SHIELD: 5, SWARM: 12 }),                          // 90h
-      MONO_SWARM:       fleetOf({ SWARM: 18 }),                                     // 90h
-      MONO_BULWARK:     fleetOf({ BULWARK: 15 }),                                   // 90h
+      CORROSIVE_SWARM:  fleetOf({ SHIELD: 3, SHREDDER: 4, SWARM: 13 }),             // 87h
+      IRON_WALL_SWARM:  fleetOf({ BULWARK: 7, REPAIR: 2, SWARM: 11 }),              // 89h
+      IRON_WALL_SNIPER: fleetOf({ BULWARK: 7, REPAIR: 2, SNIPER: 15 }),             // 90h
+      BARRIER_SNIPER:   fleetOf({ SHIELD: 7, SNIPER: 18 }),                         // 89h
+      SHRED_BULW_SWARM: fleetOf({ BULWARK: 6, SHREDDER: 3, SWARM: 11 }),            // 89h
+      SHIELD_SWARM:     fleetOf({ SHIELD: 6, SWARM: 15 }),                          // 90h
+      MONO_SWARM:       fleetOf({ SWARM: 22 }),                                     // 88h
+      MONO_BULWARK:     fleetOf({ BULWARK: 18 }),                                   // 90h
     }, [1, 2]);
     expect(km3.timeouts, 'KM 3 stalemates').toBe(0);
     expect(km3.ranked[0]!.wr, `KM 3 top: ${km3.ranked[0]!.name}`).toBeLessThanOrEqual(0.80);

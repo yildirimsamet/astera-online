@@ -1,10 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CAPSULE_TYPES } from '@astera/rules/base2d';
-import { BASE_SIDES } from '@astera/rules/siege2d';
+import { BASE_SIDES, BATTLE_ENGINE } from '@astera/rules/siege2d';
 import { abortRaid, myRaids, raidLog } from '../../services/v2/raids.js';
 import { checkpointRaid, commitRaid, finishRaid, raidReplay, resumeRaid, scoutRaid } from '../../services/v2/siege.js';
 import { comebackQuote } from '../../services/ads/comeback.js';
+import { GameError } from '../../services/planet.js';
 import { requireAuth } from '../auth.js';
 
 const raidParams = z.object({ id: z.string().uuid() });
@@ -20,6 +21,15 @@ const commitBody = z.object({ plan });
 const checkpointBody = z.object({ commands });
 const finishBody = z.object({ commands, endTick: z.number().int().min(0).max(5400).optional() });
 
+/**
+ * A page open since before a battle engine change would show another battle than the one this server settles (owner
+ * 2026-12-22): it updates before it fights. Every page names its web commit; one that names no engine is older than this.
+ */
+const sameEngine = (req: FastifyRequest): Promise<void> => {
+  if (req.headers['x-astera-web'] === undefined || req.headers['x-astera-engine'] === BATTLE_ENGINE) return Promise.resolve();
+  return Promise.reject(new GameError('UPDATE_REQUIRED', 'Update Astera Online to fight this battle', 426));
+};
+
 /** v2 raid routes: a fleet over its target (the flights are the galaxy's own routes). */
 export function registerV2RaidRoutes(app: FastifyInstance): void {
   app.get('/api/v2/raids', { preHandler: requireAuth }, async (req) => myRaids(app.db, req.accountId!, app.clock));
@@ -31,12 +41,12 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
     app.db.transaction((tx) => comebackQuote(tx, req.accountId!, raidParams.parse(req.params).id, app.clock.now())));
   app.get('/api/v2/raids/:id/replay', { preHandler: requireAuth }, async (req) =>
     raidReplay(app.db, req.accountId!, raidParams.parse(req.params).id));
-  app.post('/api/v2/raids/:id/scout', { preHandler: requireAuth }, async (req) =>
+  app.post('/api/v2/raids/:id/scout', { preHandler: [requireAuth, sameEngine] }, async (req) =>
     scoutRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
   // A dropped or refreshed page back in its scout or battle (A).
-  app.post('/api/v2/raids/:id/resume', { preHandler: requireAuth }, async (req) =>
+  app.post('/api/v2/raids/:id/resume', { preHandler: [requireAuth, sameEngine] }, async (req) =>
     resumeRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
-  app.post('/api/v2/raids/:id/commit', { preHandler: requireAuth }, async (req) =>
+  app.post('/api/v2/raids/:id/commit', { preHandler: [requireAuth, sameEngine] }, async (req) =>
     commitRaid(app.db, req.accountId!, raidParams.parse(req.params).id, commitBody.parse(req.body).plan, app.clock));
   app.post('/api/v2/raids/:id/checkpoint', { preHandler: requireAuth }, async (req) =>
     checkpointRaid(app.db, req.accountId!, raidParams.parse(req.params).id, checkpointBody.parse(req.body).commands, app.clock));

@@ -9,13 +9,16 @@ import { bodiesOf } from './units.js';
 /**
  * TRAPS (v2 §10.2e; CoC traps). One shot each, set off by the first attacking ship inside the
  * trigger radius. Blast traps hit every attacker in the damage radius; the Pulse Spring throws
- * the heaviest ships in its eject radius off the field (lost, K3) up to its housing limit and
+ * the heaviest ships in its eject radius off the field (lost, K3) up to its weight limit and
  * blasts the rest there with its damage (none at level 1).
  */
 const sq = (v: number): number => v * v;
 const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
-/** Housing one body takes: its ship's housing split over the ship's bodies (a Swarm drone is 1 of the Swarm's 5). */
-const bodyHousing = (u: SiegeUnit): number => SHIPS[u.ship].housing / bodiesOf(u.ship);
+/**
+ * What one body weighs against the Spring, split over its ship's bodies (a Swarm drone is a quarter of its Swarm). The room a
+ * ship takes in the hangar went down by one (owner 2026-12-22); its weight here did not, so a Spring throws what it threw.
+ */
+const bodyWeight = (u: SiegeUnit): number => (SHIPS[u.ship].housing + 1) / bodiesOf(u.ship);
 
 function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]): void {
   const data = COC_TRAPS[t.type];
@@ -24,8 +27,8 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
   if (level.ejectHousing) {
     let room = level.ejectHousing;
     const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
-      .sort((a, b) => bodyHousing(b) - bodyHousing(a) || a.idx - b.idx);
-    for (const u of near) if (bodyHousing(u) <= room) { room -= bodyHousing(u); killUnit(u); }
+      .sort((a, b) => bodyWeight(b) - bodyWeight(a) || a.idx - b.idx);
+    for (const u of near) if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); }
     for (const u of near) if (u.alive) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
     return;
   }

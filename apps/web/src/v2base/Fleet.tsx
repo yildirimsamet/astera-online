@@ -6,7 +6,11 @@ import type { UnitSprite } from './siegeView.js';
  */
 /** A dropped ship starts this high over its place. */
 export const DROP_FROM = 9;
-/** More than a full army's bodies (a Swarm is five drones). */
-export const MOST = 420;
+/** Every body of two full fleets at the biggest base (84 Swarms of four drones a side). */
+export const MOST = 672;
+/** A whole fleet of the smallest ships chosen at once. */
+export const MOST_CHOSEN = 112;
+/** Every Shield of two full fleets. */
+export const MOST_TAUNTS = 134;
 
 export interface FleetHandle { draw: (units: readonly UnitSprite[], headings: { yaw: (idx: number) => number }, seconds: number) => void }

@@ -39,7 +39,7 @@ export interface FieldRoleSpec {
  * - Long (Fragile High-DPS Artillery): 24.0–28.0 tiles
  */
 export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
-  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11,  every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
+  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11.5, every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
   BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
   SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
   GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: false, dome: 220 },

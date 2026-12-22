@@ -60,7 +60,7 @@ describe('siege2d end and result', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 1, y: 1, hpLost: 40 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 1, y: 1 });
     s.units[0]!.hp = 300;
-    for (const [i, hp] of [[1, 0], [2, 0], [3, 45], [4, 20], [5, 5]] as const) { s.units[i]!.hp = hp; s.units[i]!.alive = hp > 0; }
+    for (const [i, hp] of [[1, 0], [2, 45], [3, 20], [4, 5]] as const) { s.units[i]!.hp = hp; s.units[i]!.alive = hp > 0; }
     const r = siegeResult(s);
     expect(r.percent).toBe(33);
     expect(r.commandCenterDestroyed).toBe(true);
@@ -69,7 +69,7 @@ describe('siege2d end and result', () => {
     expect(r.destroyed).toEqual({ cc: 1, st: 3 / 4, c2: 0 });
     expect(r.ships).toEqual([
       { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: FIELD_ROLE.SHIELD.hp - 300 },
-      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * FIELD_ROLE.SWARM.hp - 70) / 5 },
+      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (4 * FIELD_ROLE.SWARM.hp - 70) / 4 },
     ]);
   });
 });

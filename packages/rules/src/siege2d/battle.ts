@@ -108,6 +108,7 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
 // v4.2: the fleet's craft (docs/savas-zekasi-plani-2026-12-16.md): ships commit to their picks, the nose has weight.
+// v4.2.1: a Swarm is four drones, not five, each with a blow of 11.5, not 11 (owner 2026-12-22).
 // v4.3: a ship's armour and a Shredder's armour break grow with its level (owner 2026-12-22); a Guardian strikes the building
 //       its ship strikes, looks the way it flies, and with no fighter left fights on instead of guarding a Repair ship.
 //       Ships sent at a group fire on the way there; an Assassin's cloak runs only over the base; the base takes no capsule

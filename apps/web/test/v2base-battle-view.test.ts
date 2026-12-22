@@ -83,9 +83,9 @@ describe('v2 battle view: the fleets on the field', () => {
     expect(Math.hypot(one[0]!.x - at.x, one[0]!.y - at.y)).toBeLessThan(0.01);
     chooseType(s, 'SWARM');
     placeAt(s, 30, FRONT + 4);
-    const six = battleSprites(s);
-    expect(six).toHaveLength(6);
-    expect(six.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
+    const five = battleSprites(s);
+    expect(five).toHaveLength(5);
+    expect(five.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
   });
   it('in the battle both fleets are drawn where the engine has them, the defenders too', () => {
     const s = live('E');
@@ -656,9 +656,10 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
       const middle = { x: fleet.reduce((n, u) => n + u.x, 0) / fleet.length, y: fleet.reduce((n, u) => n + u.y, 0) / fleet.length };
       for (const p of [middle, { x: FIELD, y: FIELD }]) {
         const at = onScreen(frame, ISO, p);
-        // The fleet may start nearer the edge than the base's heart: it flies in, the camera stays.
-        expect(at.x, side).toBeGreaterThanOrEqual(p === middle ? 30 : size.width / 5 - 1);
-        expect(at.x, side).toBeLessThanOrEqual(size.width - (p === middle ? 30 : size.width / 5 - 1));
+        // The fleet may start nearer the edge than the base's heart: it flies in, the camera stays. Its middle 25 px in
+        // (30 before engine v4.2.1, 2026-12-23: this fleet ends its field 2 px nearer the edge).
+        expect(at.x, side).toBeGreaterThanOrEqual(p === middle ? 25 : size.width / 5 - 1);
+        expect(at.x, side).toBeLessThanOrEqual(size.width - (p === middle ? 25 : size.width / 5 - 1));
         expect(at.y, side).toBeGreaterThanOrEqual(clear.top + 30);
         expect(at.y, side).toBeLessThanOrEqual(size.height - clear.bottom - 30);
       }

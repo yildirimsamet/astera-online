@@ -16,7 +16,7 @@ describe('base2d ships and hangars', () => {
       'SWARM', 'BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER',
       'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([5, 6, 4, 6, 6, 6, 4, 4, 6, 5, 6, 8, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([4, 5, 3, 5, 5, 5, 3, 3, 5, 4, 5, 7, 7]);   // one room less each (owner 2026-12-22)
     expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].armourClass)).toEqual([
@@ -43,7 +43,7 @@ describe('base2d ships and hangars', () => {
       'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL',
       'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 42, 33, 48, 53, 54, 45, 45, 68, 53, 68, 75, 75]);   // plan × 1.5 (owner 2026-12-09)
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150]);   // plan × 3 (owner 2026-12-22: twice 2026-12-09's)
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {
@@ -75,7 +75,7 @@ describe('base2d ships and hangars', () => {
   });
 
   it('adds up housing, and what the hangars hold', () => {
-    expect(housingOf({ SWARM: 2, REPAIR: 1 })).toBe(16);
+    expect(housingOf({ SWARM: 2, REPAIR: 1 })).toBe(13);
     expect(housingOf({})).toBe(0);
     const b: BaseBuilding[] = [
       { id: 'a1', type: 'FLEET_HANGAR', level: 1 }, { id: 'a2', type: 'FLEET_HANGAR', level: 3 }, { id: 'a3', type: 'FLEET_HANGAR', level: 0 },

@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ECONOMY_PROFILE } from '@astera/rules';
+import { BATTLE_ENGINE } from '@astera/rules/siege2d';
+import { Api } from '../src/api/client.js';
 import { buildHeader, readShellBuild } from '../src/platform/updateGate.js';
 import type * as UpdateGateModule from '../src/platform/updateGate.js';
 import { UpdateRequired } from '../src/shell/UpdateRequired.js';
@@ -22,6 +24,17 @@ describe('the season rules update', () => {
   it('names the web bundle by its commit when the build knows it (OTA F1)', () => {
     vi.stubEnv('VITE_ASTERA_RELEASE', 'a'.repeat(40));
     expect(buildHeader()).toEqual({ 'x-astera-rules': ECONOMY_PROFILE.id, 'x-astera-web': 'a'.repeat(40) });
+  });
+  it('names the battle engine this page fights with whenever it opens, resumes or starts a battle (owner 2026-12-22)', async () => {
+    const sent: (string | null)[] = [];
+    const api = new Api({ fetch: (_input, init) => {
+      sent.push(new Headers(init?.headers).get('x-astera-engine'));
+      return Promise.resolve(new Response('{}', { status: 409 }));
+    } });
+    await Promise.allSettled([
+      api.v2ScoutRaid('r1', BATTLE_ENGINE), api.v2ResumeRaid('r1', BATTLE_ENGINE), api.v2CommitRaid('r1', { tick: 0, side: 'S', places: [] }, BATTLE_ENGINE),
+    ]);
+    expect(sent).toEqual([BATTLE_ENGINE, BATTLE_ENGINE, BATTLE_ENGINE]);
   });
   it('names the shell the phone runs, read from native, never a number baked into the web bundle (OTA F1)', async () => {
     vi.stubEnv('VITE_ASTERA_RELEASE', '');

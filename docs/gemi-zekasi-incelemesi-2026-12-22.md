@@ -126,3 +126,7 @@ Owner: "1. Tamam. 2. Evet yolda giderken atış yapabilirler. 3. Meydan sürerke
   ders açılıp hemen kapanıyordu; o arada gelen eski bir sahne karesi dersi yeniden açıyor, savaş duruk kalıyordu. Artık
   dersin istediği zaten yapıldıysa ders hiç açılmaz (`PracticeRaidScreen.tsx` `ordered`, `threw`; test
   `v2base-practice-lesson.test.tsx`).
+- **Dört dronlu Sürü ile birleşme (2026-12-23):** yayın motoru v4.3 = v4.2.1 (dört dron, `feat/v2-fleet-room`) + bu inceleme.
+  Bu incelemenin dokunmadığı sabit savaşlar v4.2.1 ile bit bit aynı; yalnız `emptySky` (Suikastçı) ve `g9SynergyRaid` (Muhafız)
+  değişti. `g9SynergyRaid` tek tohumda %96 → %83; 60 küçük zaman farkıyla ortalama %97,7 → %96,9, ortanca %100, tam yıkım
+  ikisinde 41/60. 24'er tam savaşta ortalama yıkım: Muhafızlı filo %51,8 → %54,9, zırhlı %45,5 → %46,5, Suikastçılı %9,0 → %16,2.

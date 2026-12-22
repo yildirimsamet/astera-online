@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEYDAN, SIEGE, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
+import { MEYDAN, SIEGE, bodiesOf, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { flightHeight } from '../src/v2base/shipLook.js';
 import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
@@ -181,7 +181,8 @@ describe('v2 battle touch', () => {
   });
   it('a ship is chosen by a finger on its hull, not on its shadow (owner 2026-12-07)', () => {
     const s = siege();
-    const at = shipsAt(s.battle!).get(0)!;
+    // The Swarm's last drone toward the finger's hull reading, so none of its own stands where that reading falls.
+    const at = [...shipsAt(s.battle!)].filter(([idx]) => idx < bodiesOf('SWARM')).map(([, p]) => p).sort((a, b) => b.x + b.y - a.x - a.y)[0]!;
     // The finger on the drawn hull: its ground reading lies SHIP_H short on both axes, its hull-height reading is the ship.
     expect(tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, () => at)).toEqual({ did: 'CHOSEN' });
     expect(s.chosen).toEqual([0]);

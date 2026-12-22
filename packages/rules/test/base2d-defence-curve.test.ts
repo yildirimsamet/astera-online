@@ -42,7 +42,7 @@ describe('Faz 5 G4: guns on the fleet’s scale', () => {
   it('the fleet a KM fields is its hangars’ room × the ship level its lab reaches', () => {
     expect(fleetStrength(2)).toBe(40);
     expect(fleetStrength(3)).toBeCloseTo(90 * levelMult(2), 6);
-    expect(fleetStrength(8)).toBeCloseTo(240 * levelMult(7), 6);
+    expect(fleetStrength(8)).toBeCloseTo(272 * levelMult(7), 6);
   });
 
   it('a ready base’s guns per unit of fleet stay within ×2.3 from KM3 to KM10 (CoC rows: ×6.6)', () => {

@@ -158,10 +158,10 @@ describe('the card dragged over the field is the ship itself', () => {
     expect(battleSprites(s)[0]!.idx).toBe(held!.idx);
   });
 
-  it('a Swarm is carried as its five drones', () => {
+  it('a Swarm is carried as its four drones', () => {
     const s = lineUp();
     s.held = { ship: 'SWARM', x: 21, y: Y, ok: true };
-    expect(battleSprites(s).filter((u) => u.held)).toHaveLength(5);
+    expect(battleSprites(s).filter((u) => u.held)).toHaveLength(4);
   });
 
   it('is carried low over the ground and comes down from there, not from the sky; let go off the field, the next one falls in full', () => {

@@ -215,7 +215,7 @@ describe('siege2d capsules validation and effects', () => {
   it('MEND heals attacking ships 5% maxHp/s (Swarm drones each) for 8 s and never overheals', () => {
     const layout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 35, 35)];
     const s = createSiege({ layout, seed: 1, reserve: 2 });
-    // Wounded Swarm (5 drones, each wounded by 50%) and full-HP Shield
+    // Wounded Swarm (4 drones, each wounded by 50%) and full-HP Shield
     queueDrops(s, [
       { tick: 0, ship: 'SWARM', level: 1, hpLost: 20, x: 10, y: 10 },
       { tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 10, y: 10 },
@@ -225,7 +225,7 @@ describe('siege2d capsules validation and effects', () => {
     stepSiege(s);
     const drones = s.units.filter((u) => u.ship === 'SWARM');
     const shield = s.units.find((u) => u.ship === 'SHIELD')!;
-    expect(drones).toHaveLength(5);
+    expect(drones).toHaveLength(4);
     const expectedTickHeal = (drones[0]!.maxHp * 0.05) / SIEGE.tickRate;
     for (const d of drones) {
       expect(d.hp).toBeCloseTo(d.maxHp - 20 + expectedTickHeal, 6);

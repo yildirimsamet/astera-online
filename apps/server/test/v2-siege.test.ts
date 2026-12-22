@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EARLY_QUIT, capTaken, cargoHold, lootTaken, storageCapacity, trophyOffer, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
+import { BATTLE_ENGINE, battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { accounts, cosmeticEntitlements, missions, planets, v2Raids } from '../src/db/schema.js';
 import { V2_ENGINE_VERSION } from '../src/services/v2/siege.js';
 import { testDb } from './helpers.js';
@@ -93,6 +93,22 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
       formation: raid.snapshot!.formation ?? 'STANDARD', silenced: raid.snapshot!.silenced ?? false }, raid.commands, endTick);
     return battleResult(b);
   };
+
+  it('a page still on an older battle engine must update before it scouts, comes back or attacks: it would show another battle than the one settled', async () => {
+    const page = (path: string, headers: Record<string, string>, payload: object = {}) =>
+      t.app.inject({ method: 'POST', url: `/api/v2/raids/${raidId}/${path}`, headers: { ...atk.headers, 'x-astera-web': 'a'.repeat(40), ...headers }, payload });
+    // A page from before it named its engine, and one that names another.
+    for (const old of [{}, { 'x-astera-engine': 'v4.2' }] as Record<string, string>[]) {
+      for (const path of ['scout', 'resume', 'commit']) {
+        const r = await page(path, old, path === 'commit' ? { plan: await PLAN() } : {});
+        expect(r.statusCode, path).toBe(426);
+        expect(r.json()).toMatchObject({ error: 'UPDATE_REQUIRED' });
+      }
+    }
+    expect((await stored()).status).toBe('ORBIT_READY');
+    expect((await page('scout', { 'x-astera-engine': BATTLE_ENGINE })).statusCode).toBe(200);
+    expect((await page('commit', { 'x-astera-engine': BATTLE_ENGINE }, { plan: await PLAN() })).statusCode).toBe(200);
+  });
 
   it('scouting shows the base without traps or the hidden pylon, the home fleet and its formation (not who holds which ship), and locks the defender', async () => {
     const r = await post(atk, 'scout');

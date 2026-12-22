@@ -55,39 +55,42 @@ describe('a ship on its way', () => {
   });
 
   it('in a whole raid, a ship on its way seldom swings one way and straight back', () => {
+    // Twelve seeds together (2026-12-23): one seed is luck. On v4.2 seed 7 alone passed, five of the twelve did not.
     for (const build of Object.values(SIEGE_SCENARIOS)) {
-      const sc = build();
-      const d = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
-      if (!d.ok) throw new Error(d.code);
-      const s = createSiege({ layout: sc.layout, seed: 7, reserve: d.drops.length });
-      queueDrops(s, d.drops);
-      const last = new Map<number, { x: number; y: number; h?: number; sharp?: { t: number; sign: number } }>();
       let moves = 0, zig = 0;
-      for (let t = 0; t < 30 * 60 && !s.finished; t++) {
-        stepSiege(s);
-        for (const u of s.units) {
-          // One in its place faces what it fights; only a ship on its way shows its turns.
-          if (!u.alive || u.team !== 'ATTACK' || placed(u)) { last.delete(u.idx); continue; }
-          const w = last.get(u.idx);
-          const dx = u.x - (w?.x ?? u.x), dy = u.y - (w?.y ?? u.y);
-          const next = { x: u.x, y: u.y, ...(w?.h !== undefined ? { h: w.h } : {}), ...(w?.sharp ? { sharp: w.sharp } : {}) };
-          if (Math.hypot(dx, dy) > 0.01) {
-            const h = Math.atan2(dx, dy);
-            if (w?.h !== undefined) {
-              moves++;
-              const turn = Math.atan2(Math.sin(h - w.h), Math.cos(h - w.h));
-              if (Math.abs(turn) > 0.35) {
-                if (w.sharp && t - w.sharp.t <= 45 && w.sharp.sign !== Math.sign(turn)) zig++;
-                next.sharp = { t, sign: Math.sign(turn) };
+      for (let seed = 1; seed <= 12; seed++) {
+        const sc = build();
+        const d = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
+        if (!d.ok) throw new Error(d.code);
+        const s = createSiege({ layout: sc.layout, seed, reserve: d.drops.length });
+        queueDrops(s, d.drops);
+        const last = new Map<number, { x: number; y: number; h?: number; sharp?: { t: number; sign: number } }>();
+        for (let t = 0; t < 30 * 60 && !s.finished; t++) {
+          stepSiege(s);
+          for (const u of s.units) {
+            // One in its place faces what it fights; only a ship on its way shows its turns.
+            if (!u.alive || u.team !== 'ATTACK' || placed(u)) { last.delete(u.idx); continue; }
+            const w = last.get(u.idx);
+            const dx = u.x - (w?.x ?? u.x), dy = u.y - (w?.y ?? u.y);
+            const next = { x: u.x, y: u.y, ...(w?.h !== undefined ? { h: w.h } : {}), ...(w?.sharp ? { sharp: w.sharp } : {}) };
+            if (Math.hypot(dx, dy) > 0.01) {
+              const h = Math.atan2(dx, dy);
+              if (w?.h !== undefined) {
+                moves++;
+                const turn = Math.atan2(Math.sin(h - w.h), Math.cos(h - w.h));
+                if (Math.abs(turn) > 0.35) {
+                  if (w.sharp && t - w.sharp.t <= 45 && w.sharp.sign !== Math.sign(turn)) zig++;
+                  next.sharp = { t, sign: Math.sign(turn) };
+                }
               }
+              next.h = h;
             }
-            next.h = h;
+            last.set(u.idx, next);
           }
-          last.set(u.idx, next);
         }
       }
       // Measured before (2026-12-05): 2.7 and 2.9 in every hundred moves.
       expect(zig / moves).toBeLessThan(0.006);
     }
-  });
+  }, 120_000);
 });
