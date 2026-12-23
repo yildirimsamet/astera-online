@@ -17,7 +17,7 @@ vi.mock('../src/platform/runtime.js', () => ({ runtime: () => platform.runtime }
 const copyText = vi.fn();
 vi.mock('../src/lib/clipboard.js', () => ({ copyText }));
 
-const { onInvite, pendingInvite, keepInvite } = await import('../src/lib/invite.js');
+const { forgetInvite, onInvite, pendingInvite, keepInvite } = await import('../src/lib/invite.js');
 const { shareInvite, startNativeInvites } = await import('../src/platform/invites.js');
 const link = (code: string) => `https://asteraonline.space/i/${code}`;
 
@@ -42,6 +42,25 @@ describe('an invite reaching the app (owner 2026-12-23)', () => {
   it('reads the link that opened the app, before the store\'s code', async () => {
     launch.mockResolvedValue({ url: link(CODE) });
     bridge.installCode.mockResolvedValue({ code: 'AAAAAAAA' });
+    await startNativeInvites();
+    expect(pendingInvite()).toBe(CODE);
+  });
+
+  /** Android hands the same launch link out again after every reload, and when a closed game is brought back. */
+  it('reads the link that opened the app once, and a new one again', async () => {
+    launch.mockResolvedValue({ url: link(CODE) });
+    await startNativeInvites();
+    forgetInvite();
+    await startNativeInvites();
+    expect(pendingInvite()).toBeNull();
+    launch.mockResolvedValue({ url: link('AAAAAAAA') });
+    await startNativeInvites();
+    expect(pendingInvite()).toBe('AAAAAAAA');
+  });
+
+  it('keeps a code that still waits when the app starts again', async () => {
+    launch.mockResolvedValue({ url: link(CODE) });
+    await startNativeInvites();
     await startNativeInvites();
     expect(pendingInvite()).toBe(CODE);
   });

@@ -19,12 +19,20 @@ const installCodeSchema = z.object({ code: z.string().nullable() });
 const openedSchema = z.object({ url: z.string().url() });
 
 /** An App Link the phone opened the game with. Anything but this site's invite link is not ours to read. */
-function readLink(value: unknown): void {
+function codeInLink(value: unknown): string | null {
   const opened = openedSchema.safeParse(value);
-  if (!opened.success) return;
+  if (!opened.success) return null;
   const url = new URL(opened.data.url);
-  const code = url.origin === PUBLISHER_ORIGIN ? inviteInPath(url.pathname) : null;
-  if (code !== null) keepInvite(code);
+  return url.origin === PUBLISHER_ORIGIN ? inviteInPath(url.pathname) : null;
+}
+
+const LAUNCH_KEY = 'astera:invite:launch';
+/** Android hands the launch link out again after every reload, and when a closed game is brought back: it counts once. */
+function readLaunchLink(value: unknown): void {
+  const code = codeInLink(value);
+  if (code === null || localStorage.getItem(LAUNCH_KEY) === code) return;
+  localStorage.setItem(LAUNCH_KEY, code);
+  keepInvite(code);
 }
 
 /** At launch: the link that opened the app, the links that open it later, and the code it was installed with. */
@@ -32,8 +40,11 @@ export async function startNativeInvites(): Promise<void> {
   if (runtime() !== 'android') return;
   try {
     if (Capacitor.isPluginAvailable('App')) {
-      void App.addListener('appUrlOpen', readLink);
-      readLink(await App.getLaunchUrl());
+      void App.addListener('appUrlOpen', (opened) => {
+        const code = codeInLink(opened);
+        if (code !== null) keepInvite(code);
+      });
+      readLaunchLink(await App.getLaunchUrl());
     }
   } catch { /* the app opens as it would without a link */ }
   try {

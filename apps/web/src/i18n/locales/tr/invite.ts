@@ -4,7 +4,7 @@ export const invite = {
   saved: "Davet kodu: {{code}}",
   ask: "Davet kodun var mı?",
   code: "Davet kodu",
-  getApp: "Uygulamayı indir",
+  getApp: "Uygulamada oyna",
   playHere: "Tarayıcıda oyna",
   ladder: "Arkadaş ödülleri",
   nth: "{{n}}. arkadaş",

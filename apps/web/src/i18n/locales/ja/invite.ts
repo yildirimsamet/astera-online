@@ -4,7 +4,7 @@ export const invite = {
   saved: "招待コード：{{code}}",
   ask: "招待コードを持っていますか？",
   code: "招待コード",
-  getApp: "アプリを入手",
+  getApp: "アプリで遊ぶ",
   playHere: "ブラウザで遊ぶ",
   ladder: "友だち招待の報酬",
   nth: "{{n}}人目",

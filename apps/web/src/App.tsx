@@ -399,8 +399,8 @@ export function App() {
   const { t } = useTranslation();
   const [sandbox, setSandbox] = useState(() => canOpenArenaSandbox(import.meta.env, location.search));
   const [simulator, setSimulator] = useState(() => new URLSearchParams(location.search).get('simulator') === '1');
-  /** A new visitor on an Android browser, called by a friend: the app or the browser, before the game starts. */
-  const [arriving, setArriving] = useState(() => arrivedByInvite() && runtime() === 'web' && installProfile().os === 'android' && !commanderKnownHere());
+  /** An invite link in an Android browser: the app or the browser, before the game starts. */
+  const [arriving, setArriving] = useState(() => arrivedByInvite() && runtime() === 'web' && installProfile().os === 'android');
   const updateRequired = useUpdateRequired();
   const maintenance = useMaintenance();
   if (canOpenStarterPreview(import.meta.env, location.search)) return <Suspense fallback={null}><StarterPreview /></Suspense>;

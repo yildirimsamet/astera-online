@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { keys } from '../src/api/keys.js';
 import i18n from '../src/i18n/index.js';
 import { keepInvite, pendingInvite } from '../src/lib/invite.js';
+import { forgetCommander, rememberCommander } from '../src/lib/returning.js';
 
 const CODE = 'KH7PQ2XM';
 const authCapabilities = vi.fn();
@@ -31,7 +32,7 @@ beforeEach(async () => {
   toast.mockReset();
   inviteFrom.mockReset().mockResolvedValue({ name: 'KayaReis' });
 });
-afterEach(() => { cleanup(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the invite on the sign-up screen (owner 2026-12-23)', () => {
   it('says who called the visitor, and what the two steps give', async () => {
@@ -97,16 +98,46 @@ describe('the invite on the sign-up screen (owner 2026-12-23)', () => {
   });
 });
 
+const checkStore = (address: string) => {
+  const store = new URL(address);
+  expect(store.origin + store.pathname).toBe('https://play.google.com/store/apps/details');
+  expect(store.searchParams.get('id')).toBe('space.asteraonline.app');
+  expect(new URLSearchParams(store.searchParams.get('referrer') ?? '').get('invite')).toBe(CODE);
+};
+
 describe('the arrival on an Android browser', () => {
+  it('goes straight to the store from a browser inside another app, which cannot open the game', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14; SM-S901E; wv) Chrome/140.0 Mobile Safari/537.36 Instagram 350.0');
+    keepInvite(CODE);
+    render(<InviteArrival onPlay={vi.fn()} />);
+    checkStore((await screen.findByRole<HTMLAnchorElement>('link', { name: 'Play in the app' })).href);
+  });
+
+  it('promises no gems to a commander who already plays: the invite is for a new one', async () => {
+    rememberCommander();
+    keepInvite(CODE);
+    render(<InviteArrival onPlay={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: 'Play in the app' })).toBeInTheDocument();
+    expect(screen.queryByText(/100 gems/u)).toBeNull();
+    expect(document.querySelector('.gk-invite__gift')).toBeNull();
+    forgetCommander();
+  });
+
+  it('meets a commander this browser already knows, too', () => {
+    const gate = readFileSync(resolve('src/App.tsx'), 'utf8').split('\n').find((line) => line.includes('[arriving, setArriving]')) ?? '';
+    expect(gate).toContain('arrivedByInvite()');
+    expect(gate).not.toContain('commanderKnownHere');
+  });
+
   it('offers the app with the code in the link, or the game right here', async () => {
     keepInvite(CODE);
     const onPlay = vi.fn();
     render(<InviteArrival onPlay={onPlay} />);
     expect(await screen.findByRole('heading', { name: 'KayaReis invited you' })).toBeVisible();
-    const store = new URL(screen.getByRole<HTMLAnchorElement>('link', { name: 'Get the app' }).href);
-    expect(store.origin + store.pathname).toBe('https://play.google.com/store/apps/details');
-    expect(store.searchParams.get('id')).toBe('space.asteraonline.app');
-    expect(new URLSearchParams(store.searchParams.get('referrer') ?? '').get('invite')).toBe(CODE);
+    // Owner 2026-12-24: one press opens the installed game; without it the browser goes to the store, code in hand.
+    const href = screen.getByRole('link', { name: 'Play in the app' }).getAttribute('href') ?? '';
+    expect(href).toMatch(new RegExp(`^intent://asteraonline\\.space/i/${CODE}#Intent;scheme=https;package=space\\.asteraonline\\.app;S\\.browser_fallback_url=[^;]+;end$`, 'u'));
+    checkStore(decodeURIComponent(/browser_fallback_url=([^;]+)/u.exec(href)?.[1] ?? ''));
     fireEvent.click(screen.getByRole('button', { name: 'Play in the browser' }));
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(pendingInvite()).toBe(CODE);
