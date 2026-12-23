@@ -128,5 +128,11 @@ Owner: "1. Tamam. 2. Evet yolda giderken atış yapabilirler. 3. Meydan sürerke
   `v2base-practice-lesson.test.tsx`).
 - **Dört dronlu Sürü ile birleşme (2026-12-23):** yayın motoru v4.3 = v4.2.1 (dört dron, `feat/v2-fleet-room`) + bu inceleme.
   Bu incelemenin dokunmadığı sabit savaşlar v4.2.1 ile bit bit aynı; yalnız `emptySky` (Suikastçı) ve `g9SynergyRaid` (Muhafız)
-  değişti. `g9SynergyRaid` tek tohumda %96 → %83; 60 küçük zaman farkıyla ortalama %97,7 → %96,9, ortanca %100, tam yıkım
-  ikisinde 41/60. 24'er tam savaşta ortalama yıkım: Muhafızlı filo %51,8 → %54,9, zırhlı %45,5 → %46,5, Suikastçılı %9,0 → %16,2.
+  değişti. `g9SynergyRaid` 60 küçük zaman farkıyla: ortalama yıkım %97,7 → %95,9, ortanca iki motorda %100. 24'er tam savaşta
+  ortalama yıkım: Muhafızlı filo %51,8 → %52,8, zırhlı %45,5 → %46,5, Suikastçılı %9,0 → %16,2.
+- **Muhafız gemisini daha sık bırakıyordu, düzeldi (2026-12-23):** bina vurmak için uzaktaki yerine geçince kendi gemisini daha
+  kolay değiştiriyordu (kuşatmada dakikada 3,5 → 3,9; kapı 4). Artık gemisi bina vururken geminin yanındaki yerler de aynı
+  sıkılıkla tutulur: 3,1 (`siegeCommander.ts` `guard`; 6 tohum).
+- **Dört dronlu Sürüden gelen pay (10 tohum, v4.2 → v4.2.1):** Avcının A-B-A hedef değişimi dakikada 0,95 → 1,01 (kapı 1);
+  yalnız ölen gemi %7,76 → %8,04 (kapı 8). Bu incelemenin eklediği (1,11 ve %8,13) yalnız şu andan gelir: bir tarafta sadece
+  Muhafız ve Tamirci kalınca Muhafız artık savaşır (owner 2026-12-22).
