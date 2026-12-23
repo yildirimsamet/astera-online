@@ -124,10 +124,14 @@ function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
       return POST_WAYS.map(([wx, wy]) => [wx * reach, wy * reach] as const).filter(([dx, dy]) => clear(o.x + dx, o.y + dy, hulls));
     };
     // It keeps the ship it is set by: its post while that is open ground; once its ship has walked it into a building
-    // or a wall, another post by the same ship, held as firmly (at a base the ships walk along the buildings).
+    // or a wall, another post by the same ship, held as firmly (at a base the ships walk along the buildings). While its
+    // ship strikes, its post may be the far one it strikes from too (`strikePost`), and loses the ships there sooner: the
+    // posts right by its ship hold it as firmly then, or it let its ship go more often than before (3.9 a minute, 3.5
+    // before, now 3.1; measured 2026-12-23).
     if (free && had?.alive && covered.includes(had)) {
-      if (open(had.x + g.postX, had.y + g.postY)) weigh(had, g.postX, g.postY, 1 + GUARD_KEEP);
-      else for (const [dx, dy] of posts(had)) weigh(had, dx, dy, 1 + GUARD_KEEP);
+      const stands = open(had.x + g.postX, had.y + g.postY);
+      if (stands) weigh(had, g.postX, g.postY, 1 + GUARD_KEEP);
+      if (!stands || had.target?.kind === 'BUILDING') for (const [dx, dy] of posts(had)) weigh(had, dx, dy, 1 + GUARD_KEEP);
     }
     if (free) for (const o of covered) {
       const { domed, hulls } = near(o);
