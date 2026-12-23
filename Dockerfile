@@ -57,6 +57,8 @@ ARG ASTERA_GIT_COMMIT=""
 ENV VITE_ASTERA_PLAYER_ANALYTICS=$VITE_ASTERA_PLAYER_ANALYTICS
 ENV ASTERA_GIT_COMMIT=$ASTERA_GIT_COMMIT
 ENV VITE_GA_ID=$VITE_GA_ID
+# Vite needs about 2.3 GB with source maps; Node's own limit here is 2.1 GB and the build died on it (2026-12-23).
+ENV NODE_OPTIONS=--max-old-space-size=3072
 # The Sentry key uploads the source maps and leaves with the step: a secret, never an ARG or a layer (S-3).
 RUN --mount=type=secret,id=sentry_auth,env=SENTRY_AUTH_TOKEN pnpm --filter @astera/web build
 
