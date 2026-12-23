@@ -174,7 +174,7 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
     const hasBase = (): boolean =>
       client.getQueryData(keys.v2Raids) !== undefined || client.getQueryData(keys.v2Base) !== undefined;
     const baseReads = (): readonly (readonly string[])[] =>
-      hasBase() ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog] : [];
+      hasBase() ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.v2GemPurchases] : [];
     const resync = (): void => {
       for (const key of [...LIVE_READS, ...baseReads()]) void refreshQueries(client, { queryKey: key });
     };

@@ -125,7 +125,7 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => V2_STRATEGIC_WEAPONS_ENABLED && Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, onHands, onTutorialLock, sandbox }: {
+export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, onHands, onTaken, onTutorialLock, sandbox }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
@@ -139,6 +139,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   onArmyAsk?: (tab: ArmyTab | null) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
+  /** The screen is taken: the scene is not up yet, something is in hand, or the practice raid is on. */
+  onTaken?: (taken: boolean) => void;
   /** Reports whether guided v2 onboarding currently locks outside shell navigation (Galaxy, Dock, TopBar). */
   onTutorialLock?: (locked: boolean) => void;
   /** Optional local sandbox bridge for pre-register onboarding. */
@@ -284,6 +286,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [stoppedWhy]);
   const busyHands = placing !== null || carry !== null || draft !== null || wallDrag !== null;
   useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
+  const screenTaken = !warm || busyHands || practicing;
+  // Gone (a battle took the screen), it counts as taken until it is up again.
+  useEffect(() => { onTaken?.(screenTaken); return () => { onTaken?.(true); }; }, [onTaken, screenTaken]);
   const settled = data ? settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt)) : null;
   const stopped = settled ? productionStopped(settled, now) : false;
   const lesson = settled && tutorialOn()

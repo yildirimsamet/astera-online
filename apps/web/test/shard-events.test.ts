@@ -409,6 +409,11 @@ describe('what a private clan event asks the client to read', () => {
     expect(readsForPrivateEvent('private:cosmetics')).toEqual([keys.skins]);
   });
 
+  /** Paid gems arrive (owner 2026-12-23): the base holds them, and the delivery waits to be shown. */
+  it('asks for the purchases to celebrate and the base when a gem pack is paid', () => {
+    expect(readsForPrivateEvent('private:purchase')).toEqual([keys.v2GemPurchases, keys.v2Base]);
+  });
+
   /**
    * The opposite default to the shard table's inert `[]`. A newer server naming a
    * kind this build has never heard of still described something that happened to

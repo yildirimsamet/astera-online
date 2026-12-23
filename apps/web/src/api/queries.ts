@@ -348,6 +348,29 @@ export function useOpenShopierCheckout() {
   return useMutation({ mutationFn: (itemId: StoreItemId) => api.shopierCheckout(itemId) });
 }
 
+/**
+ * THE PAID PACKS WAITING TO BE CELEBRATED (owner 2026-12-23): asked for as the game opens and when the server says one arrived
+ * (`private:purchase`). The base is read again before they are handed on, so the counter under the delivery already holds them.
+ */
+export function useGemPurchases() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: keys.v2GemPurchases,
+    queryFn: async () => {
+      const { purchases } = await api.v2GemPurchases();
+      if (purchases.length > 0) await qc.refetchQueries({ queryKey: keys.v2Base });
+      return purchases;
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useSeeGemPurchases() {
+  const api = useApi();
+  return useMutation({ mutationFn: (ids: readonly number[]) => api.v2SeeGemPurchases(ids), retry: 2 });
+}
+
 export function useSyncRevenueCat() {
   const api = useApi();
   const qc = useQueryClient();
@@ -356,6 +379,7 @@ export function useSyncRevenueCat() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.skins });
       void qc.invalidateQueries({ queryKey: keys.v2Base });
+      void qc.invalidateQueries({ queryKey: keys.v2GemPurchases });
     },
   });
 }

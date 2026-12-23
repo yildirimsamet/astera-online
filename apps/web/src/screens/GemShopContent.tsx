@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GEM_PACKS, type GemPackId } from '@astera/rules';
 import { Banner, GameButton, SectionTag, ShopTile } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { V2_ART } from '../ui/assets.js';
+import { useHeldGems } from '../v2base/gemsLanding.js';
 import { FreeGemsTile } from './FreeGems.js';
 import { ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 
@@ -52,6 +53,9 @@ export function GemShopContent({
   const { t } = useTranslation();
   const checkout = useShopierCheckout(shopier);
   const [paying, setPaying] = useState<GemPackId | null>(null);
+  // Paid and being delivered: the page that waited for the payment has nothing left to wait for.
+  const delivered = useHeldGems() > 0;
+  useEffect(() => { if (delivered) setPaying(null); }, [delivered]);
   const liraOf = (id: GemPackId): number | undefined => countryCode === 'TR' ? shopier?.prices[id] : undefined;
   const payingQuote = paying ? prices[paying] : undefined;
 

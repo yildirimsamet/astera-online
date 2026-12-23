@@ -4,33 +4,37 @@
  * `?view=ui-kit` lays every part out; the other views compose them into the screens a
  * player meets, so the kit is judged as a whole UI and not as loose parts:
  * `ui-kit-launch` (`&layout=bay` for the slider row), `ui-kit-base`, `ui-kit-hud`,
- * `ui-kit-list`, `ui-kit-report`. `ui-kit-standard` holds the standard's open decisions.
+ * `ui-kit-list`, `ui-kit-report`, `ui-kit-gems` (`&gems=80` for another pack). `ui-kit-standard` holds the standard's open decisions.
  * Colours only through `--gk-*` tokens (test/game-ui/tokens.test.ts).
  */
 import '../../game-ui/game-ui.css';
 import type { HonorBenefitTier, HullClass } from '@astera/rules';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
+  GemDelivery, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
 import { CAPSULE_ART } from '../../v2base/art.js';
+import { pillIcon } from '../../v2base/flyResource.js';
+import { holdGems, releaseGems, useLandedGems } from '../../v2base/gemsLanding.js';
 import { shipArt } from '../../v2base/kitModels.js';
 import { BUILDING_ART, HULL_ART, RESOURCE_ART, STAT_ART, V2_ART, planetArt } from '../../ui/assets.js';
 import { ATMOSPHERE } from '../../ui/atmosphere.js';
 import type { BuildOrderView } from '../../api/schemas.js';
 import { Outline } from '../hud/Outline.js';
+import { TopBar } from '../hud/TopBar.js';
 import { UpgradeRow } from '../../ui/UpgradeRow.js';
 import { StarField } from '../kit/StarField.js';
 import { Unreachable, Waiting } from '../../ui/kit/Surface.js';
 import { StandardGallery } from './StandardGallery.js';
 
-export const KIT_VIEWS = ['ui-kit', 'ui-kit-launch', 'ui-kit-base', 'ui-kit-hud', 'ui-kit-list', 'ui-kit-report', 'ui-kit-standard'] as const;
+export const KIT_VIEWS = ['ui-kit', 'ui-kit-launch', 'ui-kit-base', 'ui-kit-hud', 'ui-kit-list', 'ui-kit-report', 'ui-kit-gems', 'ui-kit-standard'] as const;
 export type KitView = typeof KIT_VIEWS[number];
 export const isKitView = (view: string): view is KitView => (KIT_VIEWS as readonly string[]).includes(view);
 
@@ -64,6 +68,7 @@ export function GameKitGallery({ view, layout }: { view: KitView; layout?: 'card
       {view === 'ui-kit-hud' && <HudScreen />}
       {view === 'ui-kit-list' && <ListScreen />}
       {view === 'ui-kit-report' && <ReportScreen />}
+      {view === 'ui-kit-gems' && <GemsScreen />}
     </Screen>
   );
 }
@@ -615,6 +620,30 @@ function HudScreen() {
           ]}
         />
       </div>
+    </div>
+  );
+}
+
+/* ── a paid gem pack arrives (owner 2026-12-23) ─────────────────────────────── */
+
+function GemsScreen() {
+  const { t } = useTranslation();
+  const gems = Number(query('gems') ?? 2_500);
+  const [round, setRound] = useState(1);
+  const [open, setOpen] = useState(true);
+  const held = useLandedGems(297 + round * gems);
+  useEffect(() => { if (open) holdGems(gems); }, [open, gems]);
+  return (
+    <div className="gk-scene">
+      <TopBar stock={{ alloy: { value: 8_200, cap: 40_000 }, crystal: { value: 3_100, cap: 20_000 }, deuterium: { value: 240, cap: 2_000 } }}
+        gems={held} commander={{ initials: 'YI', name: 'Yıldırım' }} onGems={() => undefined} onResource={() => undefined} onCommander={() => undefined} />
+      <div className="gk-scene__world">
+        <GameButton tone="steel" glyph="refresh" onPress={() => { setRound((n) => n + 1); setOpen(true); }}>Yeniden getir</GameButton>
+      </div>
+      {open && (
+        <GemDelivery gems={gems} title={t('skins.boughtTitle')} pack={t('skins.pack-gems-2500')} line={t('skins.boughtLine')} unit={t('skins.gemsTab')} action={t('skins.boughtCollect')}
+          counter={() => pillIcon('gem')} onCollect={() => undefined} onLand={releaseGems} onDone={() => { setOpen(false); }} />
+      )}
     </div>
   );
 }

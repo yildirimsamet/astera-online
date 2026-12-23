@@ -205,6 +205,7 @@ import { Waiting } from '../ui/kit/index.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { GALAXY_ASSETS, usePreload } from '../lib/preload.js';
 import { JUMP_OPEN_GRACE_MS, useOpeningCover } from '../lib/openingCover.js';
+import { useTellUncovered } from '../lib/tellUncovered.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { useArrivals } from '../session/useArrivals.js';
 import { HitboxLegend } from '../galaxy/hitboxDebug.jsx';
@@ -356,6 +357,7 @@ export function GalaxyView({
   onPlacementLost,
   onFocused,
   onSceneReady,
+  onUncovered,
   planetGroup,
   openWide,
   wideDistance,
@@ -422,6 +424,8 @@ export function GalaxyView({
   onFocused?: (focus: Focus | null) => void;
   /** The first rendered galaxy is visible after its loading cover. */
   onSceneReady?: () => void;
+  /** The opening screen is gone, whatever was under it: the galaxy, or the base over a galaxy not drawn yet. */
+  onUncovered?: (uncovered: boolean) => void;
   /** Which decision group the planet panel opens on, when something else decides. */
   planetGroup?: PlanetGroup;
   /** Open on the whole disc with nothing selected, for the rehearsal. D56. */
@@ -952,6 +956,7 @@ export function GalaxyView({
   useAttentionBusy('galaxy', covered || targetOpen || legacyOf !== null || launchingNow || trading || mainRowOpen);
   // A jump's last frame waits over this view until it has drawn whole.
   useEffect(() => { if (!covered) markGameDrawn(); }, [covered]);
+  useTellUncovered(covered, onUncovered);
   useEffect(() => { if (drawn && !covered) onSceneReady?.(); }, [drawn, covered, onSceneReady]);
 
 

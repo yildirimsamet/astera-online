@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/base2d';
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
+import { MAX_SEEN, newGemPurchases, seeGemPurchases } from '../../services/v2/gems.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
 import { readScout } from '../../services/v2/scout.js';
 import { markSeen } from '../../services/v2/silentSpace.js';
@@ -24,6 +25,7 @@ const spotBody = z.object({ x: tile, y: tile });
 const mark = z.literal(true).optional();
 const tutorialBody = z.object({ introDone: mark, collected: mark, practiced: mark, skipped: mark, welcomeDone: mark }).strict();
 const obstacleParams = z.object({ id });
+const seenBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_SEEN) });
 const scoutParams = z.object({ planetId: z.string().uuid() });
 const scoutQuery = z.object({ mission: z.string().uuid().optional() });
 
@@ -39,6 +41,13 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
     const row = await openBase(app.db, req.accountId!, app.clock);
     await markSeen(app.db, row, app.clock);
     return baseView(row, app.clock.now().getTime());
+  });
+
+  // The packs paid for and not shown yet: the game celebrates each once, wherever the money was taken (owner 2026-12-23).
+  app.get('/api/v2/gems/purchases', { preHandler: requireAuth }, async (req) => ({ purchases: await newGemPurchases(app.db, req.accountId!) }));
+  app.post('/api/v2/gems/purchases/seen', { preHandler: requireAuth }, async (req) => {
+    await seeGemPurchases(app.db, req.accountId!, seenBody.parse(req.body).ids, app.clock.now());
+    return { ok: true };
   });
 
   // The base as the commander's probe saw it (owner 2026-12-16): the newest, or the one of `?mission=`.

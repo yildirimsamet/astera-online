@@ -74,6 +74,9 @@ export const baseViewSchema = z.object({
 });
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
 
+/** The gem packs paid for and not shown to their commander yet (owner 2026-12-23), the oldest first. */
+export const gemPurchasesSchema = z.object({ purchases: z.array(z.object({ id: z.number(), gems: z.number() })) });
+
 const raidResource = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 /** What a player defender got and lost (Faz 5 G8): shield, guard and boost granted, the ships shot down with their rebuild bill, the loot lost against the cap. */
 const defenceReport = z.object({

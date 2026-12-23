@@ -185,6 +185,7 @@ function SessionApp() {
   const analyticsToken = useCallback(() => api.accessToken, [api]);
   const analyticsSceneReady = useAnalyticsScreen(arenaOpen ? 'arena' : session.phase, 'me' in session ? session.me.accountId : null, analyticsToken, panel, academyReplay);
   const [galaxyDrawn, setGalaxyDrawn] = useState(false);
+  const [uncovered, setUncovered] = useState(false);
   const sceneReady = useCallback(() => { setGalaxyDrawn(true); analyticsSceneReady(); }, [analyticsSceneReady]);
   /**
    * WHICH SHELF THE PANEL OPENS ON, WHEN THE CALLER KNOWS. D121.
@@ -327,6 +328,7 @@ function SessionApp() {
         <>
         <GalaxyView
           onSceneReady={sceneReady}
+          onUncovered={setUncovered}
           panel={profileOpen ? 'profile' : panel}
           onPanel={onPanel}
           panelStop={panelStop}
@@ -372,7 +374,7 @@ function SessionApp() {
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost warm={galaxyDrawn} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

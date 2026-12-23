@@ -6471,6 +6471,8 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
   reason: text('reason').notNull(),
   ref: text('ref'),
   at: timestamp('at', { withTimezone: true }).notNull(),
+  /** When its commander was shown this purchase (owner 2026-12-23); null: not yet. Only a paid pack's line uses it. */
+  seenAt: timestamp('seen_at', { withTimezone: true }),
 }, (t) => [
   check(
     'v2_gem_ledger_balance',
@@ -6478,6 +6480,8 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
   ),
   index('v2_gem_ledger_account_idx').on(t.accountId, t.at),
   uniqueIndex('v2_gem_ledger_reason_ref_uniq').on(t.reason, t.ref).where(sql`${t.ref} IS NOT NULL`),
+  index('v2_gem_ledger_unseen_idx').on(t.accountId)
+    .where(sql`${t.seenAt} IS NULL AND ${t.reason} IN ('IAP_REVENUECAT', 'POLAR', 'SHOPIER')`),
 ]);
 
 /**
