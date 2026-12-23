@@ -10,6 +10,8 @@ export const notificationCenter = {
   "pushOff": "Este teléfono no permite notificaciones. Hasta entonces no sale ningún aviso y no sale deuterio de la caja.",
   "pushAllow": "Permitir notificaciones",
   "pushDenied": "Android no volverá a preguntar. Permite las notificaciones de Astera Online en los ajustes del teléfono.",
+  "openSettings": "Abrir los ajustes",
+  "settingsPath": "Ajustes > Aplicaciones > Astera Online > Notificaciones.",
   "menuCovers_one": "Paga {{count}} aviso de ataque",
   "menuCovers_other": "Paga {{count}} avisos de ataque",
   "free_one": "Avisos gratis tu primera semana · queda {{count}} día",

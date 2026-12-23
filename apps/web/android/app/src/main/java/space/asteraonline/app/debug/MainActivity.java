@@ -8,6 +8,7 @@ import space.asteraonline.app.ads.AsteraAdsPlugin;
 import space.asteraonline.app.display.AsteraDisplayPlugin;
 import space.asteraonline.app.meta.AsteraMetaPlugin;
 import space.asteraonline.app.session.AsteraSessionPlugin;
+import space.asteraonline.app.settings.AsteraSettingsPlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -15,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AsteraDisplayPlugin.class);
         registerPlugin(AsteraAdsPlugin.class);
         registerPlugin(AsteraMetaPlugin.class);
+        registerPlugin(AsteraSettingsPlugin.class);
         super.onCreate(savedInstanceState);
         // SystemBars owns visibility/insets; retain temporary access to Android's UI.
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())

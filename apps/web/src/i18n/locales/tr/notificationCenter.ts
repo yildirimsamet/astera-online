@@ -10,6 +10,8 @@ export const notificationCenter = {
   "pushOff": "Telefon bildirimlere izin vermiyor. İzin verene kadar uyarı gönderilmez ve kasadan döteryum düşmez.",
   "pushAllow": "Bildirimlere izin ver",
   "pushDenied": "Android bir daha sormayacak. Telefon ayarlarından Astera Online için bildirimlere izin ver.",
+  "openSettings": "Telefon ayarlarını aç",
+  "settingsPath": "Ayarlar > Uygulamalar > Astera Online > Bildirimler.",
   "menuCovers_one": "{{count}} saldırı uyarısına yeter",
   "menuCovers_other": "{{count}} saldırı uyarısına yeter",
   "free_one": "İlk haftan uyarılar ücretsiz · {{count}} gün kaldı",

@@ -67,6 +67,11 @@ export function setLocalAlertPrefs(prefs: LocalAlertPrefs): void {
   writeLocalAlertSettings({ ...readLocalAlertSettings(), prefs });
 }
 
+/** The player's yes, before the phone's: the alerts start as soon as its settings allow them. */
+export function wantLocalAlerts(): void {
+  writeLocalAlertSettings({ ...readLocalAlertSettings(), enabled: true });
+}
+
 export function disableLocalAlerts(): void {
   writeLocalAlertSettings({ ...readLocalAlertSettings(), enabled: false });
 }

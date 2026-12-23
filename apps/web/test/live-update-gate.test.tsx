@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/i18n/index.js';
 import type * as LiveUpdateModule from '../src/platform/liveUpdate.js';
@@ -72,7 +72,8 @@ describe('the opening update check', () => {
     serve({ ...newer, version: 'a'.repeat(40) });
     render(<LiveUpdateGate><p>game</p></LiveUpdateGate>);
     expect(await screen.findByText('game')).toBeTruthy();
-    expect(updater.notifyAppReady).toHaveBeenCalledOnce();
+    // The effect runs just after the drawing that `findByText` saw.
+    await waitFor(() => { expect(updater.notifyAppReady).toHaveBeenCalledOnce(); });
   });
 
   it('downloads a newer release on the opening scene, with its size and progress, then restarts into it', async () => {

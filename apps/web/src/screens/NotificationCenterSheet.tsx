@@ -16,8 +16,9 @@ import { useProjected } from '../lib/projection.js';
 import { LOCAL_ALERT_CATEGORIES } from '../lib/localAlerts.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import {
-  allowExactLocalAlerts, disableLocalAlerts, enableLocalAlerts, setLocalAlertPrefs, useLocalAlertSettings, usePhonePermission,
+  allowExactLocalAlerts, disableLocalAlerts, enableLocalAlerts, setLocalAlertPrefs, useLocalAlertSettings, usePhonePermission, wantLocalAlerts,
 } from '../platform/localNotifications.js';
+import { canOpenAlertSettings, openAlertSettings } from '../platform/phoneSettings.js';
 import { connectPush } from '../platform/push.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -251,6 +252,22 @@ function RateRow({ on, label, price, onChoose, onKeyDown }: {
 }
 
 /**
+ * Only the phone settings can allow the alerts again, and players did not find them (owner
+ * 2026-12-23): the warning opens them, or names the way where this shell cannot.
+ */
+function SettingsDoor({ warning, onOpen }: { warning: string; onOpen?: () => void }) {
+  const { t } = useTranslation();
+  const [there, setThere] = useState(canOpenAlertSettings);
+  return <div className="grid gap-2">
+    <p className="gk-center__warn">{warning}{!there && <> {t('notificationCenter.settingsPath')}</>}</p>
+    {there && <GameButton wide tone="action" glyph="bell" onPress={() => {
+      onOpen?.();
+      void openAlertSettings().then(setThere);
+    }}>{t('notificationCenter.openSettings')}</GameButton>}
+  </div>;
+}
+
+/**
  * The centre exists to reach the phone: without notifications it cannot, so this leads the
  * built centre in the same amber as a late alert. Android stops asking after a second refusal,
  * and then only the phone settings can turn it back on.
@@ -262,14 +279,16 @@ function PushOff() {
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
   if (display === 'granted' || display === 'unknown') return null;
+  // A blocked phone answers no without showing its question.
+  const settingsOnly = display === 'denied' && canOpenAlertSettings();
   return <div data-push-off className="grid gap-2">
     <Banner tone="warn" glyph="bell" role="status" title={t('notificationCenter.pushOffTitle')} body={t('notificationCenter.pushOff')} />
-    <GameButton wide tone="action" glyph="bell" pending={asking} onPress={() => {
+    {!settingsOnly && <GameButton wide tone="action" glyph="bell" pending={asking} onPress={() => {
       if (asking) return;
       setAsking(true);
       void askPush().then(result => { setRefused(result === 'denied'); }).finally(() => { setAsking(false); });
-    }}>{t('notificationCenter.pushAllow')}</GameButton>
-    {refused && <p className="gk-center__warn">{t('notificationCenter.pushDenied')}</p>}
+    }}>{t('notificationCenter.pushAllow')}</GameButton>}
+    {(refused || settingsOnly) && <SettingsDoor warning={t('notificationCenter.pushDenied')} />}
   </div>;
 }
 
@@ -405,8 +424,8 @@ function PhoneAlerts() {
           onChange={on => { setLocalAlertPrefs({ ...settings.prefs, [category]: on }); }} />)}
       </div>}
     </div>
-    {blocked && settings.enabled && <p className="gk-center__warn">{t('notificationCenter.local.blocked')}</p>}
-    {blocked && !settings.enabled && tried && <p className="gk-center__warn">{t('notificationCenter.local.denied')}</p>}
+    {blocked && settings.enabled && <SettingsDoor warning={t('notificationCenter.local.blocked')} onOpen={wantLocalAlerts} />}
+    {blocked && !settings.enabled && tried && <SettingsDoor warning={t('notificationCenter.local.denied')} onOpen={wantLocalAlerts} />}
     {settings.enabled && permission.display === 'granted' && permission.exact === 'denied' && <LateAlerts />}
   </div>;
 }

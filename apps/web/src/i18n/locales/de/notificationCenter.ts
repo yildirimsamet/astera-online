@@ -10,6 +10,8 @@ export const notificationCenter = {
   "pushOff": "Dieses Handy erlaubt keine Benachrichtigungen. Bis dahin geht keine Warnung raus und kein Deuterium verlässt die Kasse.",
   "pushAllow": "Benachrichtigungen erlauben",
   "pushDenied": "Android fragt nicht noch einmal. Erlaube Benachrichtigungen für Astera Online in den Handy-Einstellungen.",
+  "openSettings": "Handy-Einstellungen öffnen",
+  "settingsPath": "Einstellungen > Apps > Astera Online > Benachrichtigungen.",
   "menuCovers_one": "Reicht für {{count}} Angriffswarnung",
   "menuCovers_other": "Reicht für {{count}} Angriffswarnungen",
   "free_one": "In deiner ersten Woche sind Hinweise gratis · noch {{count}} Tag",

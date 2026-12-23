@@ -36,12 +36,19 @@ vi.mock('../src/platform/localNotifications.js', () => ({
   enableLocalAlerts: () => enable(),
   disableLocalAlerts: () => { disable(); },
   setLocalAlertPrefs: (prefs: unknown) => { setPrefs(prefs); },
+  wantLocalAlerts: () => { want(); },
+}));
+const want = vi.fn(); const door = { there: false, opens: true }; const openSettings = vi.fn();
+vi.mock('../src/platform/phoneSettings.js', () => ({
+  canOpenAlertSettings: () => door.there,
+  openAlertSettings: () => { openSettings(); return Promise.resolve(door.opens); },
 }));
 const pushApi = { marker: 'api' };
 vi.mock('../src/api/context.js', () => ({ useApi: () => pushApi }));
 const connectPush = vi.fn((_api: unknown, _options: { locale: string; channelName: string; ask: boolean }) => Promise.resolve('on'));
 vi.mock('../src/platform/push.js', () => ({ connectPush: (api: unknown, options: { locale: string; channelName: string; ask: boolean }) => connectPush(api, options) }));
 afterEach(() => {
+  door.there = false; door.opens = true; openSettings.mockClear(); want.mockClear();
   connectPush.mockClear(); connectPush.mockImplementation(() => Promise.resolve('on'));
   phone.enabled = false; permission.display = 'prompt'; permission.exact = 'granted'; allowExact.mockClear(); enable.mockClear(); disable.mockClear(); setPrefs.mockClear(); caps.localNotifications = true;
   view = fresh(); caps.notificationCenter = true; queried = []; world.deuterium = 400; world.alloy = 5000;
@@ -290,6 +297,37 @@ it('says when the phone settings have blocked alerts the player had on', () => {
   phone.enabled = true; permission.display = 'denied';
   render(<NotificationCenterSheet onClose={vi.fn()} />);
   expect(screen.getByText(/turned off in the phone settings/)).toBeInTheDocument();
+});
+
+// Owner 2026-12-23: a player may not find the phone's own switch, so the warning opens it.
+it('opens the phone settings from the warning that they block alerts', () => {
+  phone.enabled = true; permission.display = 'denied'; door.there = true; view = { ...fresh(), built: false };
+  render(<NotificationCenterSheet onClose={vi.fn()} />);
+  expect(screen.queryByText(/Settings > Apps/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open phone settings' }));
+  expect(openSettings).toHaveBeenCalledOnce();
+  expect(want).toHaveBeenCalledOnce();
+});
+it('names the way to the switch where the app cannot open it', () => {
+  phone.enabled = true; permission.display = 'denied'; view = { ...fresh(), built: false };
+  render(<NotificationCenterSheet onClose={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: 'Open phone settings' })).toBeNull();
+  expect(screen.getByText(/Settings > Apps > Astera Online > Notifications/)).toBeInTheDocument();
+});
+it('names the way when the phone settings did not open', async () => {
+  phone.enabled = true; permission.display = 'denied'; door.there = true; door.opens = false; view = { ...fresh(), built: false };
+  render(<NotificationCenterSheet onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open phone settings' }));
+  expect(await screen.findByText(/Settings > Apps > Astera Online > Notifications/)).toBeInTheDocument();
+});
+it('leads a blocked, built center straight to the phone settings, not to a question Android will not ask', () => {
+  permission.display = 'denied'; door.there = true;
+  render(<NotificationCenterSheet onClose={vi.fn()} />);
+  const card = within(document.querySelector<HTMLElement>('[data-push-off]')!);
+  expect(card.queryByRole('button', { name: 'Allow notifications' })).toBeNull();
+  fireEvent.click(card.getByRole('button', { name: 'Open phone settings' }));
+  expect(openSettings).toHaveBeenCalledOnce();
+  expect(connectPush).not.toHaveBeenCalled();
 });
 
 it('warns, in its own card, when the phone would deliver alerts late, and offers the fix there', () => {
