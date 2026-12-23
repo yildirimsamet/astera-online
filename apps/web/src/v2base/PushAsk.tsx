@@ -7,7 +7,8 @@ import { useWelcome } from '../api/queries.js';
 import { Dialog, GameButton } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { observe } from '../lib/playerAnalytics/runtime.js';
-import { askDue, markAsked, type AskMoment } from '../lib/pushAsk.js';
+import { askDue, markAsked, newVisit, VISIT_GAP_MS, type AskMoment } from '../lib/pushAsk.js';
+import { isAppActive, watchAppActivity } from '../platform/activity.js';
 import { usePhonePermission } from '../platform/localNotifications.js';
 import { connectPush, pushAvailable } from '../platform/push.js';
 
@@ -25,6 +26,15 @@ export function PushAsk({ moment, onClose }: { moment: AskMoment | null; onClose
   /** The moment being asked: it stays while the dialog is open, whatever passes behind it. */
   const [asking, setAsking] = useState<AskMoment | null>(null);
   const [busy, setBusy] = useState(false);
+  const [, setVisit] = useState(0);
+  useEffect(() => {
+    let leftAt: number | null = null;
+    return watchAppActivity(() => {
+      if (!isAppActive()) { leftAt ??= Date.now(); return; }
+      if (leftAt !== null && Date.now() - leftAt >= VISIT_GAP_MS) { newVisit(); setVisit((n) => n + 1); }
+      leftAt = null;
+    });
+  }, []);
   const due = asking === null && moment !== null && pushAvailable() && display === 'prompt' && askDue(moment);
   useEffect(() => {
     if (!due) return;

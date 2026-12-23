@@ -37,6 +37,22 @@ describe('the ask', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(/23:00/);
   });
 
+  /** Android keeps the page alive for days: coming back to it is a new visit, a glance at another app is not. */
+  it('asks its next moment when the player comes back after half an hour, and not after a glance away', () => {
+    const go = (hidden: boolean) => { Object.defineProperty(document, 'visibilityState', { configurable: true, value: hidden ? 'hidden' : 'visible' }); fireEvent(document, new Event('visibilitychange')); };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const first = ask('welcome');
+      fireEvent.click(screen.getByRole('button', { name: /not now/i }));
+      go(true); vi.setSystemTime(Date.now() + 5 * 60_000); go(false);
+      first.rerender(<PushAsk moment="raided" />);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      go(true); vi.setSystemTime(Date.now() + 31 * 60_000); go(false);
+      first.rerender(<PushAsk moment="raided" />);
+      expect(screen.getByRole('dialog')).toHaveTextContent(/Radar Station/);
+    } finally { vi.useRealTimers(); go(false); }
+  });
+
   it('after the first gift names the hours to the next one', () => {
     gift.welcome = { box: 2, readyAt: new Date(Date.now() + 20 * 3_600_000 - 5_000) };
     ask('welcome');

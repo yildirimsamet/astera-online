@@ -111,7 +111,11 @@ function post(): void {
 export async function connectPush(api: PushApi, options: { locale: string; channelName: string; ask: boolean; moment?: string }): Promise<'on' | 'denied' | 'off'> {
   if (!pushAvailable()) return 'off';
   if (options.ask) wantPush(true);
-  else if (!pushWanted()) return 'off';
+  else if (!pushWanted()) {
+    // Switched off without a connection, the server still holds this phone: tell it now.
+    await disconnectPush(api);
+    return 'off';
+  }
   target = { api, locale: options.locale };
   try {
     let receive = (await PushNotifications.checkPermissions()).receive;

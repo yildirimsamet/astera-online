@@ -69,6 +69,17 @@ describe('battle news switched off on this phone', () => {
     expect(api.registerPushDevice).not.toHaveBeenCalled();
   });
 
+  it('switched off without a connection, the next start tells the server', async () => {
+    await connect();
+    api.forgetPushDevice.mockRejectedValueOnce(new Error('offline'));
+    await setPushWanted(api, false);
+    expect(await connect()).toBe('off');
+    expect(api.forgetPushDevice).toHaveBeenCalledTimes(2);
+    // Told once: a phone the server has let go of is not named again.
+    await connect();
+    expect(api.forgetPushDevice).toHaveBeenCalledTimes(2);
+  });
+
   it('comes back when the player asks for it again', async () => {
     await setPushWanted(api, false);
     expect(await connect(true)).toBe('on');

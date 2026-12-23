@@ -20,8 +20,10 @@ function asked(): string[] {
 }
 
 let askedThisVisit = false;
-/** A visit is one run of the page; tests start another. */
 export function newVisit(): void { askedThisVisit = false; }
+
+/** Android keeps the page alive for days, so coming back after this long is a new visit (`PushAsk`). */
+export const VISIT_GAP_MS = 30 * 60_000;
 
 export const askDue = (moment: AskMoment): boolean => !askedThisVisit && !asked().includes(slotOf(moment));
 
