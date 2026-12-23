@@ -11,7 +11,7 @@ import { Dock } from '../../src/v2/hud/Dock.js';
  * each one says what is waiting behind it without being opened.
  */
 
-const quiet: DockBadges = { base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
+const quiet: DockBadges = { base: false, raided: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
 
 describe('the dock', () => {
   /** Owner 2026-12-04 (L4): no see-through dock any more; it stands on its own plate everywhere and takes every tap. */

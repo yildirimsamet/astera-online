@@ -32,7 +32,7 @@ import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { TreeScreen } from './TreeScreen.js';
-import { readLogSeen, unseenDefences, writeLogSeen } from './battleLog.js';
+import { readLogSeen, unseenDefences } from './battleLog.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
@@ -237,7 +237,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const logQuery = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), refetchInterval: 60_000, enabled: !sandbox });
   // Read off the phone each time: Intel's Battles tab lists the same raids and counts as having seen them.
   const unseen = unseenDefences(logQuery.data ?? [], readLogSeen());
-  const openLog = () => { setLogOpen(true); writeLogSeen(now); };
+  const openLog = () => { setLogOpen(true); };
   const alarm = baseAlarm(raids, (incoming ?? []).flatMap((f) => (f.kind === 'incoming' ? [{ arriveAt: f.arriveAt.getTime() }] : [])), now);
   const alarmOf = alarm && `${alarm.phase}:${alarm.raidId ?? ''}`;
   useEffect(() => {

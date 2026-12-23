@@ -9,6 +9,7 @@ import { CHAT_READ_COALESCE_MS } from '../src/api/coalesceLatest.js';
 import { ApiProvider } from '../src/api/context.js';
 import { keys } from '../src/api/keys.js';
 import i18n, { currentLanguage } from '../src/i18n/index.js';
+import { setChatLanguage } from '../src/lib/chatLanguage.js';
 import { ChatScreen } from '../src/screens/ChatScreen.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
 
@@ -486,6 +487,9 @@ describe('galaxy chat surface', () => {
     expect(roomLanguage()).toHaveAttribute('data-language', 'en');
     await pickLanguage('Türkçe');
     expect(roomLanguage()).toHaveAttribute('data-language', 'tr');
+    // The pick stands for the visit until a store keeps one: the next test starts on its own.
+    vi.restoreAllMocks();
+    act(() => { setChatLanguage('en'); });
   });
 
   it('switches the public chat language without changing the app language', async () => {

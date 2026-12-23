@@ -182,7 +182,7 @@ export function V2SandboxDoor({
           <Dock
             active="base"
             onBase
-            badges={{ base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 }}
+            badges={{ base: false, raided: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 }}
             onSelect={rejectLockedNav}
           />
         </div>

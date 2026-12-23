@@ -298,11 +298,11 @@ describe('the event stream', () => {
   });
 
   /** V-05: v2 build_complete refreshes the base, its own world (the galaxy's launch sheet), pending and rewards, not the v1 galaxy or planets. */
-  it('refreshes v2Base, its world, pending and rewards on build_complete when on a v2 server', () => {
+  it('refreshes v2Base, its world, pending, rewards and the welcome box on build_complete when on a v2 server', () => {
     client.setQueryData(keys.v2Base, {});
     mountCaughtUp();
     fire('build_complete');
-    expect([...new Set(asked)].sort()).toEqual(['pending', 'planet', 'rewards', 'v2']);
+    expect([...new Set(asked)].sort()).toEqual(['pending', 'planet', 'rewards', 'v2', 'welcome']);
   });
 
   it('a commander on the old game asks for no raids', () => {

@@ -53,6 +53,8 @@ export const dock = {
   clan: 'Clan',
   /** The dot on Base, read aloud. */
   baseWaiting: 'Quelque chose à réparer',
+  /** The count on Base: attacks not yet seen in the battle log. */
+  raided: 'Nouvelles attaques sur ta base : {{count}}',
   /** A tab that has just opened, until it is first pressed. */
   fresh: 'Nouveau',
   /** A tab the ship has not opened yet, read aloud. */

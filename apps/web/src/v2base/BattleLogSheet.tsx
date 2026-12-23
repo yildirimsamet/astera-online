@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -6,6 +7,7 @@ import { EmptyState, NewsList } from '../game-ui/index.js';
 import { V2_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
+import { markLogRead } from './battleLog.js';
 import { RaidLogRow } from './RaidLogRow.js';
 
 /**
@@ -19,6 +21,7 @@ export function BattleLogSheet({ now, onWatch, onShowBase, onClose }: { now: num
   const api = useApi();
   const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog() });
   const rows = log.data ?? [];
+  useEffect(() => { if (log.data !== undefined) markLogRead(log.data); }, [log.data]);
   return (
     <Sheet kit={{ tone: 'self', art: V2_ART.log }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
       {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body={t('base2.log.emptyHint')} /> : (

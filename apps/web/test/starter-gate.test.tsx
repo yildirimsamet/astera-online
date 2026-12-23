@@ -14,7 +14,7 @@ import type { CollectState } from '../src/lib/collect.js';
 import { wireVessel } from './starterVesselFixture.js';
 
 const aboard = (progress: VesselProgress) => vesselSchema.parse(wireVessel({ progress }));
-const badges = { base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
+const badges = { base: false, raided: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
 
 describe('the gate', () => {
   it('leaves everything open for a commander with no ship', () => {

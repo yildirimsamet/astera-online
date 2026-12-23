@@ -26,12 +26,15 @@ export interface DockInput {
   /** Broken things on the active world. */
   faults: number;
   unseenReports: number;
+  /** Attacks on the base not yet seen in its log. */
+  raided: number;
   /** What the clan needs from you (`useClanBadge().attentionCount`). */
   clanAttention: number;
 }
 
 export interface DockBadges {
   base: boolean;
+  raided: number;
   /** How many of your own craft are up, and how far the soonest is toward landing (0–1), if it has a span. */
   fleet: { airborne: number; progress: number | null };
   intel: number;
@@ -72,6 +75,7 @@ export function dockBadges(input: DockInput): DockBadges {
 
   return {
     base: input.faults > 0,
+    raided: input.raided,
     fleet: { airborne: own.length, progress },
     intel: input.unseenReports,
     clan: input.clanAttention,

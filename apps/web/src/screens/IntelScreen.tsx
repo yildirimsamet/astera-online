@@ -19,8 +19,9 @@ import {
 } from '@astera/rules';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useGalaxy, useIntel, useMoonScans, usePlanet } from '../api/queries.js';
+import { useGalaxy, useIntel, useMoonScans, useNotifications, usePlanet } from '../api/queries.js';
 import { useMoonT } from '../i18n/moon.js';
+import { isReportSignal } from '../lib/dock.js';
 import { probeAxis, yardstickOf, type Yardstick } from '../lib/probeScale.js';
 import type { IntelView } from '../api/schemas.js';
 import { rivalColour } from '../galaxy/PlanetField.js';
@@ -84,6 +85,9 @@ const HOUR = 60 * 60_000;
 /** A neighbour aboard is a ship. Its id gives its hull; its state is a matter for the report's bands. */
 const targetArt = (id: string, aboard: boolean): string => aboard ? heroArt(vesselHull(id), 'WRECKED') : planetArt(id);
 
+/** Longer than the server lists a probe shot down (24 h, `readProbeLosses`); a report would long have been listed. */
+const LISTED_MS = 24 * 3_600_000;
+
 /** The reading as a word, one translated string per state (Turkish reads FİLO EVDE). */
 const FLEET_WORD = {
   HOME: 'clarity.fleetHome',
@@ -127,8 +131,14 @@ export function IntelScreen({
   const moonScans = useMoonScans(moonsActive && shelf === 'gozcu');
   const requestedStop = open?.stop;
   const request = open?.request;
-  useReadReportSignals(shelf === 'probes' && !intel.isError && intel.data !== undefined,
-    (intel.data?.probeReports ?? []).flatMap(report => report.missionId ? [report.missionId] : []));
+  const unseen = (useNotifications(false).data?.notifications ?? []).filter((note) => !note.seen && isReportSignal(note.kind));
+  const unseenProbes = unseen.filter((note) => note.kind === 'probe_report');
+  useReadReportSignals(shelf === 'probes' && !intel.isError && intel.data !== undefined, [
+    ...(intel.data?.probeReports ?? []).flatMap(report => report.missionId ? [report.missionId] : []),
+    ...(intel.data?.probeLosses ?? []).map((loss) => loss.missionId),
+    // One that has left the list has no row to wait for: seeing the shelf settles it.
+    ...unseenProbes.flatMap((note) => (note.refId != null && now - note.at.getTime() > LISTED_MS ? [note.refId] : [])),
+  ]);
   useEffect(() => {
     if (!requestedStop) return;
     setShelf(requestedStop);
@@ -169,10 +179,13 @@ export function IntelScreen({
    */
   const anyRadar = radar > 0 || (galaxy.data?.sensors ?? []).some((post) => post.detect > 0);
 
+  /** The dock's count, on the shelf where it is read. */
+  const waiting = (count: number, name: string): Pick<TabItem, 'badge' | 'spoken'> =>
+    ({ badge: count, spoken: count > 0 ? `${name} · ${t('dock.reports', { count })}` : name });
   const shelves: readonly TabItem<Shelf>[] = [
     { id: 'watch', label: t('intel.shelf.watch'), glyph: { id: 'eye' } },
-    { id: 'probes', label: t('intel.shelf.probes'), spoken: t('intel.probes.heading'), glyph: { id: 'zoom' } },
-    { id: 'battles', label: t('intel.shelf.battles'), spoken: t('reports.heading'), glyph: { id: 'attack' } },
+    { id: 'probes', label: t('intel.shelf.probes'), ...waiting(unseenProbes.length, t('intel.probes.heading')), glyph: { id: 'zoom' } },
+    { id: 'battles', label: t('intel.shelf.battles'), ...waiting(unseen.length - unseenProbes.length, t('reports.heading')), glyph: { id: 'attack' } },
     { id: 'radar', label: t('intel.shelf.radar'), glyph: { id: 'siren' } },
     ...(moonsActive ? [{ id: 'gozcu' as const, label: tMoon('scan.historyTab'), glyph: { id: 'moon' as const } }] : []),
   ];

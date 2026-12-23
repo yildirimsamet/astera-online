@@ -44,6 +44,7 @@ const input = (over: Partial<DockInput> = {}): DockInput => ({
   runs: [],
   faults: 0,
   unseenReports: 0,
+  raided: 0,
   clanAttention: 0,
   ...over,
 });

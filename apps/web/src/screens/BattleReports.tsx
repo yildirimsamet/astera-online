@@ -21,9 +21,8 @@ import { buildingNameOf, hullLabel, hullName, instrumentName, monumentName, sate
 import { compact, decimal, full, signed } from '../lib/format.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { RaidLogRow } from '../v2base/RaidLogRow.js';
-import { writeLogSeen } from '../v2base/battleLog.js';
+import { markLogRead } from '../v2base/battleLog.js';
 import { factorLabel } from '../lib/supportFactor.js';
-import { serverNow } from '../lib/clock.js';
 import { duration, staleness, useNow } from '../lib/time.js';
 import { HULL_ART, RESOURCE_ART, instrumentArt } from '../ui/assets.js';
 import { HullMark } from '../ui/icons/hulls.js';
@@ -282,7 +281,7 @@ export function BattleReports({
   useReadReportSignals(visible && !isPending && !isError, shownReport
     ? reportReferences(shownReport) : requestedMissionId && requestedSequence !== closedRequest ? [] : reports.flatMap(reportReferences));
   const raids = log.data;
-  useEffect(() => { if (visible && raids !== undefined) writeLogSeen(serverNow()); }, [visible, raids]);
+  useEffect(() => { if (visible && raids !== undefined) markLogRead(raids); }, [visible, raids]);
   const rows = [
     ...reports.map((report) => ({ id: report.id, at: report.at.getTime(), row: report.kind === 'MONUMENT' ? <MonumentRow report={report} now={now} onOpen={() => { setOpen(report); }} />
       : report.kind === 'STRATEGIC'

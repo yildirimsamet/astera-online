@@ -4,6 +4,7 @@ import { useChatUnread, useClanBadge, useDmUnread } from '../../api/queries.js';
 import type { ActiveGalaxyEvent } from '../../api/schemas.js';
 import type { Focus } from '../../galaxy/FocusPanel.jsx';
 import { EVENT_GLYPH, EVENT_NAME } from '../../lib/nowLine.js';
+import { useChatLanguage } from '../../lib/chatLanguage.js';
 import { duration } from '../../lib/time.js';
 import { DropGroup, DropPanel, PickRow, RoundButton, StatusChip, Tally, artIconSrc, type GlyphId, type StatusTone, type TallyPaint } from '../../game-ui/index.js';
 import type { MonumentDifficulty } from '@astera/rules';
@@ -221,9 +222,9 @@ export function ChatChip({ unread, onOpen }: { unread: number; onOpen: () => voi
   );
 }
 
-/** The chat's button with everything unread behind it: the galaxy's rooms, private lines, the clan's room. */
+/** The chat's button with everything unread behind it: the galaxy room the player reads, private lines, the clan's room. */
 export function ChatDoor({ onOpen }: { onOpen: () => void }) {
-  const rooms = useChatUnread().data?.count ?? 0;
+  const rooms = useChatUnread(useChatLanguage()).data?.count ?? 0;
   const direct = useDmUnread().data?.count ?? 0;
   const clan = useClanBadge().data?.clanChatUnread ?? 0;
   return <ChatChip unread={rooms + direct + clan} onOpen={onOpen} />;

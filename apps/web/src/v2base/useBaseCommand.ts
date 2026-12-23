@@ -64,11 +64,11 @@ export function useBaseCommand(onRefused: (refusal: Refusal) => void, onAnswered
           sent.heldBack = false;
           onAnswered?.();
         }
-        // Refresh galaxy reads that depend on Command Center (probe cost, asteroid band) or Mining Dock (prospector hold).
+        // Refresh galaxy reads that depend on Command Center (probe cost, asteroid band, its reward tier) or Mining Dock (prospector hold).
         const nextKm = commandCenterLevel(view.doc.econ);
         const nextDock = miningDockLevel(view.doc);
         if (nextKm !== prevKm) {
-          for (const queryKey of [keys.intel, keys.miningField, keys.miningStatus, keys.planet]) {
+          for (const queryKey of [keys.intel, keys.miningField, keys.miningStatus, keys.planet, keys.rewards]) {
             void queries.invalidateQueries({ queryKey });
           }
         } else if (nextDock !== prevDock) {
