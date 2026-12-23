@@ -138,7 +138,7 @@ export function FlightRow({
     && (item.recallMission !== undefined || item.recall !== undefined);
   const home = item.recallMinutes !== undefined ? { backInMs: item.recallMinutes * 60_000 }
     : item.span ? recallPreview(item.span.from, now) : null;
-  const detail = [item.detail, ...(pace === null ? [] : [t('fleetPage.pace', { pct: pace })])].filter(Boolean).join(' · ');
+  const detail = [item.state, item.detail, ...(pace === null ? [] : [t('fleetPage.pace', { pct: pace })])].filter(Boolean).join(' · ');
   return (
     <li data-tone={item.incoming ? 'hostile' : 'self'} className="gk-flight">
       <TimerRow
@@ -148,8 +148,7 @@ export function FlightRow({
         total={item.span ? item.span.to - item.span.from : 0}
         title={item.title}
         {...(detail === '' ? {} : { detail })}
-        time={countdown(item.arrival - now)}
-        at={t('now.at', { time: clockTime(new Date(item.arrival)) })}
+        {...(item.clockless ? {} : { time: countdown(item.arrival - now), at: t('now.at', { time: clockTime(new Date(item.arrival)) }) })}
         {...(item.focus ? { onPress: () => { onFocus(item); } } : {})}
       />
       {item.retarget && retarget && (

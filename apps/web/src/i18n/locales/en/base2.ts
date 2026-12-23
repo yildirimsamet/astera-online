@@ -359,7 +359,6 @@ export const base2 = {
     },
   },
   raid: {
-    begin: "Start the battle",
     called: "Your fleet is over its target",
     waiting: "Someone else is attacking, waiting",
     title: "Raid",

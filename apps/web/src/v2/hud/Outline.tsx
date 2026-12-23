@@ -115,7 +115,7 @@ function WorldRow({ world, onWorld }: { world: OutlineWorld; onWorld: (id: strin
 function FlightLine({ item, now, onFlight }: { item: AirborneItem; now: number; onFlight: (item: AirborneItem) => void }) {
   const { t } = useTranslation();
   const pace = paceShown(item.pace);
-  const detail = [item.detail, ...(pace === null ? [] : [t('fleetPage.pace', { pct: pace })])].filter(Boolean).join(' · ');
+  const detail = [item.state, item.detail, ...(pace === null ? [] : [t('fleetPage.pace', { pct: pace })])].filter(Boolean).join(' · ');
   return (
     <TimerRow
       tone={item.incoming ? 'hostile' : 'self'}
@@ -124,8 +124,7 @@ function FlightLine({ item, now, onFlight }: { item: AirborneItem; now: number; 
       total={item.span ? item.span.to - item.span.from : 0}
       title={item.title}
       {...(detail === '' ? {} : { detail })}
-      time={countdown(item.arrival - now)}
-      at={t('now.at', { time: clockTime(new Date(item.arrival)) })}
+      {...(item.clockless ? {} : { time: countdown(item.arrival - now), at: t('now.at', { time: clockTime(new Date(item.arrival)) }) })}
       {...(item.focus ? { onPress: () => { onFlight(item); } } : {})}
     />
   );
