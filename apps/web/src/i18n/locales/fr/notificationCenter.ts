@@ -10,6 +10,8 @@ export const notificationCenter = {
   "pushOff": "Ce téléphone n'autorise pas les notifications. D'ici là, aucune alerte ne part et aucun deutérium ne quitte la caisse.",
   "pushAllow": "Autoriser les notifications",
   "pushDenied": "Android ne redemandera pas. Autorise les notifications pour Astera Online dans les réglages du téléphone.",
+  "openSettings": "Ouvrir les réglages",
+  "settingsPath": "Paramètres > Applications > Astera Online > Notifications.",
   "menuCovers_one": "Paie {{count}} alerte d'attaque",
   "menuCovers_other": "Paie {{count}} alertes d'attaque",
   "free_one": "Alertes gratuites ta première semaine · {{count}} jour restant",

@@ -28,7 +28,7 @@ vi.mock('../src/platform/activity.js', () => ({
 
 const {
   allowExactLocalAlerts, clearLocalAlerts, disableLocalAlerts, enableLocalAlerts, phonePermission, readLocalAlertSettings, refreshPhonePermission,
-  syncLocalAlerts, writeLocalAlertSettings,
+  syncLocalAlerts, writeLocalAlertSettings, wantLocalAlerts,
 } = await import('../src/platform/localNotifications.js');
 
 const alert = (key: string, at: number): LocalAlert => ({ id: key.length * 1000 + at % 1000, key, category: 'build', at, world: 'Earth' });
@@ -196,6 +196,12 @@ describe('local alert settings', () => {
     expect(readLocalAlertSettings().enabled).toBe(true);
     writeLocalAlertSettings({ ...readLocalAlertSettings(), enabled: false });
     expect(readLocalAlertSettings().enabled).toBe(false);
+  });
+
+  it('remember a yes given on the way to the phone settings, so the alerts start on return', () => {
+    disableLocalAlerts();
+    wantLocalAlerts();
+    expect(readLocalAlertSettings().enabled).toBe(true);
   });
 
   it('turn on only once the phone grants the permission', async () => {

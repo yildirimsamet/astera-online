@@ -10,6 +10,8 @@ export const notificationCenter = {
   "pushOff": "この端末は通知を許可していません。許可するまで通知は送られず、金庫の重水素も減りません。",
   "pushAllow": "通知を許可",
   "pushDenied": "Androidは再度確認しません。端末の設定でAstera Onlineの通知を許可してください。",
+  "openSettings": "スマホの設定を開く",
+  "settingsPath": "設定 > アプリ > Astera Online > 通知",
   "menuCovers_one": "攻撃通知{{count}}件分",
   "menuCovers_other": "攻撃通知{{count}}件分",
   "free_one": "最初の1週間は通知無料 · 残り{{count}}日",

@@ -123,6 +123,16 @@ describe('the local Android host', () => {
     expect(plugin).toContain('AppEventsLogger.activateApp(');
   });
 
+  it('opens this app\'s own alert settings (owner 2026-12-23)', () => {
+    expect(readAndroid('app/src/main/java/space/asteraonline/app/debug/MainActivity.java')).toContain('registerPlugin(AsteraSettingsPlugin.class)');
+    const plugin = readAndroid('app/src/main/java/space/asteraonline/app/settings/AsteraSettingsPlugin.java');
+    expect(plugin).toContain('@CapacitorPlugin(name = "AsteraSettings")');
+    expect(plugin).toContain('public void openAlerts(PluginCall call)');
+    expect(plugin).toContain('Settings.ACTION_APP_NOTIFICATION_SETTINGS');
+    // Android 7 has no such page; the app's own page holds the switch there.
+    expect(plugin).toContain('Settings.ACTION_APPLICATION_DETAILS_SETTINGS');
+  });
+
   it('asks Google\'s consent check for the notice without starting the ad SDK', () => {
     const plugin = readAndroid('app/src/main/java/space/asteraonline/app/ads/AsteraAdsPlugin.java');
     const consent = /@PluginMethod public void consent\(PluginCall call\) \{([\s\S]*?)\n {4}\}/.exec(plugin)?.[1] ?? '';
