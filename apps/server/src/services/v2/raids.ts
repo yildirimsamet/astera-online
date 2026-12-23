@@ -190,11 +190,20 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   return true;
 }
 
+/** Both sides hear that their raid is over: the siren, the log, the shield and the stores follow it (state review 2026-12-23). */
+export async function tellSides(tx: Tx, raid: RaidRow): Promise<void> {
+  const accounts = raid.defenderAccountId === null ? [raid.attackerAccountId] : [raid.attackerAccountId, raid.defenderAccountId];
+  const sides = await tx.select({ playerId: planets.controllerPlayerId }).from(v2Bases)
+    .innerJoin(planets, eq(planets.id, v2Bases.planetId)).where(inArray(v2Bases.accountId, accounts));
+  for (const { playerId } of sides) if (playerId !== null) await publish(tx, playerId, 'raid');
+}
+
 /** A raid that ends unfought: every ship and carried capsule flies home from `at` (the free one is not kept). `at` is when it ended, for the attacker's log. */
 export async function turnHome(tx: Tx, raid: RaidRow, at: Date, aborted: NonNullable<V2RaidResult['aborted']>): Promise<RaidRow> {
   await flyHome(tx, raid.missionId, raid.fleet, at, undefined, capsulesAfter(raid.capsules, null));
   const [next] = await tx.update(v2Raids).set({ status: 'TURNED', result: { aborted }, resolvedAt: at }).where(eq(v2Raids.id, raid.id)).returning();
   if (!next) throw new Error(`raid ${raid.id} vanished under lock`);
+  await tellSides(tx, next);
   return next;
 }
 
@@ -211,7 +220,10 @@ export async function clearTheSky(
   for (const { raid } of waiting) await turnHome(tx, raid, now, aborted);
   const flying = await tx.select().from(missions).where(and(eq(missions.targetPlanetId, targetPlanetId), eq(missions.kind, 'attack'),
     eq(missions.status, 'in_flight'), isNull(missions.recalledAt), gt(missions.arriveAt, now))).for('update');
-  for (const mission of flying) await turnMissionHome(tx, mission, now);
+  for (const mission of flying) {
+    await turnMissionHome(tx, mission, now);
+    await publish(tx, mission.ownerPlayerId, 'raid');
+  }
 }
 
 export interface NeutralTarget {

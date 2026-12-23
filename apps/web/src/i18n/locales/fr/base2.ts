@@ -360,7 +360,6 @@ export const base2 = {
     },
   },
   raid: {
-    begin: "Lancer la bataille",
     called: "Ta flotte est au-dessus de sa cible",
     waiting: "Quelqu’un d’autre attaque, en attente",
     title: "Raid",

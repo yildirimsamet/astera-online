@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SHIP_TYPES, settleDoc, type BaseDoc, type ShipType } from '@astera/rules/base2d';
-import { useApi } from '../api/context.js';
-import { keys } from '../api/keys.js';
 import { GameButton, Glyph, ProgressBar, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { armyView } from './armyModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import { useBaseGame } from './baseGame.js';
+import { useV2Base } from './baseQuery.js';
 import { useShipArt } from './shipSkin.js';
 
 /** The ships at home by kind and level: the most first, then in the Army's order, the higher level first. */
@@ -64,9 +62,8 @@ export function FleetHome({ doc, now, onArmy }: { doc: BaseDoc; now: number; onA
 
 /** The Fleet page's At home on a base: the base's own document (shared with the base screen's query). */
 export function FleetHomeHost({ now, onClose }: { now: number; onClose: () => void }) {
-  const api = useApi();
   const game = useBaseGame();
-  const query = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() });
+  const query = useV2Base();
   if (!query.data || !game) return null;
   const doc = settleDoc(query.data.doc, Math.max(now, query.data.doc.econ.settledAt));
   return <FleetHome doc={doc} now={now} onArmy={(tab) => { onClose(); game.openArmy?.(tab); }} />;

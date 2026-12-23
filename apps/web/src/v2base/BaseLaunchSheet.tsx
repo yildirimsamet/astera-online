@@ -11,6 +11,7 @@ import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
 import { EmptyState, GameHold, Glyph, SectionTag, SkillPick, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
+import { useV2Base } from './baseQuery.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
 import { clockTime, countdown, duration, durationPrecise } from '../lib/time.js';
@@ -46,7 +47,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const say = useToast();
   const api = useApi();
   const launch = useLaunch();
-  const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
+  const base = useV2Base().data;
   const settled = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)) : undefined;
   const tree = settled?.tree;
   const readyCapsules = settled?.capsules ?? {};

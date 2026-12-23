@@ -20519,6 +20519,8 @@ html[data-hud-stage="2"] [data-dock] {
 /* ── THE VISUAL AUDIT OF 2026-12-22 (docs/v2-gorsel-tasarim-denetimi-2026-12-22.md); each block names its finding ── */
 /* G-08: the line and what it asks for on one row; the key never pushes the time out. */
 [data-now-line][data-call] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+/* On the desk the line stands no wider than it reads, so what it asks for stays beside what it says (owner 2026-12-23). */
+@media (min-width: 1100px) { [data-now-line][data-call] { grid-template-columns: fit-content(480px) auto; justify-content: start; } }
 /* G-25: the line names worlds, and an English name raised by Turkish rules reads "THİSTLE". */
 [data-now-line] .gk-tplate__title { text-transform: none; letter-spacing: 0.01em; font-size: var(--gk-t-floor); }
 /* G-06: the price is the key that trains, so it is drawn as one; the part sockets stand quieter under it. */

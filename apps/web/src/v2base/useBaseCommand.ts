@@ -5,7 +5,8 @@ import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
-import { newer, predict } from './commands.js';
+import { newer, ordersOut } from './baseQuery.js';
+import { predict } from './commands.js';
 
 export interface Refusal { code: string; params?: Record<string, string | number> }
 
@@ -23,12 +24,13 @@ const lostLine = (error: unknown): boolean => !(error instanceof ApiError) || er
  *
  * NO CONNECTION (owner 2026-12-22, D12-4: "Hemen geri al ve söyle"): the base goes back to what the server last confirmed
  * at once, the orders queued behind are dropped with it, and it is said once. Nothing is sent again later unseen.
+ *
+ * `onAnswered` hears when the last order out has been answered.
  */
-export function useBaseCommand(onRefused: (refusal: Refusal) => void): (cmd: BaseCommand) => boolean {
+export function useBaseCommand(onRefused: (refusal: Refusal) => void, onAnswered?: () => void): (cmd: BaseCommand) => boolean {
   const api = useApi();
   const queries = useQueryClient();
   const queue = useRef<Promise<void>>(Promise.resolve());
-  const pending = useRef(0);
   /** What the server last said, and when: where a lost order falls back to. */
   const confirmed = useRef<{ view: BaseViewWire; at: number } | null>(null);
   /** Raised when the line is lost: an order queued under an older count is not sent. */
@@ -44,18 +46,23 @@ export function useBaseCommand(onRefused: (refusal: Refusal) => void): (cmd: Bas
       onRefused(guess.params === undefined ? { code: guess.code } : { code: guess.code, params: guess.params });
       return false;
     }
-    if (pending.current === 0) confirmed.current = { view: held, at: anchor };
+    const sent = ordersOut(queries);
+    if (sent.orders.size === 0 || confirmed.current === null) confirmed.current = { view: held, at: anchor };
     queries.setQueryData(keys.v2Base, guess.view);
-    pending.current += 1;
+    const order = { at: Date.now() };
+    sent.orders.add(order);
     const line = lost.current;
     queue.current = queue.current.then(async () => {
       if (line !== lost.current) return;
       try {
         const view = await api.v2Command(cmd);
-        pending.current -= 1;
+        sent.orders.delete(order);
         confirmed.current = { view, at: Date.now() };
-        if (pending.current === 0 && newer(queries.getQueryData<BaseViewWire>(keys.v2Base), view)) {
-          queries.setQueryData(keys.v2Base, view);
+        if (sent.orders.size === 0) {
+          if (newer(queries.getQueryData<BaseViewWire>(keys.v2Base), view)) queries.setQueryData(keys.v2Base, view);
+          if (sent.heldBack) void queries.invalidateQueries({ queryKey: keys.v2Base });
+          sent.heldBack = false;
+          onAnswered?.();
         }
         // Refresh galaxy reads that depend on Command Center (probe cost, asteroid band) or Mining Dock (prospector hold).
         const nextKm = commandCenterLevel(view.doc.econ);
@@ -72,16 +79,17 @@ export function useBaseCommand(onRefused: (refusal: Refusal) => void): (cmd: Bas
       } catch (error: unknown) {
         if (lostLine(error)) {
           lost.current += 1;
-          pending.current = 0;
+          sent.orders.clear();
           if (confirmed.current) queries.setQueryData(keys.v2Base, confirmed.current.view, { updatedAt: confirmed.current.at });
           onRefused({ code: 'NETWORK' });
         } else {
-          pending.current -= 1;
+          sent.orders.delete(order);
           onRefused({ code: error instanceof ApiError ? error.code : 'OTHER' });
         }
+        sent.heldBack = false;
         void queries.invalidateQueries({ queryKey: keys.v2Base });
       }
     });
     return true;
-  }, [api, queries, onRefused]);
+  }, [api, queries, onRefused, onAnswered]);
 }

@@ -360,7 +360,6 @@ export const base2 = {
     },
   },
   raid: {
-    begin: "Savaşı başlat",
     called: "Filon hedefin üstünde",
     waiting: "Başkası saldırıyor, sıra bekleniyor",
     title: "Baskın",

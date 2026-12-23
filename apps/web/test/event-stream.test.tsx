@@ -297,12 +297,12 @@ describe('the event stream', () => {
     for (const key of ['galaxy', 'chat', 'dm', 'clan', 'planets']) expect(asked).not.toContain(key);
   });
 
-  /** V-05: v2 build_complete refreshes the base, pending and rewards, not the v1 galaxy or planets. */
-  it('refreshes v2Base, pending and rewards on build_complete when on a v2 server', () => {
+  /** V-05: v2 build_complete refreshes the base, its own world (the galaxy's launch sheet), pending and rewards, not the v1 galaxy or planets. */
+  it('refreshes v2Base, its world, pending and rewards on build_complete when on a v2 server', () => {
     client.setQueryData(keys.v2Base, {});
     mountCaughtUp();
     fire('build_complete');
-    expect([...new Set(asked)].sort()).toEqual(['pending', 'rewards', 'v2']);
+    expect([...new Set(asked)].sort()).toEqual(['pending', 'planet', 'rewards', 'v2']);
   });
 
   it('a commander on the old game asks for no raids', () => {

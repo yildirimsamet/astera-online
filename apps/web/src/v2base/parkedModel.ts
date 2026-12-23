@@ -46,8 +46,21 @@ const ARRIVAL_UP = 4;
 const SETTLE_S = 0.4;
 
 /** The ships in `parked` not seen in `before`; on the very first look (`before` null) none, they simply stand. */
-export function newArrivals(before: ReadonlySet<string> | null, parked: readonly Parked[]): Parked[] {
+export function newArrivals(before: Pick<ReadonlySet<string>, 'has'> | null, parked: readonly Parked[]): Parked[] {
   return before === null ? [] : parked.filter((p) => !before.has(p.key));
+}
+
+/**
+ * The circles joining ships come down on when they were all taken (state review 2026-12-23): the joiners' share of the army,
+ * at least one, less the `fresh` ones a new circle already shows. First the circles whose ship changed: that ship is new
+ * there. None on the first look (`before` null), and none when nobody joined.
+ */
+export function joiners(before: ReadonlyMap<string, ShipType> | null, parked: readonly Parked[], fresh: number, { joined, army }: { joined: number; army: number }): Parked[] {
+  if (before === null || joined <= 0) return [];
+  const seen = Math.min(joined, Math.max(1, Math.round((parked.length * joined) / army)));
+  const taken = parked.filter((p) => before.has(p.key));
+  const same = (p: Parked): boolean => before.get(p.key) === p.ship;
+  return [...taken.filter((p) => !same(p)), ...taken.filter(same)].slice(0, Math.max(0, seen - fresh));
 }
 
 const smooth = (u: number): number => u * u * (3 - 2 * u);

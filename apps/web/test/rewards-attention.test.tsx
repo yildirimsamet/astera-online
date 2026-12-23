@@ -28,6 +28,16 @@ describe('claimable reward attention after a flight launch', () => {
     await waitFor(() => { expect(client.getQueryState(keys.rewards)?.isInvalidated).toBe(true); });
   });
 
+  /** State review 2026-12-23: the top bar reads the base, and kept showing the alloy and crystal the probe had just cost. */
+  it('reads the base again when a probe takes its price from it', async () => {
+    const { client, wrapper } = setup({ probe: vi.fn().mockResolvedValue({}) });
+    client.setQueryData(keys.v2Base, { version: 1 });
+    const { result } = renderHook(() => useProbe(), { wrapper });
+    act(() => { result.current.mutate('target'); });
+    await waitFor(() => { expect(result.current.isSuccess).toBe(true); });
+    await waitFor(() => { expect(client.getQueryState(keys.v2Base)?.isInvalidated).toBe(true); });
+  });
+
   it('refreshes rewards when an attack mission starts', async () => {
     const { client, wrapper } = setup({ launch: vi.fn().mockResolvedValue({ planet: planetView(), pending: [] }) });
     const { result } = renderHook(() => useLaunch(), { wrapper });
