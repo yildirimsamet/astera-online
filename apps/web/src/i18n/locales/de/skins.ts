@@ -166,6 +166,8 @@ export const skins = {
   "storyinfernoRING": "Turbulentes Plasma umkreist die Welt; feurige Filamente ziehen sich um einen weißglühenden inneren Rand.",
   "productring-nebula": "Nebelschleier",
   "storynebulaRING": "Eine Spiralgalaxie im Kleinen: rosa und violette Arme, dunkle Staubbänder und funkelnde Sterne.",
+  "productring-envoy": "Ring des Gesandten",
+  "storyenvoyRING": "Drei Ionenspuren jagen einander auf einer Umlaufbahn. Für Kommandanten, die drei Freunde mitgebracht haben.",
   "productengine-tempest": "Sturmschub",
   "storytempestENGINE": "Blitze kriechen um einen blauweißen Kern und springen viele Male pro Sekunde auf eine neue Bahn.",
   "productengine-prism": "Prismenschub",

@@ -4,6 +4,7 @@ import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/ba
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
 import { MAX_SEEN, newGemPurchases, seeGemPurchases } from '../../services/v2/gems.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
+import { noteInviteVisit } from '../../services/v2/referrals.js';
 import { readScout } from '../../services/v2/scout.js';
 import { markSeen } from '../../services/v2/silentSpace.js';
 import { requireAuth } from '../auth.js';
@@ -30,7 +31,7 @@ const scoutParams = z.object({ planetId: z.string().uuid() });
 const scoutQuery = z.object({ mission: z.string().uuid().optional() });
 
 /** v2 base routes (plan §6.2); registered only on a v2 server. Every mutation answers with the new view. */
-export function registerV2BaseRoutes(app: FastifyInstance): void {
+export function registerV2BaseRoutes(app: FastifyInstance, invites: boolean): void {
   const change = async (accountId: string, reason: string, op: BaseOp, opts: { movesLayout?: boolean }) => {
     await settleMyRaids(app.db, accountId, app.clock);
     return mutateBase(app.db, accountId, app.clock, reason, op, opts);
@@ -39,7 +40,8 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   app.get('/api/v2/base', { preHandler: requireAuth }, async (req) => {
     await settleMyRaids(app.db, req.accountId!, app.clock);
     const row = await openBase(app.db, req.accountId!, app.clock);
-    await markSeen(app.db, row, app.clock);
+    const stamped = await markSeen(app.db, row, app.clock);
+    if (stamped && invites) await noteInviteVisit(app.db, req.accountId!, app.clock.now());
     return baseView(row, app.clock.now().getTime());
   });
 

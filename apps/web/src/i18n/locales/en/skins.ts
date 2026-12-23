@@ -166,6 +166,8 @@ export const skins = {
   "storyinfernoRING": "Turbulent plasma circles the world, tracing fiery filaments around a white-hot inner rim.",
   "productring-nebula": "Nebula Veil",
   "storynebulaRING": "A miniature spiral galaxy: rose and violet arms, dark dust lanes and twinkling stars.",
+  "productring-envoy": "Envoy Ring",
+  "storyenvoyRING": "Three ion wakes chase each other round one orbit. Given to commanders who brought three friends.",
   "productengine-tempest": "Tempest Drive",
   "storytempestENGINE": "Lightning crawls around a blue-white core and jumps to a new path many times a second.",
   "productengine-prism": "Prism Drive",

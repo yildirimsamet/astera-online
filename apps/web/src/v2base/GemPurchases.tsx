@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useGemPurchases, useSeeGemPurchases } from '../api/queries.js';
 import { GemDelivery } from '../game-ui/GemDelivery.js';
 import { pillIcon } from './flyResource.js';
-import { holdGems, releaseGems } from './gemsLanding.js';
+import { holdGems, releaseGems, useHeldGems } from './gemsLanding.js';
 
 const counter = () => pillIcon('gem');
 
@@ -20,14 +20,16 @@ export function GemPurchases({ ready }: { ready: boolean }) {
   /** Taken in this session: a read that overtook the server's own mark does not bring them back. */
   const taken = useRef(new Set<number>());
   const [delivery, setDelivery] = useState<{ ids: number[]; gems: number } | null>(null);
+  /** The counter holds one figure: another delivery on its way (an invite's reward) lands first. */
+  const waiting = useHeldGems() > 0;
   useEffect(() => {
-    if (!ready || delivery || !bought) return;
+    if (!ready || delivery || !bought || waiting) return;
     const fresh = bought.filter(({ id }) => !taken.current.has(id));
     if (fresh.length === 0) return;
     const gems = fresh.reduce((sum, p) => sum + p.gems, 0);
     holdGems(gems);
     setDelivery({ ids: fresh.map(({ id }) => id), gems });
-  }, [ready, delivery, bought]);
+  }, [ready, delivery, bought, waiting]);
   useEffect(() => releaseGems, []);
   if (!delivery) return null;
   const pack = delivery.ids.length === 1 ? GEM_PACKS.find((p) => p.gems === delivery.gems) : undefined;

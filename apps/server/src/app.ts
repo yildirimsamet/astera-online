@@ -92,6 +92,7 @@ import type { RevenueCatFetch } from './services/revenuecat.js';
 import { registerV2ArmyRoutes } from './routes/v2/army.js';
 import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
+import { registerReferralRoutes } from './routes/v2/referrals.js';
 import { registerV2RaidRoutes } from './routes/v2/raids.js';
 import { Presence } from './services/presence.js';
 import { Projections } from './services/projections.js';
@@ -366,7 +367,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
       origin: opts.env.NATIVE_APP_ORIGINS,
       credentials: false,
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Authorization', 'Content-Type', 'x-placement', 'idempotency-key', 'x-astera-cosmetics', 'x-media-type', 'x-astera-build', 'x-astera-web', 'x-astera-rules', 'x-astera-engine', 'x-analytics-visitor', 'x-analytics-attempt'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'x-placement', 'idempotency-key', 'x-astera-cosmetics', 'x-media-type', 'x-astera-build', 'x-astera-web', 'x-astera-rules', 'x-astera-engine', 'x-astera-seal', 'x-analytics-visitor', 'x-analytics-attempt'],
       exposedHeaders: ['x-server-time', 'x-placement', 'Date'],
       maxAge: 600,
     });
@@ -640,7 +641,10 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
     registerRevenueCatRoutes(app, opts.env, opts.revenuecatFetch);
-    if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerEngineGate(app); registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
+    if (opts.env.ASTERA_ENGINE_MODE === 'v2') {
+      registerEngineGate(app); registerV2BaseRoutes(app, opts.env.REFERRALS_ENABLED); registerV2ArmyRoutes(app); registerV2RaidRoutes(app);
+      if (opts.env.REFERRALS_ENABLED) registerReferralRoutes(app, opts.env.AUTH_CODE_HMAC_SECRET);
+    }
   });
 
   return {

@@ -1,7 +1,7 @@
 import type { CosmeticStyle } from '@astera/rules';
 import type { Vec3Tuple } from './scene.js';
 import {
-  bannerFragment, bannerVertex, infernoFragment, ionPlumeFragment, machPlumeFragment, nebulaFragment, plumeVertex, prismDustFragment,
+  bannerFragment, bannerVertex, envoyFragment, infernoFragment, ionPlumeFragment, machPlumeFragment, nebulaFragment, plumeVertex, prismDustFragment,
   prismPlumeFragment, pulsarPlumeFragment, ringVertex, saturnFragment, tempestFragment,
 } from './cosmeticShaders.js';
 
@@ -29,6 +29,7 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
     case 'saturn': return { bands: 7, particles: 0, radius: 1.9, motion: 30, colour: '#f1d9a6', secondary: '#fff4dc' };
     case 'prism': return { bands: 2, particles: 0, radius: 2.02, motion: 31, colour: '#c9f3ff', secondary: '#ffd6fb' };
     case 'inferno': return { bands: 2, particles: 0, radius: 1.95, motion: 32, colour: '#ff7a3d', secondary: '#ffc27a' };
+    case 'envoy': return { bands: 1, particles: 0, radius: 1.85, motion: 37, colour: '#4fd8ff', secondary: '#e6f7ff' };
     case 'nebula': return { bands: 3, particles: 0, radius: 2.02, motion: 33, colour: '#ff8fd8', secondary: '#7fe8ff' };
     case 'tempest': return { bands: 3, particles: 0, radius: 1.35, motion: 40, colour: '#8fd8ff', secondary: '#c9b8ff' };
     // Drives read uStyle only above 39.5 (Tempest's bolts): the third wave stays below it.
@@ -62,7 +63,7 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
 };
 
 const NEW_STANDARDS: ReadonlySet<CosmeticStyle> = new Set<CosmeticStyle>(['bastion', 'meridian', 'sovereign', 'kraken', 'oni', 'voideye', 'valkyrie', 'scarab', 'stag', 'horizon', 'tiger', 'scorpion']);
-const NEW_RINGS: Partial<Record<CosmeticStyle, string>> = { saturn: saturnFragment, prism: prismDustFragment, inferno: infernoFragment, nebula: nebulaFragment };
+const NEW_RINGS: Partial<Record<CosmeticStyle, string>> = { saturn: saturnFragment, prism: prismDustFragment, inferno: infernoFragment, nebula: nebulaFragment, envoy: envoyFragment };
 const NEW_DRIVES: Partial<Record<CosmeticStyle, string>> = {
   tempest: tempestFragment, prism: prismPlumeFragment, mach: machPlumeFragment, pulsar: pulsarPlumeFragment, ion: ionPlumeFragment,
 };

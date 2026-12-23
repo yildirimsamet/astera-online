@@ -2,7 +2,7 @@ import { COMMUNITY_POLICY_VERSION } from '@astera/rules';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import { CommunityPolicyNotice } from '../screens/CommunityPolicy.js';
 import { matchLanguage } from '../i18n/languages.js';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MIN_PASSWORD, validUsername } from '../lib/credentials.js';
 import { GameButton, Glyph } from '../game-ui/index.js';
@@ -28,6 +28,7 @@ export function ClaimDialog({
   onClose,
   error,
   introduction,
+  invite,
 }: {
   planetName: string;
   onClaim: (username: string, password: string, countryCode?: CountryCode, policy?: CommunityPolicyConsent) => Promise<void>;
@@ -38,6 +39,8 @@ export function ClaimDialog({
   error?: string;
   /** Shown before the final commitment; describes this opening's actual contents. */
   introduction?: string;
+  /** Who called this visitor, on the first step (`v2base/invites/InviteNote.tsx`). */
+  invite?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const [step, setStep] = useState<'name' | 'password'>('name');
@@ -243,6 +246,7 @@ export function ClaimDialog({
             </p>
           )}
 
+          {naming && invite}
           {!naming && introduction && (
             <p className="v2-auth-note" role="note">
               {introduction}

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /i/
 
 Sitemap: https://asteraonline.space/sitemap.xml

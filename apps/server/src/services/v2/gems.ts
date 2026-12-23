@@ -20,6 +20,8 @@ export type GemCreditReason =
   | 'SHOPIER'
   | 'WELCOME_BOX'
   | 'MILESTONE_REWARD'
+  | 'REFERRAL'
+  | 'REFERRAL_FRIEND'
   | 'ADMIN_GRANT';
 
 export type GemRefundReason = 'IAP_REFUND' | 'POLAR_REFUND' | 'SHOPIER_REFUND';

@@ -172,6 +172,44 @@ export const nebulaFragment = `
   }
 `;
 
+/**
+ * The Envoy ring (owner 2026-12-23), won by bringing three friends: three ion wakes chase each other round one orbit.
+ * Each is three strands drawn out of one sharp point, twisting wider and dimmer until the next wake's point cuts in.
+ */
+export const envoyFragment = `
+  uniform float uTime;
+  varying vec2 vPlane;
+  ${NOISE}
+  void main() {
+    float r = length(vPlane);
+    float third = TAU / 3.0;
+    float around = mod(uTime * .16 - atan(vPlane.y, vPlane.x), TAU);
+    float back = mod(around, third) / third, wake = floor(around / third);
+    float fade = pow(1.0 - back, 1.05) * smoothstep(0.0, .012, back);
+    float spread = .1 * smoothstep(0.0, .5, back);
+    float strands = 0.0, core = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float turn = back * 17.0 - uTime * 1.5 + float(i) * third + wake * 1.7;
+      float line = r - 1.55 - sin(turn) * spread;
+      float near = .62 + .38 * cos(turn);
+      strands += gaussian(line / (.012 + .012 * back)) * near;
+      core += gaussian(line / .0045) * near;
+    }
+    // Ions torn off the wake: short grains, brighter close behind its point.
+    vec2 grid = vec2(back * 150.0 - uTime * .9, (r - 1.2) * 74.0);
+    vec2 cell = floor(grid);
+    float grain = step(.93, hash21(cell + wake * 31.0)) * (1.0 - smoothstep(.12, .34, length((fract(grid) - .5) * vec2(.55, 1.0))));
+    grain *= gaussian((r - 1.55) / (.05 + .11 * back));
+    float track = gaussian((r - 1.55) / .0032) * .2;
+    vec3 colour = mix(vec3(.08, .85, 1.4), vec3(.22, .34, 1.35), back);
+    vec3 light = colour * strands * fade * 1.25 + vec3(.55, 1.05, 1.3) * core * fade * .75 + colour * grain * (1.0 - back) * 1.5 + colour * track;
+    float alpha = clamp(max(light.r, max(light.g, light.b)), 0.0, 1.0);
+    if (alpha < .008) discard;
+    gl_FragColor = vec4(light / max(alpha, .001), alpha);
+    ${OUTPUT}
+  }
+`;
+
 /** Crystal shards: icy facets with thin-film iridescence on the grazing edges. */
 export const shardVertex = `
   attribute float aHue;

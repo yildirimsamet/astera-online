@@ -133,6 +133,26 @@ describe('the local Android host', () => {
     expect(plugin).toContain('Settings.ACTION_APPLICATION_DETAILS_SETTINGS');
   });
 
+  it('takes an invite link and the code Play was opened with (owner 2026-12-23)', () => {
+    const host = readAndroid('app/src/main/java/space/asteraonline/app/debug/MainActivity.java');
+    expect(host).toContain('registerPlugin(AsteraInvitePlugin.class)');
+    const plugin = readAndroid('app/src/main/java/space/asteraonline/app/invite/AsteraInvitePlugin.java');
+    expect(plugin).toContain('@CapacitorPlugin(name = "AsteraInvite")');
+    for (const method of ['installCode', 'share']) expect(plugin).toContain(`public void ${method}(PluginCall call)`);
+    // Capacitor rethrows what a plugin lets out, and the app closes: a phone that refuses the share sheet is answered instead.
+    expect(plugin).toMatch(/try \{\s+getActivity\(\)\.startActivity\([\s\S]*?\} catch \(RuntimeException \w+\) \{[^}]*call\.reject\(/);
+    // The rest of the referrer (campaign data) never leaves the native side.
+    expect(plugin).not.toMatch(/put\("(?!code")/);
+    expect(readAndroid('app/build.gradle')).toContain('com.android.installreferrer:installreferrer:2.2');
+    const manifest = readAndroid('app/src/main/AndroidManifest.xml');
+    const link = /<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/.exec(manifest)?.[1] ?? '';
+    expect(link).toContain('android.intent.action.VIEW');
+    expect(link).toContain('android.intent.category.BROWSABLE');
+    expect(link).toMatch(/android:scheme="https"\s+android:host="asteraonline.space"\s+android:pathPrefix="\/i\/"/);
+    // Only the invite links: every other page of the site stays in the browser.
+    expect(manifest.match(/<data\s/g)).toHaveLength(1);
+  });
+
   it('asks Google\'s consent check for the notice without starting the ad SDK', () => {
     const plugin = readAndroid('app/src/main/java/space/asteraonline/app/ads/AsteraAdsPlugin.java');
     const consent = /@PluginMethod public void consent\(PluginCall call\) \{([\s\S]*?)\n {4}\}/.exec(plugin)?.[1] ?? '';

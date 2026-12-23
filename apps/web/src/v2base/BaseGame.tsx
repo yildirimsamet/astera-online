@@ -34,7 +34,7 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, children }: {
+export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onInvites, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
@@ -43,6 +43,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   uncovered?: boolean;
   onOpen: () => void;
   onClose: () => void;
+  /** The rewards, on the friends' invites. */
+  onInvites?: () => void;
   /** The galaxy turned to one world. */
   onShowWorld?: (planetId: string) => void;
   children: ReactNode;
@@ -111,6 +113,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const abort = useCallback((raid: RaidView) => { turn(raid); }, [turn]);
   const closer = useRef(onClose);
   closer.current = onClose;
+  const inviter = useRef(onInvites);
+  inviter.current = onInvites;
   const shower = useRef(onShowWorld);
   shower.current = onShowWorld;
   const [story, setStory] = useState<StoredResource | null>(null);
@@ -133,6 +137,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openStore: (resource) => { opener.current(); setStory(resource); },
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
+    openInvites: () => { inviter.current?.(); },
     scout,
   }), [raids, attack, abort, aborting, watch, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted base holds a GPU context of its own, as a battle does.

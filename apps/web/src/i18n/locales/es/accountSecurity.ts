@@ -9,7 +9,7 @@ export const accountSecurity = {
   "add": "Añadir correo",
   "change": "Cambiar correo",
   "optional": "Añadir un correo es opcional. Sin un correo verificado, no puedes restablecer una contraseña olvidada.",
-  "transition": "Tras verificar, accede con tu correo y contraseña actual. El acceso con nombre de usuario se cerrará. Tu nombre de comandante se mantiene.",
+  "transition": "Una vez verificado, usa tu correo y tu contraseña actual para acceder. El acceso con nombre de usuario se cerrará. Tu nombre de comandante se mantiene.",
   "irreversible": "Puedes cambiar un correo verificado, pero no eliminarlo. Necesitas tu contraseña y acceso a ambos buzones.",
   "email": "Correo electrónico",
   "currentPassword": "Contraseña actual",

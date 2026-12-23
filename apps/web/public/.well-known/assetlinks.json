@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "space.asteraonline.app",
+      "sha256_cert_fingerprints": [
+        "AA:AC:55:0A:E4:84:B7:62:88:9B:56:19:30:A0:FE:18:22:BE:62:FF:D1:61:D8:56:99:BC:E1:3D:EA:DB:96:FB",
+        "43:FD:FF:7E:BB:1C:C7:45:91:A9:D8:87:A9:66:BD:88:28:AF:21:9E:F9:06:9D:C4:1D:E0:D0:57:79:A5:8F:9F"
+      ]
+    }
+  }
+]

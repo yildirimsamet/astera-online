@@ -16,7 +16,7 @@ const web = process.env.WEB ?? 'http://localhost:5173';
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
-  await Promise.all(['ring-helios', 'engine-titan'].map(async (id) => {
+  await Promise.all(['ring-helios', 'engine-titan', 'ring-envoy'].map(async (id) => {
     const page = await browser.newPage({ viewport: { width: 600, height: 400 }, deviceScaleFactor: 2 });
     await page.goto(`${web}/v2-gallery.html?view=cosmetic-card:${id}&lng=en`, { waitUntil: 'domcontentloaded' });
     await page.addStyleTag({ content: `html, body, body * { background: transparent !important; visibility: hidden; }

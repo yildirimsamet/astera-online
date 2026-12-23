@@ -166,6 +166,8 @@ export const skins = {
   "storyinfernoRING": "Un plasma turbulento rodea el mundo y dibuja filamentos de fuego alrededor de un borde interior incandescente.",
   "productring-nebula": "Velo de nebulosa",
   "storynebulaRING": "Una galaxia espiral en miniatura: brazos rosa y violeta, franjas de polvo oscuro y estrellas titilantes.",
+  "productring-envoy": "Anillo del emisario",
+  "storyenvoyRING": "Tres estelas de iones se persiguen en una misma órbita. Para comandantes que han traído a tres amigos.",
   "productengine-tempest": "Impulso Tempestad",
   "storytempestENGINE": "Los rayos recorren un núcleo blanco azulado y saltan a una nueva trayectoria varias veces por segundo.",
   "productengine-prism": "Impulso Prisma",

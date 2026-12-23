@@ -375,4 +375,10 @@
   LANDING_GONE: "Un autre vaisseau vient de prendre cette adresse. Choisis à nouveau parmi celles encore libres.",
   MIGRATION_IN_PROGRESS: "Ton vaisseau part déjà.",
   NO_FRONTIER: "Toutes les galaxies sont pleines pour l'instant. Ton vaisseau reste prêt, réessaie bientôt.",
+  INVITE_CODE_UNKNOWN: "Aucun commandant n’a ce code d’invitation. Vérifie-le avec ton ami.",
+  INVITE_REFUSED: "Cette invitation ne peut pas servir sur ce compte.",
+  INVITE_NOT_READY: "Cette invitation n’a pas encore de récompense.",
+  INVITE_CLAIMED: "Cette récompense a déjà été prise.",
+  INVITE_FULL: "Tu as pris toutes les récompenses d’invitation.",
+  INVITE_NOT_FOUND: "Cette invitation n’existe plus.",
   } as const;

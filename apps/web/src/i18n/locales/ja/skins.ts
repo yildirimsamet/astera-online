@@ -166,6 +166,8 @@ export const skins = {
   "storyinfernoRING": "荒れ狂うプラズマが惑星を巡り、白熱する内縁の周りに炎の筋を描く。",
   "productring-nebula": "ネビュラ・ヴェール",
   "storynebulaRING": "小さな渦巻銀河。ローズとバイオレットの腕、暗いダストレーン、またたく星々。",
+  "productring-envoy": "使節のリング",
+  "storyenvoyRING": "三筋のイオンの航跡が、ひとつの軌道を追いかけ合う。友だちを3人招いた司令官に贈られる。",
   "productengine-tempest": "テンペスト・ドライブ",
   "storytempestENGINE": "青白いコアの周りを稲妻が這い、毎秒何度も新たな軌道へ跳ぶ。",
   "productengine-prism": "プリズム・ドライブ",

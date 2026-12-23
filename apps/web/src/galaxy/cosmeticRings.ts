@@ -6,7 +6,7 @@ import type { Vec3Tuple } from './scene.js';
  * The outer edges stay inside the inspection camera's frame (~2.0).
  */
 export const RING_SPANS = {
-  saturn: [1.1, 1.9], prism: [1.3, 2.02], inferno: [1.18, 1.95], nebula: [1.06, 2.02],
+  saturn: [1.1, 1.9], prism: [1.3, 2.02], inferno: [1.18, 1.95], nebula: [1.06, 2.02], envoy: [1.2, 1.85],
 } as const satisfies Record<string, readonly [number, number]>;
 
 const smoothstep = (a: number, b: number, x: number): number => {

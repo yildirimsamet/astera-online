@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { COSMETIC_CATEGORIES, MOBILE_HULLS, cosmeticById, type CosmeticEquipment, type CosmeticId,
   planetSkinById, type PlanetSkinId, type ShipCosmeticEquipment } from '@astera/rules';
-import type { Db, Queryable } from '../db/client.js';
+import type { Db, Queryable, Tx } from '../db/client.js';
 import { accounts, planets, cosmeticEntitlements, players, clanMemberships } from '../db/schema.js';
 import { publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
@@ -98,6 +98,27 @@ export async function equipPlanetSkin(
     await publishShard(tx, commander.seasonId, 'world');
     return { id: updated.id, skinId };
   });
+}
+
+/** Grants a look a commander won, not bought (a welcome box, an invite), and wears it if its slot is empty. */
+export async function grantWonCosmetic(
+  tx: Tx,
+  won: { accountId: string; seasonId: string; cosmeticId: CosmeticId; source: 'WELCOME_WEEK' | 'REFERRAL'; orderRef: string },
+  now: Date,
+): Promise<void> {
+  await tx.insert(cosmeticEntitlements).values({
+    accountId: won.accountId, cosmeticId: won.cosmeticId, source: won.source, orderRef: won.orderRef, grantedAt: now,
+  }).onConflictDoNothing();
+
+  const item = cosmeticById(won.cosmeticId);
+  if (!item || (item.category !== 'RING' && item.category !== 'ENGINE')) return;
+  const [owner] = await tx.select({ equipment: accounts.cosmeticEquipment })
+    .from(accounts).where(eq(accounts.id, won.accountId)).for('update');
+  if (!owner || owner.equipment[item.category]) return;
+  await tx.update(accounts)
+    .set({ cosmeticEquipment: { ...owner.equipment, [item.category]: won.cosmeticId } })
+    .where(eq(accounts.id, won.accountId));
+  await publishShard(tx, won.seasonId, 'world');
 }
 
 /** Operator records an externally verified purchase. A replay is harmless. */

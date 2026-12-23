@@ -407,4 +407,10 @@ export const errors = {
   LANDING_GONE: "Ein anderes Schiff hat diese Adresse gerade belegt. Wähle neu aus den jetzt offenen.",
   MIGRATION_IN_PROGRESS: "Dein Schiff startet bereits.",
   NO_FRONTIER: "Gerade sind alle Galaxien voll. Dein Schiff bleibt bereit, versuche es bald erneut.",
+  INVITE_CODE_UNKNOWN: "Dieser Einladungscode gehört keinem Kommandanten. Prüfe ihn mit deinem Freund.",
+  INVITE_REFUSED: "Diese Einladung gilt nicht für dieses Konto.",
+  INVITE_NOT_READY: "Für diese Einladung gibt es noch keine Belohnung.",
+  INVITE_CLAIMED: "Diese Belohnung wurde schon abgeholt.",
+  INVITE_FULL: "Du hast alle Einladungsbelohnungen abgeholt.",
+  INVITE_NOT_FOUND: "Diese Einladung gibt es nicht mehr.",
 } as const;

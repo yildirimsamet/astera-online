@@ -76,6 +76,7 @@ import { WeaponsHost } from './WeaponsSheet.js';
 import { darkened } from './siegeView.js';
 import { machinesOf, popStretch, productionStopped, selectHop, workMotion } from './machines.js';
 import { FLY_MS, flyResource } from './flyResource.js';
+import { InviteChip } from './invites/InviteChip.js';
 import { HaulWatch, haulDue, haulIcons, heldHaul, releaseHaul } from './haul.js';
 import { busyIds, hudOf, layoutMoment, nextChange, roomOf, serverClock, timeLeft } from './hudModel.js';
 import './v2base.css';
@@ -800,6 +801,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         {stopped && (
           <StatusChip glyph="warn" tone="warn" named label={t('base2.stopped.title')} value={t('base2.stopped.title')} onPress={() => { setStoppedWhy(true); }} />
         )}
+        {!guided && game?.openInvites && <InviteChip km={hud.km} onOpen={game.openInvites} />}
       </div>
       {toast}
       {placing && (

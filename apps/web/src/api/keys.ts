@@ -21,6 +21,8 @@ export const keys = {
   v2Base: ['v2', 'base'],
   v2GemPurchases: ['v2', 'gem-purchases'],
   v2Raids: ['v2', 'raids'],
+  referrals: ['v2', 'referrals'],
+  authCapabilities: ['auth', 'capabilities'],
   v2RaidLog: ['v2', 'raids', 'log'],
   v2RaidComeback: (id: string) => ['v2', 'raids', id, 'comeback'] as const,
   season: ['season'],

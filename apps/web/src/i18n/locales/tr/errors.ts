@@ -376,4 +376,10 @@ export const errors = {
   LANDING_GONE: "Bu adresi az önce başka bir gemi aldı. Şu an açık olanlardan yeniden seç.",
   MIGRATION_IN_PROGRESS: "Gemin zaten kalkıyor.",
   NO_FRONTIER: "Şu anda bütün galaksiler dolu. Geminiz hazır bekliyor, birazdan yeniden deneyin.",
+  INVITE_CODE_UNKNOWN: "Bu davet kodu hiçbir komutana ait değil. Kodu arkadaşınla kontrol et.",
+  INVITE_REFUSED: "Bu davet bu hesapta kullanılamaz.",
+  INVITE_NOT_READY: "Bu davetin henüz alınacak ödülü yok.",
+  INVITE_CLAIMED: "Bu ödül zaten alındı.",
+  INVITE_FULL: "Bütün davet ödüllerini aldın.",
+  INVITE_NOT_FOUND: "Bu davet artık yok.",
 } as const;

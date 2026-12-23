@@ -18,6 +18,7 @@ import { BASE_RULESET_VERSION, type EngineMode } from '@astera/rules';
 import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queue.js';
 import { V2_EVENT_KINDS } from './engineMode.js';
 import { sweepV2Raids } from '../services/v2/raids.js';
+import { sweepAccountTraces } from '../services/v2/referrals.js';
 import { sweepV2SilentSpace } from '../services/v2/silentSpace.js';
 import { STARTER_HANDLERS } from './starterHandlers.js';
 import { claimDueStarter, completeStarter, failStarter, nextDueStarterAt, reapStarter } from './starterQueue.js';
@@ -283,8 +284,9 @@ export class EventWorker {
         this.v2SilentSpaceAt = now.getTime();
         try {
           await sweepV2SilentSpace(this.db, this.clock);
+          await sweepAccountTraces(this.db, this.clock);
         } catch (err) {
-          this.log.error({ err }, 'v2 Silent Space sweep failed; the next one tries again');
+          this.log.error({ err }, 'v2 Silent Space or trace sweep failed; the next one tries again');
         }
       }
       this.startBackgroundMaintenance(now);

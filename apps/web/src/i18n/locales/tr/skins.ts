@@ -166,6 +166,8 @@ export const skins = {
   "storyinfernoRING": "Dalgalı plazma gezegenin çevresinde döner; kızgın iç kenarı ateşli ışık şeritleri sarar.",
   "productring-nebula": "Bulutsu Peçesi",
   "storynebulaRING": "Minyatür bir sarmal gökada: gül ve mor kollar, karanlık toz şeritleri ve göz kırpan yıldızlar.",
+  "productring-envoy": "Elçi Halkası",
+  "storyenvoyRING": "Üç iyon izi aynı yörüngede birbirini kovalar. Üç arkadaşını oyuna getiren komutanlara verilir.",
   "productengine-tempest": "Fırtına İtkisi",
   "storytempestENGINE": "Şimşekler mavi-beyaz bir çekirdeğin çevresinde dolaşır ve saniyede birçok kez yeni bir yola atlar.",
   "productengine-prism": "Prizma İtkisi",

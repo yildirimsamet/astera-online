@@ -6,6 +6,7 @@ import { GameButton, Glyph } from '../game-ui/index.js';
 import { describeError } from '../i18n/errors.js';
 import { validUsername } from '../lib/credentials.js';
 import { ClaimDialog } from '../onboarding/ClaimDialog.js';
+import { InviteNote } from './invites/InviteNote.js';
 
 export type SandboxAuthMode = 'register' | 'login';
 
@@ -45,6 +46,7 @@ export function V2AuthGateModal({
           planetName="Astera"
           introduction={t('base2.tutorial.authGate.intro')}
           onClose={onClose}
+          invite={<InviteNote />}
           {...(claimError !== undefined ? { error: claimError } : {})}
           onClaim={async (username, password, country, policy) => {
             setClaimError(undefined);

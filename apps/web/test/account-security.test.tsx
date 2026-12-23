@@ -71,7 +71,35 @@ describe('account email surfaces', () => {
     expect(ended).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
     await waitFor(() => { expect(ended).toHaveBeenCalledWith('email', 'pilot@example.com'); });
-    expect(requested.find(r => r.path.endsWith('/verify'))?.body).toMatchObject({ code: '012345' });
+    // This server never said it can keep the session: it would refuse the unknown word.
+    expect(requested.find(r => r.path.endsWith('/verify'))?.body).toEqual({ challengeId: '11111111-1111-4111-8111-111111111111', code: '012345' });
+  });
+  it('stays signed in after the first email when the server can keep this device (owner 2026-12-23)', async () => {
+    const requested: { path: string; body: unknown }[] = [];
+    let verified = false;
+    const challenge = { challengeId: '11111111-1111-4111-8111-111111111111', purpose: 'bind', expiresAt: new Date(Date.now() + 600000).toISOString(), resendAvailableAt: new Date().toISOString() };
+    const fetcher: typeof fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      requested.push({ path: url, body: typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : null });
+      if (url.endsWith('/email/verify')) verified = true;
+      const result = url.endsWith('/security') ? { enabled: true, canKeepSession: true, loginMethod: verified ? 'email' : 'username', email: verified ? 'pilot@example.com' : null,
+        maskedEmail: verified ? 'p•••@example.com' : null, verifiedAt: verified ? new Date().toISOString() : null, pending: verified ? null : { ...challenge, target: 'pilot@example.com', deliveryStatus: 'delivered' } }
+        : url.endsWith('/refresh') ? { accountId: 'a1', username: 'vantage', displayName: 'Vantage', country: 'TR', accessToken: 'new', loginEmail: 'pilot@example.com' }
+          : { ok: true, reauthenticate: false };
+      return Promise.resolve(new Response(JSON.stringify(result), { status: 200, headers: { 'content-type': 'application/json' } }));
+    };
+    const api = new Api({ fetch: fetcher }); const ended = vi.fn(); api.onSessionEnded(ended);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ApiProvider api={api}><AccountSecurityEntry /></ApiProvider></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /add email/i }));
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '012345' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify email' }));
+    expect(await screen.findByRole('button', { name: /p•••@example.com/ })).toBeInTheDocument();
+    await waitFor(() => { expect(screen.queryByLabelText('Verification code')).toBeNull(); });
+    expect(ended).not.toHaveBeenCalled();
+    const paths = requested.map((r) => r.path.replace(/^.*\/api/, '/api'));
+    expect(requested.find((r) => r.path.endsWith('/email/verify'))?.body).toEqual({ challengeId: challenge.challengeId, code: '012345', keepSession: true });
+    // The new session is taken before anything else is asked with the old one.
+    expect(paths[paths.indexOf('/api/auth/email/verify') + 1]).toBe('/api/auth/refresh');
   });
   it('requires matching new passwords before submitting a reset code', async () => {
     const { requested, ended } = setup('reset');

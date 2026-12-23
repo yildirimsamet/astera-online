@@ -9,7 +9,7 @@ export const accountSecurity = {
   "add": "Add email",
   "change": "Change email",
   "optional": "Adding an email is optional. Without a verified email, you cannot reset a forgotten password.",
-  "transition": "After verification, sign in with your email and current password. Username sign-in will stop. Your commander name stays the same.",
+  "transition": "Once verified, use your email and current password whenever you sign in. Username sign-in will stop. Your commander name stays the same.",
   "irreversible": "A verified email can be changed, but cannot be removed. Changing it requires your password and access to both mailboxes.",
   "email": "Email address",
   "currentPassword": "Current password",

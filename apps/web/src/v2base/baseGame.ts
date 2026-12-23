@@ -28,6 +28,8 @@ export interface BaseGame {
   openShop: (tab: ShopTab) => void;
   /** The base's Army sheet, open on one tab (the Fleet page's At home goes there, owner 2026-12-09 S3); test hosts may leave it out. */
   openArmy?: (tab: ArmyTab) => void;
+  /** The rewards on their Friends tab; only where the game has that page. */
+  openInvites?: () => void;
   /** The base as the commander's probe saw it, over everything (owner 2026-12-16); test hosts may leave it out. */
   scout?: (target: ScoutTarget & { title: string }) => void;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */

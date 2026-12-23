@@ -15,10 +15,10 @@ import { OVER_TARGET } from './raidRules.js';
 /** `seen_at` is written at most this often, so reading the base stays a read. */
 const SEEN_STAMP_MS = 3_600_000;
 
-/** The commander opened the game: stamp it, and bring the base back if it was in Silent Space. */
-export async function markSeen(db: Db, base: { accountId: string; planetId: string; seenAt: Date; silentSince: Date | null }, clock: Clock): Promise<void> {
+/** The commander opened the game: stamp it, and bring the base back if it was in Silent Space. True when it stamped. */
+export async function markSeen(db: Db, base: { accountId: string; planetId: string; seenAt: Date; silentSince: Date | null }, clock: Clock): Promise<boolean> {
   const now = clock.now();
-  if (base.silentSince === null && now.getTime() - base.seenAt.getTime() < SEEN_STAMP_MS) return;
+  if (base.silentSince === null && now.getTime() - base.seenAt.getTime() < SEEN_STAMP_MS) return false;
   await db.transaction(async (tx) => {
     const [back] = await tx.update(v2Bases).set({ seenAt: now, silentSince: null })
       .where(eq(v2Bases.accountId, base.accountId)).returning({ planetId: v2Bases.planetId });
@@ -26,6 +26,7 @@ export async function markSeen(db: Db, base: { accountId: string; planetId: stri
     const [world] = await tx.select({ seasonId: planets.seasonId }).from(planets).where(eq(planets.id, back.planetId));
     if (world) await publishShard(tx, world.seasonId, 'world');
   });
+  return true;
 }
 
 /** The worker's sweep: bases unopened for three days leave the galaxy, one locked world at a time. */

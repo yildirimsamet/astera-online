@@ -407,4 +407,10 @@ export const errors = {
   LANDING_GONE: "Otra nave acaba de ocupar esa dirección. Elige de nuevo entre las que están abiertas.",
   MIGRATION_IN_PROGRESS: "Tu nave ya está partiendo.",
   NO_FRONTIER: "Ahora mismo todas las galaxias están llenas. Tu nave sigue lista, inténtalo pronto.",
+  INVITE_CODE_UNKNOWN: "Ningún comandante tiene este código de invitación. Compruébalo con tu amigo.",
+  INVITE_REFUSED: "Esta invitación no se puede usar en esta cuenta.",
+  INVITE_NOT_READY: "Esta invitación aún no tiene recompensa.",
+  INVITE_CLAIMED: "Esta recompensa ya se recogió.",
+  INVITE_FULL: "Has recogido todas las recompensas de invitación.",
+  INVITE_NOT_FOUND: "Esta invitación ya no existe.",
 } as const;

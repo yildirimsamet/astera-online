@@ -1,0 +1,30 @@
+/* The Friends tab (owner 2026-12-23) on the welcome week's board (`screens/welcome.css`): the ring's stage, three bays, the
+   code on its own plate, two steps a friend. */
+/* One look and no picks beside it: it stands in the middle, larger, its picture where the model will be. */
+.gk-invite__show .skin-stage__live { inset: -33px 0 -9px; }
+.gk-invite__show .skin-stage__art { inset: 23px auto auto calc(50% - 94px); width: 196px; height: 127px; margin: 0; }
+.gk-invite__ladder { margin: 0; padding: 0; list-style: none; }
+.gk-invite__ladder .ww-cell { min-height: 112px; }
+.gk-invite__ladder .ww-crate, .gk-invite__ladder .ww-cell[data-look] .ww-crate { width: 84px; height: 58px; margin-top: 15px; }
+.gk-invite__ladder .ww-crate::before { display: none; }
+.gk-invite__ladder .ww-hit { touch-action: manipulation; }
+.gk-invite__ladder .ww-hit:active { transform: scale(0.97); }
+.gk-invite__ladder .ww-cell[data-state='next']:not([data-look]) { border-color: var(--gk-self-lo); }
+.gk-invite__gems { font: 700 var(--gk-t-lead)/1.1 var(--gk-font-display); font-variant-numeric: tabular-nums; }
+.gk-invite__gems img { width: 17px; height: 17px; }
+.gk-invite__step .gk-glyph { width: 13px; height: 13px; }
+/* A friend's own gems, lying beside the words that promise them. */
+.gk-invite__mine { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); }
+.gk-invite__mine > div { display: grid; flex: 1; gap: var(--gk-s2); min-width: 0; }
+.gk-invite__gift { position: relative; display: grid; flex: none; justify-items: center; width: 84px; }
+.gk-invite__gift img { width: 100%; height: 62px; object-fit: contain; }
+.gk-invite__gift b { margin-top: -14px; color: var(--gk-ink); font-size: var(--gk-t-title); line-height: 1; }
+.brand-loading .gk-invite__gift { width: 128px; margin: 0 auto var(--gk-s2); }
+.brand-loading .gk-invite__gift img { height: 96px; }
+.gk-invite__code { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); padding: var(--gk-s2) var(--gk-s3); }
+.gk-invite__code > span { display: grid; }
+.gk-invite__code b { font-size: var(--gk-t-title); letter-spacing: 0.08em; user-select: all; }
+.gk-invite__steps { display: flex; flex-wrap: wrap; gap: var(--gk-s1) var(--gk-s3); }
+.gk-invite__step { display: inline-flex; align-items: center; gap: var(--gk-s1); color: var(--gk-ink-2); font-size: var(--gk-t-small); font-weight: 600; }
+.gk-invite__step[data-done] { color: var(--gk-self); }
+.gk-invite__entry { display: grid; gap: var(--gk-s2); padding: var(--gk-s3); }

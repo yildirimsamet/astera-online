@@ -7,7 +7,7 @@ export const SHIP_SKIN_IDS = ['ship-red-dragon', 'ship-scorpion', 'ship-shark', 
 export type ShipSkinId = typeof SHIP_SKIN_IDS[number];
 export type ShipCosmeticEquipment = Partial<Record<MobileHullId, ShipSkinId>>;
 export type CosmeticEquipment = Partial<Record<Exclude<CosmeticCategory, 'SHIP'>, CosmeticId>> & { SHIP?: ShipCosmeticEquipment };
-export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula',
+export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy',
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan', 'engine-tempest', 'engine-prism',
   'engine-mach', 'engine-pulsar', 'engine-ion',
   'flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian', 'flag-aurora', 'flag-helios', 'flag-singularity', 'flag-reaper', 'flag-ravager', 'flag-serpent', 'flag-phoenix', 'flag-ironfang',
@@ -20,7 +20,7 @@ export type EffectSkinId = typeof EFFECT_SKIN_IDS[number];
 export type CosmeticStyle = 'aurora' | 'helios' | 'singularity' | 'titan' | 'vanguard' | 'orbit' | 'ufo' | 'reaper' | 'ravager' | 'serpent' | 'phoenix' | 'ironfang'
   | 'saturn' | 'prism' | 'inferno' | 'nebula' | 'tempest' | 'bastion' | 'meridian'
   | 'sovereign' | 'kraken' | 'oni' | 'voideye' | 'valkyrie' | 'scarab' | 'stag' | 'horizon' | 'tiger' | 'scorpion'
-  | 'mach' | 'pulsar' | 'ion';
+  | 'mach' | 'pulsar' | 'ion' | 'envoy';
 export interface CosmeticDefinition {
   readonly id: CosmeticId;
   readonly category: CosmeticCategory;
@@ -31,7 +31,10 @@ export interface CosmeticDefinition {
   readonly lodModel?: string;
   readonly hull?: MobileHullId;
   readonly accent: string;
-  /** Off sale (owner 2026-12-19): no store shows or sells it; commanders who bought it keep and wear it. */
+  /**
+   * Off sale (owner 2026-12-19): no store shows or sells it; commanders who own it keep and wear it. A look that is only
+   * won (the invite's Envoy ring, owner 2026-12-23) was never on sale.
+   */
   readonly retired?: true;
 }
 const effect = (id: EffectSkinId, category: CosmeticCategory, style: CosmeticStyle, accent: string, free = false): CosmeticDefinition => ({ id, category, style, accent, free });
@@ -54,6 +57,7 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('ring-prism', 'RING', 'prism', '#c9f3ff'),
   effect('ring-inferno', 'RING', 'inferno', '#ff7a3d'),
   effect('ring-nebula', 'RING', 'nebula', '#ff8fd8'),
+  { ...effect('ring-envoy', 'RING', 'envoy', '#4fd8ff'), retired: true },
   effect('engine-aurora', 'ENGINE', 'aurora', '#68f5d0'),
   effect('engine-helios', 'ENGINE', 'helios', '#ffc56b'),
   effect('engine-singularity', 'ENGINE', 'singularity', '#b8a4ff'),

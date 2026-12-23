@@ -16,7 +16,7 @@ describe('native fetch and streaming CORS', () => {
   it.each(['https://localhost', 'capacitor://localhost', 'http://localhost'])('answers preflight for the explicitly configured %s origin', async origin => {
     const response = await built.app.inject({ method: 'OPTIONS', url: '/api/skins', headers: {
       origin, 'access-control-request-method': 'GET',
-      'access-control-request-headers': 'authorization,content-type,x-placement,idempotency-key,x-astera-cosmetics,x-media-type',
+      'access-control-request-headers': 'authorization,content-type,x-placement,idempotency-key,x-astera-cosmetics,x-media-type,x-astera-seal',
     } });
     expect(response.statusCode).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe(origin);

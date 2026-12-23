@@ -48,6 +48,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
+import { inviteClaimSchema, inviteFromSchema, referralsSchema } from './referralSchemas.js';
 import { baseViewSchema, battleViewSchema, comebackQuoteSchema, gemPurchasesSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
@@ -762,9 +763,9 @@ export class Api {
   securityRequest = (email: string, currentPassword: string, locale: string, change = false) => this.send(
     change ? '/api/auth/email/change/request' : '/api/auth/email/request', securityChallengeSchema,
     { method: 'POST', body: { ...(change ? { newEmail: email } : { email }), currentPassword, locale } });
-  securityVerify = (challengeId: string, code: string, purpose: 'bind' | 'change_old' | 'change_new') => this.send(
+  securityVerify = (challengeId: string, code: string, purpose: 'bind' | 'change_old' | 'change_new', keepSession = false) => this.send(
     purpose === 'bind' ? '/api/auth/email/verify' : purpose === 'change_old' ? '/api/auth/email/change/confirm-old' : '/api/auth/email/change/confirm-new',
-    securityCompleteSchema, { method: 'POST', body: { challengeId, code } });
+    securityCompleteSchema, { method: 'POST', body: { challengeId, code, ...(keepSession ? { keepSession } : {}) } });
   securityResend = (operationId: string) => this.send('/api/auth/email/resend', securityChallengeSchema,
     { method: 'POST', body: { operationId } });
   securityCancel = (operationId: string) => this.send('/api/auth/email/cancel', okSchema,
@@ -812,6 +813,13 @@ export class Api {
   adminFeedback = () => this.send('/api/admin/feedback', adminFeedbackPageSchema);
   /** Public: which doors this server has open, asked before anyone has signed in. */
   authCapabilities = () => this.send('/api/auth/capabilities', authCapabilitiesSchema);
+  /** Invite a friend (owner 2026-12-23). `seal`: `lib/invite.ts`. */
+  referrals = (seal: string) => this.send('/api/v2/referrals', referralsSchema, { headers: { 'x-astera-seal': seal } });
+  openInviteCode = () => this.send('/api/v2/referrals/code', referralsSchema, { method: 'POST' });
+  acceptInvite = (code: string, seal: string) => this.send('/api/v2/referrals/accept', referralsSchema, { method: 'POST', body: { code, seal } });
+  claimInvite = (id: string) => this.send('/api/v2/referrals/claim', inviteClaimSchema, { method: 'POST', body: { id } });
+  /** Public: whose code it is, for a visitor who has not signed up. */
+  inviteFrom = (code: string) => this.send(`/api/v2/referrals/from/${encodeURIComponent(code)}`, inviteFromSchema);
   adminStarter = () => this.send('/api/admin/starter', adminStarterSchema);
   adminDeletionQueue = () => this.send('/api/admin/account-deletion', adminDeletionQueueSchema);
   adminRecordSupportDeletion = (username: string, locale: string) => this.send('/api/admin/account-deletion', accountDeletionSubmittedSchema,

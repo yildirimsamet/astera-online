@@ -64,6 +64,7 @@ import { CONTACT_WINDOW_SETTLE_OFFSETS } from '../session/arrivalTiming.js';
 import { readIntelSnapshot } from './sightCache.js';
 import { CHAT_READ_COALESCE_MS, coalesceLatest } from './coalesceLatest.js';
 import { serverNow } from '../lib/clock.js';
+import { useReferrals } from '../v2base/invites/useReferrals.js';
 import { dailyRefetchDelay } from '../lib/dailyQuests.js';
 import { worksAt } from '../lib/projection.js';
 import {
@@ -900,7 +901,7 @@ export function useGoalRewardsWaiting(): number {
  */
 export function useRewardsWaiting(): number {
   const baseGame = useBaseGame() !== null;
-  return useGoalRewardsWaiting() + (useDailyQuests(!baseGame).data?.claimable ?? 0);
+  return useGoalRewardsWaiting() + (useDailyQuests(!baseGame).data?.claimable ?? 0) + (useReferrals().data?.claimable ?? 0);
 }
 
 /** Opens the next box; the store it fell into (the ship's or the capital's) is read again. */

@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
 import type { AccountSecurityStatus, SecurityChallenge } from '../api/schemas.js';
 import { securityChallengeSchema } from '../api/schemas.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -12,9 +13,12 @@ import { SecurityField, useSecurityError } from './securityFields.js';
 
 const securityKey = ['account-security'] as const;
 export function AccountSecurityEntry() {
+  const queries = useQueryClient();
   const api = useApi(); const { t } = useTranslation(); const [open, setOpen] = useState(false);
   const query = useQuery({ queryKey: securityKey, queryFn: () => api.security(), retry: false, staleTime: 15_000,
     refetchInterval: query => open && query.state.data?.pending ? 5000 : false });
+  // A verified email is also a step of a friend's invite.
+  const refresh = () => Promise.all([query.refetch(), queries.invalidateQueries({ queryKey: keys.referrals })]);
   const status = query.data;
   if (!status) return <DoorRow glyph="shield" title={query.isPending ? t('accountSecurity.loading') : t('accountSecurity.unavailable')}
     onPress={() => { void query.refetch(); }} />;
@@ -24,7 +28,7 @@ export function AccountSecurityEntry() {
     <DoorRow glyph="shield" tone={verified ? 'self' : 'warn'}
       title={verified ? status.maskedEmail : status.pending ? t('accountSecurity.pending') : t('accountSecurity.missing')}
       sub={verified ? t('accountSecurity.change') : t('accountSecurity.add')} onPress={() => { setOpen(true); }} />
-    {open ? <AccountSecuritySheet status={status} onClose={() => { setOpen(false); }} refresh={() => query.refetch()} /> : null}
+    {open ? <AccountSecuritySheet status={status} onClose={() => { setOpen(false); }} refresh={refresh} /> : null}
   </>;
 }
 
@@ -50,9 +54,10 @@ export function AccountSecuritySheet({ status, onClose, refresh }: { status: Acc
       const result = await api.securityRequest(email, password, i18n.language.split('-')[0] ?? 'en', status.loginMethod === 'email');
       setChallenge(result); setPassword(''); await refresh();
     } else if (challenge.purpose !== 'reset') {
-      const result = await api.securityVerify(challenge.challengeId, code, challenge.purpose);
+      const result = await api.securityVerify(challenge.challengeId, code, challenge.purpose, challenge.purpose === 'bind' && status.canKeepSession === true);
       setCode('');
       if (result.reauthenticate) { api.endSession('email', email); onClose(); }
+      else if (challenge.purpose === 'bind') { await api.restore(); await refresh(); onClose(); }
       else { setChallenge(securityChallengeSchema.parse(result)); await refresh(); }
     }
   };

@@ -4486,6 +4486,8 @@ export const securityChallengeSchema = z.object({
 export const accountSecuritySchema = z.object({
   enabled: z.boolean(), loginMethod: z.enum(['username', 'email']), email: z.string().nullable(),
   maskedEmail: z.string().nullable(), verifiedAt: z.string().nullable(),
+  /** This server can leave the device the first email is verified on signed in; an older one refuses the word. */
+  canKeepSession: z.boolean().optional(),
   pending: securityChallengeSchema.extend({ target: z.string(), deliveryStatus: z.enum(['queued', 'sending', 'sent', 'delivered', 'failed', 'cancelled']) }).nullable(),
 });
 export const securityCompleteSchema = z.object({ ok: z.boolean(), reauthenticate: z.boolean(),

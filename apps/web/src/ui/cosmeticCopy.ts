@@ -22,6 +22,7 @@ const EFFECT_COPY = {
   'ring-prism': { nameKey: 'skins.productring-prism', storyKey: 'skins.storyprismRING' },
   'ring-inferno': { nameKey: 'skins.productring-inferno', storyKey: 'skins.storyinfernoRING' },
   'ring-nebula': { nameKey: 'skins.productring-nebula', storyKey: 'skins.storynebulaRING' },
+  'ring-envoy': { nameKey: 'skins.productring-envoy', storyKey: 'skins.storyenvoyRING' },
   'engine-tempest': { nameKey: 'skins.productengine-tempest', storyKey: 'skins.storytempestENGINE' },
   'engine-prism': { nameKey: 'skins.productengine-prism', storyKey: 'skins.storyprismENGINE' },
   'engine-mach': { nameKey: 'skins.productengine-mach', storyKey: 'skins.storymachENGINE' },

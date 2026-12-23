@@ -407,4 +407,10 @@ export const errors = {
   LANDING_GONE: "Another ship just took that address. Choose again from the ones open now.",
   MIGRATION_IN_PROGRESS: "Your ship is already leaving.",
   NO_FRONTIER: "Every galaxy is full right now. Your ship stays ready, so try again soon.",
+  INVITE_CODE_UNKNOWN: "No commander has this invite code. Check it with your friend.",
+  INVITE_REFUSED: "This invite cannot be used on this account.",
+  INVITE_NOT_READY: "This invite has no reward to take yet.",
+  INVITE_CLAIMED: "This reward has already been taken.",
+  INVITE_FULL: "You have taken every invite reward.",
+  INVITE_NOT_FOUND: "This invite no longer exists.",
 } as const;

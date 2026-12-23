@@ -67,6 +67,7 @@ const PAGES: Record<PublisherPage, Record<PublisherLanguage, string | null>> = {
 
 /** The origin every canonical and sitemap entry is written against. */
 export const PUBLISHER_ORIGIN = 'https://asteraonline.space';
+export const PLAY_STORE = 'https://play.google.com/store/apps/details?id=space.asteraonline.app';
 
 /** Node's static publisher generator has no Vite environment. */
 function nativePublisherBuild(env: ImportMetaEnv | undefined): boolean {

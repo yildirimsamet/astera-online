@@ -7,12 +7,14 @@ import type { Env } from '../env.js';
 import { emailSchema } from '../auth/email.js';
 import { passwordSchema } from '../auth/credentials.js';
 import { securityLocales } from '../services/accountSecurity.js';
-import { requireAuth } from './auth.js';
+import { findAccount } from '../services/account.js';
+import { openSession, requireAuth } from './auth.js';
 import { GameError } from '../services/planet.js';
 import { recordMailWebhook, verifyMailWebhook } from '../services/mail.js';
 
 const locale = z.enum(securityLocales).default('en');
 const proof = z.object({ challengeId: z.string().uuid(), code: z.string().regex(/^\d{6}$/) }).strict();
+const bindProof = proof.extend({ keepSession: z.literal(true).optional() });
 const operationId = z.object({ operationId: z.string().uuid() }).strict();
 export function registerAccountSecurityRoutes(app: FastifyInstance, env: Env): void {
   const privateOptions = { bodyLimit: 4096, preHandler: requireAuth, config: { rateLimit: app.limits.auth } };
@@ -35,8 +37,22 @@ export function registerAccountSecurityRoutes(app: FastifyInstance, env: Env): v
     const result = await app.accountSecurity.request(req.accountId!, req.authVersion!, body.newEmail, body.currentPassword, body.locale, true);
     return reply.code(202).send(result);
   });
+  app.post('/api/auth/email/verify', privateOptions, async (req, reply) => {
+    const body = bindProof.parse(req.body);
+    const nativeSessionId = req.nativeSessionId ?? null;
+    const result = await app.accountSecurity.complete(body.challengeId, body.code, 'bind', {
+      accountId: req.accountId!, version: req.authVersion!, ...(body.keepSession ? { keep: { nativeSessionId } } : {}),
+    });
+    if (result.reauthenticate) void reply.clearCookie('bs_refresh', { path: '/' });
+    else if (nativeSessionId === null) {
+      // The new cookie is the answer; the client exchanges it for an access token as on any other visit.
+      const account = await findAccount(app.db, req.accountId!);
+      if (account) await openSession(app, reply, account);
+    }
+    return { ok: true, ...result };
+  });
   for (const [url, purpose] of [
-    ['/api/auth/email/verify', 'bind'], ['/api/auth/email/change/confirm-old', 'change_old'], ['/api/auth/email/change/confirm-new', 'change_new'],
+    ['/api/auth/email/change/confirm-old', 'change_old'], ['/api/auth/email/change/confirm-new', 'change_new'],
   ] as const) {
     app.post(url, privateOptions, async (req, reply) => {
       const body = proof.parse(req.body);

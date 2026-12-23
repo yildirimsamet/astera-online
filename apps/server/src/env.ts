@@ -142,6 +142,8 @@ const schema = z.object({
   POLAR_PRODUCT_BUNDLE: z.string().uuid().or(z.literal('')).default(''),
   ACCOUNT_EMAIL_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   PASSWORD_RECOVERY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  /** Invite a friend (owner 2026-12-23). Off: no code, no invite and no reward is taken; what was earned waits. Needs account email. */
+  REFERRALS_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   MAIL_DELIVERY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   RESEND_API_KEY: z.string().default(''),
   RESEND_WEBHOOK_SECRET: z.string().default(''),
@@ -354,6 +356,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     if (parsed.data.NODE_ENV === 'production' && (!parsed.data.MAIL_DELIVERY_ENABLED || !parsed.data.RESEND_API_KEY || !parsed.data.RESEND_WEBHOOK_SECRET)) {
       throw new Error('Account email requires delivery credentials and webhook verification in production');
     }
+  }
+  if (parsed.data.REFERRALS_ENABLED && (!parsed.data.ACCOUNT_EMAIL_ENABLED || parsed.data.ASTERA_ENGINE_MODE !== 'v2')) {
+    throw new Error('REFERRALS_ENABLED needs ACCOUNT_EMAIL_ENABLED and ASTERA_ENGINE_MODE=v2');
   }
   return parsed.data;
 }

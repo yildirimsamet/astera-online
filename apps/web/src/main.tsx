@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { focusManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { LazyMotion, domMax } from 'motion/react';
+import { captureInvite } from './lib/invite.js';
 import { lockViewportZoom } from './lib/viewport.js';
 import { startUiScale } from './lib/uiScale.js';
 import { uiScaleHost } from './platform/display.js';
@@ -38,6 +39,7 @@ import { watchAppHeight } from './lib/appHeight.js';
 import { tolerateForeignDomEdits } from './lib/foreignDomEdits.js';
 import { isAppActive, watchAppActivity } from './platform/activity.js';
 import { readShellBuild } from './platform/updateGate.js';
+import { startNativeInvites } from './platform/invites.js';
 import './styles.css';
 
 function start(): void {
@@ -106,6 +108,9 @@ function start(): void {
   // Storage can be refused outright (blocked site data); the crash floor still offers its reload.
   try { installChunkReload(window, window.sessionStorage, () => { window.location.reload(); }); } catch { /* no storage, no auto-reload */ }
   if (crashes) onDroppedListItem(droppedRowWarning(captureMessage));
+  // Before anything reads the address (analytics included): an invite link becomes the game's own.
+  captureInvite();
+  void startNativeInvites();
   syncDocumentLanguage();
   // A page translator rewrites React's text nodes; an update must not crash on them (Sentry WEB-4).
   tolerateForeignDomEdits();

@@ -4,7 +4,7 @@ import { COSMETIC_IDS, COSMETICS, cosmeticById, cosmeticsInCategory, canEquipCos
 describe('multi-category cosmetics', () => {
   it('keeps stable unique identities and separates cosmetic slots', () => {
     expect(new Set(COSMETIC_IDS).size).toBe(COSMETIC_IDS.length);
-    expect(cosmeticsInCategory('RING')).toHaveLength(7);
+    expect(cosmeticsInCategory('RING')).toHaveLength(8);
     expect(cosmeticsInCategory('ENGINE')).toHaveLength(9);
     expect(cosmeticById('engine-titan')).toMatchObject({ category: 'ENGINE', style: 'titan', free: false });
     expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(18);

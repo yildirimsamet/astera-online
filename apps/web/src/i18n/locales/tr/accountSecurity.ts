@@ -9,7 +9,7 @@ export const accountSecurity = {
   "add": "E-posta ekle",
   "change": "E-postayı değiştir",
   "optional": "E-posta eklemek isteğe bağlı. Doğrulanmış e-posta olmadan unuttuğun parolanı sıfırlayamazsın.",
-  "transition": "Doğrulamadan sonra e-postan ve mevcut parolanla giriş yap. Kullanıcı adıyla giriş kapanacak. Komutan adın aynı kalacak.",
+  "transition": "Doğruladıktan sonra girişlerde e-postanı ve mevcut parolanı kullan. Kullanıcı adıyla giriş kapanacak. Komutan adın aynı kalacak.",
   "irreversible": "Doğrulanmış e-posta değiştirilebilir, ancak kaldırılamaz. Değişiklik için parolan ve iki posta kutusuna da erişimin gerekir.",
   "email": "E-posta adresi",
   "currentPassword": "Mevcut parola",

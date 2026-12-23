@@ -407,4 +407,10 @@ export const errors = {
   LANDING_GONE: "そのアドレスは他の船が取りました。今空いているものから選び直してください。",
   MIGRATION_IN_PROGRESS: "船はすでに出発しています。",
   NO_FRONTIER: "現在、すべての銀河が満員です。船は待機しています。しばらくしてからもう一度お試しください。",
+  INVITE_CODE_UNKNOWN: "この招待コードを持つ司令官はいません。友だちに確認してください。",
+  INVITE_REFUSED: "この招待は、このアカウントでは使えません。",
+  INVITE_NOT_READY: "この招待には、まだ受け取れる報酬がありません。",
+  INVITE_CLAIMED: "この報酬は受取済みです。",
+  INVITE_FULL: "招待の報酬はすべて受け取りました。",
+  INVITE_NOT_FOUND: "この招待はもうありません。",
 } as const;

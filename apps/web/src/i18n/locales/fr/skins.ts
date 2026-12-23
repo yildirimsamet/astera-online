@@ -174,6 +174,8 @@ export const skins = {
   "storyinfernoRING": "Un plasma turbulent tourne autour du monde, dessinant des filaments de feu autour d’un bord intérieur incandescent.",
   "productring-nebula": "Voile de nébuleuse",
   "storynebulaRING": "Une galaxie spirale miniature : des bras rose et violet, des bandes de poussière sombre et des étoiles scintillantes.",
+  "productring-envoy": "Anneau de l’émissaire",
+  "storyenvoyRING": "Trois sillages d’ions se poursuivent sur une même orbite. Offert aux commandants qui ont amené trois amis.",
   "productengine-tempest": "Propulsion Tempête",
   "storytempestENGINE": "Des éclairs rampent autour d’un cœur bleu-blanc et changent de trajectoire plusieurs fois par seconde.",
   "productengine-prism": "Propulsion Prisme",

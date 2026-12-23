@@ -18,6 +18,10 @@ import { WelcomeWeek } from './WelcomeWeek.js';
 import { DailyQuests } from './DailyQuests.js';
 import { FreeGemsRow } from './FreeGems.js';
 import { useBaseGame } from '../v2base/baseGame.js';
+import type { InviteClaim } from '../api/referralSchemas.js';
+import { FriendsTab } from '../v2base/invites/FriendsTab.js';
+import { InviteReward } from '../v2base/invites/InviteReward.js';
+import { useInvitesOpen, useReferrals } from '../v2base/invites/useReferrals.js';
 
 const CHAIN_GLYPH: Record<AnyRewardChainId, GlyphId> = {
   PROBE: 'eye', RAID: 'attack', TROPHIES: 'ranking', CORE: 'home', SHIPYARD: 'rocket',
@@ -59,35 +63,43 @@ function grantedText(t: TFunction, { alloy, crystal, gems = 0 }: { alloy: number
   ].join(' · ');
 }
 
-export type RewardsTab = 'daily' | 'goals';
+export type RewardsTab = 'daily' | 'goals' | 'friends';
 
 /**
  * THE REWARDS SHEET IN TWO TABS (owner, 2026-11-24): Daily holds the day's quests, Goals the standing milestone
  * ladders and the commander's seven boxes. The daily list has its own key on the galaxy and opens there; every
  * other way in lands on the goals, as the sheet always did. Each tab carries the count of what waits behind it.
- * With no daily list from the server (or in v2 where Daily Quests are closed) there are no tabs at all.
+ * v2 has no daily list; Friends stands beside the goals where the server has invites open (owner 2026-12-23), and
+ * opens first when the only reward waiting is there. With the goals alone there are no tabs at all.
  */
 export function RewardsScreen({ commander, onGo, initialTab }: { commander: string; onGo?: (gate: RewardGate) => void; initialTab?: RewardsTab }) {
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
   const daily = useDailyQuests(!baseGame).data;
   const goalsWaiting = useGoalRewardsWaiting();
-  const [tab, setTab] = useState<RewardsTab>(baseGame ? 'goals' : (initialTab ?? 'goals'));
-  if (baseGame || !daily || daily.quests.length === 0) return <RewardGoals commander={commander} onGo={onGo} />;
+  const invitesOpen = useInvitesOpen();
+  const invitesWaiting = useReferrals().data?.claimable ?? 0;
+  const [picked, setTab] = useState<RewardsTab>(initialTab ?? (goalsWaiting === 0 && invitesWaiting > 0 ? 'friends' : 'goals'));
+  const [granted, setGranted] = useState<InviteClaim['granted'] | null>(null);
+  const tabs = [
+    ...(!baseGame && daily && daily.quests.length > 0 ? [{ id: 'daily' as const, label: t('rewards.tabs.daily'), badge: daily.claimable }] : []),
+    { id: 'goals' as const, label: t('rewards.tabs.goals'), badge: goalsWaiting },
+    ...(invitesOpen ? [{ id: 'friends' as const, label: t('invite.tab'), badge: invitesWaiting }] : []),
+  ];
+  if (tabs.length === 1) return <RewardGoals commander={commander} onGo={onGo} />;
+  const tab = tabs.some(({ id }) => id === picked) ? picked : 'goals';
   return <div className="gk-rewards gk-rewards--tabs">
     <GameTabs
       label={t('rewards.tabs.label')}
-      tabs={[
-        { id: 'daily', label: t('rewards.tabs.daily'), badge: daily.claimable },
-        { id: 'goals', label: t('rewards.tabs.goals'), badge: goalsWaiting },
-      ]}
+      tabs={tabs}
       value={tab}
       onChange={setTab}
       ids={{ tab: (id) => `rewards-tab-${id}`, panel: (id) => `rewards-panel-${id}` }}
     />
     <div role="tabpanel" id={`rewards-panel-${tab}`} aria-labelledby={`rewards-tab-${tab}`}>
-      {tab === 'daily' ? <DailyQuests onGo={onGo} /> : <RewardGoals commander={commander} onGo={onGo} />}
+      {tab === 'daily' ? <DailyQuests onGo={onGo} /> : tab === 'friends' ? <FriendsTab live={granted === null} onClaimed={setGranted} /> : <RewardGoals commander={commander} onGo={onGo} />}
     </div>
+    {granted && <InviteReward granted={granted} onDone={() => { setGranted(null); }} />}
   </div>;
 }
 

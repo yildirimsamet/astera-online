@@ -10,6 +10,7 @@ import {
   integer,
   jsonb,
   check,
+  date,
   doublePrecision,
   foreignKey,
   pgEnum,
@@ -6456,6 +6457,60 @@ export const v2Bases = pgTable('v2_bases', {
   check('v2_bases_trophies', sql`${t.trophies} >= 0`),
   index('v2_bases_trophies_idx').on(t.trophies),
   index('v2_bases_seen_idx').on(t.seenAt).where(sql`${t.silentSince} is null`),
+]);
+
+/**
+ * INVITE A FRIEND (owner 2026-12-23). A commander's code: one an account, made the first time they open the invite panel.
+ */
+export const referralCodes = pgTable('referral_codes', {
+  accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  code: text('code').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** `STEPS`: the friend's two steps are open. `REVIEW`: both done, more play days wanted. `READY` and `REFUSED` are final. */
+export type ReferralState = 'STEPS' | 'REVIEW' | 'READY' | 'REFUSED';
+
+/**
+ * One friend brought by one commander. The row outlives both accounts: `mail_key` (a keyed digest) is what stops one mailbox
+ * from counting twice, a deleted account included. Each side takes its reward once, in its own time.
+ */
+export const referrals = pgTable('referrals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  inviterId: uuid('inviter_id').references(() => accounts.id, { onDelete: 'set null' }),
+  friendId: uuid('friend_id').references(() => accounts.id, { onDelete: 'set null' }),
+  state: text('state').$type<ReferralState>().notNull().default('STEPS'),
+  /** Why it was held or refused: for support only. No API answer carries it. */
+  verdict: text('verdict').$type<'BANNED' | 'DEVICE' | 'DISPOSABLE_MAIL' | 'MAILBOX' | 'IP'>(),
+  mailKey: text('mail_key').unique(),
+  /** Different UTC days the friend has played since taking the code, and the last of them. */
+  playDays: integer('play_days').notNull().default(1),
+  lastPlayDay: date('last_play_day', { mode: 'string' }).notNull(),
+  /** Which of the inviter's rewards this friend paid (1–3). */
+  tier: integer('tier'),
+  inviterClaimedAt: timestamp('inviter_claimed_at', { withTimezone: true }),
+  friendClaimedAt: timestamp('friend_claimed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  uniqueIndex('referrals_friend_uniq').on(t.friendId),
+  uniqueIndex('referrals_inviter_tier_uniq').on(t.inviterId, t.tier),
+  check('referrals_state', sql`${t.state} in ('STEPS', 'REVIEW', 'READY', 'REFUSED')`),
+  check('referrals_tier', sql`${t.tier} between 1 and 3 and (${t.tier} is null) = (${t.inviterClaimedAt} is null)`),
+]);
+
+/**
+ * Where an account was seen from while invites are open, as keyed digests, never the raw address. Kept 90 days
+ * (`services/v2/referrals.ts`).
+ */
+export const accountTraces = pgTable('account_traces', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'ip' | 'device'>().notNull(),
+  key: text('key').notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.accountId, t.kind, t.key] }),
+  index('account_traces_key_idx').on(t.kind, t.key),
+  index('account_traces_seen_idx').on(t.seenAt),
 ]);
 
 /**

@@ -9,7 +9,7 @@ export const accountSecurity = {
   "add": "Ajouter une adresse",
   "change": "Changer d’adresse",
   "optional": "Ajouter une adresse est facultatif. Sans adresse confirmée, tu ne peux pas réinitialiser un mot de passe oublié.",
-  "transition": "Après confirmation, connecte-toi avec ton adresse et ton mot de passe actuel. La connexion par identifiant sera fermée. Ton nom de commandant reste identique.",
+  "transition": "Une fois l’adresse confirmée, tu te connectes avec elle et ton mot de passe actuel. La connexion par identifiant sera fermée. Ton nom de commandant reste identique.",
   "irreversible": "Une adresse confirmée peut être changée, mais pas supprimée. Il faut ton mot de passe et l’accès aux deux boîtes mail.",
   "email": "Adresse e-mail",
   "currentPassword": "Mot de passe actuel",

@@ -1,9 +1,10 @@
-import { cosmeticById, v2WelcomeBox, welcomeBox, welcomeNext, type CosmeticId } from '@astera/rules';
+import { v2WelcomeBox, welcomeBox, welcomeNext } from '@astera/rules';
 import { eq } from 'drizzle-orm';
 import type { Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
-import { accounts, cosmeticEntitlements, planets, players, v2Bases, vessels, welcomeWeek } from '../db/schema.js';
-import { publish, publishShard } from '../stream/bus.js';
+import { planets, players, v2Bases, vessels, welcomeWeek } from '../db/schema.js';
+import { publish } from '../stream/bus.js';
+import { grantWonCosmetic } from './cosmetics.js';
 import { capitalPlanet } from './ownership.js';
 import { GameError, refreshWealth, saveResources, withPlanetLock } from './planet.js';
 import { lockBases, saveBase, settleRow } from './v2/base.js';
@@ -60,34 +61,6 @@ async function takeBox(tx: Tx, accountId: string, now: Date): Promise<number> {
   return next.box;
 }
 
-/** Grants a welcome-box cosmetic entitlement and auto-equips it if its slot is currently empty. */
-async function grantWelcomeCosmetic(
-  tx: Tx,
-  accountId: string,
-  seasonId: string,
-  boxIndex: number,
-  cosmeticId: CosmeticId,
-  now: Date,
-): Promise<void> {
-  await tx.insert(cosmeticEntitlements).values({
-    accountId,
-    cosmeticId,
-    source: 'WELCOME_WEEK',
-    orderRef: `welcome:${accountId}:${String(boxIndex)}`,
-    grantedAt: now,
-  }).onConflictDoNothing();
-
-  const item = cosmeticById(cosmeticId);
-  if (!item || (item.category !== 'RING' && item.category !== 'ENGINE')) return;
-  const [owner] = await tx.select({ equipment: accounts.cosmeticEquipment })
-    .from(accounts).where(eq(accounts.id, accountId)).for('update');
-  if (!owner || owner.equipment[item.category]) return;
-  await tx.update(accounts)
-    .set({ cosmeticEquipment: { ...owner.equipment, [item.category]: cosmeticId } })
-    .where(eq(accounts.id, accountId));
-  await publishShard(tx, seasonId, 'world');
-}
-
 /** Opens the next box into the capital's store (and gems/cosmetics in v2), in the transaction that counts it. */
 export async function openWelcomeBox(db: Db, accountId: string, clock: Clock) {
   const to = await destination(db, accountId);
@@ -120,7 +93,7 @@ export async function openWelcomeBox(db: Db, accountId: string, clock: Clock) {
         await publish(tx, row.home.playerId, 'build_complete');
       }
       if (box.cosmeticId) {
-        await grantWelcomeCosmetic(tx, accountId, to.seasonId, boxIndex, box.cosmeticId, now);
+        await grantWonCosmetic(tx, { accountId, seasonId: to.seasonId, cosmeticId: box.cosmeticId, source: 'WELCOME_WEEK', orderRef: `welcome:${accountId}:${String(boxIndex)}` }, now);
       }
       return box;
     });
@@ -135,7 +108,7 @@ export async function openWelcomeBox(db: Db, accountId: string, clock: Clock) {
     await saveResources(tx, to.planetId, { alloy: planet.alloy, crystal: planet.crystal, deuterium: planet.deuterium });
     await refreshWealth(tx, planet);
     if (box.cosmeticId) {
-      await grantWelcomeCosmetic(tx, accountId, to.seasonId, boxIndex, box.cosmeticId, now);
+      await grantWonCosmetic(tx, { accountId, seasonId: to.seasonId, cosmeticId: box.cosmeticId, source: 'WELCOME_WEEK', orderRef: `welcome:${accountId}:${String(boxIndex)}` }, now);
     }
     return box;
   });

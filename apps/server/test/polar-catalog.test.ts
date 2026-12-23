@@ -10,7 +10,8 @@ const base = { DATABASE_URL: 'postgres://test', JWT_SECRET: 'test-secret-that-is
 const root = resolve(import.meta.dirname, '../../..');
 const paid = EXTRA_COSMETIC_IDS.flatMap(id => {
   const item = cosmeticById(id);
-  return item && !item.free ? [{ ...item, id }] : [];
+  // The third invited friend brings the Envoy ring; it was never for sale (owner 2026-12-23).
+  return item && !item.free && id !== 'ring-envoy' ? [{ ...item, id }] : [];
 });
 const catalogue = async (environment: 'sandbox' | 'production') => loadEnv({
   ...base, POLAR_COSMETIC_PRODUCTS: await readFile(resolve(root, `config/polar-cosmetics.${environment}.json`), 'utf8'),

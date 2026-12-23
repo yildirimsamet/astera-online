@@ -10,6 +10,7 @@ import { legacy } from './legacy.js';
 import { notificationCenter } from './notificationCenter.js';
 import { arena } from './arena.js';
 import { silentSpace } from './silentSpace.js';
+import { invite } from './invite.js';
 import { brand } from './brand.js';
 import { monument } from './monument.js';
 import { app, consent, document, landing, loading, servers, settings } from './entry.js';
@@ -51,6 +52,7 @@ export const de: Resources = {
   brand,
   monument,
   silentSpace,
+  invite,
   vacation, legacy, notificationCenter,
   ads, academy, landing, servers, app, crash, loading, document, settings, consent,
   statusBar, menu, leaderboard, chat, pendingStrip, signals, sheet, toast, surface, galaxy,

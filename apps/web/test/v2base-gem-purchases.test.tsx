@@ -16,7 +16,7 @@ vi.mock('../src/game-ui/GemDelivery.js', () => ({
   ),
 }));
 const { GemPurchases } = await import('../src/v2base/GemPurchases.js');
-const { heldGems, releaseGems, useLandedGems } = await import('../src/v2base/gemsLanding.js');
+const { heldGems, holdGems, releaseGems, useLandedGems } = await import('../src/v2base/gemsLanding.js');
 
 beforeEach(async () => { await i18n.changeLanguage('en'); });
 afterEach(() => { cleanup(); releaseGems(); vi.useRealTimers(); });
@@ -77,6 +77,18 @@ describe('a paid pack is celebrated once', () => {
     fireEvent.click(screen.getByText('done'));
     await act(async () => { await h.client.refetchQueries({ queryKey: keys.v2GemPurchases }); });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('waits while other gems are on their way to the counter, which holds one figure at a time', async () => {
+    holdGems(250);
+    const h = host([{ id: 7, gems: 500 }]);
+    await waitFor(() => { expect(h.client.getQueryData(keys.v2GemPurchases)).toHaveLength(1); });
+    await act(async () => { await new Promise((next) => { setTimeout(next, 20); }); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(heldGems()).toBe(250);
+    act(() => { releaseGems(); });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(heldGems()).toBe(500);
   });
 
   it('waits while a battle or a loading scene has the screen, and then comes', async () => {

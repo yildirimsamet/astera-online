@@ -4,7 +4,7 @@ import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm';
 import type { Db, Tx } from '../db/client.js';
 import type { Env } from '../env.js';
 import type { Clock } from '../clock.js';
-import { accounts, mailOutbox, mailSuppressions, securityAudit, securityOperations } from '../db/schema.js';
+import { accounts, mailOutbox, mailSuppressions, nativeSessions, securityAudit, securityOperations } from '../db/schema.js';
 import { verifyPassword, hashPassword } from '../auth/password.js';
 import { GameError } from './planet.js';
 import { securityDigest, takeSecurityCounter, type MailMessage, type MailQueue } from './mail.js';
@@ -38,6 +38,7 @@ export class AccountSecurity {
       recovery: this.env.PASSWORD_RECOVERY_ENABLED,
       starterGalaxy: this.env.STARTER_GALAXY_ENABLED && this.env.ASTERA_ENGINE_MODE !== 'v2',
       engineMode: this.env.ASTERA_ENGINE_MODE,
+      referrals: this.env.REFERRALS_ENABLED,
     };
   }
   enabled(reset = false): void {
@@ -66,7 +67,7 @@ export class AccountSecurity {
       .where(and(eq(mailOutbox.operationId, operation.id), eq(mailOutbox.codeHash, operation.codeHash))).orderBy(desc(mailOutbox.createdAt)).limit(1) : [];
     const maskedEmail = account.email ? account.email.replace(/^(.).*(@.*)$/, '$1•••$2') : null;
     return { enabled: this.env.ACCOUNT_EMAIL_ENABLED, loginMethod: account.emailVerifiedAt ? 'email' : 'username',
-      email: account.email, maskedEmail, verifiedAt: account.emailVerifiedAt?.toISOString() ?? null,
+      email: account.email, maskedEmail, verifiedAt: account.emailVerifiedAt?.toISOString() ?? null, canKeepSession: true,
       pending: operation ? { ...this.metadata(operation), target: operation.target, deliveryStatus: delivery?.status ?? 'queued' } : null };
   }
   private async allowedSend(accountId: string, target: string): Promise<boolean> {
@@ -147,7 +148,11 @@ export class AccountSecurity {
     await this.mail.queue(tx, account.id, account.authVersion, message(purpose === 'change_old' ? account.email! : operation.target, operation.locale, purpose, code), updated);
     return this.metadata(updated);
   }
-  async complete(id: string, code: string, purpose: Purpose, actor?: { accountId: string; version: number }, newPassword?: string) {
+  /**
+   * `actor.keep`: the first email leaves the device it was verified on signed in (owner 2026-12-23): its own native
+   * session moves to the new version here, a browser gets a new cookie from the route. Every other device is closed.
+   */
+  async complete(id: string, code: string, purpose: Purpose, actor?: { accountId: string; version: number; keep?: { nativeSessionId: string | null } }, newPassword?: string) {
     if (purpose === 'reset') this.enabled(true); else this.enabled();
     const [initial] = await this.db.select().from(securityOperations).where(eq(securityOperations.id, id));
     const now = this.clock.now();
@@ -191,7 +196,12 @@ export class AccountSecurity {
         const recipients = new Set([account.email!, operation.target]);
         for (const recipient of recipients) await this.mail.queue(tx, account.id, version, message(recipient, operation.locale, 'changed'));
       }
-      return { reauthenticate: true };
+      if (purpose !== 'bind' || !actor?.keep) return { reauthenticate: true };
+      if (actor.keep.nativeSessionId !== null) {
+        await tx.update(nativeSessions).set({ version }).where(and(eq(nativeSessions.id, actor.keep.nativeSessionId),
+          eq(nativeSessions.accountId, account.id), eq(nativeSessions.version, account.authVersion), isNull(nativeSessions.revokedAt)));
+      }
+      return { reauthenticate: false };
     }).catch((error: unknown) => {
       // Unique index is the final cross-account race arbiter, never a raw SQL error response.
       const cause = error instanceof Error ? error.cause : undefined;

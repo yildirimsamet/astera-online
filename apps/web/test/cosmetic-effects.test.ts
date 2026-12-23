@@ -44,7 +44,7 @@ it('leaves every product sold before this wave on its original shared program', 
 });
 
 it('isolates each new ring and engine in its own program, so one faulty driver path cannot blank the others', () => {
-  const rings = ['saturn', 'prism', 'inferno', 'nebula'] as const;
+  const rings = ['saturn', 'prism', 'inferno', 'nebula', 'envoy'] as const;
   const programs = rings.map(style => effectProgram(style, 0).fragmentShader);
   expect(new Set(programs).size).toBe(rings.length);
   for (const [style, kind] of [...rings.map(style => [style, 0] as const), ['tempest', 1], ['prism', 1]] as const) {

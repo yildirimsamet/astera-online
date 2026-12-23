@@ -48,6 +48,10 @@ import { MaintenanceScreen } from './shell/MaintenanceScreen.js';
 import { dismissProfile, leaveProfile, useProfileRoute } from './shell/profileRoute.js';
 import { ProfileHost } from './shell/ProfileHost.js';
 import { commanderKnownHere } from './lib/returning.js';
+import { arrivedByInvite } from './lib/invite.js';
+import { installProfile } from './brand/installProfile.js';
+import { InviteArrival } from './v2base/invites/InviteArrival.js';
+import { InviteRedeem } from './v2base/invites/InviteRedeem.js';
 import type { StripFocus } from './lib/airborne.js';
 import { AppNotice } from './shell/AppNotice.js';
 import {
@@ -370,11 +374,12 @@ function SessionApp() {
   return (
     <WorldProvider>
       <LocalAlertSync v2={gate === 'v2'} base={v2Probe.data} />
+      {gate === 'v2' && <InviteRedeem />}
       <PushDeviceSync />
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet} onInvites={() => { openPanel('rewards', 'friends'); }}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>
@@ -394,6 +399,8 @@ export function App() {
   const { t } = useTranslation();
   const [sandbox, setSandbox] = useState(() => canOpenArenaSandbox(import.meta.env, location.search));
   const [simulator, setSimulator] = useState(() => new URLSearchParams(location.search).get('simulator') === '1');
+  /** A new visitor on an Android browser, called by a friend: the app or the browser, before the game starts. */
+  const [arriving, setArriving] = useState(() => arrivedByInvite() && runtime() === 'web' && installProfile().os === 'android' && !commanderKnownHere());
   const updateRequired = useUpdateRequired();
   const maintenance = useMaintenance();
   if (canOpenStarterPreview(import.meta.env, location.search)) return <Suspense fallback={null}><StarterPreview /></Suspense>;
@@ -411,6 +418,7 @@ export function App() {
   // Its own key: the game's gate has already opened, and React would otherwise keep it, unchecked.
   if (updateRequired) return <LiveUpdateGate key="update-required" retryMs={30_000}><UpdateRequired /></LiveUpdateGate>;
   if (maintenance) return <MaintenanceScreen endsAt={maintenance.endsAt} />;
+  if (arriving) return <InviteArrival onPlay={() => { setArriving(false); }} />;
   return <LiveUpdateGate key="game">
     <Suspense fallback={null}><JumpScene /></Suspense><Suspense fallback={<LoadingScreen caption={t('loading.contact')} />}><SessionApp /></Suspense>
     <UpdateReadyCard />

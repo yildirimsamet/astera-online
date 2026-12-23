@@ -140,6 +140,8 @@ dependencies {
     implementation "com.google.android.ump:user-messaging-platform:4.0.0"
     // Meta Android App Events core only (meta/AsteraMetaPlugin): install attribution + standard events, GAID off by default.
     implementation "com.facebook.android:facebook-core:18.0.3"
+    // The invite code a friend's Play link carried (invite/AsteraInvitePlugin).
+    implementation "com.android.installreferrer:installreferrer:2.2"
     testImplementation "junit:junit:$junitVersion"
     // JVM tests use a real JSON parser; Android's unit-test jar contains stubs.
     testImplementation "org.json:json:20250517"

@@ -10,6 +10,11 @@ export const WELCOME_SKINS = {
     category: 'ENGINE', art: '/assets/images/cosmetics/cutout/engine-titan.webp',
     name: 'rewards.welcome.skinEngineTitan', where: 'rewards.welcome.whereEngine', worn: 'rewards.welcome.wornEngine',
   },
+  /** Not of the week: the third invited friend's (owner 2026-12-23), for the same stage and the same moment. */
+  'ring-envoy': {
+    category: 'RING', art: '/assets/images/cosmetics/cutout/ring-envoy.webp',
+    name: 'skins.productring-envoy', where: 'rewards.welcome.whereRing', worn: 'rewards.welcome.wornRing',
+  },
 } as const satisfies Partial<Record<CosmeticId, { category: 'RING' | 'ENGINE'; art: string; name: string; where: string; worn: string }>>;
 
 export type WelcomeSkinId = keyof typeof WELCOME_SKINS;

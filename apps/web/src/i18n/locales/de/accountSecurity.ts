@@ -9,7 +9,7 @@ export const accountSecurity = {
   "add": "E-Mail hinzufügen",
   "change": "E-Mail ändern",
   "optional": "Eine E-Mail ist optional. Ohne bestätigte Adresse kannst du ein vergessenes Passwort nicht zurücksetzen.",
-  "transition": "Melde dich nach der Bestätigung mit E-Mail und bisherigem Passwort an. Die Anmeldung per Benutzername endet. Dein Kommandantenname bleibt gleich.",
+  "transition": "Nach der Bestätigung meldest du dich mit E-Mail und bisherigem Passwort an. Die Anmeldung per Benutzername endet. Dein Kommandantenname bleibt gleich.",
   "irreversible": "Eine bestätigte Adresse kann geändert, aber nicht entfernt werden. Du brauchst dein Passwort und Zugriff auf beide Postfächer.",
   "email": "E-Mail-Adresse",
   "currentPassword": "Aktuelles Passwort",

@@ -2,6 +2,7 @@ import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { useV2Base } from '../v2base/baseQuery.js';
 import { FleetPushAsk } from '../v2base/FleetPushAsk.js';
+import { useReferrals } from '../v2base/invites/useReferrals.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
 import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
@@ -336,7 +337,7 @@ export type Panel = 'planet' | 'moon' | 'research' | 'ship' | 'intel' | 'report'
  * this shelf only when that exact fight cannot be found.
  */
 /** A shelf inside a page: Intel's probes or battles, the store's gems. */
-export type PanelStop = 'probes' | 'battles' | 'gems';
+export type PanelStop = 'probes' | 'battles' | 'gems' | 'friends';
 
 export function GalaxyView({
   panel,
@@ -588,13 +589,13 @@ export function GalaxyView({
   const now = useNow(5_000);
   // F2: clanmate worlds under a raid, ringed on the map from the reader's own bell.
   const bell = useNotifications();
-  const rewardsWaiting = useGoalRewardsWaiting();
+  const rewardsWaiting = useGoalRewardsWaiting() + (useReferrals().data?.claimable ?? 0);
   /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on the Daily tab. */
   const dailyQuests = useDailyQuests(!baseGame);
   const dailyKey = baseGame ? null : dailyQuestsKey(dailyQuests.data);
-  const [rewardsTab, setRewardsTab] = useState<RewardsTab>('goals');
-  // Any other way into the rewards lands on the goals: the daily key sets its tab just before it opens the sheet.
-  useEffect(() => { if (panel !== 'rewards') setRewardsTab('goals'); }, [panel]);
+  const [rewardsTab, setRewardsTab] = useState<RewardsTab>();
+  // Any other way into the rewards leaves the tab to the sheet: the daily key sets its own just before it opens it.
+  useEffect(() => { if (panel !== 'rewards') setRewardsTab(undefined); }, [panel]);
   const clanAlarms = useMemo(() => activeClanAlarms(bell.data?.notifications ?? [], now), [bell.data, now]);
   /**
    * THE SKY ANSWERS THE EVENT. Owner instruction, D149.
@@ -2602,7 +2603,7 @@ export function GalaxyView({
             onPanel(null);
           }}
         >
-          <RewardsScreen commander={commander} onGo={goToReward} initialTab={rewardsTab} />
+          <RewardsScreen commander={commander} onGo={goToReward} {...(panelStop?.stop === 'friends' ? { initialTab: 'friends' as const } : rewardsTab ? { initialTab: rewardsTab } : {})} />
         </V2Sheet>
       )}
 
@@ -2801,7 +2802,7 @@ export function GalaxyView({
           }}
         >
           <IntelScreen
-            {...(panelStop && panelStop.stop !== 'gems' ? { open: { ...panelStop, stop: panelStop.stop } } : {})}
+            {...(panelStop && panelStop.stop !== 'gems' && panelStop.stop !== 'friends' ? { open: { ...panelStop, stop: panelStop.stop } } : {})}
             {...reportDoors}
             rivals={rivalMenuRows(season.data?.rivals ?? [], planets)}
             onFocusRival={(planetId) => {

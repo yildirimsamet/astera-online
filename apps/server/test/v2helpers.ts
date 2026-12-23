@@ -12,11 +12,11 @@ import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
 import { makeAccount, testDb, testEnv, truncateAll } from './helpers.js';
 
 /** A v2 server on an emptied test database, a fixed clock, and accounts to call it as. */
-export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
+export async function v2App(start = new Date('2026-12-02T00:00:00.000Z'), env: Record<string, string> = {}) {
   const { db } = await testDb();
   await truncateAll(db);
   const clock = new FixedClock(start);
-  const built = buildApp({ db, clock, env: testEnv({ ASTERA_ENGINE_MODE: 'v2' }), logger: pino({ level: 'silent' }) });
+  const built = buildApp({ db, clock, env: testEnv({ ASTERA_ENGINE_MODE: 'v2', ...env }), logger: pino({ level: 'silent' }) });
   await built.app.ready();
   const tokens = new TokenService('test-secret-that-is-long-enough', 15, 30);
   const commander = async (name: string) => {
