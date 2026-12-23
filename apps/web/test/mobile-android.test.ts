@@ -131,6 +131,8 @@ describe('the local Android host', () => {
     expect(plugin).toContain('Settings.ACTION_APP_NOTIFICATION_SETTINGS');
     // Android 7 has no such page; the app's own page holds the switch there.
     expect(plugin).toContain('Settings.ACTION_APPLICATION_DETAILS_SETTINGS');
+    // Capacitor closes the app on an error a plugin lets through; any refusal becomes the written way.
+    expect(plugin).toContain('catch (RuntimeException error)');
   });
 
   it('takes an invite link and the code Play was opened with (owner 2026-12-23)', () => {

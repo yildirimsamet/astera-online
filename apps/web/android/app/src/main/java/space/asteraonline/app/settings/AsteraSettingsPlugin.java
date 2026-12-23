@@ -1,6 +1,5 @@
 package space.asteraonline.app.settings;
 
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -25,8 +24,9 @@ public final class AsteraSettingsPlugin extends Plugin {
         try {
             getActivity().startActivity(page);
             call.resolve();
-        } catch (ActivityNotFoundException error) {
-            call.reject("The phone has no such settings page", error);
+        } catch (RuntimeException error) {
+            // No such page, or a phone that refuses it. Capacitor closes the app on an error let through.
+            call.reject("The phone did not open its settings", error);
         }
     }
 }
