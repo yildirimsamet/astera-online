@@ -280,10 +280,13 @@ export class EventWorker {
       } catch (err) {
         this.log.error({ err }, 'v2 raid sweep failed; the next tick tries again');
       }
-      try {
-        await deliverDeferredPushes(this.db, now);
-      } catch (err) {
-        this.log.error({ err }, 'morning messages failed; the next tick tries again');
+      if (now.getTime() - this.sweptAt >= SWEEP_EVERY_MS) {
+        this.sweptAt = now.getTime();
+        try {
+          await deliverDeferredPushes(this.db, now);
+        } catch (err) {
+          this.log.error({ err }, 'morning messages failed; the next sweep tries again');
+        }
       }
       if (now.getTime() - this.v2SilentSpaceAt >= SILENT_SPACE_INTERVAL_MS) {
         this.v2SilentSpaceAt = now.getTime();
