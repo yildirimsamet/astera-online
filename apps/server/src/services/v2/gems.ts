@@ -1,5 +1,5 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '../../db/client.js';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { Db, Tx } from '../../db/client.js';
 import type { Env } from '../../env.js';
 import { adminActions, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
@@ -23,6 +23,9 @@ export type GemCreditReason =
   | 'ADMIN_GRANT';
 
 export type GemRefundReason = 'IAP_REFUND' | 'POLAR_REFUND' | 'SHOPIER_REFUND';
+
+/** A pack paid for with money, whatever store took it: the credits their commander is shown (`newGemPurchases`). */
+const PURCHASE_REASONS: readonly GemCreditReason[] = ['IAP_REVENUECAT', 'POLAR', 'SHOPIER'];
 
 const REFUND_REASONS: readonly GemRefundReason[] = ['IAP_REFUND', 'POLAR_REFUND', 'SHOPIER_REFUND'];
 
@@ -76,7 +79,23 @@ export async function creditSettledGems(
   await tx.insert(v2GemLedger).values({ accountId: row.accountId, delta: amount, balance: nextBalance, reason, ref, at: now });
   await saveBase(tx, row, nextDoc, now);
   await publish(tx, row.home.playerId, 'build_complete');
+  if (PURCHASE_REASONS.includes(reason)) await publish(tx, row.home.playerId, 'private:purchase');
   return { applied: true, balance: nextBalance };
+}
+
+/** The most purchases listed, and marked, at once. */
+export const MAX_SEEN = 50;
+
+/** The paid packs this commander has not been shown yet, the oldest first (owner 2026-12-23: a purchase is celebrated). */
+export async function newGemPurchases(db: Db, accountId: string): Promise<{ id: number; gems: number }[]> {
+  return db.select({ id: v2GemLedger.id, gems: v2GemLedger.delta }).from(v2GemLedger)
+    .where(and(eq(v2GemLedger.accountId, accountId), isNull(v2GemLedger.seenAt), inArray(v2GemLedger.reason, [...PURCHASE_REASONS])))
+    .orderBy(asc(v2GemLedger.id)).limit(MAX_SEEN);
+}
+
+export async function seeGemPurchases(db: Db, accountId: string, ids: readonly number[], now: Date): Promise<void> {
+  await db.update(v2GemLedger).set({ seenAt: now })
+    .where(and(eq(v2GemLedger.accountId, accountId), isNull(v2GemLedger.seenAt), inArray(v2GemLedger.id, [...ids])));
 }
 
 /**
@@ -102,6 +121,9 @@ export async function reverseAccountGems(
   const nextBalance = settled.econ.gems - amount;
   const nextDoc = { ...settled, econ: { ...settled.econ, gems: nextBalance } };
   await tx.insert(v2GemLedger).values({ accountId, delta: -amount, balance: nextBalance, reason, ref, at: now });
+  // Taken back before it was shown: there is nothing left to celebrate.
+  await tx.update(v2GemLedger).set({ seenAt: now })
+    .where(and(eq(v2GemLedger.accountId, accountId), eq(v2GemLedger.ref, ref), isNull(v2GemLedger.seenAt)));
   await saveBase(tx, row, nextDoc, now);
   await publish(tx, row.home.playerId, 'build_complete');
 

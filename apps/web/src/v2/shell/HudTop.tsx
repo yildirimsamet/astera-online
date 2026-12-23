@@ -26,6 +26,7 @@ import { NowLine } from '../hud/NowLine.js';
 import { useBaseGame } from '../../v2base/baseGame.js';
 import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 import { STORE, baseStock } from '../../v2base/hudModel.js';
+import { useLandedGems } from '../../v2base/gemsLanding.js';
 import { useBaseHud } from '../../v2base/useBaseHud.js';
 import { orbitCall } from '../../v2base/OrbitCall.js';
 import { raidStatus } from '../../v2base/raidModel.js';
@@ -130,6 +131,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
   const contacts = useTraffic().data?.contacts ?? [];
   const game = useBaseGame();
   const base = useBaseHud(game !== null);
+  const gems = useLandedGems(base?.gems ?? 0);
   const raids = game?.raids;
 
   const data = planet.data;
@@ -210,7 +212,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
       */}
       <LandingBar
         {...(gateOf(data?.vessel).open('deuterium') ? {} : { hidden: ['deuterium'] as const })}
-        {...(base ? { gems: base.gems } : {})}
+        {...(base ? { gems } : {})}
         stock={base ? baseStock(base) : {
           alloy: { value: held.alloy, cap: data?.planet.alloyCap ?? 0, safe: data?.planet.vaultProtected.alloy ?? 0 },
           crystal: { value: held.crystal, cap: data?.planet.crystalCap ?? 0, safe: data?.planet.vaultProtected.crystal ?? 0 },

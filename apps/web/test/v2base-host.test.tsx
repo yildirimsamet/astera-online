@@ -12,7 +12,8 @@ vi.mock('../src/lib/sound.js', async (actual) => ({ ...await actual<Record<strin
 vi.mock('../src/lib/haptics.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), haptic: felt.haptic }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
-vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onHands }: { shown: boolean; story: string | null; onHands: (busy: boolean) => void }) => <><button type="button" data-shown={shown} data-story={story ?? ''}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
+vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onHands, onTaken }: { shown: boolean; story: string | null; onHands: (busy: boolean) => void; onTaken: (taken: boolean) => void }) => <><button type="button" onClick={() => { onTaken(false); }}>base drawn</button><button type="button" data-shown={shown} data-story={story ?? ''}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
+vi.mock('../src/v2base/GemPurchases.js', () => ({ GemPurchases: ({ ready }: { ready: boolean }) => <p>{`gems ${ready ? 'may come' : 'wait'}`}</p> }));
 vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
@@ -39,9 +40,9 @@ function Galaxy() {
     </div>
   );
 }
-const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; client?: QueryClient } = {}) => (
+const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; uncovered?: boolean; client?: QueryClient } = {}) => (
   <QueryClientProvider client={over.client ?? new QueryClient()}>
-    <BaseGameHost open={open} warm={over.warm ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)}><Galaxy /></BaseGameHost>
+    <BaseGameHost open={open} warm={over.warm ?? false} uncovered={over.uncovered ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)}><Galaxy /></BaseGameHost>
   </QueryClientProvider>
 );
 
@@ -57,6 +58,27 @@ describe('v2 base over the galaxy', () => {
     await waitFor(() => { expect(felt.playSound).toHaveBeenCalledWith('call'); });
     expect(felt.playSound.mock.calls.filter(([cue]) => cue === 'call')).toHaveLength(1);
     expect(felt.haptic).toHaveBeenCalledWith('warn');
+  });
+
+  /** Paid gems (owner 2026-12-23). A visit opens on the base, and the galaxy under it is not drawn until the player goes there. */
+  it('a paid pack waits for the screen the player is on, not for the galaxy under the base', async () => {
+    render(host(true, { uncovered: true }));
+    await screen.findByText('base screen');
+    expect(screen.getByText('gems wait')).toBeTruthy();
+    act(() => { screen.getByText('base drawn').click(); });
+    expect(screen.getByText('gems may come')).toBeTruthy();
+    act(() => { screen.getByText('attack').click(); });
+    expect(screen.getByText('gems wait')).toBeTruthy();
+  });
+
+  /** The base was drawn under the opening screen and the whole delivery played there, unseen. */
+  it.each([true, false])('a paid pack waits until the opening screen is gone (on the base: %s)', async (open) => {
+    const view = render(host(open));
+    await screen.findByText('galaxy 1');
+    if (open) { await screen.findByText('base screen'); act(() => { screen.getByText('base drawn').click(); }); }
+    expect(screen.getByText('gems wait')).toBeTruthy();
+    view.rerender(host(open, { uncovered: true }));
+    expect(screen.getByText('gems may come')).toBeTruthy();
   });
 
   it('a v1 server has no base game', () => {

@@ -16999,6 +16999,35 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk-gemshop > .gk-note { margin: calc(-1 * var(--gk-s2)) 0 0; }
 .gk-gemshop .gk-bshop__bay { height: auto; aspect-ratio: 1; }
 .gk-gemshop__pay { display: grid; gap: var(--gk-s2); }
+
+/* ── GemDelivery (owner 2026-12-23): a paid pack lands. The hangar bay is a picture in the dialog; the pod and its gems are
+   drawn over everything, so they fly out of the frame and up to the counter in the top bar. ── */
+.gk-gemdrop__stage {
+  position: relative;
+  height: 208px;
+  overflow: hidden;
+  border: 1px solid var(--gk-glass-edge);
+  background: url('/assets/v2base/kit/stage-back.webp') center 62% / auto 132%;
+}
+.gk-gemdrop__pad {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 90%;
+  aspect-ratio: 1155 / 323;
+  transform: translateX(-50%);
+  background: url('/assets/v2base/kit/plinth.webp') center / contain no-repeat;
+}
+/* Japanese breaks at its comma, never inside a word. */
+.gk-gemdrop .gk-dialog__ribbon { word-break: keep-all; }
+.gk-gemdrop__told { display: grid; justify-items: center; gap: 2px; padding-top: var(--gk-s2); text-align: center; }
+.gk-gemdrop__told > p { margin: 0; }
+.gk-gemdrop__sum { display: flex; align-items: center; gap: 6px; font-size: var(--gk-t-hero); line-height: 1.1; color: var(--gk-good); }
+.gk-gemdrop__sum[data-shut] { opacity: 0; }
+.gk-gemdrop__sum img { width: 28px; height: 28px; object-fit: contain; }
+.gk-gemdrop__line { font-size: var(--gk-t-body); line-height: 1.35; color: var(--gk-ink-2); }
+.gk-gemdrop__canvas { position: fixed; inset: 0 0 auto; z-index: 71; width: 100%; height: var(--app-h, 100dvh); pointer-events: none; }
+.gk-gemdrop[data-leaving] .gk-scrim { opacity: 0; pointer-events: none; transition: opacity 180ms ease-in; }
 .gk-shopfront__status {
   max-width: 42rem;
   margin: 0 auto var(--gk-s3);
@@ -20136,8 +20165,9 @@ html[data-hud-stage="2"] [data-dock] {
   box-shadow: none;
 }
 .gk-skin .gk-dialog.gk-bolts::after { display: none; }
-/* it takes focus by script as it opens (for the reader), not by a key: no ring round the painted frame */
-.gk-skin .gk-dialog:focus:not(:focus-visible) { outline: none; }
+/* it takes focus by script as it opens (for the reader), never by a key: no ring round the painted frame, not even when it
+   opens before the first press of a visit (the browser counts that as a key's) */
+.gk-skin .gk-dialog:focus { outline: none; }
 /* a switch: the painted housing, off and on; its own knob and lamp are painted in */
 .gk-skin .gk-switch {
   width: 64px;

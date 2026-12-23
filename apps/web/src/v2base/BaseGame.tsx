@@ -25,6 +25,7 @@ import { orbitCall } from './OrbitCall.js';
 import { nextRefresh, unfinishedRaid } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
+import { GemPurchases } from './GemPurchases.js';
 import { useSkins } from '../api/queries.js';
 import { OwnSkins } from './shipSkin.js';
 
@@ -33,11 +34,13 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld, children }: {
+export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
   warm?: boolean;
+  /** The opening screen is gone: what is shown now is seen. */
+  uncovered?: boolean;
   onOpen: () => void;
   onClose: () => void;
   /** The galaxy turned to one world. */
@@ -114,6 +117,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld,
   const [shelf, setShelf] = useState<ShopTab | null>(null);
   const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
   const [handsOn, setHandsOn] = useState(false);
+  const [baseTaken, setBaseTaken] = useState(true);
   const [tutorialLocked, setTutorialLocked] = useState(false);
   const [scouting, setScouting] = useState<(ScoutTarget & { title: string }) | null>(null);
   const scout = useCallback((target: ScoutTarget & { title: string }) => { setScouting(target); }, []);
@@ -145,7 +149,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld,
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} onTutorialLock={setTutorialLocked} />
+      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} onTaken={setBaseTaken} onTutorialLock={setTutorialLocked} />
     </Suspense>
   );
   return (
@@ -156,6 +160,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, onShowWorld,
         {/* Kept mounted (its scene is dear to rebuild); under a battle not painted, not drawn and not reachable. */}
         <div className="v2-under" {...(hidden ? { 'data-covered': covered ? 'battle' : 'base' } : {})}>{children}</div>
       </BaseScreenContext.Provider>
+      <GemPurchases ready={uncovered && !covered && !(open && baseTaken)} />
       {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}

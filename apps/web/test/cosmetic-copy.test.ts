@@ -22,3 +22,9 @@ it('names and tells every engine look in all six languages', () => {
     }
   }
 });
+
+/** A paid pack greets the commander by the word the game uses everywhere else in that language. */
+it('the gem delivery calls the commander what the game calls them', () => {
+  const called = { de: 'Kommandant', en: 'Commander', es: 'Comandante', fr: 'Commandant', ja: '司令官', tr: 'Komutan' };
+  for (const [locale, word] of Object.entries(called)) expect(LOCALES[locale]?.boughtTitle, locale).toContain(word);
+});

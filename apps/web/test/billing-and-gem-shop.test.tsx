@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../src/api/client.js';
@@ -8,6 +8,7 @@ import { GemShopContent } from '../src/screens/GemShopContent.js';
 import { TopBar } from '../src/v2/hud/TopBar.js';
 import { SkinShopContent } from '../src/screens/SkinsScreen.js';
 import i18n from '../src/i18n/index.js';
+import { holdGems, releaseGems } from '../src/v2base/gemsLanding.js';
 
 vi.mock('../src/screens/SkinPreview.js', () => ({ SkinPreview: () => <div /> }));
 vi.mock('../src/screens/CosmeticPreview.js', () => ({ CosmeticPreview: ({ id }: { id: string }) => <div data-testid="cosmetic-preview">{id}</div> }));
@@ -105,6 +106,19 @@ describe('Gem shop UI and TopBar gem entry', () => {
     expect(screen.getByText(i18n.t('skins.shopierWaitingGems'))).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('skins.buy', { price: '€5.99' }) }));
     expect(onPurchase).toHaveBeenCalledWith('gems-500');
+  });
+
+  /** Owner 2026-12-23: it said "waiting for payment" for good, over gems already in the account. */
+  it('stops waiting for the Shopier payment once the paid gems arrive', async () => {
+    const lira = { 'gems-500': 7900 };
+    const requestCheckout = vi.fn(() => Promise.resolve({ url: 'https://shopier.example/p/1' }));
+    const { container } = wrap(<GemShopContent enabled countryCode="TR" prices={PRICES} shopier={{ prices: lira, requestCheckout }} onPurchase={vi.fn()} />);
+    fireEvent.click(container.querySelector('[data-tile="gems-500"] button') ?? document.body);
+    expect(await screen.findByText(i18n.t('skins.shopierWaitingGems'))).toBeInTheDocument();
+    act(() => { holdGems(500); });
+    expect(screen.queryByText(i18n.t('skins.shopierWaitingGems'))).toBeNull();
+    act(() => { releaseGems(); });
+    expect(screen.queryByText(i18n.t('skins.shopierWaitingGems'))).toBeNull();
   });
 
   it('shows a clear debt notice when gems are negative after a refund', () => {

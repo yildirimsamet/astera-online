@@ -299,6 +299,9 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
     /** A Shopier look paid in another tab arrived, or a refund took it back. */
     case 'cosmetics':
       return [keys.skins];
+    /** A paid gem pack arrived, whatever shop took the money: its delivery is shown (owner 2026-12-23). */
+    case 'purchase':
+      return [keys.v2GemPurchases, keys.v2Base];
     /**
      * A CRAFT OF THIS COMMANDER'S REACHED A WORLD AND WROTE DOWN WHAT IT FOUND. D151.
      *
