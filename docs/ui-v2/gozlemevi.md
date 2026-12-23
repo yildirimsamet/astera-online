@@ -752,7 +752,7 @@ Her bileşen için amaç, veri, davranış ve kabul testleri. Test adları öner
 #### B4 · Dock
 
 - **Yapı:** Galaksi · Üs · Filo · İstihbarat · Klan; sabit sıra, etiket her zaman, ikon 21 px, yükseklik 64 px + güvenli alan.
-- **Rozetler:** Üs: toplanabilir havuz ya da arıza varsa nokta · Filo: bir sonraki kendi varışına ilerleme halkası + havadaki sayısı · İstihbarat: görülmemiş rapor · Klan: klan dikkati (bugünkü `lastClanSeenAt` mantığı).
+- **Rozetler:** Üs: savaş günlüğünde görülmemiş saldırıların sayısı (owner, 2026-12-23), yoksa arıza noktası · Filo: bir sonraki kendi varışına ilerleme halkası + havadaki sayısı · İstihbarat: görülmemiş rapor · Klan: klan dikkati (bugünkü `lastClanSeenAt` mantığı).
 - **Davranış:** Aktif Galaksi sekmesine tekrar dokunmak kamerayı aktif dünyaya uçurur. Diğer sekmeler galaksinin üstünde sayfa açar; canvas asla unmount olmaz.
 - **Testler:** Sıra sabit · 5 dilde etiketler 350 px'e sığar (görsel) · Galaksi'ye tekrar dokunma aktif dünyayı çerçeveler · rozet kuralları.
 

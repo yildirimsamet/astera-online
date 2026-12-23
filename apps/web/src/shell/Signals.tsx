@@ -2,9 +2,10 @@ import { openUnknownSignal } from '../lib/unknownSignal.js';
 import { clanAlarmOf } from '../lib/clanAlarm.js';
 import { openClanAlarm } from '../lib/clanAlarmDoor.js';
 import { z } from 'zod';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMarkSeen, useNotifications, usePlanet } from '../api/queries.js';
+import { useAppActive } from '../session/useAppActive.js';
 import { observeOutcomes } from '../session/outcomeVisible.js';
 import type { NotificationView, PlanetView } from '../api/schemas.js';
 import i18n from '../i18n/index.js';
@@ -105,6 +106,29 @@ export function useOpenSignals(): () => ReadonlySet<string> {
     observeOutcomes(unseen, 'signals');
     return new Set(fresh);
   };
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+/**
+ * NEWS THAT LANDS UNDER AN OPEN FEED IS READ THERE (owner 2026-12-23): it was listed in front of the reader and the
+ * bell still counted it after closing. Never while the app is in the background. Returns the ids read this way.
+ */
+function useReadOnArrival(justRead: ReadonlySet<string>): ReadonlySet<string> {
+  const { data } = useNotifications(false);
+  const { mutate } = useMarkSeen();
+  const looking = useAppActive();
+  const [arrived, setArrived] = useState(NOTHING);
+  useEffect(() => {
+    if (!looking) return;
+    const fresh = (data?.notifications ?? []).filter((n) => !n.seen && !justRead.has(n.id) && !arrived.has(n.id));
+    if (fresh.length === 0) return;
+    const ids = fresh.map((n) => n.id);
+    setArrived(new Set([...arrived, ...ids]));
+    mutate(ids);
+    observeOutcomes(fresh, 'signals');
+  }, [data, looking, justRead, arrived, mutate]);
+  return arrived;
 }
 
 export function Signals({
@@ -214,6 +238,7 @@ export function SignalsFeed({
 }) {
   const { t } = useTranslation();
   const { events, groups: all, status, now } = useSignalFeed();
+  const arrived = useReadOnArrival(justRead);
   // A clan alarm is true right now while its raid is in the air (owner 2026-11-11); landed, it is history.
   const live = all.filter((entry) => (clanAlarmOf(entry.event)?.arriveAt.getTime() ?? 0) > now);
   const groups = all.filter((entry) => !live.includes(entry));
@@ -223,7 +248,7 @@ export function SignalsFeed({
       key={entry.event.id}
       event={entry.event}
       repeats={entry.repeats}
-      unread={!entry.event.seen || justRead.has(entry.event.id)}
+      unread={!entry.event.seen || justRead.has(entry.event.id) || arrived.has(entry.event.id)}
       now={now}
       onGo={onGo}
       onFocusPlanet={onFocusPlanet}

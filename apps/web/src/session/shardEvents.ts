@@ -225,9 +225,10 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
     /**
      * V-05: on a v2 server `build_complete` updates the base, pending and the Command Center's rewards, not the v1 galaxy or
      * planets. Its own world is read too: the galaxy's launch sheet takes the ships and the deuterium from there (2026-12-23).
+     * A welcome box opened on another device says it with this kind too.
      */
     case 'build_complete':
-      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
+      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
     case 'research_complete':
       return [keys.planets, keys.pending, keys.rewards, keys.miningStatus];
     case 'death_star_ready':

@@ -12,6 +12,7 @@ import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Banner, CostLine, EmptyState, GameButton, GameTabs, Glyph, InfoPeek, ProgressBar, RewardPod, artIconSrc, type GlyphId } from '../game-ui/index.js';
 import { describe, useToast } from '../ui/Toast.js';
+import { serverNow } from '../lib/clock.js';
 import { nextRewardGoal, rewardGate, type RewardGate } from '../lib/rewardGates.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
 import { DailyQuests } from './DailyQuests.js';
@@ -103,7 +104,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
     : undefined;
   const { data, isPending, isError, refetch } = useRewards();
   const welcome = useWelcome().data?.welcome;
-  const boxReady = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= Date.now();
+  const boxReady = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= serverNow();
   // Opening the box must not move the board: it would be built anew, without the moment of what was won.
   const [boardFirst, setBoardFirst] = useState(false);
   if (boxReady && !boardFirst) setBoardFirst(true);

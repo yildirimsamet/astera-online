@@ -1,5 +1,6 @@
 import { BlockedPlayersSheet, PersonRow } from '../../screens/CommunityBlocks.js';
 import { useEffect, useRef, useState } from 'react';
+import { useChatLanguage } from '../../lib/chatLanguage.js';
 import { addChatMute, readChatMutes, writeChatMutes, type ChatMuteAuthor } from '../../lib/chatMutes.js';
 import { EmptyState, GameButton, RoundButton, artIconSrc } from '../../game-ui/index.js';
 import { useTranslation } from 'react-i18next';
@@ -94,7 +95,7 @@ function PersonalChatHost({ accountId, onClose, onFocusPlanet, channel, draft, i
   }, []);
   useEffect(() => { writeChatMutes(accountId, mutedPlayers); }, [accountId, mutedPlayers]);
   const mute = (author: ChatMuteAuthor): void => { setMutedPlayers(current => addChatMute(current, author)); };
-  const generalUnread = useChatUnread().data?.count ?? 0;
+  const generalUnread = useChatUnread(useChatLanguage()).data?.count ?? 0;
   const clanUnread = useClanBadge().data?.clanChatUnread ?? 0;
   const dmUnread = useDmUnread().data?.count ?? 0;
 

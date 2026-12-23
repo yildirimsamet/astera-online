@@ -889,7 +889,7 @@ export function useWelcome(enabled = true) {
 export function useGoalRewardsWaiting(): number {
   const tiers = useRewards().data?.claimable ?? 0;
   const welcome = useWelcome().data?.welcome;
-  const box = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= Date.now() ? 1 : 0;
+  const box = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= serverNow() ? 1 : 0;
   return tiers + box;
 }
 

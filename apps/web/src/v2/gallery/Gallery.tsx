@@ -214,7 +214,7 @@ const slotBase: ContextSlotProps = {
   onDismiss: noop,
 };
 
-const quiet: DockBadges = { base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
+const quiet: DockBadges = { base: false, raided: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
 
 /** The Now line with its sheet held here, as the shell holds it in the game. */
 function GalleryNow(props: Pick<NowLineProps, 'entries' | 'now'>) {
@@ -2322,7 +2322,7 @@ export function Gallery({ view }: { view: string | null }) {
 
       <Section title="B4 · dock">
         <Dock active="galaxy" badges={quiet} onSelect={noop} />
-        <Dock active="fleet" badges={{ base: true, fleet: { airborne: 3, progress: 0.4 }, intel: 2, clan: 12 }} onSelect={noop} />
+        <Dock active="fleet" badges={{ base: true, raided: 2, fleet: { airborne: 3, progress: 0.4 }, intel: 2, clan: 12 }} onSelect={noop} />
       </Section>
     </div>
   );

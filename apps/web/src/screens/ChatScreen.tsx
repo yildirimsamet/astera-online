@@ -46,8 +46,8 @@ import {
 } from '../game-ui/index.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
-import { currentLanguage } from '../i18n/index.js';
-import { isLanguage, LANGUAGE_LABEL, type Language } from '../i18n/languages.js';
+import { setChatLanguage, useChatLanguage } from '../lib/chatLanguage.js';
+import { LANGUAGE_LABEL, type Language } from '../i18n/languages.js';
 import { isChatMessageVisible, type ChatMuteAuthor, type MutedChatPlayer } from '../lib/chatMutes.js';
 import { chatRelativeTime } from '../lib/chatTime.js';
 import { TaggedName } from '../ui/ClanTag.js';
@@ -153,8 +153,6 @@ function ReactionChip({ emoji, count, mine, onOpen }: { emoji: string; count: nu
 /** Which room: the galaxy's general channel or the commander's clan. */
 export type ChatChannel = 'general' | 'clan' | 'dm';
 
-const CHAT_LANGUAGE_STORAGE_KEY = 'astera.chat.language.v1';
-
 /** Each room's mark on its tab (C2): the galaxy's talk, the clan's banner, a private letter. */
 const ROOM_MARK = {
   general: { id: 'chat', tone: 'info' },
@@ -198,16 +196,6 @@ const NO_PERSONAL_MUTES: readonly MutedChatPlayer[] = [];
  */
 const keepComposerFocus = (event: ReactPointerEvent): void => { event.preventDefault(); };
 
-function initialChatLanguage(): Language {
-  try {
-    const stored = localStorage.getItem(CHAT_LANGUAGE_STORAGE_KEY);
-    if (isLanguage(stored)) return stored;
-  } catch {
-    // A blocked preference store must not prevent the chat from opening.
-  }
-  return currentLanguage();
-}
-
 export function ChatScreen({
   onFocusPlanet,
   initialChannel = 'general',
@@ -230,7 +218,7 @@ export function ChatScreen({
   const [chosen, setChannel] = useState<ChatChannel>(initialChannel);
   const channel: ChatChannel = aboard ? 'general' : chosen;
   const operator = isAdmin && !aboard;
-  const [chatLanguage, setChatLanguage] = useState<Language>(initialChatLanguage);
+  const chatLanguage = useChatLanguage();
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const languagePanel = useId();
   const [generalDrafts, setGeneralDrafts] = useState<Partial<Record<Language, string>>>({});
@@ -270,11 +258,6 @@ export function ChatScreen({
   const chooseLanguage = (next: Language): void => {
     setChatLanguage(next);
     setChoosingLanguage(false);
-    try {
-      localStorage.setItem(CHAT_LANGUAGE_STORAGE_KEY, next);
-    } catch {
-      // Keep the current selection usable when storage is blocked or full.
-    }
   };
 
   return (
@@ -401,10 +384,15 @@ export function ChatScreen({
 function AdminClanChannel({ onFocusPlanet }: { onFocusPlanet: (id: string) => void }) {
   const { t } = useTranslation();
   const scopes = useAdminChatScopes();
+  // The admin's own clan comes first: its unread count is theirs, and is what brought them here.
+  const badge = useClanBadge();
+  const ownClanId = badge.data?.membership?.clanId;
   const [selected, setSelected] = useState('');
-  const clanId = scopes.data?.clans.some(clan => clan.id === selected) ? selected : scopes.data?.clans[0]?.id ?? '';
+  const known = (id: string | undefined) => scopes.data?.clans.find(clan => clan.id === id)?.id;
+  const clanId = known(selected) ?? known(ownClanId) ?? scopes.data?.clans[0]?.id ?? '';
   if (scopes.isError) return <Unreachable what={t('community.admin.ops.channels')} onRetry={() => { void scopes.refetch(); }} />;
-  if (!scopes.data) return <Waiting>{t('community.admin.ops.loading')}</Waiting>;
+  // A room is marked read once, as it opens: whose it is has to be known by then.
+  if (!scopes.data || badge.isPending) return <Waiting>{t('community.admin.ops.loading')}</Waiting>;
   if (!clanId) return <div className="p-3"><EmptyState title={t('community.admin.ops.noClans')} /></div>;
   return <>
     <div className="shrink-0 border-b border-v2-line px-3 py-2">
@@ -415,14 +403,15 @@ function AdminClanChannel({ onFocusPlanet }: { onFocusPlanet: (id: string) => vo
       </label>
       <p className="mt-1 text-micro text-v2-ink-3">{t('community.admin.ops.clanChatHint')}</p>
     </div>
-    <AdminSelectedClanChat key={clanId} clanId={clanId} onFocusPlanet={onFocusPlanet} />
+    <AdminSelectedClanChat key={clanId} clanId={clanId} own={clanId === ownClanId} onFocusPlanet={onFocusPlanet} />
   </>;
 }
 
-function AdminSelectedClanChat({ clanId, onFocusPlanet }: { clanId: string; onFocusPlanet: (id: string) => void }) {
+function AdminSelectedClanChat({ clanId, own, onFocusPlanet }: { clanId: string; own: boolean; onFocusPlanet: (id: string) => void }) {
   const { t } = useTranslation();
   const chat = useAdminClanChat(clanId);
   const post = useAdminPostClanChat(clanId);
+  const { readChat } = useClanActions();
   const [draft, setDraft] = useState('');
   const [reply, setReply] = useState<MessageRow | null>(null);
   const messages = useMemo(() => [...(chat.data?.pages ?? [])].reverse().flatMap(page => page.messages), [chat.data?.pages]);
@@ -432,7 +421,7 @@ function AdminSelectedClanChat({ clanId, onFocusPlanet }: { clanId: string; onFo
     loadingOlder={t('clan.chat.loadingOlder')} placeholder={t('clan.chat.placeholder')}
     draft={draft} onDraft={setDraft} replyTarget={reply} onReplyTarget={setReply} onFocusPlanet={onFocusPlanet}
     hasNextPage={chat.hasNextPage} fetchingOlder={chat.isFetchingNextPage} onOlder={() => chat.fetchNextPage()}
-    onMarkRead={() => { /* Admin reads never change a member's read marker. */ }}
+    onMarkRead={(id) => { if (own) readChat.mutate(id); /* Elsewhere an admin is no member: there is no marker to move. */ }}
     posting={post.isPending} postError={post.error}
     onPost={(content, replyToMessageId, done, media) => { post.mutate({ content, ...(media ? { media } : {}), ...(replyToMessageId ? { replyToMessageId } : {}) }, { onSuccess: done }); }}
     maxChars={CLAN.chatMaxChars} tone="clan" isAdmin canReact={false} />;
@@ -442,7 +431,8 @@ function DmPanel({ isAdmin }: { isAdmin: boolean }) {
   const { t } = useTranslation();
   const conversations = useDmConversations();
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(null);
-  const [closedPeers, setClosedPeers] = useState<ReadonlySet<string>>(() => new Set());
+  /** Each closed peer with the last message there was: the next one brings the conversation back. */
+  const [closedPeers, setClosedPeers] = useState<ReadonlyMap<string, string | null>>(() => new Map());
   const [temporaryPeers, setTemporaryPeers] = useState<{ playerId: string; username: string; country: string }[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showBlocked, setShowBlocked] = useState(false);
@@ -456,7 +446,7 @@ function DmPanel({ isAdmin }: { isAdmin: boolean }) {
 
   const saved = conversations.data?.conversations ?? [];
   const tabs = [
-    ...saved.filter((conversation) => !closedPeers.has(conversation.peer.playerId)).map((conversation) => ({
+    ...saved.filter((conversation) => closedPeers.get(conversation.peer.playerId) !== conversation.lastMessage.id).map((conversation) => ({
       ...conversation.peer, unreadCount: conversation.unreadCount,
     })),
     ...temporaryPeers.filter((peer) => !closedPeers.has(peer.playerId) && !saved.some((conversation) => conversation.peer.playerId === peer.playerId))
@@ -482,7 +472,7 @@ function DmPanel({ isAdmin }: { isAdmin: boolean }) {
 
   const selectContact = (peer: { playerId: string; username: string; country: string }) => {
     setClosedPeers((current) => {
-      const next = new Set(current);
+      const next = new Map(current);
       next.delete(peer.playerId);
       return next;
     });
@@ -499,7 +489,8 @@ function DmPanel({ isAdmin }: { isAdmin: boolean }) {
   if (!conversations.data) return <Waiting>{t('chat.dm.loading')}</Waiting>;
 
   const closePeer = (playerId: string): void => {
-    setClosedPeers((current) => new Set(current).add(playerId));
+    const last = saved.find((conversation) => conversation.peer.playerId === playerId)?.lastMessage.id ?? null;
+    setClosedPeers((current) => new Map(current).set(playerId, last));
     if (selectedPeerId === playerId) setSelectedPeerId(null);
   };
 

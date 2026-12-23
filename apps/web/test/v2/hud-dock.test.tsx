@@ -1,5 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as mount, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Api } from '../../src/api/client.js';
+import { ApiProvider } from '../../src/api/context.js';
 import type { NotificationView, PlanetView } from '../../src/api/schemas.js';
 import { HudDock } from '../../src/v2/shell/HudDock.js';
 import { planetView } from '../fixtures.js';
@@ -34,6 +38,12 @@ vi.mock('../../src/api/queries.js', async () => {
 const note = (kind: string, seen = false): NotificationView => ({
   id: `${kind}-${String(seen)}`, kind, payload: {}, seen, at: new Date(),
 });
+
+const render = (ui: ReactElement) => mount(ui, {
+  wrapper: ({ children }) => <QueryClientProvider client={client}><ApiProvider api={api}>{children}</ApiProvider></QueryClientProvider>,
+});
+const client = new QueryClient();
+const api = new Api();
 
 beforeEach(() => {
   planet = planetView();

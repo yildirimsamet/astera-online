@@ -57,6 +57,8 @@ export const dock = {
   clan: "クラン",
   /** The dot on Base, read aloud. */
   baseWaiting: "修理待ちの艦船があります",
+  /** The count on Base: attacks not yet seen in the battle log. */
+  raided: "基地への新しい攻撃: {{count}}",
   /** A tab that has just opened, until it is first pressed. */
   fresh: '新規',
   /** A tab the ship has not opened yet, read aloud. */

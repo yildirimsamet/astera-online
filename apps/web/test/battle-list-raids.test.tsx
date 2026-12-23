@@ -8,7 +8,7 @@ import type { RaidLogEntry } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { BattleReports } from '../src/screens/BattleReports.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
-import { readLogSeen } from '../src/v2base/battleLog.js';
+import { readLogSeen, unseenDefences } from '../src/v2base/battleLog.js';
 
 /**
  * INTEL › BATTLES TELLS OF THE BASE'S RAIDS (state review 2026-12-23). On a base season every fight is a raid with a log of its
@@ -83,7 +83,7 @@ describe('the battles tab on a base season', () => {
   it('read here, the base\'s log button has no news left of it', async () => {
     show({ log: [raid({ role: 'DEFENDER', lost: undefined })] });
     await list();
-    await waitFor(() => { expect(readLogSeen()).toBeGreaterThan(Date.parse(iso(30))); });
+    await waitFor(() => { expect(unseenDefences([{ role: 'DEFENDER', resolvedAt: iso(30) }], readLogSeen())).toBe(0); });
   });
 
   it('an old season asks for no raid log', async () => {
