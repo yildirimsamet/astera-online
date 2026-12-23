@@ -331,6 +331,17 @@ export const base2 = {
       WORKSHOP: "Atelier",
     },
   },
+  ask: {
+    yes: "Me prévenir",
+    no: "Pas maintenant",
+    quiet: "De 23 h à 8 h, seule une flotte que tu as envoyée te prévient. Tu peux désactiver cela dans le menu.",
+    lead: "Ta base travaille sans toi.",
+    gift: "Ton prochain cadeau sera prêt dans {{hours}} heures.",
+    welcome: { title: "Reste au courant", body: "On te prévient quand une construction se termine, que tes raffineries sont pleines ou que ta base est attaquée ?" },
+    job: { title: "En construction", body: "Pas besoin d’attendre ici. On te prévient quand elle est finie ?" },
+    fleet: { title: "Flotte en route", body: "Elle attend ton ordre d’attaque {{minutes}} minutes au-dessus de la cible, puis rentre. Ton téléphone doit-il te prévenir à son arrivée ?" },
+    raided: { title: "Base attaquée", body: "On te prévient à la fin de la prochaine bataille ? Avec une Station radar, tu sauras aussi qu’une flotte approche." },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Soute",
@@ -351,13 +362,6 @@ export const base2 = {
     shieldCut: "Lancer le combat raccourcit ton bouclier de {{cut}}. Reste : {{left}}.",
     shieldEnds: "Lancer le combat met fin à ton bouclier. Reste : {{left}}.",
     sent: "La flotte arrive dans {{time}}",
-    ask: {
-      title: "Flotte en route",
-      body: "Elle attend ton ordre d’attaque {{minutes}} minutes au-dessus de la cible, puis rentre. Ton téléphone doit-il te prévenir à son arrivée ?",
-      also: "Tu seras aussi prévenu quand bâtiments, vaisseaux et recherches sont terminés.",
-      yes: "Me prévenir",
-      no: "Pas maintenant",
-    },
   },
   raid: {
     called: "Ta flotte est au-dessus de sa cible",

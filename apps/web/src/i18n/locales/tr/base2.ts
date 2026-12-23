@@ -331,6 +331,17 @@ export const base2 = {
       WORKSHOP: "Atölye",
     },
   },
+  ask: {
+    yes: "Haber ver",
+    no: "Şimdi değil",
+    quiet: "Gece 23.00-08.00 arasında yalnız yolladığın filo haber verir. Menüden kapatabilirsin.",
+    lead: "Üssün sen yokken de çalışır.",
+    gift: "Yeni hediyen {{hours}} saat sonra hazır.",
+    welcome: { title: "Haberin olsun", body: "İnşaatın bitince, rafinerilerin dolunca veya üssüne saldırı gelince haber verelim mi?" },
+    job: { title: "İnşaat sürüyor", body: "Burada beklemen gerekmez. Bitince telefonuna haber verelim mi?" },
+    fleet: { title: "Filon yolda", body: "Hedefin yörüngesinde saldırı emrini {{minutes}} dakika bekler, sonra eve döner. Varınca telefonuna haber verelim mi?" },
+    raided: { title: "Üssüne saldırı", body: "Bir sonraki savaş bitince haber verelim mi? Radar İstasyonun varsa yaklaşan filoyu da söyleriz." },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Taşıma",
@@ -351,13 +362,6 @@ export const base2 = {
     shieldCut: "Savaşı başlatırsan kalkanın {{cut}} kısalır. Kalan: {{left}}.",
     shieldEnds: "Savaşı başlatırsan kalkanın kalkar. Kalan: {{left}}.",
     sent: "Filo {{time}} sonra hedefte",
-    ask: {
-      title: "Filon yolda",
-      body: "Hedefin yörüngesinde saldırı emrini {{minutes}} dakika bekler, sonra eve döner. Varınca telefonuna haber verelim mi?",
-      also: "İnşaat, gemi ve araştırma siparişlerin bitince de haber veririz.",
-      yes: "Haber ver",
-      no: "Şimdi değil",
-    },
   },
   raid: {
     called: "Filon hedefin üstünde",

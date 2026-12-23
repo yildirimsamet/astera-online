@@ -19,7 +19,7 @@ import {
   allowExactLocalAlerts, disableLocalAlerts, enableLocalAlerts, setLocalAlertPrefs, useLocalAlertSettings, usePhonePermission, wantLocalAlerts,
 } from '../platform/localNotifications.js';
 import { canOpenAlertSettings, openAlertSettings } from '../platform/phoneSettings.js';
-import { connectPush } from '../platform/push.js';
+import { connectPush, pushAvailable, pushWanted, setPushWanted } from '../platform/push.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
@@ -58,16 +58,16 @@ function Failure({ error }: { error: unknown }) {
  * and every transfer spend, so both are the kit's one-second hold, the transfer's "it cannot
  * come back" said above it rather than in a dialog after.
  */
-export function NotificationCenterSheet({ onClose }: { onClose: () => void }) {
+export function NotificationCenterSheet({ onClose, v2 = false }: { onClose: () => void; v2?: boolean }) {
   const { t } = useTranslation();
-  const query = useNotificationCenter(true);
+  const query = useNotificationCenter(!v2);
   const view = query.data;
   return createPortal(<div>
     <Sheet placement="dialog" title={t('notificationCenter.title')} eyebrow={t('notificationCenter.eyebrow')}
       headerArt={ATMOSPHERE.notificationCenter} kit={{ art: HARDWARE, tone: 'self' }} onClose={onClose} detents={['full']}>
       <div data-notification-center className="gk-center">
-        <p className="gk-copy">{t('notificationCenter.lead')}</p>
-        {!view ? <div className="grid gap-2">
+        <p className="gk-copy">{t(v2 ? 'notificationCenter.v2.lead' : 'notificationCenter.lead')}</p>
+        {v2 ? <BattleNews /> : !view ? <div className="grid gap-2">
             <p role="status" className="gk-note">{query.isError ? t('notificationCenter.loadError') : t('notificationCenter.loading')}</p>
             {query.isError && <GameButton size="sm" glyph="refresh" onPress={() => { void query.refetch(); }}>{t('notificationCenter.retry')}</GameButton>}
           </div>
@@ -75,10 +75,33 @@ export function NotificationCenterSheet({ onClose }: { onClose: () => void }) {
               {view.freeUntil && <FreeWeek until={view.freeUntil} />}
               {view.built ? <Built view={view} /> : <Unbuilt view={view} />}
             </>}
-        <PhoneAlerts />
+        <PhoneAlerts v2={v2} />
       </div>
     </Sheet>
   </div>, document.body);
+}
+
+/**
+ * v2 (owner 2026-12-24): what the server sends of battles is free, so there is no center to build and no wallet to fill,
+ * only this phone's switch.
+ */
+function BattleNews() {
+  const { t } = useTranslation();
+  const api = useApi();
+  const askPush = useAskPush();
+  const { display } = usePhonePermission();
+  const [on, setOn] = useState(pushWanted);
+  if (!pushAvailable()) return null;
+  return <div className="grid gap-2">
+    <SectionTag>{t('notificationCenter.v2.section')}</SectionTag>
+    <p className="gk-copy">{t('notificationCenter.v2.sectionBody')}</p>
+    {display === 'granted' ? <div className="gk-switches">
+      <Toggle checked={on} label={t('notificationCenter.v2.switch')} onChange={next => {
+        setOn(next);
+        void (next ? askPush() : setPushWanted(api, false));
+      }} />
+    </div> : <PushOff body={t('notificationCenter.v2.pushOff')} />}
+  </div>;
 }
 
 /** The first week's alerts are on the house (plan 2026-11-06 Y8): how long is left, and what follows. */
@@ -272,7 +295,7 @@ function SettingsDoor({ warning, onOpen }: { warning: string; onOpen?: () => voi
  * built centre in the same amber as a late alert. Android stops asking after a second refusal,
  * and then only the phone settings can turn it back on.
  */
-function PushOff() {
+function PushOff({ body }: { body?: string }) {
   const { t } = useTranslation();
   const { display } = usePhonePermission();
   const askPush = useAskPush();
@@ -282,7 +305,7 @@ function PushOff() {
   // A blocked phone answers no without showing its question.
   const settingsOnly = display === 'denied' && canOpenAlertSettings();
   return <div data-push-off className="grid gap-2">
-    <Banner tone="warn" glyph="bell" role="status" title={t('notificationCenter.pushOffTitle')} body={t('notificationCenter.pushOff')} />
+    <Banner tone="warn" glyph="bell" role="status" title={t('notificationCenter.pushOffTitle')} body={body ?? t('notificationCenter.pushOff')} />
     {!settingsOnly && <GameButton wide tone="action" glyph="bell" pending={asking} onPress={() => {
       if (asking) return;
       setAsking(true);
@@ -399,7 +422,7 @@ export function LateAlerts() {
  * is the player's choice; the phone's permission is read live, and a block set in the phone
  * settings is said here rather than failing in silence.
  */
-function PhoneAlerts() {
+function PhoneAlerts({ v2 }: { v2: boolean }) {
   const { t } = useTranslation();
   const settings = useLocalAlertSettings();
   const permission = usePhonePermission();
@@ -410,7 +433,7 @@ function PhoneAlerts() {
   const on = settings.enabled && permission.display !== 'prompt';
   return <div className="grid gap-2">
     <SectionTag>{t('notificationCenter.local.section')}</SectionTag>
-    <p className="gk-copy">{t('notificationCenter.local.sectionBody')}</p>
+    <p className="gk-copy">{t(v2 ? 'notificationCenter.v2.orders' : 'notificationCenter.local.sectionBody')}</p>
     <div className="gk-switches">
       <Toggle checked={on} label={t('notificationCenter.local.switch')} onChange={next => {
         if (asking) return;

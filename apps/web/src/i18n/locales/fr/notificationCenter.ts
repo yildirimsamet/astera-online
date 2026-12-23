@@ -100,7 +100,24 @@ export const notificationCenter = {
     "UNKNOWN": "La sonde n'a pas pu lire le Centre d'alertes."
   },
   "readingRule": "Les lectures de sonde peuvent être fausses. Une sonde plus précise se trompe moins souvent.",
+  "v2": {
+    "menuHint": "Choisis ce que ton téléphone t’annonce.",
+    "lead": "On te prévient sur ton téléphone quand le jeu est fermé ; c’est gratuit. De 23 h à 8 h, seule une flotte que tu as envoyée te prévient.",
+    "section": "Nouvelles de bataille",
+    "sectionBody": "Quand ta Station radar voit une flotte, quand une bataille se termine à ta base et quand ta flotte atteint sa cible.",
+    "switch": "Envoyer les nouvelles de bataille",
+    "pushOff": "Ce téléphone n’autorise pas les notifications. D’ici là, aucune nouvelle de bataille n’arrive.",
+    "orders": "Ce téléphone te prévient quand une commande se termine, que tes raffineries sont pleines ou qu’un cadeau est prêt."
+  },
   "local": {
+    "night": { "title": "{{jobs}} travaux terminés cette nuit", "body": "Tu peux passer de nouvelles commandes dans ta base." },
+    "remind": {
+      "idle": { "title": "Tes drones bâtisseurs sont libres", "body": "Lance une construction : elle se terminera pendant ton absence." },
+      "full": { "title": "Tes raffineries sont pleines", "body": "Récolte pour relancer la production." },
+      "gift": { "title": "Ton cadeau du jour {{day}} est prêt", "body": "Ouvre-le pour ta base." },
+      "day3": { "title": "Ta base t’attend", "body": "Reprends ta partie où tu l’as laissée." },
+      "day7": { "title": "Ta base est à l’abri : Espace Silencieux", "body": "Personne ne peut l’y attaquer. Reprends ta partie où tu l’as laissée." }
+    },
     "title": {
       "build": "Construction terminée",
       "research": "Recherche terminée",
@@ -127,7 +144,8 @@ export const notificationCenter = {
       "build": "Construction",
       "research": "Recherche",
       "ships": "Vaisseaux",
-      "fleet": "Flottes de retour"
+      "fleet": "Flottes de retour",
+      "remind": "Cadeaux et base"
     }
   },
   "hours_one": "{{count}} heure",

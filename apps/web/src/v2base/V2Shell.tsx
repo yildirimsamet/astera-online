@@ -33,6 +33,8 @@ import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { TreeScreen } from './TreeScreen.js';
 import { readLogSeen, unseenDefences } from './battleLog.js';
+import { baseMoment } from '../lib/pushAsk.js';
+import { PushAsk } from './PushAsk.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
@@ -126,7 +128,7 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => V2_STRATEGIC_WEAPONS_ENABLED && Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, onHands, onTaken, onTutorialLock, sandbox }: {
+export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, logAsk = false, onLogAsk, onHands, onTaken, onTutorialLock, sandbox }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
@@ -138,6 +140,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   /** The Army sheet asked open from outside the base, on this tab (the Fleet page, owner 2026-12-09 S3). */
   armyAsk?: ArmyTab | null;
   onArmyAsk?: (tab: ArmyTab | null) => void;
+  /** The battle log asked open from outside the base: a tapped "your base was attacked" (owner 2026-12-24). */
+  logAsk?: boolean;
+  onLogAsk?: (open: boolean) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
   /** The screen is taken: the scene is not up yet, something is in hand, or the practice raid is on. */
@@ -215,9 +220,16 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ id: string; type: string; level: number } | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  useEffect(() => {
+    if (!logAsk || !shown) return;
+    setLogOpen(true);
+    onLogAsk?.(false);
+  }, [logAsk, shown, onLogAsk]);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
   const [practicing, setPracticing] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  /** The first gift was opened and its sheet put away on this visit. */
+  const [gifted, setGifted] = useState(false);
   const welcomeAutoShown = useRef(false);
   const hadLesson = useRef(false);
   const learn = useCallback((more: TutorialFlags) => {
@@ -734,6 +746,12 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   };
   const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
+  // The phone's permission is asked for here once the lessons are over and nothing else speaks (`lib/pushAsk.ts`).
+  const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm && !practicing ? baseMoment({
+    gifted,
+    unseenRaids: unseen,
+    jobLeftMs: Math.max(0, ...settled.econ.buildings.map((b) => (b.upgradeEndsAt ?? 0) - now)),
+  }) : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const toastCode = refusal?.code === 'BAD_PLACE' && refusal.params?.reason === 'OVER_LIMIT' ? 'WALL_LIMIT' : refusal?.code;
@@ -873,7 +891,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {welcomeOpen && (
         <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')}
-          detents={['fit']} placement="dialog" hideClose={guided && !known.welcomeDone} onClose={() => { if (guided && !known.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}>
+          detents={['fit']} placement="dialog" hideClose={guided && !known.welcomeDone} onClose={() => { if (guided && !known.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); if (known.welcomeDone) setGifted(true); }}>
           <WelcomeWeek titled={false} guideClaim={guided && lesson === 'WELCOME'} onOpened={() => {
             learn({ welcomeDone: true });
             playSound('claim');
@@ -881,6 +899,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           }} />
         </Sheet>
       )}
+      <PushAsk moment={askFor} />
       {info && isBaseItemType(info.type) && (
         <InfoSheet type={info.type} level={info.level}
           {...(settled.tree ? { tree: settled.tree } : {})}

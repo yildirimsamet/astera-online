@@ -10,7 +10,7 @@ import { sendPush, type PushMessage } from '../notificationCenter.js';
  * THE ATTACKER'S TWO ORBIT PUSHES (owner 2026-12-05 night, #3). A raid fleet waits `ORBIT_MS` over a base before flying home.
  * "Ready" goes the moment it is over the target, "last minute" 60 s before it turns for home. Both are scheduled when the
  * fleet launches and read the raid when they are due: a recalled, shielded, scouting or fighting fleet gets nothing, and the
- * defender never does. (Before this, one push went a minute BEFORE arrival; that event still answers if one was queued.)
+ * defender never does (`defenderPush.ts`). They ring at night too: the player sent the fleet minutes ago (owner 2026-12-24). (Before this, one push went a minute BEFORE arrival; that event still answers if one was queued.)
  */
 export const RAID_ORBIT_READY_KIND = 'raid_orbit_ready';
 export const RAID_ORBIT_LAST_KIND = 'raid_orbit_last';
@@ -131,7 +131,7 @@ export async function sendRaidOrbitPush(db: Db, clock: Clock, kind: RaidOrbitKin
     .where(eq(pushDevices.accountId, raid.accountId));
   if (devices.length === 0) return false;
 
-  const accepted = await sendPush(db, devices, (locale) => raidOrbitMessage(kind, locale, raid.targetName, missionId, raid.planetId), now, { nowOrNever: true });
+  const accepted = await sendPush(db, devices, (locale) => raidOrbitMessage(kind, locale, raid.targetName, missionId, raid.planetId), now, { anyHour: true });
   return accepted > 0;
 }
 

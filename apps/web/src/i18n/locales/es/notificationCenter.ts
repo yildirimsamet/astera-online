@@ -100,7 +100,24 @@ export const notificationCenter = {
     "UNKNOWN": "La sonda no pudo leer el Centro de Avisos."
   },
   "readingRule": "Las lecturas de sonda pueden fallar. Una sonda más precisa falla menos.",
+  "v2": {
+    "menuHint": "Elige de qué te avisa tu móvil.",
+    "lead": "Te avisamos en el móvil con el juego cerrado; es gratis. De 23:00 a 08:00 solo te avisa una flota que hayas enviado.",
+    "section": "Avisos de batalla",
+    "sectionBody": "Cuando tu Estación de radar ve una flota, cuando termina una batalla en tu base y cuando tu flota llega a su objetivo.",
+    "switch": "Enviar avisos de batalla",
+    "pushOff": "Este teléfono no permite notificaciones. Hasta entonces no llegan avisos de batalla.",
+    "orders": "Este móvil te avisa cuando termina un pedido, se llenan tus refinerías o hay un regalo listo."
+  },
   "local": {
+    "night": { "title": "{{jobs}} trabajos terminados esta noche", "body": "Ya puedes dar nuevas órdenes en tu base." },
+    "remind": {
+      "idle": { "title": "Tus drones constructores están libres", "body": "Empieza una obra y terminará mientras no estás." },
+      "full": { "title": "Tus refinerías están llenas", "body": "Recoge para que la producción continúe." },
+      "gift": { "title": "Tu regalo del día {{day}} está listo", "body": "Ábrelo para tu base." },
+      "day3": { "title": "Tu base te espera", "body": "Sigue donde lo dejaste." },
+      "day7": { "title": "Tu base está a salvo: Espacio Silencioso", "body": "Allí nadie puede atacarla. Vuelve y sigue donde lo dejaste." }
+    },
     "title": {
       "build": "Construcción terminada",
       "research": "Investigación terminada",
@@ -127,7 +144,8 @@ export const notificationCenter = {
       "build": "Construcción",
       "research": "Investigación",
       "ships": "Naves",
-      "fleet": "Flotas que vuelven"
+      "fleet": "Flotas que vuelven",
+      "remind": "Regalos y base"
     }
   },
   "hours_one": "{{count}} hora",

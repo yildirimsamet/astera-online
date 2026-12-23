@@ -176,6 +176,24 @@ function produce(b: BaseBuilding, level: number, from: number, to: number, boost
   return Math.min(data.collectorMax * HOUR, units + perHour * ((to - from) + (BOOST - 1) * boosted));
 }
 
+/**
+ * When the last working collector is full, counted from `settledAt`: `produce` turned round. Null when none is filling, or
+ * when the 24-hour stop comes first. One under upgrade makes nothing, so it is left out.
+ */
+export function collectorsFullAt(state: BaseState): number | null {
+  const from = state.settledAt;
+  const boosted = Math.max(0, state.boostUntil - from);
+  let last = from;
+  for (const b of state.buildings) {
+    const perHour = collectorPerHour(b.type, b.level, state.tech);
+    const max = at(b, b.level)?.collectorMax;
+    if (!perHour || !max || b.upgradeEndsAt !== undefined) continue;
+    const work = (max * HOUR - (b.stockUnits ?? 0)) / perHour;
+    last = Math.max(last, from + (work <= BOOST * boosted ? work / BOOST : work - (BOOST - 1) * boosted));
+  }
+  return last > from && last <= productionStopsAt(state) ? Math.ceil(last) : null;
+}
+
 export function settleBaseAt(state: BaseState, now: number): BaseState {
   if (now < state.settledAt) return state;
   const from = state.settledAt;

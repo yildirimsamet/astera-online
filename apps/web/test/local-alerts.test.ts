@@ -4,7 +4,7 @@ import { LOCAL_ALERT_LIMIT, localAlertId, planLocalAlerts, type LocalAlertInput 
 /** Free queue alerts on the phone, owner 2026-10-30 (docs/bildirim-merkezi-plani-2026-10-30.md, decision 3). */
 const NOW = Date.parse('2026-10-30T10:00:00Z');
 const at = (minutes: number) => new Date(NOW + minutes * 60_000);
-const all = { build: true, research: true, ships: true, fleet: true };
+const all = { build: true, research: true, ships: true, fleet: true, remind: true };
 
 const input = (over: Partial<LocalAlertInput> = {}): LocalAlertInput => ({
   now: NOW,
@@ -60,7 +60,7 @@ describe('planLocalAlerts', () => {
   it('honours each category switch', () => {
     const plan = planLocalAlerts(input({ prefs: { ...all, research: false, fleet: false } }));
     expect(plan.map(alert => alert.category)).toEqual(['build', 'ships']);
-    expect(planLocalAlerts(input({ prefs: { build: false, research: false, ships: false, fleet: false } }))).toEqual([]);
+    expect(planLocalAlerts(input({ prefs: { build: false, research: false, ships: false, fleet: false, remind: false } }))).toEqual([]);
   });
 
   it('keeps the soonest few, so the phone is never flooded', () => {
@@ -94,5 +94,28 @@ describe('localAlertText', () => {
     await i18n.changeLanguage('tr');
     expect(localAlertText({ ...base, category: 'fleet' }).title).toBe('Filo eve döndü');
     await i18n.changeLanguage('en');
+  });
+});
+
+describe('localAlertText for what brings a player back', () => {
+  it('words each reminder and the night’s count in every language, with nothing left to fill in', async () => {
+    const i18n = (await import('../src/i18n/index.js')).default;
+    const { localAlertText } = await import('../src/lib/localAlertText.js');
+    const { REMINDER_KINDS } = await import('../src/lib/reminders.js');
+    const said = new Set<string>();
+    try {
+      for (const lang of ['tr', 'en', 'de', 'es', 'fr', 'ja']) {
+        await i18n.changeLanguage(lang);
+        for (const subject of REMINDER_KINDS) {
+          const { title, body } = localAlertText({ id: 1, key: 'k', at: NOW, category: 'remind', subject, count: 2 });
+          expect(`${title} ${body}`).not.toMatch(/\{\{|notificationCenter\./);
+          // A phone cuts a longer title off.
+          expect(title.length, `${lang}: ${title}`).toBeLessThanOrEqual(48);
+          said.add(title);
+        }
+        expect(localAlertText({ id: 1, key: 'k', at: NOW, category: 'night', count: 3 }).title).toContain('3');
+      }
+    } finally { await i18n.changeLanguage('en'); }
+    expect(said.size).toBe(REMINDER_KINDS.length * 6);
   });
 });

@@ -30,8 +30,8 @@ export async function deferQuietPushes(db: Db, devices: readonly Phone[], write:
     if (!phone) continue;
     const message = write(device.locale);
     const deliverAt = quietDeliveryAt(now, phone.utcOffsetMinutes);
+    if (dropQuiet && deliverAt > now) continue;
     if (message.kind === 'incoming_attack' || message.kind === 'shield_falling' || deliverAt <= now) { ready.push(device); continue; }
-    if (dropQuiet) continue;
     const id = createHash('sha256').update(JSON.stringify([device.token, phone.accountId, message])).digest('hex');
     await db.insert(deferredPushes).values({ id, token: phone.token, accountId: phone.accountId, message: { ...message }, deliverAt }).onConflictDoNothing();
   }

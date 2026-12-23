@@ -778,3 +778,8 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-defence { display: flex; flex-direction: column; gap: var(--gk-s1); margin-top: var(--gk-s1); }
 .v2-defence__grants { display: flex; flex-wrap: wrap; gap: var(--gk-s1); }
 .v2-defence__line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--gk-s2); }
+
+/* The officer of the lessons beside the question (`PushAsk`). */
+.v2-ask { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 12px; text-align: left; }
+.v2-ask__officer { display: block; width: 76px; height: 98px; overflow: hidden; mask-image: linear-gradient(#000 82%, transparent); }
+.v2-ask__officer img { display: block; width: 185%; max-width: none; transform: translateX(-24%); }

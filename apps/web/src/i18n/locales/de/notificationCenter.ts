@@ -100,7 +100,24 @@ export const notificationCenter = {
     "UNKNOWN": "Die Sonde konnte die Benachrichtigungszentrale nicht lesen."
   },
   "readingRule": "Sondenlesungen können falsch sein. Eine schärfere Sonde irrt sich seltener.",
+  "v2": {
+    "menuHint": "Wähle, was dein Handy dir meldet.",
+    "lead": "Wir melden uns auf deinem Handy, wenn das Spiel zu ist; das ist kostenlos. Von 23:00 bis 08:00 meldet sich nur eine Flotte, die du geschickt hast.",
+    "section": "Kampfmeldungen",
+    "sectionBody": "Wenn deine Radarstation eine Flotte sieht, wenn ein Kampf in deiner Basis endet und wenn deine Flotte ihr Ziel erreicht.",
+    "switch": "Kampfmeldungen senden",
+    "pushOff": "Dieses Handy erlaubt keine Benachrichtigungen. Bis dahin kommen keine Kampfmeldungen an.",
+    "orders": "Dieses Handy meldet sich, wenn ein Auftrag fertig ist, deine Raffinerien voll sind oder ein Geschenk bereit ist."
+  },
   "local": {
+    "night": { "title": "{{jobs}} Aufträge über Nacht fertig", "body": "Du kannst in deiner Basis neue Aufträge geben." },
+    "remind": {
+      "idle": { "title": "Deine Baudrohnen sind frei", "body": "Starte einen neuen Bau; er wird fertig, während du weg bist." },
+      "full": { "title": "Deine Raffinerien sind voll", "body": "Sammle ein, dann läuft die Produktion weiter." },
+      "gift": { "title": "Dein Geschenk für Tag {{day}} ist bereit", "body": "Öffne es für deine Basis." },
+      "day3": { "title": "Deine Basis wartet auf dich", "body": "Mach dort weiter, wo du aufgehört hast." },
+      "day7": { "title": "Deine Basis ist im Stillen Raum sicher", "body": "Dort kann sie niemand angreifen. Mach weiter, wo du aufgehört hast." }
+    },
     "title": {
       "build": "Bau fertig",
       "research": "Forschung fertig",
@@ -127,7 +144,8 @@ export const notificationCenter = {
       "build": "Bau",
       "research": "Forschung",
       "ships": "Schiffe",
-      "fleet": "Heimkehrende Flotten"
+      "fleet": "Heimkehrende Flotten",
+      "remind": "Geschenke und Basis"
     }
   },
   "hours_one": "{{count}} Stunde",

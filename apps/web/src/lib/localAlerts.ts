@@ -6,8 +6,8 @@
  * Pure: the queues in, the alerts that should exist out. The native adapter reconciles the
  * phone against this list, so a cancelled or paused order simply stops appearing in it.
  */
-export type LocalAlertCategory = 'build' | 'research' | 'ships' | 'fleet';
-export const LOCAL_ALERT_CATEGORIES = ['build', 'research', 'ships', 'fleet'] as const satisfies readonly LocalAlertCategory[];
+export type LocalAlertCategory = 'build' | 'research' | 'ships' | 'fleet' | 'remind';
+export const LOCAL_ALERT_CATEGORIES = ['build', 'research', 'ships', 'fleet', 'remind'] as const satisfies readonly LocalAlertCategory[];
 export type LocalAlertPrefs = Record<LocalAlertCategory, boolean>;
 
 /** Soonest first; a long queue must not flood the phone or the OS alarm budget. */
@@ -34,7 +34,8 @@ export interface LocalAlert {
   /** Android wants a 32-bit int; derived from `key` so a reschedule replaces, never duplicates. */
   id: number;
   key: string;
-  category: LocalAlertCategory;
+  /** `night`: the one message for the jobs of a night (`foldNights`); it has no switch of its own. */
+  category: LocalAlertCategory | 'night';
   at: number;
   world?: string;
   subject?: string;
@@ -51,7 +52,7 @@ export function localAlertId(key: string): number {
 }
 
 export function planLocalAlerts({ now, prefs, worlds, pending }: LocalAlertInput): LocalAlert[] {
-  const alerts: Omit<LocalAlert, 'id'>[] = [];
+  const alerts: (Omit<LocalAlert, 'id' | 'category'> & { category: LocalAlertCategory })[] = [];
   const due = (order: Timed): number | null =>
     order.finishesAt && !order.pausedAt && order.finishesAt.getTime() > now ? order.finishesAt.getTime() : null;
   for (const world of worlds) {

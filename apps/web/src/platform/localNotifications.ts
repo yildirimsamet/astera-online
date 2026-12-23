@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { z } from 'zod';
-import type { LocalAlert, LocalAlertPrefs } from '../lib/localAlerts.js';
+import { LOCAL_ALERT_CATEGORIES, type LocalAlert, type LocalAlertPrefs } from '../lib/localAlerts.js';
 import { isAppActive, watchAppActivity } from './activity.js';
 import { capabilities } from './runtime.js';
 import { observe } from '../lib/playerAnalytics/runtime.js';
@@ -15,7 +15,7 @@ import { observe } from '../lib/playerAnalytics/runtime.js';
  *     phone settings, so it is never stored: it is read on use and again every time the app
  *     comes back to the front.
  * Alerts are scheduled only while both say yes. The permission prompt appears only when the
- * player turns the alerts on, or says yes after sending a fleet (`FleetPushAsk`).
+ * player turns the alerts on, or says yes to the game's own question (`PushAsk`).
  */
 const STORE = 'astera:local-alerts:v1';
 const CHANNEL = 'queue';
@@ -26,10 +26,10 @@ const openedAlert = z.object({ notification: z.object({ extra: z.object({ astera
 
 const settingsSchema = z.object({
   enabled: z.boolean(),
-  prefs: z.object({ build: z.boolean(), research: z.boolean(), ships: z.boolean(), fleet: z.boolean() }),
+  prefs: z.object({ build: z.boolean(), research: z.boolean(), ships: z.boolean(), fleet: z.boolean(), remind: z.boolean().default(true) }),
 });
 export type LocalAlertSettings = z.infer<typeof settingsSchema>;
-const DEFAULTS: LocalAlertSettings = { enabled: true, prefs: { build: true, research: true, ships: true, fleet: true } };
+const DEFAULTS: LocalAlertSettings = { enabled: true, prefs: { build: true, research: true, ships: true, fleet: true, remind: true } };
 
 /* ── the player's choice ───────────────────────────────────────── */
 
@@ -107,9 +107,10 @@ export async function refreshPhonePermission(): Promise<PhonePermission> {
   openingListener ??= LocalNotifications.addListener('localNotificationActionPerformed', value => {
     const parsed = openedAlert.safeParse(value);
     if (!parsed.success) return;
-    const [subject, refId] = parsed.data.notification.extra.key.split(':');
-    if (subject && ['build', 'research', 'ships', 'fleet'].includes(subject) && z.string().uuid().safeParse(refId).success) {
-      observe('alert_opened', { refId, code: 'local', subject }, 'live');
+    const [subject, refId, which] = parsed.data.notification.extra.key.split(':');
+    if (subject === 'night') observe('alert_opened', { code: 'local', subject }, 'live');
+    else if (subject && LOCAL_ALERT_CATEGORIES.some(category => category === subject) && z.string().uuid().safeParse(refId).success) {
+      observe('alert_opened', { refId, code: 'local', subject: subject === 'remind' ? `remind.${which ?? ''}` : subject }, 'live');
     }
   }).catch(() => { openingListener = null; });
   if (!watchingActivity) {
@@ -197,6 +198,8 @@ async function reconcile({ plan, text, lang }: SyncJob): Promise<void> {
     })),
   });
   for (const alert of fresh) {
+    // Set anew at every leave and mostly dropped before they ring: only their taps say anything.
+    if (alert.category === 'remind') continue;
     const refId = alert.key.split(':')[1];
     if (z.string().uuid().safeParse(refId).success) observe('alert_scheduled', { refId, code: 'local', subject: alert.category }, 'live');
   }

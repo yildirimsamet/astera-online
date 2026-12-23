@@ -331,6 +331,17 @@ export const base2 = {
       WORKSHOP: "Werkstatt",
     },
   },
+  ask: {
+    yes: "Bescheid geben",
+    no: "Nicht jetzt",
+    quiet: "Von 23:00 bis 08:00 meldet sich nur eine Flotte, die du geschickt hast. Im Menü kannst du das abschalten.",
+    lead: "Deine Basis arbeitet auch ohne dich.",
+    gift: "Dein nächstes Geschenk ist in {{hours}} Stunden bereit.",
+    welcome: { title: "Bleib informiert", body: "Sollen wir dir Bescheid geben, wenn ein Bau fertig ist, deine Raffinerien voll sind oder deine Basis angegriffen wird?" },
+    job: { title: "Bau läuft", body: "Du musst nicht hier warten. Sollen wir dir Bescheid geben, wenn er fertig ist?" },
+    fleet: { title: "Flotte fliegt", body: "Deine Flotte wartet {{minutes}} Minuten über dem Ziel auf deinen Angriffsbefehl und fliegt dann heim. Soll dein Handy ihre Ankunft melden?" },
+    raided: { title: "Basis attackiert", body: "Sollen wir dir Bescheid geben, wenn der nächste Kampf vorbei ist? Mit einer Radarstation erfährst du auch von einer Flotte im Anflug." },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Fracht",
@@ -351,13 +362,6 @@ export const base2 = {
     shieldCut: "Der Kampfbeginn verkürzt deinen Schild um {{cut}}. Übrig: {{left}}.",
     shieldEnds: "Der Kampfbeginn beendet deinen Schild. Übrig: {{left}}.",
     sent: "Die Flotte kommt in {{time}} an",
-    ask: {
-      title: "Flotte fliegt",
-      body: "Deine Flotte wartet {{minutes}} Minuten über dem Ziel auf deinen Angriffsbefehl und fliegt dann heim. Soll dein Handy ihre Ankunft melden?",
-      also: "Du erfährst auch, wenn Gebäude, Schiffe und Forschung fertig sind.",
-      yes: "Benachrichtigen",
-      no: "Nicht jetzt",
-    },
   },
   raid: {
     called: "Deine Flotte ist über dem Ziel",

@@ -109,6 +109,7 @@ import { WikiScreen } from '../../screens/WikiScreen.js';
 import { SkinPreview } from '../../screens/SkinPreview.js';
 import { DonateScreen } from '../../screens/DonateScreen.js';
 import { BaseGameContext, type BaseGame } from '../../v2base/baseGame.js';
+import { PushAsk } from '../../v2base/PushAsk.js';
 import { RewardsScreen } from '../../screens/RewardsScreen.js';
 import { WelcomeWeek } from '../../screens/WelcomeWeek.js';
 import { V2_ART } from '../../ui/assets.js';
@@ -1389,8 +1390,20 @@ function GalleryResearch({ variant = 'map' }: { variant?: 'map' | 'sheet' | 'loc
   );
 }
 
+/** The question before the phone's own (owner 2026-12-24), over the base. A browser has no phone to ask: photograph it with `pushAvailable` and the permission patched. */
+function GalleryPushAsk({ moment }: { moment: string }) {
+  const [client] = useState(() => {
+    const made = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    made.setQueryData(keys.welcome, { welcome: { opened: 1, box: 2, readyAt: new Date(Date.now() + 20 * 3_600_000 - 5_000), preview: null } });
+    return made;
+  });
+  const [api] = useState(() => new Api());
+  const asked = (['welcome', 'job', 'fleet', 'raided'] as const).find((id) => id === moment) ?? null;
+  return <QueryClientProvider client={client}><ApiProvider api={api}><div className="h-dvh bg-v2-void"><PushAsk moment={asked} /></div></ApiProvider></QueryClientProvider>;
+}
+
 /** Bildirim Merkezi (owner 2026-10-30): built with a ledger, and not yet built. */
-function GalleryNotificationCenter({ state }: { state: 'built' | 'new' }) {
+function GalleryNotificationCenter({ state, v2 = false }: { state: 'built' | 'new'; v2?: boolean }) {
   const client = useQueryClient();
   useState(() => {
     const prices = { T3: 20, T5: 30, T15: 60, RADAR: 100 };
@@ -1408,7 +1421,7 @@ function GalleryNotificationCenter({ state }: { state: 'built' | 'new' }) {
     });
     return null;
   });
-  return <NotificationCenterSheet onClose={noop} />;
+  return <NotificationCenterSheet v2={v2} onClose={noop} />;
 }
 
 /**
@@ -1548,6 +1561,8 @@ function Views({ view }: { view: string }) {
   if (view === 'intel-blind-radar') return <GalleryIntel blind shelf="radar" />;
   if (view === 'notification-center') return <GalleryNotificationCenter state="built" />;
   if (view === 'notification-center-new') return <GalleryNotificationCenter state="new" />;
+  if (view === 'notification-center-v2') return <GalleryNotificationCenter state="new" v2 />;
+  if (view.startsWith('push-ask-')) return <GalleryPushAsk moment={view.slice('push-ask-'.length)} />;
   if (view === 'notification-center-late') return <Sheet placement="dialog" title="Bildirim Merkezi" headerArt={ATMOSPHERE.notificationCenter} onClose={noop} detents={['full']}><div className="pb-3"><LateAlerts /></div></Sheet>;
   if (view === 'base-fleet') return <GalleryBase />;
   if (view === 'base-production') return <GalleryBase production />;

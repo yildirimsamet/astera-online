@@ -23,6 +23,8 @@ vi.mock('../src/platform/localNotifications.js', () => ({ refreshPhonePermission
 let connectPush: typeof PushModule.connectPush;
 let disconnectPush: typeof PushModule.disconnectPush;
 let onPushOpened: typeof PushModule.onPushOpened;
+let setPushWanted: typeof PushModule.setPushWanted;
+let pushWanted: typeof PushModule.pushWanted;
 
 /** FCM answers `register()` with the phone's token. */
 let fcmToken = 'token-1';
@@ -32,7 +34,7 @@ const connect = (ask = false, locale = 'tr') => connectPush(api, { locale, chann
 beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
-  ({ connectPush, disconnectPush, onPushOpened } = await import('../src/platform/push.js'));
+  ({ connectPush, disconnectPush, onPushOpened, setPushWanted, pushWanted } = await import('../src/platform/push.js'));
   listeners.clear();
   plugin.addListener.mockImplementation((event: string, listener: Listener) => {
     listeners.set(event, [...(listeners.get(event) ?? []), listener]);
@@ -53,6 +55,26 @@ afterEach(() => {
   caps.nativePush = true;
   shell.build = '17';
   fcmToken = 'token-1';
+});
+
+/** The switch in the v2 Notification Center (owner 2026-12-24): this phone's own, kept across app starts. */
+describe('battle news switched off on this phone', () => {
+  it('takes the phone off the account and stays off it at the next start', async () => {
+    await connect();
+    await setPushWanted(api, false);
+    expect(api.forgetPushDevice).toHaveBeenCalledWith('token-1');
+    expect(pushWanted()).toBe(false);
+    api.registerPushDevice.mockClear();
+    expect(await connect()).toBe('off');
+    expect(api.registerPushDevice).not.toHaveBeenCalled();
+  });
+
+  it('comes back when the player asks for it again', async () => {
+    await setPushWanted(api, false);
+    expect(await connect(true)).toBe('on');
+    expect(pushWanted()).toBe(true);
+    expect(api.registerPushDevice).toHaveBeenCalled();
+  });
 });
 
 describe('connecting the phone', () => {
@@ -162,6 +184,9 @@ describe('tapping an alert', () => {
     ['incoming_attack', { panel: 'planet', planetId: world }],
     ['incoming_strategic', { panel: 'planet', planetId: world }],
     ['probe_detected', { panel: 'intel', stop: 'probes', planetId: world }],
+    // v2 (owner 2026-12-24): a fleet waiting for its order goes to the battle, a battle fought to the log.
+    ['raid_over', { panel: 'planet', open: 'battle', missionId: raid, planetId: world }],
+    ['raided', { panel: 'planet', open: 'log', missionId: raid, planetId: world }],
   ])('sends %s to where it is dealt with', async (kind, expected) => {
     const opened = vi.fn();
     onPushOpened(opened);

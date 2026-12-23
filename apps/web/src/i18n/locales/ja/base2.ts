@@ -331,6 +331,17 @@ export const base2 = {
       WORKSHOP: "工房",
     },
   },
+  ask: {
+    yes: "通知する",
+    no: "今はしない",
+    quiet: "23:00～08:00は、自分が送った艦隊だけが通知します。メニューからオフにできます。",
+    lead: "基地は留守の間も動いています。",
+    gift: "次のギフトは{{hours}}時間後に受け取れます。",
+    welcome: { title: "お知らせ", body: "建設の完了、精錬所の満杯、基地への攻撃を通知しますか？" },
+    job: { title: "建設中です", body: "ここで待つ必要はありません。完了したら通知しますか？" },
+    fleet: { title: "艦隊出発", body: "目標の上空で攻撃命令を{{minutes}}分間待ち、その後帰還します。到着したらスマホに通知しますか？" },
+    raided: { title: "基地に攻撃", body: "次の戦闘が終わったら通知しますか？レーダー基地があれば、接近中の艦隊もわかります。" },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "積載量",
@@ -351,13 +362,6 @@ export const base2 = {
     shieldCut: "戦闘を始めるとシールドが{{cut}}短くなります。残り：{{left}}。",
     shieldEnds: "戦闘を始めるとシールドが消えます。残り：{{left}}。",
     sent: "艦隊は{{time}}後に到着",
-    ask: {
-      title: "艦隊が出発しました",
-      body: "目標の上空で攻撃命令を{{minutes}}分間待ち、その後帰還します。到着したらスマホに通知しますか？",
-      also: "建設、艦船、研究の完了もお知らせします。",
-      yes: "通知する",
-      no: "今はしない",
-    },
   },
   raid: {
     called: "艦隊が目標の上空に到着",

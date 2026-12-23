@@ -331,6 +331,17 @@ export const base2 = {
       WORKSHOP: "Taller",
     },
   },
+  ask: {
+    yes: "Avísame",
+    no: "Ahora no",
+    quiet: "De 23:00 a 08:00 solo te avisa una flota que hayas enviado. Puedes desactivarlo en el menú.",
+    lead: "Tu base trabaja aunque no estés.",
+    gift: "Tu próximo regalo estará listo en {{hours}} horas.",
+    welcome: { title: "Mantente al día", body: "¿Te avisamos cuando termine una obra, se llenen tus refinerías o ataquen tu base?" },
+    job: { title: "Obra en curso", body: "No hace falta que esperes aquí. ¿Te avisamos cuando termine?" },
+    fleet: { title: "Flota en camino", body: "Espera tu orden de ataque {{minutes}} minutos sobre el objetivo y luego vuelve a casa. ¿Quieres que tu teléfono te avise cuando llegue?" },
+    raided: { title: "Base atacada", body: "¿Te avisamos cuando termine la próxima batalla? Con una Estación de radar también sabrás si se acerca una flota." },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Carga",
@@ -351,13 +362,6 @@ export const base2 = {
     shieldCut: "Empezar la batalla acorta tu escudo {{cut}}. Queda: {{left}}.",
     shieldEnds: "Empezar la batalla acaba con tu escudo. Queda: {{left}}.",
     sent: "La flota llega en {{time}}",
-    ask: {
-      title: "Flota en camino",
-      body: "Espera tu orden de ataque {{minutes}} minutos sobre el objetivo y luego vuelve a casa. ¿Quieres que tu teléfono te avise cuando llegue?",
-      also: "También te avisa cuando terminan edificios, naves e investigaciones.",
-      yes: "Avísame",
-      no: "Ahora no",
-    },
   },
   raid: {
     called: "Tu flota está sobre su objetivo",

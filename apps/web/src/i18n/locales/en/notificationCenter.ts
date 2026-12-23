@@ -100,7 +100,24 @@ export const notificationCenter = {
     "UNKNOWN": "The probe could not read their Notification Center."
   },
   "readingRule": "Probe readings can be wrong. A sharper probe misreads less often.",
+  "v2": {
+    "menuHint": "Choose what your phone tells you about.",
+    "lead": "We notify your phone while the game is closed; it is free. From 23:00 to 08:00 only a fleet you sent notifies you.",
+    "section": "Battle news",
+    "sectionBody": "When your Radar Station sees a fleet, when a battle at your base ends and when your fleet reaches its target.",
+    "switch": "Send battle news",
+    "pushOff": "This phone doesn't allow notifications. Until it does, no battle news arrives.",
+    "orders": "This phone tells you when an order is done, your refineries are full or a gift is ready."
+  },
   "local": {
+    "night": { "title": "{{jobs}} jobs finished overnight", "body": "You can place new orders at your base." },
+    "remind": {
+      "idle": { "title": "Your builder drones are free", "body": "Start a new build and let it finish while you are away." },
+      "full": { "title": "Your refineries are full", "body": "Collect to start production again." },
+      "gift": { "title": "Your day {{day}} gift is ready", "body": "Open it for your base." },
+      "day3": { "title": "Your base is waiting for you", "body": "Pick up where you left off." },
+      "day7": { "title": "Your base is safe in Silent Space", "body": "Nobody can attack it there. Come back and pick up where you left off." }
+    },
     "title": {
       "build": "Construction finished",
       "research": "Research finished",
@@ -127,7 +144,8 @@ export const notificationCenter = {
       "build": "Construction",
       "research": "Research",
       "ships": "Ships",
-      "fleet": "Fleets back home"
+      "fleet": "Fleets back home",
+      "remind": "Gift and base reminders"
     }
   },
   "hours_one": "{{count}} hour",

@@ -33,6 +33,7 @@ import { useAmbientMusic, useOpeningQuiet } from './lib/music.js';
 import { useSoundEffects } from './lib/sound.js';
 import { WorldProvider } from './api/world.js';
 import { LocalAlertSync } from './shell/LocalAlertSync.js';
+import type { PushDestination } from './platform/push.js';
 import { PushDeviceSync } from './shell/PushDeviceSync.js';
 import { PushOpenRoute } from './shell/PushOpenRoute.js';
 import { BlockedScreen } from './shell/BlockedScreen.js';
@@ -218,6 +219,7 @@ function SessionApp() {
     setPanelFocus((current) => nextPanelFocus(current, focus));
     setPlace((current) => opened(current, next, gate === 'v2'));
   };
+  const [tapped, setTapped] = useState<PushDestination | null>(null);
   const [planetFocus, setPlanetFocus] = useState<{ planetId: string; request: number; dossier?: boolean; select?: boolean } | null>(null);
   const [craftFocus, setCraftFocus] = useState<{ focus: StripFocus; request: number } | null>(null);
   const focusPlanet = (planetId: string, options?: { dossier?: boolean; select?: boolean }): void => {
@@ -376,10 +378,10 @@ function SessionApp() {
       <LocalAlertSync v2={gate === 'v2'} base={v2Probe.data} />
       {gate === 'v2' && <InviteRedeem />}
       <PushDeviceSync />
-      <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
+      <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); setTapped(to); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet} onInvites={() => { openPanel('rewards', 'friends'); }}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet} onInvites={() => { openPanel('rewards', 'friends'); }} tapped={tapped} onTapped={() => { setTapped(null); }}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

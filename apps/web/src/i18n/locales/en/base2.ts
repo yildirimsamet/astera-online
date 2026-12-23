@@ -332,6 +332,17 @@ export const base2 = {
       WORKSHOP: "Workshop",
     },
   },
+  ask: {
+    yes: "Notify me",
+    no: "Not now",
+    quiet: "From 23:00 to 08:00 only a fleet you sent notifies you. You can turn this off in the menu.",
+    lead: "Your base works while you are away.",
+    gift: "Your next gift is ready in {{hours}} hours.",
+    welcome: { title: "Stay informed", body: "Shall we tell you when a build is done, your refineries are full or your base is attacked?" },
+    job: { title: "Build under way", body: "You don't have to wait here. Shall we notify you when it is done?" },
+    fleet: { title: "Fleet sent", body: "It waits {{minutes}} minutes over the target for your attack order, then flies home. Shall your phone tell you when it arrives?" },
+    raided: { title: "Base attacked", body: "Shall we notify you when the next battle ends? With a Radar Station you also hear of a fleet on its way." },
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Rocket holds",
@@ -352,13 +363,6 @@ export const base2 = {
     shieldCut: "Starting the battle cuts your shield by {{cut}}. Left: {{left}}.",
     shieldEnds: "Starting the battle ends your shield. Left: {{left}}.",
     sent: "The fleet arrives in {{time}}",
-    ask: {
-      title: "Fleet sent",
-      body: "It waits {{minutes}} minutes over the target for your attack order, then flies home. Shall your phone tell you when it arrives?",
-      also: "You also hear when buildings, ships and research finish.",
-      yes: "Notify me",
-      no: "Not now",
-    },
   },
   raid: {
     called: "Your fleet is over its target",
