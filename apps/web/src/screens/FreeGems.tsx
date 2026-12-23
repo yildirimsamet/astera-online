@@ -7,7 +7,7 @@ import { useAdSlot } from '../ui/AdButton.js';
 import { V2_ART } from '../ui/assets.js';
 
 /**
- * THE DAY'S FREE GEMS (owner 2026-12-19, 2026-12-22): 5 gems for an ad, three a day. They stand in two places, first
+ * THE DAY'S FREE GEMS (owner 2026-12-19, 2026-12-22, 2026-12-23): 3 gems for an ad, three a day. They stand in two places, first
  * on the gem shelf and in a row of their own on the rewards page, and count the rights left ("2/3"). Spent, they stay
  * where they are and say when the next one opens. A device without ads sees neither.
  */
@@ -16,7 +16,8 @@ const PER_DAY = AD_PLACEMENTS['v2.shop_gems'].perDay;
 function useFreeGems() {
   const { t } = useTranslation();
   const slot = useAdSlot('v2.shop_gems');
-  return { slot, count: `${full(slot.left)}/${full(PER_DAY)}`, spoken: t('ads.watchFor', { reward: t('ads.shopGemsReward'), left: slot.left }) };
+  const reward = t('ads.shopGemsReward', { gems: full(AD_SHOP_GEMS_REWARD) });
+  return { slot, reward, count: `${full(slot.left)}/${full(PER_DAY)}`, spoken: t('ads.watchFor', { reward, left: slot.left }) };
 }
 
 export function FreeGemsTile() {
@@ -44,7 +45,7 @@ export function FreeGemsRow() {
 
 function Row() {
   const { t } = useTranslation();
-  const { slot, count, spoken } = useFreeGems();
+  const { slot, reward, count, spoken } = useFreeGems();
   if (!slot.offered) return null;
   return (
     <article className="gk-cut gk-reward gk-freegems" aria-label={t('ads.freeGems')}>
@@ -59,7 +60,7 @@ function Row() {
         </div>
       </div>
       <GameButton tone="self" size="sm" glyph="play" wide pending={slot.busy} disabledReason={slot.wait} spoken={spoken} onPress={slot.start}>
-        {t('ads.shopGemsReward')}
+        {reward}
       </GameButton>
     </article>
   );

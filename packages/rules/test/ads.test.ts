@@ -115,12 +115,13 @@ describe('ad allowance — the owner caps of 2026-11-10', () => {
     expect(result).toMatchObject({ lastWatchedAt: NOW - 2 * MIN, placementLastWatchedAt: NOW - 2 * MIN });
   });
 
-  it('defines live v2 placements with the owner reward and daily limits (2026-12-18)', () => {
+  // Owner 2026-12-23: 3 gems an ad, down from 5; the stand-in never pays more than the gem ad itself.
+  it('defines live v2 placements with the owner reward and daily limits (2026-12-18, 2026-12-23)', () => {
     expect(AD_PLACEMENTS['v2.shop_gems']).toEqual({ perDay: 3, cooldownMs: 0, testOnly: false });
     expect(AD_PLACEMENTS['v2.queue_speedup']).toEqual({ perDay: 5, cooldownMs: 0, testOnly: false });
-    expect(AD_SHOP_GEMS_REWARD).toBe(5);
+    expect(AD_SHOP_GEMS_REWARD).toBe(3);
     expect(AD_QUEUE_SPEEDUP_MS).toBe(30 * MIN);
     expect(AD_QUEUE_SPEEDUP_MIN_REMAINING_MS).toBe(60_000);
-    expect(AD_QUEUE_SPEEDUP_FALLBACK_GEMS).toBe(5);
+    expect(AD_QUEUE_SPEEDUP_FALLBACK_GEMS).toBe(3);
   });
 });

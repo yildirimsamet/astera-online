@@ -49,7 +49,7 @@ export const ads = {
   privacyOpen: 'Revoir tes choix de confidentialité pour les pubs',
   privacyHint: 'Choix de consentement de Google',
   testReward: 'Un signal de test (pas de récompense de jeu)',
-  shopGemsReward: '+5 Gemmes',
+  shopGemsReward: '+{{gems}} Gemmes',
   metaTrackingRow: 'Identifiant publicitaire',
   metaTrackingOn: 'Activé',
   metaTrackingOff: 'Désactivé',

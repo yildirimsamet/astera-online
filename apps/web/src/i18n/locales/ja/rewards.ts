@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: '新司令官 · 7つのボックス',
-    rule: '各ボックスは段階的に増える資源とジェムを付与します。3日目にヘリオス惑星リング、4日目以降は重水素、7日目にタイタン・ドライブが追加されます。開けてから{{gap}}時間後に次が届き、待っていても消えません。',
+    rule: '次のボックスは開封から{{gap}}時間後に届き、消えずに待っています。',
     title: '司令官ボックス {{box}}/{{of}}',
     opened: '開封済み',
     ready: '受取可',
@@ -40,6 +40,20 @@ export const rewards = {
     poured: '倉庫へ：{{purse}}',
     skinRingHelios: 'ヘリオス・リング',
     skinEngineTitan: 'タイタン・ドライブ',
+    /** The week's two looks on their stage over the boxes, and as they are won (owner 2026-12-23). */
+    prize: '特別報酬',
+    openNow: '今すぐ開封',
+    inNext: '次のボックス',
+    left_one: 'あと{{count}}個',
+    left_other: 'あと{{count}}個',
+    owned: '獲得済み',
+    whereRing: 'すべての惑星を囲みます',
+    whereEngine: 'すべての艦隊のエンジン炎になります',
+    wonTitle: '新しい外観',
+    wornRing: 'すべての惑星に装備しました',
+    wornEngine: 'すべての艦隊に装備しました',
+    seeGalaxy: '銀河で見る',
+    goOn: '続ける',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
   /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */

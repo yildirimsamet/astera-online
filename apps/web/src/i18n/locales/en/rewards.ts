@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'New Commander · 7 Boxes',
-    rule: 'Each box grants escalating resources and Gems; day 3 adds the Helios planet ring, day 4+ adds deuterium, and day 7 adds the Titan Drive engine flame. The next is ready {{gap}} hours after you open one, and it waits for you.',
+    rule: 'The next box is ready {{gap}} hours after you open one, and it waits for you.',
     title: 'Commander box {{box}}/{{of}}',
     opened: 'Opened',
     ready: 'Ready',
@@ -40,6 +40,20 @@ export const rewards = {
     poured: 'To your store: {{purse}}',
     skinRingHelios: 'Helios Ring',
     skinEngineTitan: 'Titan Drive',
+    /** The week's two looks on their stage over the boxes, and as they are won (owner 2026-12-23). */
+    prize: 'Special reward',
+    openNow: 'Open it now',
+    inNext: 'In the next box',
+    left_one: '{{count}} box left',
+    left_other: '{{count}} boxes left',
+    owned: 'Yours',
+    whereRing: 'Shows around all your planets',
+    whereEngine: 'The engine flame of all your fleets',
+    wonTitle: 'New look',
+    wornRing: 'On all your planets now',
+    wornEngine: 'On all your fleets now',
+    seeGalaxy: 'Show in the galaxy',
+    goOn: 'Continue',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
   /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */

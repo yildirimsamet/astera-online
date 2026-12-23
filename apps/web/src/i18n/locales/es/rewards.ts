@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Nuevo comandante · 7 cajas',
-    rule: 'Cada caja entrega recursos crecientes y gemas; el día 3 añade el anillo planetario Helios, desde el día 4 deuterio y el día 7 el Impulso Titán. La siguiente está lista {{gap}} horas después de abrir una, y te espera.',
+    rule: 'La siguiente caja está lista {{gap}} horas después de abrir una, y te espera.',
     title: 'Caja de comandante {{box}}/{{of}}',
     opened: 'Abierta',
     ready: 'Lista',
@@ -40,6 +40,20 @@ export const rewards = {
     poured: 'A tu almacén: {{purse}}',
     skinRingHelios: 'Anillo Helios',
     skinEngineTitan: 'Impulso Titán',
+    /** The week's two looks on their stage over the boxes, and as they are won (owner 2026-12-23). */
+    prize: 'Recompensa especial',
+    openNow: 'Ábrela ahora',
+    inNext: 'En la siguiente caja',
+    left_one: 'Falta {{count}} caja',
+    left_other: 'Faltan {{count}} cajas',
+    owned: 'Tuyo',
+    whereRing: 'Rodea todos tus planetas',
+    whereEngine: 'La llama de los motores de todas tus flotas',
+    wonTitle: 'Nueva apariencia',
+    wornRing: 'Ya en todos tus planetas',
+    wornEngine: 'Ya en todas tus flotas',
+    seeGalaxy: 'Mostrar en la galaxia',
+    goOn: 'Continuar',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
   /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */

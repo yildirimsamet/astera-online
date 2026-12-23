@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Api, ApiError } from '../src/api/client.js';
@@ -152,11 +152,12 @@ describe('the free gems, on the gem shelf and on the rewards page', () => {
   };
   const spent = () => { offer({ available: false, reason: 'PLACEMENT_DAILY_CAP', remainingToday: 0, retryAt: new Date(Date.now() + 5 * 3_600_000 + 30_000).toISOString() }); };
 
-  it('stands first on the shelf as a card that pays 5 gems for an ad', async () => {
+  it('stands first on the shelf as a card that pays 3 gems for an ad (owner 2026-12-23)', async () => {
     offer();
     draw(<FreeGemsTile />);
     const card = await screen.findByRole('button', { name: new RegExp(i18n.t('ads.freeGems')) });
-    expect(card).toHaveTextContent('5');
+    expect(within(card).getByText('3')).toBeInTheDocument();
+    expect(card).toHaveAccessibleName(/\+3 /u);
     fireEvent.click(card);
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
   });
@@ -182,8 +183,8 @@ describe('the free gems, on the gem shelf and on the rewards page', () => {
     draw(<FreeGemsRow />);
     const row = await screen.findByRole('article', { name: i18n.t('ads.freeGems') });
     expect(row).toHaveTextContent('2/3');
-    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 5 }));
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: i18n.t('ads.shopGemsReward'), left: 2 }) }));
+    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 3 }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: '+3 Gems', left: 2 }) }));
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
   });
 

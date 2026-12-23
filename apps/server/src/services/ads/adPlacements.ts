@@ -59,7 +59,7 @@ const testSignal: AdPlacementHandler = {
   grant: () => Promise.resolve({ kind: 'granted', outcome: { kind: 'test' } }),
 };
 
-/** Owner 2026-12-18: Store rewarded offer — +5 gems per ad, up to 3/day. */
+/** Owner 2026-12-18, 2026-12-23: Store rewarded offer — +3 gems per ad, up to 3/day. */
 const v2ShopGems: AdPlacementHandler = {
   context: z.object({}).strict(),
   precondition: () => Promise.resolve(null),
@@ -85,7 +85,7 @@ const toSpeedupTarget = (ctx: QueueSpeedupContext): QueueSpeedupTarget =>
 
 /**
  * Owner 2026-12-18: Active queue speedup — -30 min off a running building, research or module job,
- * up to 5/day. If the job finished while the ad played, pays 5 gems fallback so a watched ad is never lost.
+ * up to 5/day. If the job finished while the ad played, pays 3 gems fallback so a watched ad is never lost.
  */
 const v2QueueSpeedup: AdPlacementHandler = {
   context: queueSpeedupContext,

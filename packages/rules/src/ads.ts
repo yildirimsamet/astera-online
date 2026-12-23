@@ -19,15 +19,16 @@ export const AD_LIMITS = { perHour: 3, perDay: 10, minGapMs: 30_000 } as const;
  * Every watch-to-earn placement. A placement adds its own daily cap and cooldown
  * on top of the account caps. `testOnly` placements exist on dev and stage only.
  *
- * Owner decisions (2026-12-18):
- *   - `v2.shop_gems`: 5 gems per ad, up to 3/day (15 gems/day).
+ * Owner decisions (2026-12-18; gems 5 → 3 on 2026-12-23):
+ *   - `v2.shop_gems`: 3 gems per ad, up to 3/day (9 gems/day).
  *   - `v2.queue_speedup`: 30 min off an active building/research/module queue,
- *     up to 5/day; if the job finished while the ad played, 5 gems fallback.
+ *     up to 5/day; if the job finished while the ad played, 3 gems fallback. The
+ *     fallback never pays more than the gem ad.
  */
-export const AD_SHOP_GEMS_REWARD = 5;
+export const AD_SHOP_GEMS_REWARD = 3;
 export const AD_QUEUE_SPEEDUP_MS = 30 * 60_000;
 export const AD_QUEUE_SPEEDUP_MIN_REMAINING_MS = 60_000;
-export const AD_QUEUE_SPEEDUP_FALLBACK_GEMS = 5;
+export const AD_QUEUE_SPEEDUP_FALLBACK_GEMS = 3;
 
 /*
  * Owner decisions (2026-12-19):

@@ -1,259 +1,184 @@
-/* NEW COMMANDER 7 DAYS: seven orbital supply pods on a holographic telemetry board (owner 2026-11-23 item 8 / A4).
-   Each capsule hovers over an energy pedestal in its own orbital bay; the ready bay glows in cyan plasma,
-   and the seventh is the high-yield golden command capsule. */
+/* NEW COMMANDER 7 DAYS (owner 2026-11-18; 2026-12-23): the next look on its stage, and under it the seven boxes in metal
+   bays. No light without a source: the depth is the bay's own wall, pad and shadow. */
 .ww {
-  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--gk-crystal, #5ec8ff) 28%, var(--gk-metal-edge, var(--color-v2-line)));
-  border-radius: 12px;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(45, 212, 191, 0.12), transparent 65%),
-    radial-gradient(90% 60% at 50% 100%, rgba(245, 184, 65, 0.08), transparent 70%),
-    linear-gradient(180deg, #0c1626 0%, #070d18 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(143, 211, 255, 0.14),
-    inset 0 0 24px rgba(14, 165, 233, 0.06),
-    0 12px 28px -12px rgba(0, 0, 0, 0.85);
-  font-family: var(--font-v2-ui); color: var(--color-v2-ink);
+  position: relative; display: flex; flex-direction: column; gap: var(--gk-s2);
+  font-family: var(--gk-font-text); color: var(--gk-ink);
 }
-.ww-head { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.ww-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); }
 .ww-head .v2-legend { color: var(--gk-self); }
-.ww-intro {
-  display: flex; align-items: flex-start; gap: 8px;
-  padding: 5px 7px; border-radius: 8px;
-  background: rgba(11, 22, 38, 0.72);
-  border: 1px solid rgba(94, 200, 255, 0.16);
-}
-.ww-count {
-  font: 700 11px var(--font-v2-mono); color: var(--gk-self);
-  font-variant-numeric: tabular-nums;
-}
-.ww-count--pill {
-  flex: none; margin-top: 1px; padding: 2px 7px; border-radius: 999px;
-  background: color-mix(in srgb, var(--gk-self) 16%, #07111e);
-  border: 1px solid color-mix(in srgb, var(--gk-self) 48%, transparent);
-  box-shadow: 0 0 10px rgba(45, 212, 191, 0.18);
-}
-.ww-rule { margin: 0; font-size: 11px; line-height: 1.32; color: var(--color-v2-ink-2); }
-.ww-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ww-intro { display: flex; align-items: center; gap: var(--gk-s2); }
+.ww-count { flex: none; font-size: var(--gk-t-small); font-weight: 700; color: var(--gk-self); }
+.ww-rule { margin: 0; font-size: var(--gk-t-floor); line-height: 1.32; color: var(--gk-ink-2); }
 
-/* An orbital pod bay: deep space chamber with holographic grid sheen and glowing docking ring. */
+/* ── the stage: one look, large, its words over the pad ─────────────────────── */
+.ww-show {
+  position: relative; height: 172px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gk-gold) 55%, var(--gk-metal-edge)); border-radius: var(--gk-r-lg);
+}
+/* The look stands a little left: the picks keep the right edge. Its live stage reaches past the bay, so it is drawn large. */
+.ww-show .skin-stage__art { inset: 3% 12% 25% 0; height: 72%; }
+.ww-show .skin-stage__live { inset: -14px 12% 12px 0; }
+.ww-show .skin-stage[data-skin='engine-titan'] .skin-stage__live { inset: -56px -10% -14px -22%; }
+.ww-show__tag {
+  position: absolute; top: 0; left: 0; margin: 0; padding: 3px 14px 3px 8px;
+  color: var(--gk-action-ink); background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-action));
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.ww-show__picks { position: absolute; top: 5px; right: 5px; display: grid; gap: 4px; }
+.ww-show__pick {
+  position: relative; display: grid; place-items: center; width: 52px; height: var(--gk-hit); padding: 3px;
+  border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-md); background: color-mix(in srgb, var(--gk-glass) 82%, transparent);
+  color: var(--gk-ink-2); cursor: pointer;
+}
+.ww-show__pick[aria-pressed='true'] { border-color: var(--gk-gold); background: color-mix(in srgb, var(--gk-metal-1) 90%, transparent); }
+.ww-show__pick:active { transform: scale(0.95); }
+.ww-show__pick img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.ww-show__pick .gk-num, .ww-show__pick .gk-glyph {
+  position: absolute; right: 2px; bottom: 1px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; color: var(--gk-gold);
+  text-shadow: 0 1px 0 var(--gk-outline), 0 0 2px var(--gk-outline);
+}
+.ww-show__pick .gk-glyph { width: 12px; height: 12px; color: var(--gk-self); }
+.ww-show__told {
+  position: absolute; inset: auto 0 0; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gk-s2);
+  padding: 18px 8px 6px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--gk-void) 82%, transparent) 46%);
+}
+.ww-show__words { min-width: 0; }
+.ww-show__name { margin: 0; font-size: var(--gk-t-title); line-height: 1.1; color: var(--gk-gold); }
+.ww-show__where { margin: 1px 0 0; font-size: var(--gk-t-floor); line-height: 1.25; color: var(--gk-ink-2); }
+.ww-show__far {
+  flex: none; padding: 2px 8px; border: 1px solid var(--gk-metal-hi); border-radius: var(--gk-r-md); background: var(--gk-metal-3);
+  font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.35; white-space: nowrap; color: var(--gk-ink);
+}
+.ww-show__far[data-state='ready'] { border-color: var(--gk-self); background: var(--gk-self); color: var(--gk-void); }
+.ww-show__far[data-state='owned'] { border-color: var(--gk-self-lo); color: var(--gk-self); }
+
+/* ── the seven bays ─────────────────────────────────────────────────────────── */
+.ww-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .ww-cell, .ww-hit { display: flex; flex-direction: column; align-items: center; }
 .ww-cell {
-  position: relative; min-height: 92px; overflow: hidden;
-  border: 1px solid rgba(94, 200, 255, 0.22); border-radius: 10px;
-  background:
-    radial-gradient(75% 55% at 50% 38%, rgba(56, 189, 248, 0.14), transparent 72%),
-    linear-gradient(180deg, rgba(16, 28, 48, 0.95) 0%, rgba(8, 14, 26, 0.98) 68%, rgba(13, 25, 43, 0.96) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(143, 211, 255, 0.12),
-    inset 0 -10px 18px -10px rgba(14, 165, 233, 0.14);
+  position: relative; min-height: 88px; padding-top: 5px; overflow: hidden;
+  border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg);
+  background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3) 72%, var(--gk-metal-2));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 8%, transparent);
 }
 .ww-hit {
-  position: relative; flex: 1; align-self: stretch; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  position: relative; flex: 1; align-self: stretch; padding: 5px 0 0; border: 0; background: none; color: inherit; font: inherit;
   cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-/* The hold charges the bay's plasma field from the docking ring upward. */
+/* The hold fills the bay from its deck up. */
 .ww-hit::before {
   content: ''; position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none;
-  border-radius: 0 0 9px 9px;
-  background: linear-gradient(0deg, color-mix(in oklab, var(--gk-self) 42%, transparent), rgba(56, 189, 248, 0.08));
-  transition: height 150ms linear;
+  background: color-mix(in srgb, var(--gk-self) 34%, transparent); border-top: 2px solid var(--gk-self); opacity: 0;
+  transition: height 150ms linear, opacity 150ms linear;
 }
-.ww-cell[data-holding] .ww-hit::before { height: 100%; transition-duration: 600ms; }
-/* The haul leaves the bay on unseal. */
+.ww-cell[data-holding] .ww-hit::before { height: 100%; opacity: 1; transition-duration: 600ms, 60ms; }
+.ww-cell[data-state='ready'], .ww-cell[data-state='opening'] { padding-top: 0; }
 .ww-cell[data-state='opening'] { overflow: visible; z-index: 3; }
 
 .ww-num {
   position: absolute; top: 0; left: 0; z-index: 2; padding: 1px 8px 1px 6px;
-  font: 700 11px var(--font-v2-mono); color: #9ec5e6;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(15, 27, 46, 0.85));
-  border-bottom-right-radius: 6px;
-  clip-path: polygon(0 0, 100% 0, 78% 100%, 0 100%);
+  font: 700 var(--gk-t-floor)/1.35 var(--gk-font-display); font-variant-numeric: tabular-nums; color: var(--gk-ink-2);
+  background: var(--gk-metal-edge); clip-path: polygon(0 0, 100% 0, 78% 100%, 0 100%);
 }
-/* Where the thumb goes: a glowing plasma plate at the foot of the ready bay. */
+/* Where the thumb goes: a plate at the foot of the ready bay. */
 .ww-plate {
   align-self: stretch; margin: 2px -4px -5px; padding: 2.5px 4px 3px; text-align: center;
-  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
-  color: var(--gk-void, var(--color-v2-void));
-  background: linear-gradient(90deg, #19d3b0, #38bdf8);
-  box-shadow: 0 -2px 10px rgba(45, 212, 191, 0.35);
+  font-size: var(--gk-t-floor); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  color: var(--gk-void); background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 45%);
 }
 .ww-check {
   position: absolute; top: 4px; right: 4px; z-index: 2; display: grid; place-items: center; width: 16px; height: 16px;
-  border-radius: 50%; background: var(--gk-self); color: var(--gk-void, var(--color-v2-void));
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.55);
+  border-radius: 50%; background: var(--gk-self); color: var(--gk-void);
 }
 .ww-check .gk-glyph { width: 11px; height: 11px; }
 .ww-cell[data-fresh] .ww-check { animation: ww-stamp 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
 
-/* Orbital supply capsule + holographic docking pedestal. */
-.ww-crate { position: relative; display: grid; place-items: center; width: 54px; height: 50px; margin-top: 8px; flex: none; }
-.ww-pod {
-  position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 8px rgba(56, 189, 248, 0.26));
-  transition: transform 220ms ease, filter 220ms ease;
+.ww-crate { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; width: 50px; height: 44px; margin: auto; flex: none; }
+/* What stands on a deck darkens it. */
+.ww-crate::before {
+  content: ''; position: absolute; left: 10%; right: 10%; bottom: 0; height: 6px; border-radius: 50%;
+  background: var(--gk-metal-shadow); opacity: 0.6;
 }
-.ww-pedestal {
-  position: absolute; left: 12%; right: 12%; bottom: 2px; height: 9px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(45, 212, 191, 0.42), rgba(56, 189, 248, 0.14) 65%, transparent 100%);
-  border: 1px solid rgba(56, 189, 248, 0.36);
-  box-shadow: 0 0 10px rgba(45, 212, 191, 0.25);
-  transform: scaleY(0.55);
-}
-
-.ww-foot { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: auto; padding: 2px 4px 5px; min-width: 0; width: 100%; }
-/* Compact 2x2 reward grid on days 1-6; single wrapped row on the wide seventh day. */
+.ww-pod { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.ww-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 4px 5px; min-width: 0; width: 100%; }
 .ww-holds {
-  display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: center;
-  gap: 2px 6px; width: 100%;
-  font: 600 10.5px/12.5px var(--font-v2-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+  display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: center; gap: 1px 6px; width: 100%;
+  font: 600 var(--gk-t-floor)/13px var(--gk-font-text); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .ww-hold { display: inline-flex; align-items: center; gap: 2px; }
+/* One left alone on the second row stands in its middle (owner 2026-12-23). */
+.ww-hold:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; }
 .ww-hold img { width: 12px; height: 12px; object-fit: contain; }
-.ww-hold--crystal { color: var(--color-v2-crystal); }
-.ww-hold--alloy { color: var(--color-v2-alloy); }
-.ww-hold--deuterium { color: var(--gk-deut, #6ee7b7); }
-.ww-hold--gems { color: var(--gk-gem, #34d399); }
+.ww-hold--crystal { color: var(--gk-crystal); }
+.ww-hold--alloy { color: var(--gk-alloy-hi); }
+.ww-hold--deuterium { color: var(--gk-deut); }
+.ww-hold--gems { color: var(--gk-gem); }
 
-/* Cosmetic reward badge on Day 3 (Helios Ring) and Day 7 (Titan Drive). */
-.ww-skin {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  max-width: 100%; padding: 1.5px 5px; border-radius: 8px;
-  font: 700 11px/1.15 var(--font-v2-ui); letter-spacing: 0.01em;
-  /* A narrow cell breaks the name onto two lines rather than cut it ("Helios Halka…"). */
-  text-align: center; overflow-wrap: anywhere;
+/* A box that holds a look: gold rim, and the look itself where the capsule would stand. */
+.ww-cell[data-look] {
+  border-color: color-mix(in srgb, var(--gk-gold) 70%, var(--gk-metal-edge));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-gold) 15%, var(--gk-metal-2)), var(--gk-metal-3) 78%);
 }
-.ww-skin .gk-glyph { flex: none; width: 10px; height: 10px; }
-.ww-skin--ring {
-  color: #ffe39a;
-  background: linear-gradient(90deg, rgba(245, 184, 65, 0.24), rgba(245, 158, 11, 0.14));
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 0 8px rgba(245, 184, 65, 0.22);
-}
-.ww-skin--engine {
-  color: #ffd7ba;
-  background: linear-gradient(90deg, rgba(255, 143, 71, 0.26), rgba(245, 184, 65, 0.16));
-  border: 1px solid rgba(255, 143, 71, 0.55);
-  box-shadow: 0 0 10px rgba(255, 143, 71, 0.28);
-}
-.ww-cell[data-big] .ww-skin {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-}
+.ww-cell[data-look] .ww-num { color: var(--gk-action-ink); background: var(--gk-gold); }
+.ww-cell[data-look] .ww-crate { width: 84px; height: 50px; }
+.ww-cell[data-look] .ww-crate::before { display: none; }
+.ww-skin { max-width: 100%; text-wrap: balance; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.12; text-align: center; color: var(--gk-gold); overflow-wrap: anywhere; }
 
-/* Cooldown pill sits cleanly below the crate art so it never overlaps the chest. */
 .ww-wait {
-  display: inline-flex; align-items: center; justify-content: center; gap: 2.5px;
-  max-width: calc(100% - 6px); margin: 2px 0 3px; padding: 2px 5px; box-sizing: border-box;
-  border: 1px solid rgba(94, 200, 255, 0.42); border-radius: 999px;
-  background: rgba(5, 11, 22, 0.94);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-  font: 600 9.5px/1.15 var(--font-v2-mono); letter-spacing: -0.02em; color: #d8eeff;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; max-width: calc(100% - 6px); margin: 2px 0 1px; padding: 1px 6px;
+  border: 1px solid var(--gk-metal-hi); border-radius: var(--gk-r-md); background: var(--gk-glass-2);
+  font: 600 var(--gk-t-floor)/1.25 var(--gk-font-text); font-stretch: 84%; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--gk-ink);
 }
-.ww-wait .gk-glyph { flex: none; width: 9px; height: 9px; color: var(--gk-self); }
+.ww-wait .gk-glyph { flex: none; width: 10px; height: 10px; color: var(--gk-self); }
 
-/* States: opened pod stands unsealed and keeps its rewards visible (subdued); waiting pod shows its timer cleanly below the crate. */
-.ww-cell[data-state='opened'] {
-  border-color: rgba(45, 212, 191, 0.22);
-  background:
-    radial-gradient(70% 50% at 50% 42%, rgba(45, 212, 191, 0.08), transparent 72%),
-    linear-gradient(180deg, #0a1220, #060b14);
-}
-.ww-cell[data-state='opened'] .ww-pod { filter: saturate(0.75) brightness(0.78) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65)); }
-.ww-cell[data-state='opened'] .ww-pedestal { opacity: 0.45; }
-.ww-cell[data-state='opened'] .ww-num { color: var(--color-v2-ink-3); }
-.ww-cell[data-state='opened'] .ww-holds { opacity: 0.68; }
-
-.ww-cell[data-state='later'] .ww-pod {
-  filter: brightness(0.88) saturate(0.95) drop-shadow(0 3px 7px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 6px rgba(56, 189, 248, 0.16));
-}
-.ww-cell[data-state='waiting'] {
-  border-style: dashed; border-color: rgba(94, 200, 255, 0.48);
-  background:
-    radial-gradient(75% 55% at 50% 35%, rgba(56, 189, 248, 0.18), transparent 72%),
-    linear-gradient(180deg, #101d32, #09111e);
-}
+/* An opened bay stands empty and dim, its haul still told. */
+.ww-cell[data-state='opened'] { border-color: var(--gk-glass-edge); background: linear-gradient(180deg, var(--gk-glass), var(--gk-glass-2)); }
+.ww-cell[data-state='opened'] .ww-pod { filter: saturate(0.7) brightness(0.66); }
+.ww-cell[data-look][data-state='opened'] .ww-pod { filter: none; }
+.ww-cell[data-state='opened']:not([data-look]) .ww-num { color: var(--gk-ink-3); background: var(--gk-metal-2); }
+.ww-cell[data-state='opened'] .ww-holds { opacity: 0.7; }
+.ww-cell[data-state='waiting'] { border-style: dashed; border-color: var(--gk-metal-hi); }
 .ww-cell[data-state='ready'], .ww-cell[data-state='opening'] {
   border-color: var(--gk-self);
-  background:
-    radial-gradient(85% 65% at 50% 36%, rgba(45, 212, 191, 0.26), transparent 72%),
-    linear-gradient(180deg, #122438 0%, #0a1524 100%);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--gk-self) 42%, transparent),
-    0 0 16px -4px rgba(45, 212, 191, 0.38);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-self) 50%, transparent);
 }
-.ww-cell[data-state='ready'] .ww-pod {
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 12px rgba(45, 212, 191, 0.52));
+.ww-cell[data-state='ready']:not([data-look]) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 20%, var(--gk-metal-1)), var(--gk-metal-3));
 }
-.ww-cell[data-state='ready'] .ww-num { color: var(--gk-void, var(--color-v2-void)); background: var(--gk-self); }
+.ww-cell[data-state='ready']:not([data-look]) .ww-num { color: var(--gk-void); background: var(--gk-self); }
 
-/* The seventh: high-yield golden command capsule bay with orbital aura and plasma trim. */
-.ww-cell[data-big] {
-  grid-column: 1 / -1; min-height: 76px; flex-direction: row; align-items: stretch;
-  border-color: color-mix(in oklab, var(--gk-gold) 58%, var(--color-v2-line));
-  background:
-    radial-gradient(60% 95% at 20% 50%, rgba(245, 184, 65, 0.24), transparent 70%),
-    radial-gradient(80% 90% at 85% 50%, rgba(56, 189, 248, 0.14), transparent 75%),
-    linear-gradient(90deg, #1a1926 0%, #101829 55%, #0c1422 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 220, 140, 0.22),
-    inset 0 0 20px rgba(245, 184, 65, 0.08);
-}
-.ww-cell[data-big]::after {
-  content: ''; position: absolute; inset: auto 10px 0 10px; height: 2px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--gk-gold) 25%, #fff3c4 50%, var(--gk-gold) 75%, transparent);
-  box-shadow: 0 0 10px var(--gk-gold); opacity: 0.85;
-}
-.ww-cell[data-big] .ww-num {
-  color: #140f05;
-  background: linear-gradient(135deg, #ffd875, var(--gk-gold));
-}
-.ww-cell[data-big] .ww-hit { flex-direction: row; align-items: stretch; }
-.ww-cell[data-big] .ww-crate { width: 84px; height: 66px; margin: 4px 6px 4px 16px; align-self: center; }
-.ww-cell[data-big] .ww-pod {
-  filter:
-    sepia(0.32) hue-rotate(-18deg) saturate(1.45) brightness(1.06)
-    drop-shadow(0 5px 10px rgba(0, 0, 0, 0.75))
-    drop-shadow(0 0 14px rgba(245, 184, 65, 0.45));
-}
-.ww-cell[data-big] .ww-pedestal {
-  background: radial-gradient(closest-side, rgba(245, 184, 65, 0.5), rgba(245, 184, 65, 0.15) 68%, transparent 100%);
-  border-color: rgba(245, 184, 65, 0.48);
-  box-shadow: 0 0 12px rgba(245, 184, 65, 0.35);
-}
-.ww-cell[data-big] .ww-foot { align-items: flex-start; justify-content: center; margin: 0; padding: 10px 10px 10px 6px; gap: 4px; width: auto; flex: 1; }
-.ww-cell[data-big] .ww-plate { align-self: flex-start; margin: 2px 0 0; padding: 2px 10px 3px; border-radius: 5px; }
-.ww-cell[data-big] .ww-wait { margin: 2px 0 0; max-width: 120px; align-self: flex-start; }
-.ww-cell[data-big] .ww-holds { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; font-size: 12px; gap: 4px 10px; }
-.ww-cell[data-big] .ww-hold img { width: 14px; height: 14px; }
-.ww-big { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gk-gold); text-shadow: 0 0 12px rgba(245, 184, 65, 0.35); }
+/* The seventh, across the whole foot of the week. */
+.ww-cell[data-big] { grid-column: 1 / -1; min-height: 78px; padding-top: 0; flex-direction: row; align-items: stretch; }
+.ww-cell[data-big] .ww-hit { flex-direction: row; align-items: stretch; padding-top: 0; }
+.ww-cell[data-big] .ww-crate { width: 47%; height: auto; min-height: 62px; margin: 4px 2px 4px 10px; align-self: stretch; }
+.ww-cell[data-big] .ww-foot { flex: 1; width: auto; align-items: flex-start; justify-content: center; gap: 3px; margin: 0; padding: 7px 8px 7px 4px; }
+.ww-cell[data-big] .ww-skin { font-size: var(--gk-t-lead); text-align: left; }
+.ww-cell[data-big] .ww-plate { align-self: flex-start; margin: 2px 0 0; padding: 2px 12px 3px; border-radius: var(--gk-r-md); }
+.ww-cell[data-big] .ww-wait { position: absolute; top: 4px; right: 4px; margin: 0; }
+.ww-cell[data-big] .ww-holds { justify-content: start; gap: 1px 12px; }
+.ww-big { font-size: var(--gk-t-tag); font-weight: 800; letter-spacing: 0.1em; line-height: 1; text-transform: uppercase; color: var(--gk-ink-2); }
 
-/* Motion: the ready capsule hovers gently over its docking ring, vibrates under the hold, and opens. */
+/* ── motion ─────────────────────────────────────────────────────────────────── */
 .ww-cell[data-state='ready']:not([data-holding]) .ww-pod { animation: ww-hover 2.4s ease-in-out infinite; }
 .ww-cell[data-holding] .ww-pod { transform: translateY(-4px) scale(1.05); transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1); }
 .ww-cell[data-holding] .ww-crate { animation: ww-strain 80ms linear infinite alternate; }
 .ww-cell[data-state='opening'] .ww-crate { animation: ww-kick 360ms ease-out; }
 .ww-spark {
-  position: absolute; left: 50%; top: 38%; width: 2px; height: 9px; margin-left: -1px; border-radius: 1px; opacity: 0;
-  background: linear-gradient(#e0f2fe, #2dd4bf); transform: rotate(var(--a)) translateY(-5px) scaleY(0.3);
+  position: absolute; left: 50%; top: 38%; z-index: 2; width: 2px; height: 9px; margin-left: -1px; opacity: 0;
+  background: linear-gradient(var(--gk-ink), var(--gk-action)); transform: rotate(var(--a)) translateY(-5px) scaleY(0.3);
   animation: ww-spark 440ms ease-out forwards;
 }
-.ww-haul { position: absolute; left: 50%; top: 40%; width: 22px; height: 22px; margin: -11px; pointer-events: none; opacity: 0; animation: ww-haul 820ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
-.ww-haul--a { --hx: -16px; --hy: -27px; animation-delay: 60ms; }
-.ww-haul--b { --hx: 4px; --hy: -36px; animation-delay: 120ms; }
-.ww-haul--c { --hx: 18px; --hy: -23px; animation-delay: 180ms; }
-.ww-cell[data-big] .ww-haul { width: 29px; height: 29px; margin: -14px; }
 .ww-poured {
-  align-self: center; margin: 2px 0 0; padding: 4px 10px; max-width: 100%; text-align: center; pointer-events: none;
-  border: 1px solid color-mix(in oklab, var(--gk-self) 55%, transparent); border-radius: 999px; background: rgba(6, 10, 18, 0.94);
-  font: 600 11px var(--font-v2-mono); color: var(--color-v2-ink); animation: ww-poured-banner 2.6s ease-out forwards;
+  align-self: center; margin: 0; padding: 4px 10px; max-width: 100%; text-align: center; pointer-events: none;
+  border: 1px solid var(--gk-self-lo); border-radius: var(--gk-r-lg); background: var(--gk-glass-2);
+  font: 600 var(--gk-t-floor)/1.35 var(--gk-font-text); color: var(--gk-ink); animation: ww-poured-banner 2.6s ease-out forwards;
 }
 @keyframes ww-poured-banner {
   0% { opacity: 0; transform: translateY(4px) scale(0.96); }
   12%, 82% { opacity: 1; transform: translateY(0) scale(1); }
   100% { opacity: 0; transform: translateY(-2px) scale(0.98); }
 }
-
 @keyframes ww-hover {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
@@ -265,51 +190,4 @@
   60% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--a)) translateY(-31px) scaleY(1); }
 }
-@keyframes ww-haul {
-  0% { opacity: 0; transform: translate(0, 5px) scale(0.4); }
-  20% { opacity: 1; }
-  70% { opacity: 1; transform: translate(var(--hx), var(--hy)) scale(1.1); }
-  100% { opacity: 0; transform: translate(var(--hx), calc(var(--hy) - 13px)) scale(0.9); }
-}
 @keyframes ww-stamp { 0% { opacity: 0; transform: scale(1.9) rotate(-14deg); } 100% { opacity: 1; transform: none; } }
-@keyframes ww-poured {
-  0% { opacity: 0; transform: translate(-50%, 7px); }
-  12% { opacity: 1; transform: translate(-50%, 0); }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -5px); }
-}
-
-/* Telemetry beacon lights flanking the capsule inside the ready bay. */
-.ww-crate::before, .ww-crate::after {
-  content: ''; position: absolute; z-index: 2; top: 48%; width: 3px; height: 3px; border-radius: 50%;
-  background: color-mix(in srgb, var(--gk-self) 35%, #1a2333); pointer-events: none;
-}
-.ww-crate::before { left: 14%; }
-.ww-crate::after { right: 14%; }
-.ww-cell[data-state='ready'] .ww-crate::before { animation: ww-latch 1.4s steps(1, end) infinite; }
-.ww-cell[data-state='ready'] .ww-crate::after { animation: ww-latch 1.4s steps(1, end) 0.7s infinite; }
-.ww-cell[data-state='opened'] .ww-crate::before, .ww-cell[data-state='opened'] .ww-crate::after,
-.ww-cell[data-state='opening'] .ww-crate::before, .ww-cell[data-state='opening'] .ww-crate::after { display: none; }
-@keyframes ww-latch {
-  0% { background: var(--gk-self); box-shadow: 0 0 6px var(--gk-self); }
-  50% { background: color-mix(in srgb, var(--gk-self) 25%, #1a2333); box-shadow: none; }
-}
-
-/* Plasma pulse strip along the ready bay deck. */
-.ww-cell[data-state='ready']:not([data-big])::after {
-  content: ''; position: absolute; inset: auto 5px 2px; height: 2px; pointer-events: none;
-  background: repeating-linear-gradient(90deg, var(--gk-self) 0 4px, transparent 4px 9px);
-  background-size: 18px 2px; animation: ww-chase 0.9s linear infinite; opacity: 0.85;
-}
-@keyframes ww-chase { to { background-position: 18px 0; } }
-
-/* The golden command capsule's sheen: a band of starlight across its silhouette. */
-.ww-cell[data-big] .ww-sheen {
-  position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  -webkit-mask: var(--ww-shape) center / contain no-repeat; mask: var(--ww-shape) center / contain no-repeat;
-  background: linear-gradient(105deg, transparent 42%, rgb(255 244 210 / 0.55) 48%, rgb(255 244 210 / 0.55) 52%, transparent 58%) 0 0 / 300% 100% no-repeat;
-  animation: ww-sheen 4.2s ease-in-out infinite;
-}
-.ww-cell[data-big][data-state='opened'] .ww-sheen { display: none; }
-@keyframes ww-sheen { 0%, 62% { background-position: 100% 0; } 100% { background-position: 0 0; } }
-

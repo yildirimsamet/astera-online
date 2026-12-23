@@ -62,9 +62,9 @@
 Sahip ile `/grill-me` üzerinden kesinleştirilen kurallar (2026-12-18):
 
 - **K-1 (AdMob canlı v2 yerleşimleri):** Hesap limitleri `3/saat`, `10/gün`, `30 sn` ara korunur. İki üretim yerleşimi (`testOnly: false`):
-  1. `v2.shop_gems`: **5 Elmas/reklam**, `perDay: 3` (`15 Elmas/gün`), Mağaza → Elmas sekmesinde.
-  2. `v2.queue_speedup`: Aktif bina/araştırma/modül kuyruğundan **-30 dk (1.800 sn)**, `perDay: 5`; ön koşul `remaining > 60 sn`. Reklam oynarken iş biterse izlenen reklam boşa gitmesin diye **5 Elmas telafi** (`AD_REWARD_FALLBACK`) ödenir.
-  3. `v2.collector_boost` (owner 2026-12-19): çalışan her toplayıcının **1 saatlik üretimi** depoya hemen girer (depo boşluğu kadar), `perDay: 2`. Toplayıcı stoku ve 24 saatlik üretim saati değişmez. Depoda yer yoksa reklam önerilmez (`AD_STORAGE_FULL`); reklam oynarken depo dolarsa 5 Elmas telafi.
+  1. `v2.shop_gems`: **3 Elmas/reklam** (owner 2026-12-23; önce 5), `perDay: 3` (`9 Elmas/gün`), Mağaza → Elmas sekmesinde.
+  2. `v2.queue_speedup`: Aktif bina/araştırma/modül kuyruğundan **-30 dk (1.800 sn)**, `perDay: 5`; ön koşul `remaining > 60 sn`. Reklam oynarken iş biterse izlenen reklam boşa gitmesin diye **3 Elmas telafi** (owner 2026-12-23; önce 5) (`AD_REWARD_FALLBACK`) ödenir.
+  3. `v2.collector_boost` (owner 2026-12-19): çalışan her toplayıcının **1 saatlik üretimi** depoya hemen girer (depo boşluğu kadar), `perDay: 2`. Toplayıcı stoku ve 24 saatlik üretim saati değişmez. Depoda yer yoksa reklam önerilmez (`AD_STORAGE_FULL`); reklam oynarken depo dolarsa 3 Elmas telafi.
   4. `v2.comeback_bonus` (owner 2026-12-19, "Toparlanma bonusu"): son 24 saatte oyuncudan çalınan, kazandığından fazlaysa (net kayıp), kazandığı baskının ganimetine **+%25** sistemden eklenir; savunan fazladan bir şey kaybetmez. Bonus, kalan net kaybı aşmaz (önceki bonuslar kazanılmış sayılır); bir baskın bir kez bonus alır; `perDay: 3`. Ölçüt oyun durumudur (baskın kayıtları), harcama/profil değildir (`ML-05`); ekran nedenini yazar. Teklif: `GET /api/v2/raids/:id/comeback`.
   - **Düğme yerleri (2026-12-19):** kitte küçük `AdButton` (▶ + ödül, tek dokunuş, günlük hak bitince gizli): İnşaat satırları, Araştırma/Modül çalışan satırı, yükselen binanın eylem satırı (karo), Elmas rafının ilk kartı ("Ücretsiz Elmas"), kaynak sayfası (Toplayıcı takviyesi), baskın sonu (Toparlanma). Eski büyük `RewardedOffer` kartı, galerisi ve testi silindi (owner 2026-12-19); Ayarlar'daki test sinyali de `AdButton`. Kartın davranış testleri `ad-button.test.tsx`'e taşındı.
 - **K-2 (Android Mağaza modeli):** Android'de RevenueCat / Google Play üzerinden **doğrudan gerçek para IAP**: 6 consumable Elmas paketi + 49 non-consumable Kozmetik (48 tekil + 1 elemental `bundle`) = **55 Google Play SKU**. Web'de mevcut 49 Polar/Shopier kozmetiği korunur.
@@ -141,7 +141,7 @@ Sahip ile `/grill-me` üzerinden kesinleştirilen kurallar (2026-12-18):
    - Sahip 6 adet Elmas paketi JPEG'ini verdiğinde/ürettirdiğinde `apps/web/public/assets/images/shopier/gems-*.jpg` altına koyup `.env.production.example`'daki `SHOPIER_PRICES`'a ekle ve `shopier-env.test.ts` çalıştır.
 3. **Stage Provası & Görsel Kontrol (`node tools/visual.mjs`):**
    - Stage sunucusuna göçleri (`0284`, `0285`) uygula; sahip konsol anahtarlarını girince stage APK / Internal Testing AAB ile şu 3 akışı gerçek Android cihazda doğrula:
-     1. AdMob test reklamı → `GET /api/ads/admob/ssv` → `v2.shop_gems` (+5 Elmas) ve `v2.queue_speedup` (-30 dk veya 5 Elmas telafi).
+     1. AdMob test reklamı → `GET /api/ads/admob/ssv` → `v2.shop_gems` (+3 Elmas) ve `v2.queue_speedup` (-30 dk veya 3 Elmas telafi).
      2. Play License Tester ile Elmas + Kozmetik alımı → `/api/store/revenuecat/sync` & `/api/revenuecat/webhook` → harcanmış Elmas iadesinde negatif borç.
      3. Meta Events Manager Test Events → `ActivateApp`, `fb_mobile_complete_registration`, `fb_mobile_tutorial_completion`, `fb_mobile_initiated_checkout` ve RevenueCat sunucusundan `Purchase`.
 4. **Tek İmzalı Store AAB Üretimi:**

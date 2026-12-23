@@ -24,16 +24,22 @@ function PreviewReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-export function CosmeticPreview({ id, still = false, inspectionView, productCard = false }: { id: string; still?: boolean; inspectionView?: 'top' | 'side' | 'right' | 'rear'; productCard?: boolean }) {
+export function CosmeticPreview({ id, still = false, inspectionView, productCard = false, asleep = false, onReady }: {
+  id: string; still?: boolean; inspectionView?: 'top' | 'side' | 'right' | 'rear'; productCard?: boolean;
+  /** Out of sight: it stays built, and draws nothing. */
+  asleep?: boolean;
+  /** The model is on screen: a picture that stood in for it can go. */
+  onReady?: () => void;
+}) {
   const { t } = useTranslation();
   const item = cosmeticById(id);
   const shipId = SHIP_SKIN_IDS.find(skinId => skinId === id);
   const ufo = id === 'probe-ufo';
   const [readyId, setReadyId] = useState<string | null>(null);
-  const markReady = useCallback(() => { setReadyId(id); }, [id]);
+  const markReady = useCallback(() => { setReadyId(id); onReady?.(); }, [id, onReady]);
   if (!item) return null;
   return <div data-cosmetic-stage={id} data-cosmetic-ready={String(readyId === id)} className="relative h-[234px] w-full [&_*]:touch-pan-y! sm:h-[306px]" style={{ touchAction: 'pan-y' }}>
-    <Canvas camera={{ position: inspectionView === 'top' ? [0, 7, .001] : inspectionView === 'side' ? [7, 0, 0] : inspectionView === 'right' ? [-7, 0, 0] : inspectionView === 'rear' ? [0, 0, -7] : item.category === 'RING' ? [0, 2.2, 4.6] : shipId ? [0, 3.8, 4] : [0, 1.2, 4.8], fov: 40 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
+    <Canvas camera={{ position: inspectionView === 'top' ? [0, 7, .001] : inspectionView === 'side' ? [7, 0, 0] : inspectionView === 'right' ? [-7, 0, 0] : inspectionView === 'rear' ? [0, 0, -7] : item.category === 'RING' ? [0, 2.2, 4.6] : shipId ? [0, 3.8, 4] : [0, 1.2, 4.8], fov: 40 }} dpr={[1, 1.5]} frameloop={asleep ? 'never' : 'always'} resize={{ offsetSize: true /* its own size, also while a dialog around it is still growing */ }} gl={{ alpha: true, antialias: true }}>
       <ambientLight intensity={1.1} />
       <directionalLight position={[3, 4, 5]} intensity={3.5} color="#e2eaff" />
       <directionalLight position={[-3, 1, -2]} intensity={2} color={item.accent} />

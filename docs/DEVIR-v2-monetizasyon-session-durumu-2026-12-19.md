@@ -53,7 +53,7 @@ Her ikisi de **Claude Code** session'ı. Kayıtlar: `~/.claude/projects/-home-yi
   | Yer | Ödül | Günlük hak |
   |---|---|---|
   | Hızlandırma | −30 dk | 5 |
-  | Bedava Elmas | +5 Elmas | 3 |
+  | Bedava Elmas | +3 Elmas (owner 2026-12-23; önce 5) | 3 |
   | Toplayıcı takviyesi | 1 saatlik üretim | 2 |
   | Toparlanma bonusu | ganimete +%25 | 3 |
 

@@ -71,3 +71,27 @@ export function welcomeBoard(state: WelcomeState | null | undefined, nowMs: numb
     return { box, state: 'later', holds: fixed, ...cosmeticProp, readyInMs: null, big };
   });
 }
+
+export interface WelcomeSkin {
+  id: CosmeticId;
+  box: number;
+  /** `next`: it is in the next box, which still waits for its hour. */
+  state: 'owned' | 'ready' | 'next' | 'ahead';
+  /** Boxes to open until it is won, its own included. */
+  left: number;
+}
+
+/** The looks the week holds, in the order they are won (owner 2026-12-23: they are what draws a player back). */
+export function welcomeSkins(board: readonly WelcomeCell[]): WelcomeSkin[] {
+  const opened = board.filter((cell) => cell.state === 'opened').length;
+  return board.flatMap((cell) => (cell.cosmeticId === undefined ? [] : [{
+    id: cell.cosmeticId,
+    box: cell.box,
+    state: cell.state === 'opened' ? 'owned' as const : cell.state === 'ready' ? 'ready' as const : cell.state === 'waiting' ? 'next' as const : 'ahead' as const,
+    left: Math.max(0, cell.box - opened),
+  }]));
+}
+
+/** The one on the stage: the next look not yet won, or the last once all are. */
+export const featuredSkin = (skins: readonly WelcomeSkin[]): WelcomeSkin =>
+  skins.find((skin) => skin.state !== 'owned') ?? skins[skins.length - 1]!;

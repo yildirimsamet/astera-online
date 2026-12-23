@@ -107,12 +107,15 @@ import { WorldsPanel } from '../../screens/WorldsPanel.js';
 import { WikiScreen } from '../../screens/WikiScreen.js';
 import { SkinPreview } from '../../screens/SkinPreview.js';
 import { DonateScreen } from '../../screens/DonateScreen.js';
+import { BaseGameContext, type BaseGame } from '../../v2base/baseGame.js';
 import { RewardsScreen } from '../../screens/RewardsScreen.js';
+import { WelcomeWeek } from '../../screens/WelcomeWeek.js';
+import { V2_ART } from '../../ui/assets.js';
 import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, v2WelcomeBox, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
@@ -1198,8 +1201,44 @@ function GalleryClaim({ mine }: { mine: boolean }) {
   );
 }
 
+const GALLERY_BASE_GAME: BaseGame = {
+  raids: [], attack: noop, abort: noop, aborting: null, watch: noop, openBase: noop, toGalaxy: noop, showWorld: noop, onBase: false, openStore: noop, openShop: noop,
+  handsOn: false, ordersFor: null, openOrders: noop, closeOrders: noop,
+};
+
+/** A server that opens the welcome boxes and keeps the look put on, for the moment a look is won. */
+function welcomeApi(): Api {
+  const api = new Api({ fetch: () => new Promise<Response>(() => undefined) });
+  const other = new URLSearchParams(window.location.search).get('worn') === 'other';
+  let next = galleryWelcome().welcome?.box ?? 1;
+  let bag: Awaited<ReturnType<Api['skins']>> = {
+    ownedSkinIds: [], ownedCosmeticIds: [], equipment: other ? { RING: 'ring-aurora', ENGINE: 'engine-ion' } : {},
+    planets: [{ id: 'home', name: 'Astera', skinId: null }],
+  };
+  const holds = (box: number) => {
+    const reward = v2WelcomeBox(box);
+    return { ...reward, gems: reward.gems ?? 0 };
+  };
+  api.openWelcome = () => {
+    const box = next;
+    const granted = holds(box);
+    const last = box === WELCOME_WEEK.boxes;
+    next = box + 1;
+    if (granted.cosmeticId) bag = { ...bag, ownedCosmeticIds: [granted.cosmeticId], equipment: { [granted.cosmeticId.startsWith('ring') ? 'RING' : 'ENGINE']: granted.cosmeticId, ...bag.equipment } };
+    return Promise.resolve({ granted, welcome: { opened: box, box: last ? null : next, readyAt: last ? null : new Date(Date.now() + WELCOME_WEEK.gapHours * 3_600_000), preview: last ? null : holds(next) } });
+  };
+  api.skins = () => Promise.resolve(bag);
+  api.equipCosmetic = (category, cosmeticId) => {
+    bag = { ...bag, equipment: { ...bag.equipment, [category]: cosmeticId ?? undefined } };
+    return Promise.resolve({ category, cosmeticId });
+  };
+  return api;
+}
+
 function GalleryRewards({ state }: { state: string }) {
   const { t } = useTranslation();
+  const v2 = new URLSearchParams(window.location.search).get('game') === 'v2';
+  const [api] = useState(welcomeApi);
   const [client] = useState(() => {
     const next = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     const chains = REWARD_CHAINS.map((chain) => {
@@ -1216,9 +1255,14 @@ function GalleryRewards({ state }: { state: string }) {
     next.setQueryData(keys.dailyQuests, galleryDailyQuests());
     return next;
   });
-  return <QueryClientProvider client={client}><div className="[--v2-top-h:3rem]"><Sheet detents={['full']} kit={{ art: artIconSrc('gift') }} title={t('rewards.title')} eyebrow={t('rewards.eyebrow')} onClose={noop}>
+  // `?view=rewards-welcome&game=v2`: the board as the base opens it, in its own dialog.
+  if (state === 'welcome') return <QueryClientProvider client={client}><ApiProvider api={api}><BaseGameContext.Provider value={GALLERY_BASE_GAME}>
+    <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')} detents={['fit']} placement="dialog" onClose={noop}><WelcomeWeek titled={false} /></Sheet>
+  </BaseGameContext.Provider></ApiProvider></QueryClientProvider>;
+  const panel = <QueryClientProvider client={client}><BaseGameContext.Provider value={v2 ? GALLERY_BASE_GAME : null}><div className="[--v2-top-h:3rem]"><Sheet detents={['full']} kit={{ art: artIconSrc('gift') }} title={t('rewards.title')} eyebrow={t('rewards.eyebrow')} onClose={noop}>
     <RewardsScreen commander="Samet_The_Long_Commander_Name" initialTab={new URLSearchParams(window.location.search).get('tab') === 'daily' ? 'daily' : 'goals'} />
-  </Sheet></div></QueryClientProvider>;
+  </Sheet></div></BaseGameContext.Provider></QueryClientProvider>;
+  return v2 ? <ApiProvider api={api}>{panel}</ApiProvider> : panel;
 }
 
 /** `&daily=mixed|fresh|done`: the day's four quests — one ready, one taken, two to do; none done; all taken. */
@@ -1236,15 +1280,19 @@ function galleryDailyQuests() {
 /**
  * `&welcome=first|ready|wait|last`: New Commander 7 Days on the reward panel and the landing's moment
  * (owner 2026-11-18): the first box on landing, the third ready, the third's wait, the big seventh.
+ * `&game=v2` on the reward panel: the base game's boxes, with their gems, and a server that opens them
+ * (`&worn=other`: another look is already on).
  */
 function galleryWelcome(): { welcome: { opened: number; box: number | null; readyAt: Date | null; preview: WelcomeBoxReward | null } | null } {
-  const at = new URLSearchParams(window.location.search).get('welcome');
+  const query = new URLSearchParams(window.location.search);
+  const at = query.get('welcome');
+  const box = query.get('game') === 'v2' ? v2WelcomeBox : welcomeBox;
   const now = Date.now();
   // What the server serves: each box's fixed reward (owner 2026-11-23).
-  if (at === 'first') return { welcome: { opened: 0, box: 1, readyAt: new Date(now - 1000), preview: welcomeBox(1) } };
-  if (at === 'ready') return { welcome: { opened: 2, box: 3, readyAt: new Date(now - 1000), preview: welcomeBox(3) } };
-  if (at === 'wait') return { welcome: { opened: 3, box: 4, readyAt: new Date(now + 14 * 3_600_000 + 20 * 60_000), preview: welcomeBox(4) } };
-  if (at === 'last') return { welcome: { opened: 6, box: 7, readyAt: new Date(now - 1000), preview: welcomeBox(7) } };
+  if (at === 'first') return { welcome: { opened: 0, box: 1, readyAt: new Date(now - 1000), preview: box(1) } };
+  if (at === 'ready') return { welcome: { opened: 2, box: 3, readyAt: new Date(now - 1000), preview: box(3) } };
+  if (at === 'wait') return { welcome: { opened: 3, box: 4, readyAt: new Date(now + 14 * 3_600_000 + 20 * 60_000), preview: box(4) } };
+  if (at === 'last') return { welcome: { opened: 6, box: 7, readyAt: new Date(now - 1000), preview: box(7) } };
   return { welcome: null };
 }
 

@@ -57,7 +57,7 @@ export const ads = {
   privacyOpen: 'Review your ad privacy choices',
   privacyHint: 'Google’s consent choices',
   testReward: 'A test signal (no game reward)',
-  shopGemsReward: '+5 Gems',
+  shopGemsReward: '+{{gems}} Gems',
   metaTrackingRow: 'Campaign ad ID',
   metaTrackingOn: 'On',
   metaTrackingOff: 'Off',

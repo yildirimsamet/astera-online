@@ -1,0 +1,16 @@
+import type { CosmeticId } from '@astera/rules';
+
+/** What the board says of each look the week holds; its picture is cut from the shop's own 3D stage (`tools/skin-cutouts.mjs`). */
+export const WELCOME_SKINS = {
+  'ring-helios': {
+    category: 'RING', art: '/assets/images/cosmetics/cutout/ring-helios.webp',
+    name: 'rewards.welcome.skinRingHelios', where: 'rewards.welcome.whereRing', worn: 'rewards.welcome.wornRing',
+  },
+  'engine-titan': {
+    category: 'ENGINE', art: '/assets/images/cosmetics/cutout/engine-titan.webp',
+    name: 'rewards.welcome.skinEngineTitan', where: 'rewards.welcome.whereEngine', worn: 'rewards.welcome.wornEngine',
+  },
+} as const satisfies Partial<Record<CosmeticId, { category: 'RING' | 'ENGINE'; art: string; name: string; where: string; worn: string }>>;
+
+export type WelcomeSkinId = keyof typeof WELCOME_SKINS;
+export const isWelcomeSkin = (id: string | undefined): id is WelcomeSkinId => id !== undefined && id in WELCOME_SKINS;

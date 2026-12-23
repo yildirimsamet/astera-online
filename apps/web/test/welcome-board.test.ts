@@ -1,6 +1,6 @@
 import { WELCOME_WEEK, welcomeBox } from '@astera/rules';
 import { describe, expect, it } from 'vitest';
-import { welcomeBoard } from '../src/screens/welcomeBoard.js';
+import { featuredSkin, welcomeBoard, welcomeSkins } from '../src/screens/welcomeBoard.js';
 
 /**
  * NEW COMMANDER 7 DAYS AS ONE BOARD (owner 2026-11-18; updated 2026-11-23). Every box has its place:
@@ -61,5 +61,32 @@ describe('the welcome board', () => {
     expect(last[6]).toMatchObject({ state: 'ready', holds: welcomeBox(7) });
     const done = welcomeBoard(state({ opened: 7, box: null, readyAt: null, preview: null }), NOW)!;
     expect(done.every(cell => cell.state === 'opened')).toBe(true);
+  });
+});
+
+/** Owner 2026-12-23: "skinler gözükmüyor, oyuncuyu cezbetmiyor". The week's two looks stand over the boxes. */
+describe('the looks of the week', () => {
+  const at = (opened: number, readyAt = new Date(NOW - 1000)) => welcomeSkins(welcomeBoard(
+    opened < 7 ? { opened, box: opened + 1, readyAt, preview: welcomeBox(opened + 1) } : { opened, box: null, readyAt: null, preview: null }, NOW)!);
+
+  it('counts the boxes left to each look, the one that holds it included', () => {
+    expect(at(0)).toEqual([
+      { id: 'ring-helios', box: 3, state: 'ahead', left: 3 },
+      { id: 'engine-titan', box: 7, state: 'ahead', left: 7 },
+    ]);
+    expect(at(1)[0]).toMatchObject({ state: 'ahead', left: 2 });
+  });
+
+  it('tells a look that can be opened now from one that waits for its hour', () => {
+    expect(at(2)[0]).toMatchObject({ state: 'ready', left: 1 });
+    expect(at(2, new Date(NOW + 5 * HOUR))[0]).toMatchObject({ state: 'next', left: 1 });
+    expect(at(6)[1]).toMatchObject({ state: 'ready', left: 1 });
+  });
+
+  it('puts the next look not yet won on the stage, and the last one once both are', () => {
+    expect([0, 1, 2].map(opened => featuredSkin(at(opened)).id)).toEqual(['ring-helios', 'ring-helios', 'ring-helios']);
+    expect([3, 4, 5, 6].map(opened => featuredSkin(at(opened)).id)).toEqual(['engine-titan', 'engine-titan', 'engine-titan', 'engine-titan']);
+    expect(at(3)[0]).toMatchObject({ state: 'owned', left: 0 });
+    expect(featuredSkin(at(7)).id).toBe('engine-titan');
   });
 });

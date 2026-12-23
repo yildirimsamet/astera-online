@@ -49,7 +49,7 @@ export const ads = {
   privacyOpen: 'Deine Datenschutzoptionen für Werbung öffnen',
   privacyHint: 'Einwilligungsoptionen von Google',
   testReward: 'Ein Testsignal (keine Spielbelohnung)',
-  shopGemsReward: '+5 Edelsteine',
+  shopGemsReward: '+{{gems}} Edelsteine',
   metaTrackingRow: 'Kampagnen-Werbe-ID',
   metaTrackingOn: 'An',
   metaTrackingOff: 'Aus',

@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Neuer Kommandant · 7 Kisten',
-    rule: 'Jede Kiste gewährt steigende Ressourcen und Edelsteine; Tag 3 bringt den Helios-Planetenring, ab Tag 4 Deuterium und Tag 7 den Titan-Antrieb. Die nächste ist {{gap}} Stunden nach dem Öffnen bereit und wartet auf dich.',
+    rule: 'Die nächste Kiste ist {{gap}} Stunden nach dem Öffnen bereit und wartet auf dich.',
     title: 'Kommandantenkiste {{box}}/{{of}}',
     opened: 'Geöffnet',
     ready: 'Bereit',
@@ -40,6 +40,20 @@ export const rewards = {
     poured: 'In dein Lager: {{purse}}',
     skinRingHelios: 'Helios-Ring',
     skinEngineTitan: 'Titan-Antrieb',
+    /** The week's two looks on their stage over the boxes, and as they are won (owner 2026-12-23). */
+    prize: 'Besondere Belohnung',
+    openNow: 'Jetzt öffnen',
+    inNext: 'In der nächsten Kiste',
+    left_one: 'Noch {{count}} Kiste',
+    left_other: 'Noch {{count}} Kisten',
+    owned: 'Gehört dir',
+    whereRing: 'Umgibt alle deine Planeten',
+    whereEngine: 'Die Triebwerksflamme aller deiner Flotten',
+    wonTitle: 'Neues Aussehen',
+    wornRing: 'Jetzt an allen deinen Planeten',
+    wornEngine: 'Jetzt an allen deinen Flotten',
+    seeGalaxy: 'In der Galaxie zeigen',
+    goOn: 'Weiter',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
   /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */

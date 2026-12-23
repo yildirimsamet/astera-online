@@ -49,7 +49,7 @@ export const ads = {
   privacyOpen: 'Reklam gizlilik seçeneklerini aç',
   privacyHint: 'Google izin seçenekleri',
   testReward: 'Test sinyali (oyun ödülü yok)',
-  shopGemsReward: '+5 Elmas',
+  shopGemsReward: '+{{gems}} Elmas',
   metaTrackingRow: 'Kampanya reklam kimliği',
   metaTrackingOn: 'Açık',
   metaTrackingOff: 'Kapalı',

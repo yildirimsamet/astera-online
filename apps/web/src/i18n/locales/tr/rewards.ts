@@ -28,7 +28,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Yeni Komutan · 7 Kutu',
-    rule: 'Her kutu artan miktarda kaynak ve Elmas verir; 3. günde Helios gezegen halkası, 4. günden itibaren döteryum, 7. günde Titan İtkisi motor alevi eklenir. Yenisi açtıktan {{gap}} saat sonra hazır; beklerse kaybolmaz.',
+    rule: 'Yenisi, açtıktan {{gap}} saat sonra hazır; beklerse kaybolmaz.',
     title: 'Komutan kutusu {{box}}/{{of}}',
     opened: 'Açıldı',
     ready: 'Hazır',
@@ -39,6 +39,20 @@ export const rewards = {
     poured: 'Depoya: {{purse}}',
     skinRingHelios: 'Helios Halkası',
     skinEngineTitan: 'Titan İtkisi',
+    /** The week's two looks on their stage over the boxes, and as they are won (owner 2026-12-23). */
+    prize: 'Özel ödül',
+    openNow: 'Şimdi aç',
+    inNext: 'Sıradaki kutuda',
+    left_one: '{{count}} kutu kaldı',
+    left_other: '{{count}} kutu kaldı',
+    owned: 'Senin',
+    whereRing: 'Tüm gezegenlerinin çevresinde görünür',
+    whereEngine: 'Tüm filolarının motor alevi olur',
+    wonTitle: 'Yeni görünüm',
+    wornRing: 'Artık tüm gezegenlerinde',
+    wornEngine: 'Artık tüm filolarında',
+    seeGalaxy: 'Galakside göster',
+    goOn: 'Devam',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
   /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */

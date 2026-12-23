@@ -104,6 +104,9 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
   const { data, isPending, isError, refetch } = useRewards();
   const welcome = useWelcome().data?.welcome;
   const boxReady = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= Date.now();
+  // Opening the box must not move the board: it would be built anew, without the moment of what was won.
+  const [boardFirst, setBoardFirst] = useState(false);
+  if (boxReady && !boardFirst) setBoardFirst(true);
   const planet = usePlanet();
   const { capitalPlanetId, worlds } = useWorld();
   const claim = useClaimReward();
@@ -194,7 +197,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
         onPress={onClaimAll}>{t('rewards.takeAll', { count: ready.length })}</GameButton>
     </div>}
     {/* A ready commander box is what the gift icon called for: it stands first; a waiting one below (owner 2026-11-18). */}
-    {boxReady && <WelcomeWeek />}
+    {boardFirst && <WelcomeWeek />}
     {pod && <div className="gk-rewards__pod">
       {(podChain !== undefined || pod.id === 'all') && <div data-pod-reward className="gk-cut gk-cut--self gk-rewards__podname">
         <div className="gk-rewards__podrow">
@@ -224,7 +227,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
         <dd className="gk-cmdr__value gk-display gk-num">{full(taken)} / {full(tiers.length)}</dd>
       </div>
     </dl>
-    {!boxReady && <WelcomeWeek />}
+    {!boardFirst && <WelcomeWeek />}
     <FreeGemsRow />
     {next && nextGate && handleGo && <div data-testid="reward-next">
       <Banner tone="info" variant="strip" glyph={CHAIN_GLYPH[next.chain.id]}
