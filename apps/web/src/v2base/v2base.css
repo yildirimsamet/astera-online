@@ -118,6 +118,8 @@
   z-index: 58;
   background: rgb(5 10 18 / 58%);
 }
+/* The greeting's veil leaves the bar alone: a commander back on a new phone signs in from it (owner 2026-12-24). */
+body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 .v2-npc-coach {
   z-index: 64;
   max-width: 480px;

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -230,6 +232,15 @@ describe('the invite a commander came by', () => {
 });
 
 describe('while it is not there', () => {
+  /** Owner 2026-12-24: the card of the friend who invited you pushed the press under the screen. */
+  it('keeps "Send invite" in reach while the tab scrolls', async () => {
+    show(view());
+    const send = await screen.findByRole('button', { name: i18n.t('invite.send') });
+    expect(send.closest('.gk-invite__send')).not.toBeNull();
+    const css = readFileSync(resolve(import.meta.dirname, '../src/v2base/invites/invites.css'), 'utf8');
+    expect(css).toMatch(/\.gk-invite__send \{[^}]*position: sticky;[^}]*bottom: /u);
+  });
+
   it('offers another try when the list cannot be read', async () => {
     api.referrals.mockRejectedValue(new TypeError('Failed to fetch'));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

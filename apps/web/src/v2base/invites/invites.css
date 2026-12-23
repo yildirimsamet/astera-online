@@ -21,6 +21,8 @@
 .gk-invite__gift b { margin-top: -14px; color: var(--gk-ink); font-size: var(--gk-t-title); line-height: 1; }
 .brand-loading .gk-invite__gift { width: 128px; margin: 0 auto var(--gk-s2); }
 .brand-loading .gk-invite__gift img { height: 96px; }
+/* Always in reach: it rides the foot of the screen, over the body's own padding, until its place scrolls in (owner 2026-12-24). */
+.gk-invite__send { position: sticky; bottom: calc(-1 * var(--gk-s6)); z-index: 2; }
 .gk-invite__code { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); padding: var(--gk-s2) var(--gk-s3); }
 .gk-invite__code > span { display: grid; }
 .gk-invite__code b { font-size: var(--gk-t-title); letter-spacing: 0.08em; user-select: all; }

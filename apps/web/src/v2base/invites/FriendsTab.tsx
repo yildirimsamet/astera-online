@@ -94,8 +94,10 @@ export function FriendsTab({ live, onClaimed }: { live: boolean; onClaimed: (gra
     <InfoPeek fact={<span className="gk-copy">{t('invite.goal', { level: REFERRAL.friendLevel })}</span>}
       rule={t('invite.rule', { hours: REFERRAL.acceptWithinMs / HOUR_MS, gems: REFERRAL.friendGems })} />
     {/* One lit press at a time: a reward waiting below is the one to take. */}
-    <GameButton tone={data.claimable > 0 ? 'steel' : 'action'} size="lg" wide heavy glyph="share" pending={code === null && !openCode.isError}
-      onPress={() => { if (code === null) openCode.mutate(); else onSend(inviteLink(code)); }}>{t('invite.send')}</GameButton>
+    <div className="gk-invite__send">
+      <GameButton tone={data.claimable > 0 ? 'steel' : 'action'} size="lg" wide heavy glyph="share" pending={code === null && !openCode.isError}
+        onPress={() => { if (code === null) openCode.mutate(); else onSend(inviteLink(code)); }}>{t('invite.send')}</GameButton>
+    </div>
     {code !== null && <div className="gk-well gk-invite__code">
       <span><span className="gk-label">{t('invite.code')}</span><b className="gk-display gk-num">{code}</b></span>
       <GameButton size="sm" tone="steel" onPress={() => { void copyText(inviteLink(code)).then(copied); }}>{t('invite.copy')}</GameButton>
