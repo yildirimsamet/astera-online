@@ -16,7 +16,7 @@ describe('the gallery driver', () => {
 
   it('visits the kit views under the kit surface', () => {
     expect(galleryVisits('http://x', KIT_SURFACES).map((v) => `${v.surface} ${v.reach}`)).toEqual(
-      ['ui-kit', 'ui-kit-launch', 'ui-kit-base', 'ui-kit-hud', 'ui-kit-list', 'ui-kit-report'].map((view) => `kit gallery:${view}`),
+      ['ui-kit', 'ui-kit-launch', 'ui-kit-base', 'ui-kit-hud', 'ui-kit-list', 'ui-kit-report', 'ui-kit-gems'].map((view) => `kit gallery:${view}`),
     );
   });
 
