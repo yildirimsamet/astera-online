@@ -4,7 +4,8 @@ import {
 } from '@astera/rules/siege2d';
 import { raidLogSchema, replaySchema, resumeSchema } from '../src/api/v2Schemas.js';
 import { advanceLive, takeOutbox } from '../src/v2base/liveRaid.js';
-import { logOutcome, readLogSeen, replaySession, unseenDefences, writeLogSeen } from '../src/v2base/replay.js';
+import { logOutcome, readLogSeen, unseenDefences, writeLogSeen } from '../src/v2base/battleLog.js';
+import { replaySession } from '../src/v2base/replay.js';
 
 /**
  * v2 STEP 4.8 (notebook §10.7; plan §4.3 rule 8; meydan plan 2026-12-06). A fought raid plays again from what the

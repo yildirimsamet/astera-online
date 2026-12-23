@@ -2366,7 +2366,7 @@ export function useProbe() {
       if (isStarterMode()) firstTimeOnly('ship', 'vessel_first_probe_sent');
       await Promise.all([keys.planet, keys.planets]
         .map((queryKey) => refreshQueries(client, { queryKey })));
-      invalidate(keys.intel, keys.pending, keys.rewards, keys.dailyQuests);
+      invalidate(keys.intel, keys.pending, keys.rewards, keys.dailyQuests, keys.v2Base);
     },
     onSettled: (_data, _error, _targetPlanetId, turn) => { lane.leave(turn); },
   });

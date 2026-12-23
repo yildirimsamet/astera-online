@@ -1,5 +1,6 @@
 import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { useV2Base } from '../v2base/baseQuery.js';
 import { FleetPushAsk } from '../v2base/FleetPushAsk.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
@@ -3141,8 +3142,7 @@ function rivalSlotFor(
 function useHaulHome(): { homeFor: (reach: number | null) => (haul: { alloy: number; crystal: number; deuterium: number }) => HaulHome | null; onCollect: (() => void) | undefined; storeFull: boolean } {
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
-  const api = useApi();
-  const v2Base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base(), enabled: baseGame });
+  const v2Base = useV2Base(baseGame);
   const planet = usePlanet();
   const collect = useCollect();
   const say = useToast();

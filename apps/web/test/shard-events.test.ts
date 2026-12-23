@@ -445,9 +445,10 @@ describe('v2 player events stay narrow', () => {
     expect(readsForPlayerEvent('raid', false)).toEqual([]);
   });
 
-  it('maps build_complete to v2Base and pending on v2 while keeping v1 reads unchanged', () => {
-    // The Command Center reward opens with its level (owner 2026-12-22).
-    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.pending, keys.rewards]);
+  it('maps build_complete to the base, its world, pending and rewards on v2 while keeping v1 reads unchanged', () => {
+    // The Command Center reward opens with its level (owner 2026-12-22). The galaxy's launch sheet reads ships and
+    // deuterium off the world, not the base: trained ships could not be sent for three minutes (review 2026-12-23).
+    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards]);
     expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
   });
 });

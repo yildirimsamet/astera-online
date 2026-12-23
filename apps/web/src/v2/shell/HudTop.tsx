@@ -30,7 +30,8 @@ import { useBaseHud } from '../../v2base/useBaseHud.js';
 import { orbitCall } from '../../v2base/OrbitCall.js';
 import { raidStatus } from '../../v2base/raidModel.js';
 import { StatusLine } from '../hud/StatusLine.js';
-import { TopBar, type CollectionTransfer } from '../hud/TopBar.js';
+import { TopBar, type CollectionTransfer, type TopBarProps } from '../hud/TopBar.js';
+import { useLandedStock } from '../../v2base/haul.js';
 import { useSchoolPresentation } from '../../onboarding/flightSchool/presentation.js';
 import { gateOf } from '../../starter/gate.js';
 
@@ -41,6 +42,11 @@ export function initials(name: string, language: string): string {
     ? words.slice(0, 2).map((word) => Array.from(word)[0] ?? '')
     : Array.from(words[0] ?? '').slice(0, 2);
   return letters.join('').toLocaleUpperCase(language);
+}
+
+/** The top bar, its figures waiting for a haul on its way down to the base (a frame at a time, so it alone redraws). */
+function LandingBar(props: TopBarProps) {
+  return <TopBar {...props} stock={useLandedStock(props.stock)} />;
 }
 
 export interface HudTopProps {
@@ -202,7 +208,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
         The brand strip that stood above the bar went (owner, 2026-11-14): the name lives on
         the loading screen and in the menu, and the bar takes the notch inset itself.
       */}
-      <TopBar
+      <LandingBar
         {...(gateOf(data?.vessel).open('deuterium') ? {} : { hidden: ['deuterium'] as const })}
         {...(base ? { gems: base.gems } : {})}
         stock={base ? baseStock(base) : {

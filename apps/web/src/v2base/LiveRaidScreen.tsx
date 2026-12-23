@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
@@ -6,11 +6,11 @@ import { BATTLE_ENGINE, MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } fr
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { useClanBadge } from '../api/queries.js';
-import { keys } from '../api/keys.js';
 import type { RaidSkins, RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton, nextWordId } from '../game-ui/index.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { serverNow } from '../lib/clock.js';
+import { useV2Base } from './baseQuery.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
@@ -280,7 +280,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: Rai
     else attack();
   });
 
-  const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
+  const base = useV2Base().data;
   const room = base && roomOf(base, serverNow());
   const s = live.current;
   const layout = s?.layout;
