@@ -135,4 +135,6 @@ Owner: "1. Tamam. 2. Evet yolda giderken atış yapabilirler. 3. Meydan sürerke
   sıkılıkla tutulur: 3,1 (`siegeCommander.ts` `guard`; 6 tohum).
 - **Dört dronlu Sürüden gelen pay (10 tohum, v4.2 → v4.2.1):** Avcının A-B-A hedef değişimi dakikada 0,95 → 1,01 (kapı 1);
   yalnız ölen gemi %7,76 → %8,04 (kapı 8). Bu incelemenin eklediği (1,11 ve %8,13) yalnız şu andan gelir: bir tarafta sadece
-  Muhafız ve Tamirci kalınca Muhafız artık savaşır (owner 2026-12-22).
+  Muhafız ve Tamirci kalınca Muhafız artık savaşır (owner 2026-12-22). **Owner kararı 2026-12-23:** sınırlar 8 ve 1 kalır; ölçüm
+  bir tarafın savaşan son gemisinin ölümünü ve karşıda son iki gemi kalmışken yapılan hedef değişimini saymaz
+  (`fleetMetrics.ts`). Üç tohumda: %7,76 ve 0,86.

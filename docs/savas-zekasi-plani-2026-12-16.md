@@ -658,3 +658,5 @@ TEAM     back line ahead of front 0.3%  lonely deaths 12.1%  peel 5.6%
     (NaN, defter `incomingDmg`/`aimedDmg`, sınırlar, bitiş, determinizm) temiz; `timeToFire` hızı 0'da NaN verir ama
     oyunda hız hep pozitif; kuşatma kubbe yarıçapı kubbe düşükken de sabit (`barrierUp` ayrı); işsiz tamirci
     `actHealer`'da en yakın yaralıya döner; kuşatma saati HEAD'de de savaş başından sayılıyordu (toplam 3 dk).
+- 2026-12-23 (owner): yalnız ölüm ölçüsü bir tarafın **savaşan** son gemisini, A→B→A ölçüsü de karşıda son iki gemi
+  kalmışken yapılan değişimi saymaz; sınırlar (%8, dakikada 1) aynı. Neden ve ölçüm: `docs/gemi-zekasi-incelemesi-2026-12-22.md`.

@@ -228,7 +228,8 @@ export function measure(battles: readonly (() => FieldState)[]): FleetMetrics {
       }
       for (const e of s.events) if (e.kind === 'DOWN') {
         const d = s.ships[e.to]!;
-        if (d.move === 'FLANK' || !s.ships.some((o) => o.alive && o !== d && o.team === d.team)) continue;
+        // nobody that fights is left to stand by it: a Guardian with menders only flies out alone (owner 2026-12-23)
+        if (d.move === 'FLANK' || !s.ships.some((o) => o.alive && o !== d && o.team === d.team && o.heal === 0)) continue;
         add(m.lonelyDeaths, !s.ships.some((o) => o.alive && o !== d && o.team === d.team && centre(o, d) <= LONELY));
       }
       for (const [to, amt] of healTo) m.healLanded += Math.min(amt, Math.max(0, s.ships[to]!.hp - hpBefore[to]!));
@@ -356,7 +357,9 @@ export function measure(battles: readonly (() => FieldState)[]): FleetMetrics {
         if (was !== -2 && was !== meant && u.heal === 0 && old?.alive && old.stealth === 0 && !doomed && !done) ps.targetSwitches++;
         if (was !== -2 && was !== meant && u.heal === 0 && !done) {
           const back = meant >= 0 ? s.ships[meant] : undefined;
-          if (meant === prevTarget[u.idx] && now - switchedAt[u.idx]! <= PING_PONG_TICKS && back?.alive && back.stealth === 0) ps.pingPongs++;
+          // a side's last two ships: it strikes the one it can harm now, the Guardian or, its dome down, the mender (owner 2026-12-23)
+          const lastTwo = s.ships.filter((o) => o.alive && o.team !== u.team).length <= 2;
+          if (meant === prevTarget[u.idx] && now - switchedAt[u.idx]! <= PING_PONG_TICKS && back?.alive && back.stealth === 0 && !lastTwo) ps.pingPongs++;
           prevTarget[u.idx] = was;
           switchedAt[u.idx] = now;
         }

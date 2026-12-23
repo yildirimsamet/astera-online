@@ -27,6 +27,7 @@ describe('F1 flow: a ship commits to its choice and its nose does not shake', ()
     }
   });
 
+  // Owner 2026-12-23: not counted between a side's last two ships (fleetMetrics.ts).
   it('a ship does not dither: target A, B, then A again within 2 s at most once a minute', () => {
     for (const [ship, p] of Object.entries(m.ships)) expect(perMinute(p.pingPongs, p.seconds), ship).toBeLessThanOrEqual(1);
   });
@@ -419,7 +420,7 @@ describe('F4 gates: each ship stands where its job wants it, the fleet together'
   });
 
   // Owner 2026-12-18 (question 16): no leash on the front; what is left is a front ship dying 8–12 tiles ahead in its
-  // charge. Its side's last ship and the flankers are not counted (fleetMetrics.ts).
+  // charge. Its side's last ship that fights (owner 2026-12-23) and the flankers are not counted (fleetMetrics.ts).
   it('at most 8 % of the ships that die die alone', () => {
     expect(pct(m.lonelyDeaths)).toBeLessThanOrEqual(8);
   });
