@@ -162,7 +162,7 @@ export const SURFACES: GameSurface[] = [
   {
     id: 'shop',
     what: 'Mağaza: kaplamalar, elmas paketleri, önizleme, koleksiyon, ödeme ve ödüllü reklam',
-    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx'],
+    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx', 'screens/FreeGems.tsx', 'screens/SkinStage.tsx', 'screens/SkinReveal.tsx'],
     reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:shopier-checkout', 'gallery:gem-shop', 'gallery:gem-shop-tr'],
     group: 'G6',
   },
@@ -232,9 +232,9 @@ export const SURFACES: GameSurface[] = [
 export const KIT_SURFACES: Surface[] = [
   {
     id: 'kit',
-    what: 'Oyun arayüzü kiti: katalog ve örnek ekranlar (gönderme, üs, HUD, liste, rapor)',
+    what: 'Oyun arayüzü kiti: katalog ve örnek ekranlar (gönderme, üs, HUD, liste, rapor, elmas teslimi)',
     files: [],
-    reach: ['gallery:ui-kit', 'gallery:ui-kit-launch', 'gallery:ui-kit-base', 'gallery:ui-kit-hud', 'gallery:ui-kit-list', 'gallery:ui-kit-report'],
+    reach: ['gallery:ui-kit', 'gallery:ui-kit-launch', 'gallery:ui-kit-base', 'gallery:ui-kit-hud', 'gallery:ui-kit-list', 'gallery:ui-kit-report', 'gallery:ui-kit-gems'],
   },
 ];
 
