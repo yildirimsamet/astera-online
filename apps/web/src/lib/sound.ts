@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { isAppActive, watchAppActivity } from '../platform/activity.js';
+import { whenIdle } from './idle.js';
 import { SYNTH_CUES, synthesize, type SynthCue } from './synth.js';
+import type { DrawnCue } from './synth.worker.js';
 import { roomFor, takeFor, type Playing } from './voices.js';
 
 /** The game kit's own moments (owner's picks 2026-11-12, Kenney CC0, levelled to the cues above). */
@@ -118,6 +120,9 @@ export function battleBed(level: number): void {
 }
 
 const isBattle = (cue: FileCue): cue is BattleCue => BATTLE_CUES.some((c) => c === cue);
+const isDrawn = (cue: SoundCue): cue is SynthCue => SYNTH_CUES.some((c) => c === cue);
+/** The drawn sounds are made before the audio opens, so before the device's own rate is known; it resamples if it differs. */
+const DRAWN_RATE = 48_000;
 
 /** Every cue but the raid's own, for the lab's sound room. */
 export const INTERFACE_CUES: readonly SoundCue[] = [...CUES.filter((c) => !isBattle(c)), ...SYNTH_CUES];
@@ -142,10 +147,44 @@ class SoundMixer {
   private disposed = false;
   /** The latest cue asked for before the audio opened (a phone opens it only when the finger lifts). */
   private waiting: { cue: SoundCue; options: SoundOptions; at: number } | null = null;
+  /** The worker that draws the synth cues, what it has handed over, and whether it was asked or could not run. */
+  private artist: Worker | null = null;
+  private drawn = new Map<SynthCue, Float32Array<ArrayBuffer>>();
+  private drawing: 'unasked' | 'asked' | 'failed' = 'unasked';
+
+  /** Draws the synth cues off the main thread: on the S22 they held the first touch for 0.3–0.45 s (2026-12-23). */
+  draw = (): void => {
+    if (this.disposed || this.drawing !== 'unasked' || !preference.enabled || preference.volume === 0) return;
+    this.drawing = 'asked';
+    try {
+      this.artist = new Worker(new URL('./synth.worker.ts', import.meta.url), { type: 'module' });
+      this.artist.onmessage = ({ data }: MessageEvent<DrawnCue>) => {
+        this.drawn.set(data.cue, data.samples);
+        if (this.drawn.size === SYNTH_CUES.length) this.dismissArtist();
+        this.playWaiting();
+      };
+      this.artist.onerror = () => { this.dismissArtist(); this.drawing = 'failed'; this.playWaiting(); };
+      this.artist.postMessage(DRAWN_RATE);
+    } catch { this.drawing = 'failed'; /* No workers here: a cue is drawn when it is first played. */ }
+  };
+
+  private dismissArtist(): void { this.artist?.terminate(); this.artist = null; }
+
+  private ready(cue: SoundCue): boolean { return !isDrawn(cue) || this.drawn.has(cue) || this.drawing === 'failed'; }
+
+  /** A drawn cue's one take, put into a buffer the first time it plays. */
+  private drawnTake(cue: SynthCue, context: AudioContext): AudioBuffer[] {
+    const samples = this.drawn.get(cue) ?? synthesize(cue, DRAWN_RATE);
+    const buffer = context.createBuffer(1, samples.length, DRAWN_RATE);
+    buffer.copyToChannel(samples, 0);
+    this.buffers.set(cue, [buffer]);
+    return [buffer];
+  }
 
   /** Called synchronously from a real gesture, including the first tap. */
   unlock = (): void => {
     if (this.disposed || !preference.enabled || preference.volume === 0 || !isAppActive() || typeof AudioContext === 'undefined') return;
+    this.draw();
     if (!this.context) {
       let context: AudioContext | null = null;
       try {
@@ -163,13 +202,6 @@ class SoundMixer {
         this.master = master;
         for (const cue of CUES) for (let take = 1; take <= (isBattle(cue) ? takesOf(cue) : 1); take++) void this.load(cue, take, context);
         void this.fetched(BED.url, context).then((buffer) => { if (buffer && !this.disposed) this.bedBuffer = buffer; });
-        // Drawn on the device: no fetch, ready on the very gesture that unlocked audio.
-        for (const cue of SYNTH_CUES) {
-          const samples = synthesize(cue, context.sampleRate);
-          const buffer = context.createBuffer(1, samples.length, context.sampleRate);
-          buffer.copyToChannel(samples, 0);
-          this.buffers.set(cue, [buffer]);
-        }
       } catch {
         if (context) void context.close().catch(() => { /* Partially constructed audio graph. */ });
         return;
@@ -181,8 +213,9 @@ class SoundMixer {
 
   private playWaiting = (): void => {
     const waiting = this.waiting;
+    if (!waiting || this.context?.state !== 'running' || !this.ready(waiting.cue)) return;
     this.waiting = null;
-    if (waiting && performance.now() - waiting.at <= WAITS_MS) this.play(waiting.cue, waiting.options);
+    if (performance.now() - waiting.at <= WAITS_MS) this.play(waiting.cue, waiting.options);
   };
 
   private async load(cue: FileCue, take: number, context: AudioContext): Promise<void> {
@@ -235,13 +268,15 @@ class SoundMixer {
 
   play(cue: SoundCue, options: SoundOptions): void {
     const { gain = 1, pan = 0, key, seconds, rate = 1, delay = 0 } = options;
-    const context = this.context, master = this.master, takes = this.buffers.get(cue);
-    if (context?.state !== 'running' && cue !== 'tap' && !this.disposed && preference.enabled && preference.volume > 0) {
+    const context = this.context, master = this.master;
+    if ((!this.ready(cue) || (context?.state !== 'running' && cue !== 'tap')) && !this.disposed && preference.enabled && preference.volume > 0) {
       this.waiting = { cue, options, at: performance.now() };
       return;
     }
     if (this.disposed || !preference.enabled || preference.volume === 0 || !isAppActive()
-      || context?.state !== 'running' || !master || !takes || !Number.isFinite(gain) || gain <= 0 || !Number.isFinite(pan)) return;
+      || context?.state !== 'running' || !master || !Number.isFinite(gain) || gain <= 0 || !Number.isFinite(pan)) return;
+    const takes = this.buffers.get(cue) ?? (isDrawn(cue) ? this.drawnTake(cue, context) : null);
+    if (!takes) return;
     const now = performance.now();
     if (key && (this.seen.get(key) ?? -Infinity) > now - 60_000) return;
     if (now - (this.last.get(cue) ?? -Infinity) < COOLDOWN[cue]) return;
@@ -315,6 +350,8 @@ class SoundMixer {
     this.abort.abort();
     this.stop();
     this.buffers.clear();
+    this.dismissArtist();
+    this.drawn.clear();
     this.master?.disconnect();
     this.master = null;
     if (this.context && this.context.state !== 'closed') void this.context.close().catch(() => { /* Already closed by the OS. */ });
@@ -332,7 +369,9 @@ export function useSoundEffects(): void {
     document.addEventListener('keydown', controller.keyboard);
     document.addEventListener('click', controller.click);
     const stopActivity = watchAppActivity(controller.visibility);
+    const callOffDrawing = whenIdle(controller.draw);
     return () => {
+      callOffDrawing();
       document.removeEventListener('pointerdown', controller.unlock);
       document.removeEventListener('pointerup', controller.unlock);
       document.removeEventListener('keydown', controller.keyboard);
