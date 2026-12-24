@@ -171,16 +171,19 @@ function PlumeMesh({ style, still }: { style: CosmeticStyle; still: boolean }) {
   return <mesh geometry={geometry}><EffectSurface style={style} kind={1} still={still} /></mesh>;
 }
 
-export function CosmeticFlag({ id, still = false }: { id: string; still?: boolean }) {
+/** `pole`: false is the cloth alone, hung on its own middle, as the shop shows it (owner 2026-12-24). */
+export function CosmeticFlag({ id, still = false, pole = true }: { id: string; still?: boolean; pole?: boolean }) {
   const item = cosmeticById(id);
   if (item?.category !== 'FLAG' || !item.style) return null;
   const style = item.style;
   return <group name={id}>
-    <mesh position={[-.83, 0, 0]}><cylinderGeometry args={[.018, .027, 1.9, 12]} />
-      <meshStandardMaterial color="#748497" metalness={.92} roughness={.25} />
-    </mesh>
-    <mesh position={[-.83, .98, 0]}><octahedronGeometry args={[.06]} /><meshBasicMaterial color={item.accent} /></mesh>
-    <mesh position={[0, .25, 0]}>
+    {pole && <>
+      <mesh position={[-.83, 0, 0]}><cylinderGeometry args={[.018, .027, 1.9, 12]} />
+        <meshStandardMaterial color="#748497" metalness={.92} roughness={.25} />
+      </mesh>
+      <mesh position={[-.83, .98, 0]}><octahedronGeometry args={[.06]} /><meshBasicMaterial color={item.accent} /></mesh>
+    </>}
+    <mesh position={[0, pole ? .25 : 0, 0]}>
       <planeGeometry args={[1.6, 1.03, 32, 16]} />
       <FlagFabric id={id} style={style} still={still} />
     </mesh>

@@ -18,15 +18,17 @@ export default function CargoRocket({ at, base }: { at: [number, number, number]
   const look = useRocketLook(1);
   const length = CARGO_ROCKET_LENGTH * base;
   useLayoutEffect(() => {
-    look.group.traverse((o: THREE.Object3D) => {
-      if ('renderOrder' in o) o.renderOrder += SHIP_ORDER - BATTLE_ORDER;
-    });
+    // Never a group's own order: three sorts a group's children by it first, over everything else in the galaxy.
+    const order = (by: number) => { look.group.traverse((o: THREE.Object3D) => { if (o.type !== 'Group') o.renderOrder += by; }); };
+    order(SHIP_ORDER - BATTLE_ORDER);
     setLegs(look.rocket, 0);
     look.rocket.root.visible = true;
     look.rocket.root.position.set(0, -ROCKET_H / 2, 0);
     look.rocket.flame.visible = true;
     look.rocket.flame.position.set(0, FLAME_TOP - ROCKET_H / 2, 0);
     look.shadow.visible = false;
+    // Put back, so a second run does not lift it over the signs above the fleets.
+    return () => { order(BATTLE_ORDER - SHIP_ORDER); };
   }, [look]);
   useFrame(({ clock }) => {
     burnFlame(look, 3.2, clock.elapsedTime);

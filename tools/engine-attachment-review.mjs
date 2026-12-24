@@ -39,7 +39,7 @@ try {
     const { FLEET_V2_ASSET_MANIFEST } = await import('/src/ui/fleet-v2-assets.ts');
     const { hullVisualScale, HULL_LIGHT } = await import('/src/galaxy/flightVisual.ts');
     const { shipHullModels } = await import('/src/galaxy/shipCosmetics.ts');
-    const skinHulls = { 'ship-red-dragon': 'CORSAIR', 'ship-scorpion': 'VIPER', 'ship-shark': 'CITADEL', 'ship-stingray': 'LEVIATHAN' };
+    const skinHulls = { 'ship-red-dragon': 'SNIPER', 'ship-skull': 'BOMBER', 'ship-scorpion': 'VIPER', 'ship-shark': 'CITADEL', 'ship-stingray': 'LEVIATHAN' };
     const { Bloom, EffectComposer } = await import('/node_modules/.vite/deps/@react-three_postprocessing.js');
     document.body.innerHTML = '<div id="root" style="width:480px;height:480px"></div>';
     document.body.style.margin = '0';

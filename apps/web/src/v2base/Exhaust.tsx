@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { DROP_FROM, MOST } from './Fleet.js';
 import { MOST_NOZZLES, forwardPace, jetsOf } from './exhaust.js';
-import { ORDER } from './Hulls.js';
+import { ORDER, type SideSkins } from './Hulls.js';
+import { shipDress } from './shipSkin.js';
 import { SIEGE_FX_SHEET } from './siegeFx.js';
 import { FX_ART, FX_SIZE } from './siegeFxArt.generated.js';
 import type { UnitSprite } from './siegeView.js';
@@ -45,7 +46,7 @@ const FRAGMENT = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
-export interface ExhaustHandle { draw: (units: readonly UnitSprite[], headings: { yaw: (idx: number) => number }, seconds: number, delta: number) => void }
+export interface ExhaustHandle { draw: (units: readonly UnitSprite[], headings: { yaw: (idx: number) => number }, seconds: number, delta: number, skins?: SideSkins) => void }
 
 export function Exhaust({ ref }: { ref: Ref<ExhaustHandle> }) {
   const sheet = useLoader(THREE.TextureLoader, SIEGE_FX_SHEET);
@@ -77,7 +78,7 @@ export function Exhaust({ ref }: { ref: Ref<ExhaustHandle> }) {
   }, [sheet]);
   useLayoutEffect(() => () => { jets.g.dispose(); jets.material.dispose(); }, [jets]);
   useImperativeHandle(ref, () => ({
-    draw: (units, headings, seconds, delta) => {
+    draw: (units, headings, seconds, delta, skins) => {
       let n = 0;
       const seen = new Set<number>();
       for (const u of units.slice(0, MOST)) {
@@ -89,7 +90,7 @@ export function Exhaust({ ref }: { ref: Ref<ExhaustHandle> }) {
         const pace = (u.fall ?? 0) > 0 ? 3 : before.pace + (now - before.pace) * (1 - Math.exp(-delta * 10));
         was.current.set(u.idx, { x: u.x, y: u.y, pace });
         const lift = (u.fall ?? 0) * DROP_FROM;
-        for (const j of jetsOf(u, yaw, pace, seconds)) {
+        for (const j of jetsOf(u, yaw, pace, seconds, shipDress(u.ship, skins?.[u.team]).skin)) {
           TONE.set(j.color);
           for (const hot of [false, true]) {
             const long = j.length * (hot ? ROOT.long : 1);

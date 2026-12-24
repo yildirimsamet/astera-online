@@ -1,4 +1,4 @@
-import type { PendingThread } from '../api/schemas.js';
+import type { Contact, PendingThread } from '../api/schemas.js';
 import { ESCORT_LENGTH, escortSlot, type FormationLayout } from './flightVisual.js';
 import type { Vec3Tuple } from './scene.js';
 
@@ -18,9 +18,16 @@ export type RocketPlace = 'rear' | 'centre';
 /** Where `thread` carries the rocket: behind its ships, alone at the centre when it has none, nowhere when it is not a raid of a base season. */
 export function rocketPlace(thread: PendingThread, baseSeason: boolean): RocketPlace | null {
   if (!baseSeason || thread.kind !== 'fleet' || thread.clanSupport === true) return null;
-  const ships = Object.values(thread.fleet ?? {}).reduce((sum, n) => sum + n, 0);
-  return ships > 0 ? 'rear' : 'centre';
+  return placeBehind(thread.fleet);
 }
+
+/** Another commander's: the server says which of the fleets you have identified carry one (owner 2026-12-24). */
+export function contactRocketPlace(contact: Pick<Contact, 'kind' | 'capsule' | 'fleet'>): RocketPlace | null {
+  return contact.kind === 'fleet' && contact.capsule === true ? placeBehind(contact.fleet) : null;
+}
+
+const placeBehind = (fleet: PendingThread['fleet']): RocketPlace =>
+  Object.values(fleet ?? {}).reduce((sum, n) => sum + n, 0) > 0 ? 'rear' : 'centre';
 
 /**
  * Its place in the formation's frame (+Z is the way it flies, the ships' nose too): the centre, or on the centre line behind

@@ -72,10 +72,11 @@ export async function verifyShipSkins(output) {
       const categories = page.getByRole('navigation', { name: 'Görünüm kategorileri' });
       assert.equal(await categories.getByRole('button', { name: /^Kazıcı/ }).count(), 0);
       await categories.getByRole('button', { name: /^Gemi/ }).click();
-      for (const [id, name, hull] of ships) {
-        await page.locator('.gk-cosmo').getByRole('button', { name: new RegExp(`^${name} `) }).click();
+      for (const [id, , hull] of ships) {
+        // The store sells the Dragon alone, and its room opens on it; the others are off sale (owner 2026-12-19).
+        if (id !== 'ship-red-dragon') continue;
         await page.locator(`[data-cosmetic-stage="${id}"][data-cosmetic-ready="true"]`).waitFor({ timeout: 60000 });
-        assert.equal(await page.getByText(`${hull} için`, { exact: true }).count(), 2);
+        assert((await page.locator('.gk-lookstage__name').innerText()).toLocaleLowerCase('tr').includes(`${hull} için`.toLocaleLowerCase('tr')));
         const broken = await page.evaluate(async () => {
           await Promise.all(Array.from(document.images, image => image.decode().catch(() => undefined)));
           return Array.from(document.images).filter(image => !image.naturalWidth).map(image => image.src);

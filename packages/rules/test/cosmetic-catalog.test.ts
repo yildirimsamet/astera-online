@@ -9,7 +9,7 @@ describe('multi-category cosmetics', () => {
     expect(cosmeticById('engine-titan')).toMatchObject({ category: 'ENGINE', style: 'titan', free: false });
     expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(18);
     expect(cosmeticsInCategory('FLAG').filter(item => item.free)).toHaveLength(4);
-    expect(cosmeticsInCategory('SHIP')).toHaveLength(4);
+    expect(cosmeticsInCategory('SHIP')).toHaveLength(5);
     expect(cosmeticsInCategory('MINER')).toEqual([]);
     expect(cosmeticById('probe-ufo')).toMatchObject({ category: 'PROBE', model: '/assets/models/probes/probe_ufo.glb' });
   });
@@ -51,13 +51,15 @@ describe('multi-category cosmetics', () => {
     expect(cosmeticsInCategory('FLAG').filter(item => item.free).map(item => item.id))
       .toEqual(['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian']);
   });
-  it('binds the four commissioned models to their approved hulls, never to another hull', () => {
+  it('binds the commissioned models to their approved hulls, never to another hull', () => {
     for (const [id, hull, name] of [
       // 2026-12-16 (owner): the Korsan is retired, so the dragon is now the Nişancı's look.
       ['ship-red-dragon', 'SNIPER', 'red-dragon'],
       ['ship-scorpion', 'VIPER', 'scorpion'],
       ['ship-shark', 'CITADEL', 'shark'],
       ['ship-stingray', 'LEVIATHAN', 'stingray'],
+      // 2026-12-24 (owner): the skull ship is the Bombacı's look.
+      ['ship-skull', 'BOMBER', 'skull'],
     ] as const) {
       const item = shipCosmeticForHull(hull, id);
       expect(item).toMatchObject({ category: 'SHIP', hull, free: false });
@@ -65,7 +67,7 @@ describe('multi-category cosmetics', () => {
       for (const [key, suffix] of [['model', ''], ['lodModel', '_lod'], ['previewModel', '_preview']] as const) {
         expect(item?.[key]).toMatch(new RegExp(`^/assets/models/ships/skins/${name}/model${suffix}\\.glb(\\?v=[a-f0-9]{10})?$`));
       }
-      if (name === 'red-dragon') expect(item?.model).toMatch(/\?v=[a-f0-9]{10}$/);
+      if (name === 'red-dragon' || name === 'skull') expect(item?.model).toMatch(/\?v=[a-f0-9]{10}$/);
       expect(shipCosmeticForHull('DART', id)).toBeNull();
       expect(canEquipCosmetic(id, 'SHIP', [])).toBe(false);
       expect(canEquipCosmetic(id, 'SHIP', [id])).toBe(true);

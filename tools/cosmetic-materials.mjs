@@ -5,9 +5,9 @@ import { applyUvTransform } from './monument-textures.mjs';
 
 /**
  * Masters that bring their own light map, painted where it belongs (the renewed dragon's white neon eyes, owner
- * 2026-12-16): kept as authored, never re-derived from the paint.
+ * 2026-12-16; the skull's burning eyes and vents, 2026-12-24): kept as authored, never re-derived from the paint.
  */
-export const AUTHORED_LIGHT_SKINS = ['red-dragon'];
+export const AUTHORED_LIGHT_SKINS = ['red-dragon', 'skull'];
 
 export const SKIN_PALETTES = {
   scorpion: { cool: [152, 114, 239], warm: [255, 171, 76], coolLight: .21, warmLight: .14 },

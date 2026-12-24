@@ -339,8 +339,6 @@ const IDENTICAL_ON_PURPOSE = new Set([
   'planet.reach.hullTier',
   // "Hangar" is the Turkish word too (TDK: hangar), not a stand-in.
   'vocabulary.building.HANGAR.name',
-  // "Premium" is how a Turkish storefront names its tier, too — the store's badge (2026-09-25).
-  'skins.premium',
   'fleetPage.hangar',
   // K and M are the game's own letters in every language (owner 2026-11-12, standard 2.8).
   'units.thousands',

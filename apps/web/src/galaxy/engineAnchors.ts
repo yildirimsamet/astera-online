@@ -12,10 +12,11 @@ const ANCHORS: Readonly<Record<string, readonly Vec3Tuple[]>> = {
   '/assets/models/missiles/radiation-bomb-l2.glb': [[0, 0, -1.04 / 2.2]],
   '/assets/models/missiles/radiation-bomb-l3.glb': [[0, 0, -1.04 / 2.2]],
   // 2026-12-15 renewed hulls (owner pick): read off each stern's rear view, the lip found by a ray from behind.
+  // 2026-12-24 (owner): Dart, Corsair, Stronghold and Sentinel got a belly, so their middles, and the drives over them, sit higher.
   // Keyed by the manifest's versioned URL, the one every scene asks with.
-  [FLEET_V2_ASSET_MANIFEST.DART.model]: [[0.142, 0.1474, -0.462], [-0.142, 0.1474, -0.462]],
-  [FLEET_V2_ASSET_MANIFEST.CORSAIR.model]: [[0.09, 0.0279, -0.448], [-0.09, 0.0279, -0.448]],
-  [FLEET_V2_ASSET_MANIFEST.STRONGHOLD.model]: [[0.18, 0.032, -0.44], [0.1, 0.032, -0.495], [-0.1, 0.032, -0.495], [-0.18, 0.032, -0.44]],
+  [FLEET_V2_ASSET_MANIFEST.DART.model]: [[0.142, 0.173, -0.462], [-0.142, 0.173, -0.462]],
+  [FLEET_V2_ASSET_MANIFEST.CORSAIR.model]: [[0.09, 0.061, -0.448], [-0.09, 0.061, -0.448]],
+  [FLEET_V2_ASSET_MANIFEST.STRONGHOLD.model]: [[0.18, 0.06, -0.44], [0.1, 0.06, -0.495], [-0.1, 0.06, -0.495], [-0.18, 0.06, -0.44]],
   [FLEET_V2_ASSET_MANIFEST.CITADEL.model]: [[0.275, 0.111, -0.42], [0.17, 0.064, -0.482], [-0.17, 0.064, -0.482], [-0.275, 0.111, -0.42]],
   [FLEET_V2_ASSET_MANIFEST.GARBAGE_COLLECTOR.model]: [[0.075, 0.0649, -0.468], [-0.075, 0.0649, -0.468]],
   [FLEET_V2_ASSET_MANIFEST.TALON.model]: [[0.16, 0.08, -0.265], [0.067, 0.08, -0.473], [-0.067, 0.08, -0.473], [-0.16, 0.08, -0.265]],
@@ -26,7 +27,7 @@ const ANCHORS: Readonly<Record<string, readonly Vec3Tuple[]>> = {
   [FLEET_V2_ASSET_MANIFEST.PALADIN.model]: [[0.11, 0.03, -0.477], [0, 0.03, -0.488], [-0.11, 0.03, -0.477]],
   // 2026-12-16 (owner): Girdap's and EMP's own new hulls, their two main drives read off a ray from behind.
   [FLEET_V2_ASSET_MANIFEST.WARDEN.model]: [[0.15, 0.04, -0.441], [-0.15, 0.04, -0.441]],
-  [FLEET_V2_ASSET_MANIFEST.SENTINEL.model]: [[0.0553, 0, -0.447], [-0.0553, 0, -0.447]],
+  [FLEET_V2_ASSET_MANIFEST.SENTINEL.model]: [[0.0553, 0.027, -0.447], [-0.0553, 0.027, -0.447]],
   '/assets/models/ships/rampart.glb': [[0, 0.1281, -0.363]],
   '/assets/models/ships/courier.glb': [[0.214, 0.1958, -0.486], [-0.214, 0.1958, -0.486]],
   '/assets/models/ships/wayfarer.glb': [[0.1408, 0.1312, -0.493], [-0.1435, 0.1312, -0.493]],

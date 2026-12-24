@@ -104,6 +104,7 @@ import { SkinShopContent } from '../../screens/SkinsScreen.js';
 import { useTranslation } from 'react-i18next';
 import { useSoundEffects } from '../../lib/sound.js';
 import { PremiumSpaceGallery } from './PremiumSpaceGallery.js';
+import { FleetStatusGallery } from './FleetStatusGallery.js';
 import { ResearchPanel } from '../../screens/ResearchPanel.js';
 import { WorldsPanel } from '../../screens/WorldsPanel.js';
 import { WikiScreen } from '../../screens/WikiScreen.js';
@@ -118,7 +119,7 @@ import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, v2WelcomeBox, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
@@ -1704,17 +1705,18 @@ function Views({ view }: { view: string }) {
     );
   }
   // `-app`: the Android shop, paid through Google Play. `-short`: a purse that cannot pay for the look in gems (owner 2026-12-24).
-  if (view === 'skin-shop-live' || view === 'skin-shop-short' || view === 'skin-shop-app' || view === 'skin-shop-app-short') {
+  if (view === 'skin-shop-live' || view === 'skin-shop-tr' || view === 'skin-shop-short' || view === 'skin-shop-app' || view === 'skin-shop-app-short') {
     const inApp = view.startsWith('skin-shop-app');
-    const liraQuote = { formatted: '₺99', currencyCode: 'TRY' as const };
-    const euroQuote = { formatted: '€2.99', currencyCode: 'EUR' as const };
+    const liraQuote = { formatted: '₺99', currencyCode: 'TRY' as const, amount: 9_900 };
+    const euroQuote = { formatted: '€2.99', currencyCode: 'EUR' as const, amount: 299 };
     const euroCountries = new Set<PlanetSkinId>(SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'));
     return (
       <Sheet detents={['full']} bleed kit={{ art: artIconSrc('menu-shop'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsShopLabel')} onClose={noop}>
-        <SkinShopContent collection={{ ownedSkinIds: [], planets: [] }} commander="Samet" onOpenInventory={noop} enabled
-          onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} onGemPurchase={() => Promise.resolve()} storePrices={inApp} showGemsTab
+        <DeliveringShop commander="Samet" onOpenInventory={noop} enabled
+          {...(view === 'skin-shop-tr' ? { shopier: { prices: Object.fromEntries([...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS, 'bundle'].map((id) => [id, id === 'bundle' ? 27_900 : 9_900])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } } : {})}
+          onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} storePrices={inApp} showGemsTab
           prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, euroCountries.has(id) ? euroQuote : liraQuote])),
-            'ring-aurora': { formatted: '₺49', currencyCode: 'TRY' }, bundle: { formatted: '₺279', currencyCode: 'TRY' } }} />
+            ...Object.fromEntries(EXTRA_COSMETIC_IDS.map((id) => [id, { formatted: id.startsWith('ship-') || id.startsWith('probe-') ? '₺129' : '₺69', currencyCode: 'TRY' as const }])), bundle: { formatted: '₺279', currencyCode: 'TRY', amount: 27_900 } }} />
       </Sheet>
     );
   }
@@ -2154,6 +2156,13 @@ function ShopierCheckoutGallery() {
   );
 }
 
+/** The shop with a purse that delivers, so the camera sees a look and the set become the commander's. */
+function DeliveringShop(props: Omit<Parameters<typeof SkinShopContent>[0], 'collection'>) {
+  const [owned, setOwned] = useState<CosmeticId[]>([]);
+  return <SkinShopContent {...props} collection={{ ownedSkinIds: PLANET_SKIN_IDS.filter((id) => owned.includes(id)), ownedCosmeticIds: owned, planets: [] }}
+    onGemPurchase={(id) => { setOwned((have) => [...have, ...(id === 'bundle' ? SKIN_COLLECTIONS.elemental.ids : [id])]); return Promise.resolve(); }} />;
+}
+
 export function Gallery({ view }: { view: string | null }) {
   useSoundEffects();
   if (view !== null && isKitView(view)) return <GameKitGallery view={view} />;
@@ -2165,6 +2174,7 @@ export function Gallery({ view }: { view: string | null }) {
   if (view === 'commander-presence') return <CommanderPresenceGallery />;
   if (view === 'fleet-towing') return <FleetTowingGallery />;
   if (view === 'premium-space') return <PremiumSpaceGallery />;
+  if (view === 'fleet-status') return <FleetStatusGallery />;
   if (view === 'store-discovery') return <StoreDiscoveryGallery />;
   if (view === 'hud-protected' || view === 'hud-vacation') return <StoreDiscoveryGallery hud={view === 'hud-protected' ? 'protected' : 'vacation'} />;
   if (view === 'hud-everything' || view === 'hud-everything-calm') return <StoreDiscoveryGallery hud={view === 'hud-everything' ? 'everything' : 'everything-calm'} />;

@@ -23,7 +23,7 @@ it('tries a store ring on either owned world, compares, returns to the same prod
   const api = new Api({ fetch });
   const client = createCosmeticTrialClient();
   render(<ApiProvider api={api}><ToastProvider><CosmeticTrialGallery client={client} /></ToastProvider></ApiProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: /^Planet rings/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Planet rings' }));
   fireEvent.click(screen.getByRole('button', { name: /Singularity/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Try on my world' }));
   const worlds = () => screen.getByTestId('worlds');
@@ -40,7 +40,7 @@ it('tries a store ring on either owned world, compares, returns to the same prod
   expect(worlds()).not.toHaveTextContent('ring-singularity');
   fireEvent.click(screen.getByRole('button', { name: 'Show trial look' }));
   fireEvent.click(screen.getByRole('button', { name: 'Return to shop' }));
-  expect(await screen.findByRole('button', { name: /^Planet rings/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(await screen.findByRole('button', { name: 'Planet rings' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('heading', { name: 'Singularity' })).toBeInTheDocument();
   expect(worlds()).not.toHaveTextContent('ring-singularity');
   fireEvent.click(screen.getByRole('button', { name: 'Try on my world' }));
@@ -56,7 +56,9 @@ it('tries a store ring on either owned world, compares, returns to the same prod
 it('ends a planet trial when resuming map interactions, and keeps the equipped ring throughout', async () => {
   const api = new Api({ fetch: () => new Promise<Response>(() => undefined) });
   render(<ApiProvider api={api}><ToastProvider><CosmeticTrialGallery /></ToastProvider></ApiProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Try on my world' }));
+  // The shop opens on its window; a try-on starts in a look's room.
+  fireEvent.click(await screen.findByRole('button', { name: 'Planets' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Try on my world' }));
   await screen.findByRole('region', { name: 'Temporary trial' });
   expect(screen.getByTestId('worlds')).toHaveTextContent('planet-toxic');
   expect(screen.getByTestId('worlds')).toHaveTextContent('ring-helios');

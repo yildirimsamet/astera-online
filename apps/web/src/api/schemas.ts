@@ -1,4 +1,4 @@
-import { BOOST_PACES, COSMETIC_IDS, COSMETIC_CATEGORIES, SHIP_SKIN_IDS, STARTER_FEATURES, isMissionPace, honorBenefits, VACATION_BLOCK_REASONS } from '@astera/rules';
+import { BOOST_PACES, COSMETIC_IDS, COSMETIC_CATEGORIES, MOBILE_HULLS, SHIP_SKIN_IDS, STARTER_FEATURES, isMissionPace, honorBenefits, VACATION_BLOCK_REASONS, type ShipCosmeticEquipment } from '@astera/rules';
 import { z } from 'zod';
 import { vesselSchema, vesselStandingSchema } from './starterSchemas.js';
 import { tolerantList } from './tolerantList.js';
@@ -2013,7 +2013,16 @@ export const galaxySchema = z.object({
 
 const planetSkinId = z.enum(PLANET_SKIN_IDS);
 const mobileHull = hullId.exclude(['BASTION', 'HARPOON', 'THORN', 'PROSPECTOR']);
-export const shipCosmeticEquipmentSchema = z.record(mobileHull, z.enum(SHIP_SKIN_IDS));
+const knownShipSkin = z.enum(SHIP_SKIN_IDS);
+/** A look sold after this build is left off, and its ship flies in its own hull: one stranger's skin must not fail the whole map. */
+export const shipCosmeticEquipmentSchema = z.record(mobileHull, z.string()).transform((worn) => {
+  const known: ShipCosmeticEquipment = {};
+  for (const hull of MOBILE_HULLS) {
+    const skin = knownShipSkin.safeParse(worn[hull]);
+    if (skin.success) known[hull] = skin.data;
+  }
+  return known;
+});
 const cosmeticEquipmentSchema = z.object({
   PLANET: z.enum(COSMETIC_IDS).optional(), RING: z.enum(COSMETIC_IDS).optional(),
   PROBE: z.enum(COSMETIC_IDS).optional(), MINER: z.enum(COSMETIC_IDS).optional(),
@@ -4073,6 +4082,10 @@ export const trafficSchema = z.object({
       /** Exact hull tally, only for an identified fleet inside Telescope sight. */
       admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1).max(20) }).optional(),
       fleet: fleet.optional(),
+      /** Its raid's cargo rocket flies with it, or alone when no ship is left; identified fleets only. */
+      capsule: z.literal(true).optional(),
+      /** It waits in orbit over the base it came to attack; identified fleets only. */
+      orbiting: z.literal(true).optional(),
       /** Physical prize hulls, only after exact identification. */
       towing: fleet.optional(),
       /** Identified combined strike; Radar contacts never carry this identity. */

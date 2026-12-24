@@ -104,7 +104,7 @@ import {
 } from './IntergalacticConvoy.jsx';
 import type { IntergalacticConvoyEvent } from '../lib/intergalacticConvoy.js';
 import { AimMark, RendezvousMarks } from './Rendezvous.jsx';
-import { OwnFleets, Traffic, ownFlightFocusRadius, contactFocusRadius } from './Fleets.jsx';
+import { OwnFleets, Traffic, contactClearance, ownFlightClearance, ownFlightFocusRadius, contactFocusRadius } from './Fleets.jsx';
 import { threadKey } from './threadKey.js';
 import { DeathStarImpacts } from './DeathStarImpact.jsx';
 import { HomeBeacon } from './HomeBeacon.js';
@@ -264,6 +264,8 @@ const WHOLE_DISC_DISTANCE = DISC_RADIUS * WIDE_TILT;
 export interface GalaxyCanvasProps {
   /** A v2 (base) season: its raids fly the cargo rocket with the fleet, and home alone when the ships are lost. */
   cargoRocket?: boolean;
+  /** Your missions whose battle over a base is on right now. */
+  fighting?: ReadonlySet<string>;
   /** Aboard a colony ship: its own small galaxy, with the main one hung in the sky (plan §5.7). */
   /** The view past the zoom limit. Absent where a script holds the camera. */
   universe?: { view: UniverseView | undefined; open: boolean; onLimit: (at: boolean) => void; onOpen: () => void; onClose: () => void; words?: UniverseWords };
@@ -466,6 +468,7 @@ const NO_CLAN_ALARMS: readonly ActiveClanAlarm[] = [];
 
 export function GalaxyCanvas({
   cargoRocket,
+  fighting,
   universe,
   watched,
   flight,
@@ -660,7 +663,8 @@ export function GalaxyCanvas({
        * engagement.
        */
       const standoff = legStandoff(thread, nodes);
-      return () => threadPosition(path, serverNow(), standoff);
+      const clear = ownFlightClearance(thread, nodes, cargoRocket === true, scale);
+      return () => clear(threadPosition(path, serverNow(), standoff));
     }
 
     if (target.kind === 'run' && homePosition) {
@@ -718,7 +722,8 @@ export function GalaxyCanvas({
       if (!contact || contact.effectOnly === true) return null;
       // The window is already on the server's shared visual leg; nodes remain for
       // the landed engagement hold, which still reads the target's drawn radius.
-      return () => contactPosition(contact, serverNow(), nodes);
+      const clear = contactClearance(contact, nodes, scale);
+      return () => clear(contactPosition(contact, serverNow(), nodes));
     }
 
     return null;
@@ -736,6 +741,8 @@ export function GalaxyCanvas({
     interceptionImpacts,
     tradeShip,
     intergalacticConvoy,
+    cargoRocket,
+    scale,
   ]);
   const subject = useMemo(() => (focus ? resolveSubject(focus) : null), [focus, resolveSubject]);
 
@@ -1236,6 +1243,7 @@ export function GalaxyCanvas({
           pending={pending}
           nodes={nodes}
           cargoRocket={cargoRocket === true}
+          {...(fighting ? { fighting } : {})}
           focusedKey={focus?.kind === 'thread' ? focus.key : null}
           onSelect={(key) => {
             onFocus({ kind: 'thread', key });

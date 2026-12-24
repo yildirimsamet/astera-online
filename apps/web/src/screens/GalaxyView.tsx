@@ -1603,6 +1603,9 @@ export function GalaxyView({
   };
   /** A fleet of yours over its target is called here (v2 H1). */
   const called = game ? orbitCall(game.raids) : null;
+  const raids = game?.raids;
+  /** Your raids whose battle is on: their fleets wear the attack sign over the base (owner 2026-12-24). */
+  const fighting = useMemo(() => new Set((raids ?? []).filter((r) => r.role === 'ATTACKER' && r.status === 'ACTIVE').map((r) => r.missionId)), [raids]);
   const calledIndex = threads.findIndex((thread) => thread.id === called?.missionId);
   const lookAtCalled = () => {
     const index = calledIndex;
@@ -1674,6 +1677,7 @@ export function GalaxyView({
     <div data-galaxy-view="" className="absolute inset-x-0 bottom-0 top-[calc(-1*var(--v2-top-h,0px))] overflow-hidden">
       <GalaxyCanvas
         cargoRocket={baseApplies(season.data?.rulesetVersion ?? 0)}
+        fighting={fighting}
         universe={{ view: universe, open: universeOpen, onLimit: reachUniverseLimit, onOpen: openUniverse, onClose: closeUniverse }}
         watched={watched}
         {...(ship && jump?.inGame && jump.stage === 'flight' && jump.world ? { flight: { jump, world: jump.world } } : {})}
