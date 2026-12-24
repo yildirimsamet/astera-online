@@ -250,3 +250,36 @@ The image will be turned into a 3D model with AI tools, so perspective and detai
 - Soft, even studio lighting that clearly reveals all surfaces. No harsh dark shadows, blown-out highlights, bloom, glare, smoke, or haze.
 - Solid uniform light gray background. Free of ground clutter, surrounding objects, text, or decorative effects.
 - Clean, chunky geometry with no overly tiny or fragile details that could fuse or disappear in 3D reconstruction.
+
+## Ships, 2026-12-24: Hook, Mirror, Colossus
+
+One picture per ship (attach `apps/web/public/assets/images/ships/viper.webp` as the style reference), then Meshy or Tripo with symmetry on, about
+10,000 triangles, PBR textures. Files `hook.glb`, `mirror.glb`, `colossus.glb` go to `~/Downloads/meshy_convert/ships/`; the ship polish is
+`.agents/skills/astera-model-polish/scripts/polish_ship.py`.
+
+Each shape says what the ship does in battle: the Hook throws a cable and pulls a ship in, the Mirror sends straight shots back from its front and is
+open behind, the Colossus charges and sweeps an arc with one beam.
+
+**Shared block, pasted after each ship**
+
+```
+Match the attached image's level of detail, armour panels and rendering, not its shape or colour. One single spaceship, centred, whole ship in frame with empty margin. Three-quarter view from above and in front, about 40 degrees down, nose pointing to the lower left, so the top, the nose and one side are clearly visible. Left and right halves mirror each other. Solid, chunky shapes: no thin antennas, wires or floating parts, no landing gear. Engines at the back, switched off. Soft even studio light, no glow, no beams, no smoke, no shadow on the ground, no text or logos. Plain flat light grey background. Sharp everywhere, square image, 1024 x 1024 or larger.
+```
+
+**Hook**
+
+```
+A sci-fi grapple ship built to catch other ships. A long narrow neck ends in one huge closed three-fingered grapple claw at the nose, the claw as wide as the body. A big round cable winch drum sits on its back in the middle, with thick cable wound on it, clearly visible from above. Two thick anchor legs sweep backwards from the rear like a scorpion's braced legs. Two engines at the back. Matte black armour with large acid green panels on the claw fingers, the drum rim and the legs.
+```
+
+**Mirror**
+
+```
+A sci-fi reflector ship: a flying mirror shield. One giant curved shield wall spans the whole front, wider than the ship is long, bowed forward like a crescent, made of large flat hexagonal polished silver plates with thin ice blue seams. Behind it a small, short, unarmoured body with open machinery, thick support struts holding the shield, and two exposed engines, so the back looks clearly weak. Bright clean silver and light steel, dark grey machinery, ice blue details. The plates are plain bright metal and show no reflected scenery.
+```
+
+**Colossus**
+
+```
+A sci-fi siege battleship, massive, slow and heavy, the biggest ship of its fleet. One enormous beam cannon runs along the whole spine from the engines to the nose and ends in a wide open rectangular muzzle. Two huge round energy reactors sit side by side on its shoulders. Broad stepped slabs of layered armour on both sides give it a wide hammerhead shape from above. A row of four big engines at the back. Dark graphite armour with large bold gold armour plates over about a third of the hull, and amber lights in the reactors and the muzzle.
+```
