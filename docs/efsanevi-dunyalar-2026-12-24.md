@@ -1,6 +1,6 @@
 # Efsanevi Dünyalar — 2026-12-24 (not defteri)
 
-Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye sonuna kadar değer skinler". Dal `feat/v2-legend-worlds` (origin/master 64d81dd2 üstünde), worktree `../blindspace-skins`. Canlıya çıkmadı.
+Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye sonuna kadar değer skinler". Dal `feat/v2-legend-worlds` (origin/master 64d81dd2 üstünde), worktree `../blindspace-skins`. Canlıda: `dd6cb57e` (2026-12-24 22:22 UTC).
 
 ## Kararlar
 - Altı gezegen, her biri satıştaki bir takımın tacı: `planet-horizon` (Olay Ufku ↔ Tekillik halkası, Ufuk bayrağı), `planet-helios` (Güneş Kafesi ↔ Helios), `planet-voideye` (Bakan Göz ↔ Boşluk Gözü bayrağı, Pulsar), `planet-prism` (Elmas Kalp ↔ Prizma), `planet-tempest` (Fırtına Devi ↔ Fırtına motoru), `planet-sovereign` (Altın Başkent ↔ Hükümdar bayrağı).
@@ -17,7 +17,7 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 - **Altın Başkent:** Gezegeni kaplayan şehirde trafik akıyor.
 
 ## Durum
-- Altı görünüm yapıldı; kural, sunucu, katalog, altı dil, galaksi çizicisi ve mağaza önizlemesine bağlandı. Commit yok, canlıya çıkmadı.
+- Altı görünüm yapıldı; kural, sunucu, katalog, altı dil, galaksi çizicisi ve mağaza önizlemesine bağlandı. Yeni mağazada vitrinin başında ve gezegen rafında dururlar.
 - Galakside gerçek `PlanetField` ile bakıldı: renk, saldırı çatlakları ve görünmeyen dünyanın grisi doğru. Hava halkası yalnız Fırtına Devi ve Altın Başkent'te var; diğerleri küre olmadığı için halka boşlukta kalıyordu.
 - Saldırı çatlağı altı dünyada da görünür: Bakan Göz kabuğundan, Olay Ufku karanlık küresinden çatlar (paralı görünüm oyun bilgisini saklamaz).
 - Halka ve kalkanla birlikte bakıldı; sorunsuz. Tek pürüz: Satürn halkası kara deliğin diskiyle çapraz kesişiyor.
@@ -28,5 +28,4 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 ## Açık işler
 - S22'de fps ve ilk açılış takılması.
 - Play / Shopier / Polar ürünleri. Fiyat owner kararı (2026-12-24): **3,49 €**; elmas karşılığı formülden 350. Türkiye fiyatı 119 ₺ olarak yazıldı (99 ₺ × 3,49/2,99 ≈ 116), owner onayı bekliyor.
-- `feat/v2-shop` ile birleşince her görünüm için `assets/images/shop/looks/<id>.webp`.
-- Yayın sırası: **önce web + OTA, sonra server.** Bugün canlıdaki istemci, liderlik tablosu (`ladder[].skinId`) ve kendi gezegen görünümünde (`planet.skinId`) yeni kimliği okuyamaz; bu daldan sonraki istemciler okur (`test/unknown-planet-look.test.ts`). Yayından önce `node tools/n1-contract.mjs`. Envanter (`/api/skins`) istemcinin bildirdiği kimliklerle zaten süzülüyor.
+- Eski açık istemci yeni gezegen kimliğini okuyamaz; yenilenince düzelir. `node tools/n1-contract.mjs` canlı istemcide 0 bozuk alan verdi.
