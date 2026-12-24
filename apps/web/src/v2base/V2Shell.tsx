@@ -747,7 +747,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   // The phone's permission is asked for here once the lessons are over and nothing else speaks (`lib/pushAsk.ts`).
-  const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm && !practicing ? baseMoment({
+  const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm ? baseMoment({
     gifted,
     unseenRaids: unseen,
     jobLeftMs: Math.max(0, ...settled.econ.buildings.map((b) => (b.upgradeEndsAt ?? 0) - now)),
