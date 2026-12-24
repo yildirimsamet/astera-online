@@ -25,6 +25,13 @@ describe('a ship\'s role, read off its profile', () => {
   it('an escort escorts, before the effects', () => { expect(roleOf(with_({ escort: true, effect: 'EMP' }))).toBe('escort'); });
   it('an EMP silences, before a vortex', () => { expect(roleOf(with_({ effect: 'EMP', stealthSeconds: 3 }))).toBe('emp'); });
   it('a vortex slows, before stealth', () => { expect(roleOf(with_({ effect: 'VORTEX', stealthSeconds: 3 }))).toBe('vortex'); });
+  it('the end game ships are named by their act, before what they hunt or reach', () => {
+    expect(roleOf(with_({ effect: 'CABLE', range: 5 }))).toBe('hook');
+    expect(roleOf(with_({ effect: 'MIRROR', prefersDefense: true }))).toBe('mirror');
+    expect(roleOf(with_({ effect: 'SWEEP', armourClass: 'HEAVY' }))).toBe('sweep');
+    expect([familyOf('hook'), familyOf('mirror'), familyOf('sweep')]).toEqual(['control', 'armour', 'offence']);
+    expect([roleOf(shipProfile('HOOK', 1)), roleOf(shipProfile('MIRROR', 1)), roleOf(shipProfile('COLOSSUS', 1))]).toEqual(['hook', 'mirror', 'sweep']);
+  });
   it('a stealth ship strikes unseen, before hunting', () => { expect(roleOf(with_({ stealthSeconds: 2, prefersShips: true }))).toBe('stealth'); });
   it('a ship hunter hunts ships, before wall breaking', () => { expect(roleOf(with_({ prefersShips: true, wallMult: 3 }))).toBe('shipHunter'); });
   it('a wall breaker breaks walls, before hunting defences (none while walls are hidden, owner 2026-12-17)', () => {

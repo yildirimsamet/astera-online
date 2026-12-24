@@ -218,6 +218,9 @@ export const base2 = {
     LANCER: "Lancer",
     VORTEX: "Vortex",
     EMP: "EMP",
+    HOOK: "Grappler",
+    MIRROR: "Mirror",
+    COLOSSUS: "Colossus",
   },
   shipInfo: {
     role: {
@@ -232,8 +235,11 @@ export const base2 = {
       GUARDIAN: "Heavy escort. Stays beside allies; its dome stops shots coming in from outside.",
       ASSASSIN: "Passes over the barrier and dives straight at the towers.",
       LANCER: "Long-range piercer that breaks heavy ships and defense towers.",
-      VORTEX: "Strikes everything around it and slows the towers near it.",
+      VORTEX: "Its well pulls ships in and strikes when it closes. At a base it slows the towers.",
       EMP: "Silences towers for a moment and breaches the barrier.",
+      HOOK: "Fires a cable and drags the ship it catches into your line. At a base it pins a tower.",
+      MIRROR: "Sends straight long-range shots from the front back at the ship that fired. Its back is open.",
+      COLOSSUS: "After a long charge its beam sweeps the arc in front. A ship that leaves the arc during the charge is not hit.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -251,6 +257,12 @@ export const base2 = {
       huntsShips: "Hunts nearby ships before buildings",
       armor: "Armour {{n}}: every hit on it loses {{n}} damage", shield: "Raises a {{n}}-point energy shield that stops shots from the front",
       dome: "Raises a {{n}}-point dome around itself: shots from outside stop on it",
+      crush: "When its well closes, ships still inside take {{n}}× its blow",
+      lance: "Its lance runs through every ship in line; each hull it passes halves its damage",
+      hook: "Its cable drags the first ship in its way. At a base it holds a tower for {{n}} seconds: the tower can fire only at the Grappler",
+      mirror: "Its shield sends a straight long-range shot from the front back at the ship that fired",
+      sweep: "Charges for {{n}} seconds before it fires; the arc it will sweep shows on the ground",
+      burns: "Deals {{n}}× its blow to buildings",
     },
   },
   ramp: {
@@ -303,6 +315,9 @@ export const base2 = {
       escort: "Escort",
       emp: "Silences guns",
       vortex: "Slows guns",
+      hook: "Pulls ships",
+      mirror: "Sends shots back",
+      sweep: "Sweeping beam",
       stealth: "Strikes unseen",
       shipHunter: "Ship hunter",
       wallBreaker: "Wall breaker",
@@ -692,6 +707,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Reinforced Hull", effect: "+{{value}}% HP" },
       FRACTURE_AMP: { name: "Fracture Amp", effect: "+{{value}}% damage to a target with broken armour or a downed barrier" },
       DEATH_SHRAPNEL: { name: "Death Shrapnel", effect: "On death, shock to nearby foes worth {{value}}% of its HP" },
+      RICOCHET: { name: "Ricochet Barrel", effect: "Its shot bounces to the foe beside the target for {{value}}% of the damage" },
+      REACTIVE_PLATES: { name: "Reactive Plates", effect: "Plates: {{value}}. Each plate swallows one whole hit" },
+      RUN_UP: { name: "Run-up Coil", effect: "Its first blow after a long flight deals +{{value}}% damage" },
+      TETHER: { name: "Load Tether", effect: "Up to 2 linked ships nearby take {{value}}% of its damage for it. At least two ships must wear it" },
+      EVADE: { name: "Escape Thruster", effect: "Below {{value}}% hull it leaps back, and shots miss it on the way. Once a battle" },
+      AVENGER: { name: "Avenger Core", effect: "Once three allies fall near it, its next blow deals +{{value}}% damage" },
     },
   },
   capsules: {

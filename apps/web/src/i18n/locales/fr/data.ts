@@ -442,6 +442,27 @@ export const vocabulary = {
       pitch: "Transperce Boucliers, Gardiens, Vortex et vaisseaux IEM. Vulnérable aux essaims légers et aux Chasseurs.",
       detail: "Le Lancier tire des salves lentes et perçantes à longue distance. Il punit les vaisseaux blindés et les tours, tandis que les coques légères rapides le débordent.",
     },
+    HOOK: {
+      name: "Grappin",
+      tag: "Tire sa cible dans ta ligne",
+      role: "Un chasseur qui attrape un vaisseau avec son câble et le tire dans ta ligne.",
+      pitch: "Sort les Tireurs et les Réparateurs de l’arrière. Une première ligne dense ou un Essaim gaspille son câble.",
+      detail: "Le câble prend la première coque sur son chemin. Un vaisseau attrapé continue de tirer. Le câble casse si le Grappin tombe.",
+    },
+    MIRROR: {
+      name: "Miroir",
+      tag: "Renvoie les tirs",
+      role: "Un vaisseau solide dont le bouclier avant renvoie les tirs droits à longue portée.",
+      pitch: "Fort contre les Tireurs et les Lanciers. Faible face aux Chasseurs, Assassins et Bombardiers venus de côté.",
+      detail: "Il ne couvre que l’avant. Les tirs proches, les explosions et les coups ne sont pas renvoyés ; ils usent le bouclier.",
+    },
+    COLOSSUS: {
+      name: "Colosse",
+      tag: "Balaie l’arc devant lui avec son rayon",
+      role: "Le plus grand vaisseau : après une longue charge, son rayon balaie un large arc.",
+      pitch: "Brûle les flottes serrées et les bâtiments. Il tourne trop lentement contre les vaisseaux rapides proches.",
+      detail: "L’arc balayé est visible pendant la charge. Un vaisseau hors de l’arc n’est pas touché.",
+    },
   },
 
   resource: {

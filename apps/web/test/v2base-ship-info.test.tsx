@@ -93,6 +93,13 @@ describe('a ship’s traits', () => {
     expect(shipTraits('GUARDIAN', 1)).toContainEqual({ key: 'armor', n: 7 });
     expect(shipTraits('SHIELD', 1)).toContainEqual({ key: 'shield', n: 430 });
     expect(shipTraits('EMP', 1)).toContainEqual({ key: 'emp', n: 3 });
+    // The mid and end game ships (docs/orta-son-oyun-savas-plani-2026-12-24.md §4), and the two live ships it changed.
+    expect(shipTraits('HOOK', 1)).toContainEqual({ key: 'hook', n: 4 });
+    expect(shipTraits('MIRROR', 1).map((x) => x.key)).toEqual(['defenses', 'mirror', 'shield']);
+    expect(shipTraits('COLOSSUS', 1)).toContainEqual({ key: 'sweep', n: 1.8 });
+    expect(shipTraits('COLOSSUS', 1)).toContainEqual({ key: 'burns', n: 2.5 });
+    expect(shipTraits('VORTEX', 1)).toContainEqual({ key: 'crush', n: 2 });
+    expect(shipTraits('LANCER', 1)).toContainEqual({ key: 'lance' });
   });
 
   it('shows exact Turkish names and the armour and shield lines', () => {

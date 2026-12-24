@@ -366,6 +366,27 @@ export const vocabulary = {
       pitch: "Bricht Schilde, Wächter, Wirbel und EMP-Schiffe auf. Anfällig für leichte Schwärme und Jäger.",
       detail: "Der Lanzer feuert langsame, durchschlagende Schüsse aus großer Distanz. Er bestraft gepanzerte Schiffe und Türme, während schnelle leichte Schiffe ihn überrennen.",
     },
+    HOOK: {
+      name: "Greifer",
+      tag: "Zieht sein Ziel in deine Linie",
+      role: "Ein Jäger, der ein Schiff mit dem Seil fängt und in deine Linie zieht.",
+      pitch: "Holt Scharfschützen und Reparateure aus der hinteren Reihe. Eine volle Frontlinie oder ein Schwarm vergeudet sein Seil.",
+      detail: "Das Seil packt den ersten Rumpf auf seinem Weg. Ein gefangenes Schiff schießt weiter. Fällt der Greifer, reißt das Seil.",
+    },
+    MIRROR: {
+      name: "Spiegel",
+      tag: "Wirft Schüsse zurück",
+      role: "Ein zähes Schiff, dessen Frontschild gerade Fernschüsse zurückwirft.",
+      pitch: "Stark gegen Scharfschützen und Lanzer. Schwach gegen Jäger, Assassinen und Bomber von der Seite.",
+      detail: "Er deckt nur die Front. Nahe Schüsse, Explosionen und Schläge wirft er nicht zurück; sie nutzen den Schild ab.",
+    },
+    COLOSSUS: {
+      name: "Koloss",
+      tag: "Bestreicht den Bogen vor sich mit seinem Strahl",
+      role: "Das größte Schiff: Nach langem Laden streicht sein Strahl über einen weiten Bogen.",
+      pitch: "Verbrennt dichte Flotten und Gebäude. Für schnelle Schiffe in der Nähe dreht er zu langsam.",
+      detail: "Der Bogen ist während des Ladens sichtbar. Ein Schiff außerhalb wird nicht getroffen.",
+    },
   },
 
   resource: {

@@ -217,6 +217,9 @@ export const base2 = {
     LANCER: "Lancero",
     VORTEX: "Vórtice",
     EMP: "EMP",
+    HOOK: "Garfio",
+    MIRROR: "Espejo",
+    COLOSSUS: "Coloso",
   },
   shipInfo: {
     role: {
@@ -231,8 +234,11 @@ export const base2 = {
       GUARDIAN: "Escolta pesada. Se queda junto a los aliados; su cúpula detiene los disparos que llegan de fuera.",
       ASSASSIN: "Pasa por encima de la barrera y va directo a las torres.",
       LANCER: "Disparo perforante de largo alcance contra naves pesadas y torres de defensa.",
-      VORTEX: "Golpea todo a su alrededor y ralentiza las torres cercanas.",
+      VORTEX: "Su pozo atrae naves y golpea al cerrarse. En una base, ralentiza las torres.",
       EMP: "Silencia las torres un momento y abre la barrera.",
+      HOOK: "Lanza un cable y arrastra la nave atrapada a tu línea. En una base, inmoviliza una torre.",
+      MIRROR: "Devuelve al tirador los disparos rectos de largo alcance que llegan de frente. Su parte trasera está abierta.",
+      COLOSSUS: "Tras una carga larga, su rayo barre el arco que tiene delante. Una nave que sale del arco durante la carga no recibe daño.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -250,6 +256,12 @@ export const base2 = {
       huntsShips: "Caza naves cercanas antes que edificios",
       armor: "Blindaje {{n}}: cada golpe que recibe pierde {{n}} de daño", shield: "Despliega un escudo de energía de {{n}} puntos que detiene los disparos frontales",
       dome: "Despliega a su alrededor una cúpula de {{n}} puntos: los disparos de fuera se detienen en ella",
+      crush: "Al cerrarse su pozo, las naves que siguen dentro reciben {{n}} veces su golpe",
+      lance: "Su lanza atraviesa todas las naves en línea; cada casco atravesado reduce su daño a la mitad",
+      hook: "Su cable arrastra la primera nave en su camino. En una base retiene una torre {{n}} segundos: solo puede disparar al Garfio",
+      mirror: "Su escudo devuelve al tirador un disparo recto de largo alcance que llega de frente",
+      sweep: "Carga {{n}} segundos antes de disparar; el arco que barrerá se ve en el suelo",
+      burns: "Hace {{n}} veces su golpe a los edificios",
     },
   },
   ramp: {
@@ -302,6 +314,9 @@ export const base2 = {
       escort: "Escolta",
       emp: "Silencia cañones",
       vortex: "Frena disparos",
+      hook: "Arrastra naves",
+      mirror: "Devuelve disparos",
+      sweep: "Rayo de barrido",
       stealth: "Golpea oculto",
       shipHunter: "Cazanaves",
       wallBreaker: "Rompemuros",
@@ -691,6 +706,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Casco reforzado", effect: "+{{value}} % de vida" },
       FRACTURE_AMP: { name: "Amplificador de fractura", effect: "+{{value}} % de daño a objetivos con blindaje roto o barrera caída" },
       DEATH_SHRAPNEL: { name: "Metralla final", effect: "Al caer, daño de choque a enemigos cercanos: {{value}} % de su vida" },
+      RICOCHET: { name: "Cañón de rebote", effect: "Su disparo rebota al enemigo junto al objetivo: {{value}} % del daño" },
+      REACTIVE_PLATES: { name: "Placas reactivas", effect: "Placas: {{value}}. Cada placa absorbe un golpe entero" },
+      RUN_UP: { name: "Bobina de impulso", effect: "Su primer golpe tras un vuelo largo hace +{{value}} % de daño" },
+      TETHER: { name: "Enlace de carga", effect: "Hasta 2 naves enlazadas cercanas reciben el {{value}} % de su daño. Deben llevarlo al menos dos naves" },
+      EVADE: { name: "Propulsor de escape", effect: "Por debajo del {{value}} % de vida salta hacia atrás y los disparos fallan. Una vez por batalla" },
+      AVENGER: { name: "Núcleo vengador", effect: "Cuando caen tres aliados cerca, su siguiente golpe hace +{{value}} % de daño" },
     },
   },
   capsules: {

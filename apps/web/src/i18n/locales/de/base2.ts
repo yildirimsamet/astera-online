@@ -217,6 +217,9 @@ export const base2 = {
     LANCER: "Lanzer",
     VORTEX: "Wirbel",
     EMP: "EMP",
+    HOOK: "Greifer",
+    MIRROR: "Spiegel",
+    COLOSSUS: "Koloss",
   },
   shipInfo: {
     role: {
@@ -231,8 +234,11 @@ export const base2 = {
       GUARDIAN: "Schwere Eskorte. Bleibt bei Verbündeten; ihre Kuppel fängt Schüsse von außen ab.",
       ASSASSIN: "Fliegt über die Barriere und stürzt sich direkt auf die Türme.",
       LANCER: "Durchschlag auf lange Distanz gegen schwere Schiffe und Verteidigungstürme.",
-      VORTEX: "Trifft alles um sich herum und bremst nahe Türme.",
+      VORTEX: "Sein Sog zieht Schiffe an und schlägt zu, wenn er sich schließt. In einer Basis bremst er die Türme.",
       EMP: "Legt Türme kurz lahm und durchbricht die Barriere.",
+      HOOK: "Schießt ein Seil ab und zieht das gefangene Schiff in deine Linie. In einer Basis hält es einen Turm fest.",
+      MIRROR: "Wirft gerade Fernschüsse von vorn auf den Schützen zurück. Sein Heck ist offen.",
+      COLOSSUS: "Nach langem Laden streicht sein Strahl über den Bogen vor ihm. Wer den Bogen vorher verlässt, wird nicht getroffen.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -250,6 +256,12 @@ export const base2 = {
       huntsShips: "Jagt nahe Schiffe vor Gebäuden",
       armor: "Panzerung {{n}}: jeder Treffer verliert {{n}} Schaden", shield: "Baut einen Energieschild mit {{n}} Punkten auf, der Schüsse von vorn abfängt",
       dome: "Baut eine Kuppel mit {{n}} Punkten um sich auf: Schüsse von außen bleiben an ihr hängen",
+      crush: "Schließt sich sein Sog, nehmen Schiffe darin das {{n}}-Fache seines Treffers",
+      lance: "Seine Lanze geht durch jedes Schiff in der Linie; jeder Rumpf halbiert ihren Schaden",
+      hook: "Sein Seil zieht das erste Schiff auf seinem Weg heran. In einer Basis hält es einen Turm {{n}} Sekunden: Er kann nur auf den Greifer schießen",
+      mirror: "Sein Schild wirft gerade Fernschüsse von vorn auf den Schützen zurück",
+      sweep: "Lädt vor dem Schuss {{n}} Sekunden; der Bogen, den er trifft, ist am Boden sichtbar",
+      burns: "Fügt Gebäuden das {{n}}-Fache seines Treffers zu",
     },
   },
   ramp: {
@@ -302,6 +314,9 @@ export const base2 = {
       escort: "Eskorte",
       emp: "Legt Waffen lahm",
       vortex: "Bremst Waffen",
+      hook: "Zieht Schiffe",
+      mirror: "Wirft Feuer zurück",
+      sweep: "Strahl im Bogen",
       stealth: "Schlägt unsichtbar",
       shipHunter: "Schiffsjäger",
       wallBreaker: "Mauerbrecher",
@@ -691,6 +706,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Verstärkte Hülle", effect: "+{{value}} % HP" },
       FRACTURE_AMP: { name: "Bruchverstärker", effect: "+{{value}} % Schaden gegen Ziele mit gebrochener Panzerung oder gefallener Barriere" },
       DEATH_SHRAPNEL: { name: "Todessplitter", effect: "Beim Untergang Schockschaden an nahen Feinden: {{value}} % der eigenen HP" },
+      RICOCHET: { name: "Prallerlauf", effect: "Sein Schuss springt auf den Feind neben dem Ziel über: {{value}} % des Schadens" },
+      REACTIVE_PLATES: { name: "Reaktivplatten", effect: "Platten: {{value}}. Jede Platte schluckt einen ganzen Treffer" },
+      RUN_UP: { name: "Anlaufspule", effect: "Der erste Treffer nach einem langen Flug macht +{{value}} % Schaden" },
+      TETHER: { name: "Lastverbund", effect: "Bis zu 2 verbundene Schiffe in der Nähe tragen {{value}} % seines Schadens. Mindestens zwei Schiffe müssen es tragen" },
+      EVADE: { name: "Fluchtdüse", effect: "Unter {{value}} % HP springt es zurück, Schüsse gehen dabei fehl. Einmal pro Kampf" },
+      AVENGER: { name: "Rächerkern", effect: "Fallen drei Verbündete in seiner Nähe, macht sein nächster Treffer +{{value}} % Schaden" },
     },
   },
   capsules: {

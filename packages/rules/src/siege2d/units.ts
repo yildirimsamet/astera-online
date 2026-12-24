@@ -60,11 +60,13 @@ export interface ShipProfile {
   bodies: number; hp: number; dps: number; heal: number; range: number; splash: number; speed: number;
   armourClass: ShipArmourClass;
   prefersDefense: boolean; prefersShips: boolean; escort: boolean; jumper: boolean; wallMult: number;
-  stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
+  /** What sets its blow apart: an EMP's pulse, a Vortex's well, a Hook's cable, a Mirror's front, a Colossus's sweep. */
+  stealthSeconds: number; effect: 'EMP' | 'VORTEX' | 'CABLE' | 'MIRROR' | 'SWEEP' | null;
   armor: number; barrier: number;
   /** The pool of its team dome (the Guardian's, `DOME`); 0: none. */
   dome: number;
 }
+const ACT: Partial<Record<ShipType, ShipProfile['effect']>> = { HOOK: 'CABLE', MIRROR: 'MIRROR', COLOSSUS: 'SWEEP' };
 /** What a commander's own research and fitted parts add to a ship. */
 export interface ShipLift { boosts?: SiegeBoosts | undefined; worn?: readonly WornModule[] | undefined }
 /** A ship's figures as a battle fights with them (`deployShip`); without a lift, what its level alone makes. */
@@ -79,7 +81,7 @@ export function shipProfile(ship: ShipType, level: number, lift: ShipLift = {}):
     range: r.range * SIEGE_REACH, splash: splashOf(ship), speed: r.speed * SIEGE_PACE,
     armourClass: SHIPS[ship].armourClass,
     prefersDefense: prefersDefenseOf(ship), prefersShips: role.prefersShips === true, escort: role.escort === true,
-    jumper: role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
+    jumper: role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? ACT[ship] ?? null,
     armor: armourAt(ship, level), barrier: (r.barrier ?? 0) * m, dome: (r.dome ?? 0) * m,
   };
 }

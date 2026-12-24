@@ -15,10 +15,10 @@ function doc(): BaseDoc {
 }
 
 describe('v2 hangar fleet: the parts on the cards', () => {
-  it('shows the worn part, and no slot no workshop level opens (owner 2026-12-22, D4-1); the part opens its information; an empty slot is not a button here', () => {
+  it('shows the worn part and the slots the next workshop levels open, none beyond them (owner 2026-12-22, D4-1); the part opens its information; an empty slot is not a button here', () => {
     const d = doc();
     render(<HangarFleet army={d.army} view={armyView(d, T0)} />);
-    expect(screen.queryByLabelText(/Opens at Module Workshop/)).toBeNull();
+    expect(new Set(screen.getAllByLabelText(/Opens at Module Workshop/).map((x) => x.getAttribute('aria-label')))).toEqual(new Set(['Opens at Module Workshop 2', 'Opens at Module Workshop 3']));
     fireEvent.click(screen.getByRole('button', { name: 'Reinforced Hull, level 1' }));
     expect(screen.getByRole('dialog', { name: /Reinforced Hull/ })).toBeInTheDocument();
   });

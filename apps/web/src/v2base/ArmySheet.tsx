@@ -309,7 +309,8 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: 
             {...(r.level > 0 ? { count: t('base2.army.levelShort', { level: r.level }) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}
-            locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
+            locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null
+              : r.refusal === 'WORKSHOP_TOO_LOW' ? t('base2.modules.slotLocked', { level: r.opensAt }) : t(`base2.refuse.${refusalKey(r.refusal)}`)}
             onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />
         ))}
       </div>

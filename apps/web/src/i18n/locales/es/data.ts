@@ -366,6 +366,27 @@ export const vocabulary = {
       pitch: "Atraviesa Escudos, Guardianes, Vórtices y naves EMP. Vulnerable ante enjambres ligeros y Cazadores.",
       detail: "El Lancero dispara tiros lentos y perforantes desde lejos. Castiga naves blindadas y torres, mientras que las naves ligeras y rápidas lo superan.",
     },
+    HOOK: {
+      name: "Garfio",
+      tag: "Arrastra su objetivo a tu línea",
+      role: "Una cazadora que atrapa una nave con su cable y la arrastra a tu línea.",
+      pitch: "Saca Francotiradores y Reparadores de la retaguardia. Un frente lleno o un Enjambre desperdicia su cable.",
+      detail: "El cable toma el primer casco en su camino. Una nave atrapada sigue disparando. El cable se rompe si cae el Garfio.",
+    },
+    MIRROR: {
+      name: "Espejo",
+      tag: "Devuelve disparos",
+      role: "Una nave resistente cuyo escudo frontal devuelve disparos rectos de largo alcance.",
+      pitch: "Fuerte contra Francotiradores y Lanceros. Débil ante Cazadores, Asesinos y Bombarderos por el lado.",
+      detail: "Solo cubre el frente. Los disparos cercanos, las explosiones y los golpes no se devuelven; desgastan el escudo.",
+    },
+    COLOSSUS: {
+      name: "Coloso",
+      tag: "Barre el arco frontal con su rayo",
+      role: "La nave más grande: tras una carga larga, su rayo barre un arco amplio.",
+      pitch: "Quema flotas apretadas y edificios. Gira demasiado lento contra naves rápidas cercanas.",
+      detail: "El arco que barrerá se ve durante la carga. Una nave fuera del arco no recibe daño.",
+    },
   },
 
   resource: {

@@ -1,5 +1,5 @@
 import { applyWideHold, destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
-import { SIEGE, mendFatigue, placed, shipProfile, siegeResult, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
+import { AVENGE, RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -39,9 +39,13 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * is dropped; OUT: a garrison ship comes out; HURT, LOSS: a ship is hit, or lost. `by` is the type that acts, `from`
  * and `to` the ships it is between (their drawn places are the crowd's). DROP: a capsule (`by`) is thrown from ship `from`
  * and lands at (x1, y1) after `flight` s; BOLT: one of a Plasma capsule's strikes (`CapsuleWatcher`).
+ * The mid and end game (2026-12-24): HOOKED: a cable bites; REFLECT: a Mirror sends a shot back; SWEEP: a Colossus's
+ * beam runs its arc; CRUSH: a Vortex's well closes; BOUNCE: a Ricochet's hop, out of the hull or building it struck;
+ * PLATE: a plate takes a blow whole; SHARE: a Tether passes its part of a blow on; EVADE: a leap; AVENGE: a loaded blow.
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
+    | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE';
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;
@@ -52,7 +56,9 @@ export interface SiegeMoment {
   aim?: number;
   /** A Lancer's lance (K2): where it strikes each ship it goes through, and when (seconds after it leaves). */
   through?: readonly { x: number; y: number; delay: number }[];
-  /** A death's shrapnel: how far (base tiles) its splinters reach. */
+  /** A Colossus's sweep: the ground angles (radians, x to y) its beam runs between, in the order it strikes. */
+  arc?: readonly [number, number];
+  /** A death's shrapnel, a sweep's beam: how far (base tiles) it reaches. */
   reach?: number;
   /** A Guardian's dome stopped the shot (at its edge, x1/y1), broke or came back (G3): its reach in base tiles. */
   dome?: number;
@@ -73,8 +79,8 @@ export interface SiegeMoment {
   share?: number;
   /** A mend (R2): its strength now, the rules' mend fatigue, 1 whole to 0.35 at the floor. */
   pace?: number;
-  /** A hit in a big moment (R4): a Lancer's pierce, a Bomber's burst, a wreck's shrapnel; its damage is told as a number. */
-  an?: 'LANCE' | 'BOMB' | 'WRECK';
+  /** A hit in a big moment (R4): a Lancer's pierce, a Bomber's burst, a wreck's shrapnel, a Colossus's sweep; its damage is told as a number. */
+  an?: 'LANCE' | 'BOMB' | 'WRECK' | 'SWEEP';
   /** An Assassin's first round that lands (R8): heavy, torn, with its own sound and a "!" number. */
   first?: boolean;
   /** A mend's splash on a hull beside the one it was meant for: only its crosses rise, one flow a healer (GF-15). */
@@ -104,6 +110,9 @@ export class SiegeWatcher {
   private wallHp: Float64Array | null = null;
   private barrier: number[] = [];
   private down: number[] = [];
+  private plates: number[] = [];
+  private dash: number[] = [];
+  private grief: number[] = [];
 
   observe(s: SiegeState): SiegeMoment[] {
     const out: SiegeMoment[] = [];
@@ -141,9 +150,12 @@ export class SiegeWatcher {
         });
         continue;
       }
+      // Its beam is its blow, told below.
+      if (u.ship === 'COLOSSUS') continue;
       const at = aimOf(s, u);
       if (at) out.push({ kind: u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx, ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y });
     }
+    out.push(...this.acts(s));
     // A Shield's barrier, as on the field (Faz 5): a shot it stopped, its breaking, its coming back (K1/K1b).
     const shots = out.filter((m) => m.kind === 'SHOT');
     for (const u of s.units) {
@@ -199,6 +211,38 @@ export class SiegeWatcher {
     }
     return out;
   }
+
+  /** What the mid and end game ships and parts did since the last look (2026-12-24), as the field tells it. */
+  private acts(s: SiegeState): SiegeMoment[] {
+    const out: SiegeMoment[] = [];
+    const since = this.tick;
+    this.tick = s.tick;
+    const fresh = (e: { tick: number } | null): boolean => e !== null && since !== undefined && e.tick >= since;
+    for (const u of s.units) {
+      const me = { by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y, foe: u.team === 'DEFENSE' };
+      if (fresh(u.hop)) {
+        const a = s.buildings[u.hop!.from]!, b = s.buildings[u.hop!.to]!;
+        out.push({ kind: 'BOUNCE', by: u.ship, x0: a.cx, y0: a.cy, x1: b.cx, y1: b.cy, flight: GUARD_FLIGHT, foe: me.foe });
+      }
+      if (fresh(u.sentBack)) {
+        const gun = s.buildings[u.sentBack!.to]!;
+        out.push({ ...me, kind: 'REFLECT', x1: gun.cx, y1: gun.cy, flight: GUARD_FLIGHT });
+      }
+      if (fresh(u.swept)) {
+        const face = u.swept!.face, reach = u.range + SWEEP.past * SIEGE_REACH;
+        out.push({ ...me, kind: 'SWEEP', x1: u.x + Math.cos(face) * reach, y1: u.y + Math.sin(face) * reach, reach, arc: [face - SWEEP.arc / 2, face + SWEEP.arc / 2], flight: SWEEP.seconds });
+      }
+      const plates = this.plates[u.idx], dash = this.dash[u.idx], grief = this.grief[u.idx];
+      if (plates !== undefined && u.plates < plates) out.push({ ...me, kind: 'PLATE', to: u.idx });
+      if (dash === 0 && u.dash > 0) out.push({ ...me, kind: 'EVADE' });
+      if (grief !== undefined && u.alive && u.avengePct > 0 && grief >= AVENGE.pips && u.grief === 0) out.push({ ...me, kind: 'AVENGE' });
+      this.plates[u.idx] = u.plates;
+      this.dash[u.idx] = u.dash;
+      this.grief[u.idx] = u.grief;
+    }
+    return out;
+  }
+  private tick: number | undefined;
 }
 
 /** Where on a building's body a ship strikes: each in its own place, spread by the golden angle. */
@@ -244,12 +288,15 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** Its next blow is loaded (a full Run-up, an Avenger's three fallen): its engines burn longer. */ charged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
+
+/** A ship whose next blow is loaded: run up all the way (`full` tiles), or enough of its side fallen near it. */
+export const loadedBlow = (u: PartState, full: number): boolean => (u.runUpPct > 0 && u.run >= full) || avenges(u);
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
     idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
-    ...(u.barrierMax > 0 ? { guard: barrierLeft(u) } : {}),
+    ...(u.barrierMax > 0 ? { guard: barrierLeft(u) } : {}), ...(loadedBlow(u, RUN_UP.siegeTiles) ? { charged: true } : {}),
   }));
 }
 

@@ -1,5 +1,5 @@
 import type { ShipType } from '@astera/rules/base2d';
-import { SHELL_RADIUS } from '@astera/rules/siege2d';
+import { SHELL_RADIUS, WELL } from '@astera/rules/siege2d';
 import type { CapsuleType } from '@astera/rules/base2d';
 import { CAPSULE_ART } from './art.js';
 import type { FxArt } from './siegeFxArt.generated.js';
@@ -77,9 +77,11 @@ const HEAL = '#62f0a0';
 const CONTROL = '#b48cff';
 const COLD: Readonly<Record<ShipType, string>> = {
   SWARM: OURS, BULWARK: OURS, SNIPER: OURS, SHIELD: OURS, REPAIR: HEAL, SHREDDER: CONTROL,
-  BOMBER: OURS, HUNTER: OURS, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL,
+  BOMBER: OURS, HUNTER: OURS, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL, HOOK: OURS, MIRROR: OURS, COLOSSUS: OURS,
 };
 const HOSTILE = '#ff8a5a';
+/** Bare metal: a cable, a claw, a plate torn off. It belongs to neither side's light. */
+const STEEL = '#aeb9c6';
 /**
  * A Bomber's fire (owner 2026-12-15: "Bombardıman yani alev, ateş", orange/red): the bomb burns whoever drops it; the mark
  * where it falls is orange for ours and red for theirs, so the side still reads. fx-lab `show=bomb`, picked of 4 (the
@@ -90,8 +92,8 @@ const BOMB_MARK = { ours: '#ff9a3c', theirs: '#ff3f2e' } as const;
 /** Room a ship takes, so its blast fits it. */
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
 /** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
-const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, BULWARK: 0.9, SNIPER: 1.1, SHIELD: 0.9, REPAIR: 0.8, SHREDDER: 0.85, BOMBER: 0.8, HUNTER: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
-export const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, BULWARK: 1.5, SNIPER: 1.03, SHIELD: 1.5, REPAIR: 1.5, SHREDDER: 1.35, BOMBER: 1.22, HUNTER: 1.13, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41 };
+const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, BULWARK: 0.9, SNIPER: 1.1, SHIELD: 0.9, REPAIR: 0.8, SHREDDER: 0.85, BOMBER: 0.8, HUNTER: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8, HOOK: 1, MIRROR: 0.8, COLOSSUS: 1.4 };
+export const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, BULWARK: 1.5, SNIPER: 1.03, SHIELD: 1.5, REPAIR: 1.5, SHREDDER: 1.35, BOMBER: 1.22, HUNTER: 1.13, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41, HOOK: 1.4, MIRROR: 1.46, COLOSSUS: 1.52 };
 /** A ship's weight class by its hull's room: its death and its landing sound and feel by it (owner 2026-12-22). */
 export type Heft = 'LIGHT' | 'MIDDLE' | 'HEAVY';
 export const heftOf = (ship: ShipType): Heft => (BULK[ship] < 1.1 ? 'LIGHT' : BULK[ship] < 1.4 ? 'MIDDLE' : 'HEAVY');
@@ -408,6 +410,26 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       mote('PLASMA', a, { to: b, color, glow: 0.5, life: 0.26, size: [0.3, 0.16], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
       ...struck(b, 1.5, 0, turn),
     ];
+    // HOOK (VFX brief): a steel claw leaves the bow, jaws open, paying out its chain; its links stay once it bites
+    // (`cableMotes`). Assets: `LOCK` (four brackets, turning: the jaws), `STREAK` links behind it. Why: a thing thrown on a
+    // line, not a shot. Picked in fx-lab over `BLADE`, a blob at the battle's zoom.
+    case 'HOOK': return [
+      muzzle(a, b, blast, color, 0),
+      mote('LOCK', a, { to: b, color, glow: 0.2, life: 0.3, size: [0.8, 1.3], turn: 0.785, spin: 6, play: false, fade: [0, 0] }),
+      ...[1, 2].map((i) => mote('STREAK', a, { to: b, color: STEEL, glow: 0, delay: i * 0.045, life: 0.3, size: [0.2, 0.2], wide: 4.4, reach: 'ALONG', play: false, fade: [0, 0] })),
+      ...struck(b, 1.2, 0.3, turn),
+    ];
+    case 'MIRROR': return [
+      muzzle(a, b, blast, color, 0),
+      mote('PULSE', a, { to: b, color, life: 0.16, size: [0.3, 0.3], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
+      ...struck(b, 0.75, 0.16, turn),
+    ];
+    // Its beam is a sweep of its own (`sweepOf`); told as a plain blow, the same beam held on one mark.
+    case 'COLOSSUS': return [
+      muzzle(a, b, blast, color, 0),
+      mote('RAIL', a, { to: b, color, life: 0.4, size: [0.9, 0.5], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+      ...struck(b, 1.5, 0, turn),
+    ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
   }
 }
@@ -597,6 +619,206 @@ function domeShatterOf(at: At, reach: number, color: string): Mote[] {
     return mote('ELECTRIC', [at[0] + Math.cos(way) * reach, at[1] + Math.sin(way) * reach, at[2]], { color, delay: 0.02, life: 0.3, size: [1.2, 1.2], turn: way, fade: [0, 0.4] });
   });
   return [...bits, ...sparks];
+}
+
+/** A cable now: `by`, the Hook; `to`, the ship on it, or `at`, the gun it holds. */
+export interface Cable { by: number; to?: number; at?: { x: number; y: number }; foe: boolean }
+/** Tiles between two links, and how fast they are winched in (tiles a second). */
+const LINK_GAP = 0.34;
+const WINCH = 3.2;
+/** The look of a link (fx-lab `show=cable`). */
+export const LINK_ART: Mote['art'] = 'CELL';
+/** The end of a held mote's life never comes: it is drawn anew each frame. */
+const HELD_S = 1;
+
+/**
+ * A HOOK'S CABLE (2026-12-24; VFX brief). What happens: a steel chain stands taut between the Hook's claws and the ship it
+ * bit, its links running back into the Hook as the winch turns; the claw sits in the hull. Asset: `CELL`
+ * links (`t-hexagon-1x2`) in bare steel, one lying flat and the next on edge, over a hair-thin `LINE` (`laserbeam06`)
+ * in the side's colour, `LOCK` brackets on the catch; picked in fx-lab `show=cable` over `STREAK` links (they blur), `BLADE` ribs and
+ * the `LINE` alone, which reads as a laser. Why: the player sees at once which
+ * ship is being dragged, by whom, and that shooting the Hook lets it go.
+ */
+export function cableMotes(cables: readonly Cable[], place: (idx: number) => Place | undefined, now: number): Held[] {
+  return cables.flatMap((c): Held[] => {
+    const hook = place(c.by);
+    const end = c.to !== undefined ? place(c.to) : c.at && { ...c.at, h: 1.1 };
+    if (!hook || !end) return [];
+    const bow = alongHull(hook.x, hook.y, hook.yaw, hook.width, 0.36);
+    const run = Math.hypot(end.x - bow.x, end.y - bow.y);
+    if (run < LINK_GAP) return [];
+    const a: At = [bow.x, bow.y, hook.h], b: At = [end.x, end.y, end.h];
+    const turn = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    const shift = (now * WINCH) % LINK_GAP;
+    const links = Array.from({ length: Math.floor((run - shift) / LINK_GAP) + 1 }, (_, i): Held => {
+      const k = Math.max(0, 1 - (shift + i * LINK_GAP) / run);
+      const at: At = [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k, b[2] + (a[2] - b[2]) * k];
+      const flat = (Math.floor(now * WINCH / LINK_GAP) + i) % 2 === 0;
+      return { mote: mote(LINK_ART, at, { color: flat ? STEEL : '#7f8b99', glow: 0, life: HELD_S, size: flat ? [0.3, 0.3] : [0.17, 0.17], wide: flat ? 1.7 : 2.6, turn, play: false, fade: [0, 0] }), age: 0.5 };
+    });
+    return [
+      { mote: mote('LINE', a, { to: b, color: c.foe ? HOSTILE : OURS, glow: 0.3, life: HELD_S, size: [0.09, 0.09], reach: 'BEAM', play: false, fade: [0, 0] }), age: 0.5 },
+      ...links,
+      { mote: mote('LOCK', b, { color: c.foe ? HOSTILE : OURS, life: HELD_S, size: [1.7, 1.7], turn: 0.785, play: false, fade: [0, 0] }), age: 0.5 },
+    ];
+  });
+}
+
+/** A Colossus charging: the arc it will sweep (ground angles), where from, how far, and how far through its charge (0–1). */
+export interface Charge { idx: number; x: number; y: number; reach: number; arc: readonly [number, number]; done: number; foe: boolean }
+/** Marks across the far edge of the arc, and along each side of it. */
+const CHARGE_RIM = 9;
+const CHARGE_SIDE = 6;
+
+/**
+ * A COLOSSUS CHARGES (2026-12-24; VFX brief). What happens: its fire control paints the arc it is about to burn on the
+ * deck: hard dashes down both edges and along the far rim, the rim filling from the edge the beam starts at. Asset:
+ * `PULSE` dashes (`projectile-energy`) flat on the ground, picked in fx-lab `show=charge` over `BLADE` (teeth that point
+ * nowhere), `STREAK` and `TEAR` (soft, they run into one glowing line).
+ * Why: the most dangerous blow in the fight is read before it lands: where, whose, and how soon; get out or break it.
+ */
+export function chargeMotes(charges: readonly Charge[], now: number): Held[] {
+  return charges.flatMap((c): Held[] => {
+    const color = c.foe ? '#ff5a3c' : OURS;
+    const mark = (angle: number, far: number, along: number, lit: boolean): Held => ({
+      mote: mote('PULSE', [c.x + Math.cos(angle) * far, c.y + Math.sin(angle) * far, 0.08], {
+        ground: true, color, glow: lit ? 0.6 : 0.2, life: HELD_S, size: [0.24, 0.24], wide: 4.2, turn: -along, play: false, fade: [0, 0],
+      }),
+      age: 0,
+    });
+    const sides = c.arc.flatMap((angle) => Array.from({ length: CHARGE_SIDE }, (_, i) => mark(angle, c.reach * ((i + 1.2) / (CHARGE_SIDE + 0.6)), angle, true)));
+    const lit = Math.ceil(c.done * CHARGE_RIM);
+    const rim = Array.from({ length: lit }, (_, i) => {
+      const angle = c.arc[0] + (c.arc[1] - c.arc[0]) * ((i + 0.5) / CHARGE_RIM);
+      return mark(angle, c.reach, angle + Math.PI / 2, i < lit - 1 || now % 0.2 < 0.12);
+    });
+    return [...sides, ...rim];
+  });
+}
+
+/**
+ * A COLOSSUS'S BEAM (2026-12-24; VFX brief). What happens: the batteries let go in one thick beam that swings across the
+ * arc, burning a line along the deck behind it and throwing slag up where it passes. Asset: `RAIL` (Space Combat Kit
+ * `beam-gun`) stretched to the reach, one short stroke after another round the arc, with `STREAK` slag and `SCORCH`
+ * burns; picked in fx-lab `show=sweep` over `PLASMA` and `BOLT` (solid white slabs that hide the ships in them). Why: a moving wall of fire: who stands in the arc, and in
+ * what order they are struck, reads in one look.
+ */
+const SWEEP_STROKES = 22;
+function sweptOf(m: SiegeMoment, from: At, color: string): Mote[] {
+  if (!m.arc) return [];
+  const [a0, a1] = m.arc, reach = m.reach ?? 1, time = m.flight ?? 0.8;
+  return Array.from({ length: SWEEP_STROKES }, (_, i) => {
+    const k = i / (SWEEP_STROKES - 1), angle = a0 + (a1 - a0) * k, delay = time * k * 0.96;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const nose: At = [from[0] + cos * 0.9, from[1] + sin * 0.9, from[2]], end: At = [from[0] + cos * reach, from[1] + sin * reach, 0.4];
+    const life = (time / SWEEP_STROKES) * 5;
+    const beam = [
+      mote('RAIL', nose, { to: end, color, glow: 0.7, delay, life, size: [3.4, 1.6], reach: 'BEAM', play: false, fade: [0.05, 0.9] }),
+      mote('LINE', nose, { to: end, color: '#ffffff', delay, life: life * 0.35, size: [0.3, 0.2], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
+    ];
+    if (i % 3 !== 1) return beam;
+    const far = reach * (0.55 + 0.4 * Math.abs(Math.sin(i * 2.3)));
+    const burn: At = [from[0] + cos * far, from[1] + sin * far, 0.3];
+    return [
+      ...beam,
+      mote('SCORCH', [burn[0], burn[1], 0.06], { ground: true, color: '#1c1410', glow: 0, delay, life: 2.6, size: [1.6, 1.6], turn: angle, play: false, fade: [0.02, 0.6] }),
+      ...shards(burn, '#ffd9a0', 3, 1.5, delay, angle),
+    ];
+  }).flat();
+}
+
+/**
+ * A MIRROR SENDS A SHOT BACK (2026-12-24; VFX brief). What happens: the round meets the plate square, the plate rings white
+ * for an instant and the same round leaves it again, faster to the eye, at the gun that fired it. Asset: `CRESCENT`
+ * (`flare01`, a hard curved edge) across the plate, `SPIKES`, then a `TEAR` (`trail01`) with a white `STREAK` in it flying
+ * back. Why: a plain block ends on the wall; here the line visibly turns round, which is the whole lesson: aim elsewhere.
+ */
+function sentBackOf(a: At, b: At, flight: number, color: string): Mote[] {
+  const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return [
+    mote('CRESCENT', a, { color: '#ffffff', life: 0.24, size: [1.6, 2.8], turn, play: false, fade: [0, 0.5] }),
+    mote('SPIKES', a, { color, life: 0.16, size: [0.9, 1.5], turn, fade: [0, 0.4] }),
+    mote('TEAR', a, { to: b, color, life: flight, size: [0.62, 0.62], wide: 3.6, reach: 'ALONG', play: false, fade: [0, 0] }),
+    mote('STREAK', a, { to: b, color: '#ffffff', life: flight, size: [0.2, 0.2], wide: 7, reach: 'ALONG', play: false, fade: [0, 0] }),
+  ];
+}
+
+/**
+ * A RICOCHET (2026-12-24; VFX brief). What happens: the slug skips off the plate it struck, sparks where it glanced, and
+ * goes on into the next hull. Asset: `SPARK` (`t-impact02`), a `TEAR` slug (`trail01`) with a hot `STREAK` along its short
+ * hop. Why: two hits joined by one line say "they stood too close".
+ */
+function bounceOf(a: At, b: At, flight: number, color: string): Mote[] {
+  return [
+    spark(a, '#ffffff', 1, 0, turnOf(a[0], a[1])),
+    mote('TEAR', a, { to: b, color, life: flight, size: [0.4, 0.4], wide: 3, reach: 'ALONG', play: false, fade: [0, 0] }),
+    mote('STREAK', a, { to: b, color: '#ffe9c4', life: flight, size: [0.2, 0.2], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
+  ];
+}
+
+/**
+ * A WELL CLOSES (2026-12-24; VFX brief). What happens: the twisted space snaps shut: what it held is wrenched inward and
+ * bursts. Asset: `TWIRL` (`twirl01`) shrinking fast, `STREAK`s running in from the rim, then `SPIKES` (`t-impact`). Why:
+ * inward first, then the hit: the player learns the well has an end, and that being in it at that instant is what hurts.
+ */
+function crushOf(at: At, radius: number): Mote[] {
+  const seed = turnOf(at[0], at[1]);
+  return [
+    mote('TWIRL', at, { color: CONTROL, life: 0.18, size: [radius * 2.2, radius * 0.5], turn: seed, spin: -16, play: false, fade: [0, 0.2] }),
+    ...Array.from({ length: 8 }, (_, i) => {
+      const way = seed + (i / 8) * Math.PI * 2;
+      return mote('STREAK', [at[0] + Math.cos(way) * radius, at[1] + Math.sin(way) * radius, at[2]], { to: at, color: '#e2c8ff', life: 0.15, size: [0.22, 0.12], wide: 4, reach: 'ALONG', play: false, fade: [0, 0.1] });
+    }),
+    mote('SPIKES', at, { color: '#e2c8ff', delay: 0.14, life: 0.26, size: [radius * 0.7, radius * 1.5], turn: seed, fade: [0, 0.5] }),
+  ];
+}
+
+/**
+ * A PLATE IS SPENT (2026-12-24; VFX brief). What happens: the bolted-on plate goes off under the blow and flies away from
+ * the hull in three pieces, taking the blow with it. Asset: `CELL` pieces in bare steel, `SPARK`. Why: the hit is seen
+ * to cost a plate and not the hull; three such bursts and the ship is bare.
+ */
+function plateOf(at: At, from: readonly [number, number], turn: number): Mote[] {
+  const toward = Math.atan2(from[1] - at[1], from[0] - at[0]) || turn;
+  return [
+    spark(at, '#ffffff', 0.9, 0, turn),
+    ...[-0.7, 0, 0.7].map((off, i) => mote('CELL', at, {
+      to: [at[0] + Math.cos(toward + off) * 1.9, at[1] + Math.sin(toward + off) * 1.9, 0.3], lob: 0.8, color: STEEL, glow: 0, life: 0.5, size: [0.55, 0.42], turn: i, spin: 9, play: false, fade: [0, 0.25],
+    })),
+  ];
+}
+
+/**
+ * A TETHER PASSES A BLOW ON (2026-12-24; VFX brief). What happens: the strain runs down the line from the struck hull into
+ * its partner. Asset: one `ELECTRIC` stroke (`electricline01`), thin, there and gone. Why: the partner's bar drops for a
+ * reason the eye can follow; never a line held across the fight.
+ */
+const sharedOf = (a: At, b: At, color: string): Mote[] => [
+  mote('ELECTRIC', a, { to: b, color, life: 0.18, size: [0.55, 0.55], reach: 'BEAM', fade: [0, 0.4] }),
+];
+
+/**
+ * A SHIP LEAPS CLEAR (2026-12-24; VFX brief). What happens: side thrusters fire all at once and blow the field's dust out
+ * from where it stood. Asset: `SPIKES` (`t-impact`), `dust` clumps (`t-smoke01`). Why: it marks the empty spot the shots
+ * then fall on; the ship itself is already seen moving.
+ */
+const leapOf = (at: At, bulk: number, color: string): Mote[] => [
+  mote('SPIKES', at, { color, life: 0.16, size: [bulk * 1.2, bulk * 1.8], turn: turnOf(at[0], at[1]), fade: [0, 0.5] }),
+  ...dust([at[0], at[1], 0], bulk * 2, 0, '#8d96a8', 0.45),
+];
+
+/**
+ * AN AVENGER'S BLOW (2026-12-24; VFX brief). What happens: the charge it took from its fallen goes out with the shot: the
+ * muzzle tears open wider than the gun and a blood-red slug leaves inside the shot. Asset: `MUZZLE`, `TONGUE`
+ * (`whiteflames01`), `TEAR`. Why: one shot in the fight is clearly not like the others, right after three ships fell.
+ */
+const VENGEANCE = '#ff3b4e';
+function avengedOf(a: At, b: At, bulk: number): Mote[] {
+  return [
+    muzzle(a, b, bulk * 2.2, VENGEANCE, 0),
+    mote('TONGUE', a, { color: VENGEANCE, life: 0.32, size: [bulk * 0.8, bulk * 1.4], turn: turnOf(a[0], a[1]), fade: [0, 0.5] }),
+    mote('TEAR', a, { to: b, color: VENGEANCE, life: 0.22, size: [0.8, 0.8], wide: 3, reach: 'ALONG', play: false, fade: [0, 0] }),
+  ];
 }
 
 /**
@@ -826,6 +1048,16 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'SHRAPNEL': return shrapnelOf([x0, y0, h0], m.reach ?? 1, turn);
     case 'DROP': return isCapsule(m.by) ? dropOf(m, src ? [src.x, src.y, src.h] : [m.x0, m.y0, SHIP_H], [m.x1, m.y1, 0], m.by) : [];
     case 'BOLT': return boltOf(m.x1, m.y1);
+    // It bit: the claw's sparks and the plate it tore; the cable itself is held while it lasts (`cableMotes`).
+    case 'HOOKED': return [mote('SPIKES', [x1, y1, h1], { color: STEEL, life: 0.2, size: [0.9, 1.7], turn, fade: [0, 0.4] }), ...shards([x1, y1, h1], '#ffd9a0', 6, 1.7, 0, turn)];
+    case 'REFLECT': return sentBackOf(nose ?? [x0, y0, h0], [x1, y1, m.to === undefined ? 1.2 : h1], m.flight ?? 0.2, m.foe === true ? HOSTILE : OURS);
+    case 'SWEEP': return sweptOf(m, [x0, y0, h0], m.foe === true ? HOSTILE : OURS);
+    case 'CRUSH': return crushOf([x0, y0, 0.6], WELL.radius);
+    case 'BOUNCE': return bounceOf([x0, y0, m.from === undefined ? 1.4 : h0], [x1, y1, m.to === undefined ? 1.4 : h1], m.flight ?? 0.15, m.foe === true ? HOSTILE : OURS);
+    case 'PLATE': return plateOf([x1, y1, h1], [m.x0, m.y0], turn);
+    case 'SHARE': return sharedOf([x0, y0, h0], [x1, y1, h1], m.foe === true ? HOSTILE : OURS);
+    case 'EVADE': return leapOf([x0, y0, h0], bulk, m.foe === true ? HOSTILE : OURS);
+    case 'AVENGE': return avengedOf(nose ?? [x0, y0, h0], m.to === undefined && !still ? [x1, y1, h1] : dst ? [x1, y1, h1] : [x0 + 2, y0, h0], bulk);
     // A dome rises on its own, cell row by cell row (`TauntRings`); a Shield's arc fades in.
     case 'RAISE': return m.dome ? [] : [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
@@ -896,13 +1128,15 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
 
 /**
  * How hard a moment shakes the view, 0–1. Only the big ones (GF-05/06, review C6): a building's fall, a big trap, a
- * Shield's barrier breaking, a Lancer's lance; never the crowd of ordinary shots and losses.
+ * Shield's barrier breaking, a Lancer's lance, a Colossus's sweep, a well closing; never the crowd of ordinary shots and losses.
  */
 export function shakeOf(m: SiegeMoment): number {
   if (m.kind === 'FALL') return m.by === 'COMMAND_CENTER' ? 1 : 0.35;
   if (m.kind === 'SHATTER') return 0.3;
   if (m.kind === 'DROP') return m.by === 'BREAKER' ? 0.4 : 0;
   if (m.kind === 'BOLT') return 0.25;
+  if (m.kind === 'SWEEP') return 0.3;
+  if (m.kind === 'CRUSH') return 0.12;
   if (m.kind === 'SHOT' && m.through !== undefined) return 0.25;
   return m.kind === 'TRAP' && m.by !== 'PULSE_SPRING' ? 0.3 : 0;
 }

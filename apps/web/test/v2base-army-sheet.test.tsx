@@ -223,7 +223,16 @@ describe('v2 army sheet: module workshop', () => {
     open('WORKSHOP', withShop());
     const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
     expect(within(row).getByRole('button', { name: 'Empty slot' })).toBeInTheDocument();
-    expect(within(row).queryByLabelText(/^Opens at/)).toBeNull();
+    // Levels 2 and 3 can be built since 2026-12-24: a lock names each, and no more than they are.
+    expect(within(row).getAllByLabelText(/^Opens at/).map((x) => x.getAttribute('aria-label'))).toEqual(['Opens at Module Workshop 2', 'Opens at Module Workshop 3']);
+  });
+
+  it('a part a higher workshop level sells says which level opens it, not a bare refusal', () => {
+    open('WORKSHOP', withShop());
+    const tile = (id: string) => document.querySelector(`[data-tile="part-${id}"]`)?.textContent;
+    expect(tile('RICOCHET')).toContain('Opens at Module Workshop 2');
+    expect(tile('AVENGER')).toContain('Opens at Module Workshop 3');
+    expect(tile('FRACTURE_AMP')).not.toContain('Opens at');
   });
 
   it('the Shipyard\'s ship cards show the slots too; a worn part tells what it does', () => {

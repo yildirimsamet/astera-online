@@ -217,6 +217,9 @@ export const base2 = {
     LANCER: "Lancier",
     VORTEX: "Vortex",
     EMP: "IEM",
+    HOOK: "Grappin",
+    MIRROR: "Miroir",
+    COLOSSUS: "Colosse",
   },
   shipInfo: {
     role: {
@@ -231,8 +234,11 @@ export const base2 = {
       GUARDIAN: "Escorte lourde. Reste près des alliés ; son dôme arrête les tirs venus de l’extérieur.",
       ASSASSIN: "Passe par-dessus la barrière et fonce droit sur les tours.",
       LANCER: "Tir perçant à longue portée contre les vaisseaux lourds et les tours de défense.",
-      VORTEX: "Frappe tout autour de lui et ralentit les tours proches.",
+      VORTEX: "Son puits attire les vaisseaux et frappe en se refermant. Sur une base, il ralentit les tours.",
       EMP: "Réduit les tours au silence un instant et perce la barrière.",
+      HOOK: "Lance un câble et tire le vaisseau attrapé dans ta ligne. Sur une base, il bloque une tour.",
+      MIRROR: "Renvoie au tireur les tirs droits à longue portée venus de face. Son arrière est ouvert.",
+      COLOSSUS: "Après une longue charge, son rayon balaie l’arc devant lui. Un vaisseau sorti de l’arc pendant la charge n’est pas touché.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -250,6 +256,12 @@ export const base2 = {
       huntsShips: "Chasse les vaisseaux proches avant les bâtiments",
       armor: "Blindage {{n}} : chaque coup reçu perd {{n}} dégâts", shield: "Déploie un bouclier d’énergie de {{n}} points qui arrête les tirs de face",
       dome: "Déploie autour de lui un dôme de {{n}} points : les tirs venus de l’extérieur s’y arrêtent",
+      crush: "Quand son puits se referme, les vaisseaux encore dedans subissent {{n}} fois son coup",
+      lance: "Sa lance traverse tous les vaisseaux en ligne ; chaque coque traversée divise ses dégâts par deux",
+      hook: "Son câble tire le premier vaisseau sur son chemin. Sur une base, il retient une tour {{n}} secondes : elle ne peut tirer que sur le Grappin",
+      mirror: "Son bouclier renvoie au tireur un tir droit à longue portée venu de face",
+      sweep: "Se charge {{n}} secondes avant de tirer ; l’arc balayé est visible au sol",
+      burns: "Inflige {{n}} fois son coup aux bâtiments",
     },
   },
   ramp: {
@@ -302,6 +314,9 @@ export const base2 = {
       escort: "Escorte",
       emp: "Réduit au silence",
       vortex: "Ralentit les tirs",
+      hook: "Tire les vaisseaux",
+      mirror: "Renvoie les tirs",
+      sweep: "Rayon balayant",
       stealth: "Frappe invisible",
       shipHunter: "Chasse-vaisseaux",
       wallBreaker: "Brise-murs",
@@ -691,6 +706,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Coque renforcée", effect: "+{{value}} % de PV" },
       FRACTURE_AMP: { name: "Amplificateur de fracture", effect: "+{{value}} % de dégâts contre une cible au blindage brisé ou à la barrière tombée" },
       DEATH_SHRAPNEL: { name: "Éclats mortels", effect: "À sa destruction, onde de choc sur les ennemis proches : {{value}} % de ses PV" },
+      RICOCHET: { name: "Canon à ricochet", effect: "Son tir rebondit sur l’ennemi voisin de la cible : {{value}} % des dégâts" },
+      REACTIVE_PLATES: { name: "Plaques réactives", effect: "Plaques : {{value}}. Chaque plaque absorbe un coup entier" },
+      RUN_UP: { name: "Bobine d’élan", effect: "Son premier coup après un long vol inflige +{{value}} % de dégâts" },
+      TETHER: { name: "Lien de charge", effect: "Jusqu’à 2 vaisseaux liés proches prennent {{value}} % de ses dégâts. Au moins deux vaisseaux doivent le porter" },
+      EVADE: { name: "Propulseur de fuite", effect: "Sous {{value}} % de PV, il bondit en arrière et les tirs le manquent. Une fois par combat" },
+      AVENGER: { name: "Noyau vengeur", effect: "Quand trois alliés tombent près de lui, son prochain coup inflige +{{value}} % de dégâts" },
     },
   },
   capsules: {

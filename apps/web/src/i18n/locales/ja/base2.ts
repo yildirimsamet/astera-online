@@ -217,6 +217,9 @@ export const base2 = {
     LANCER: "ランサー",
     VORTEX: "ボルテックス",
     EMP: "EMP",
+    HOOK: "グラップラー",
+    MIRROR: "ミラー",
+    COLOSSUS: "コロッサス",
   },
   shipInfo: {
     role: {
@@ -231,8 +234,11 @@ export const base2 = {
       GUARDIAN: "重護衛艦。味方のそばに留まり、ドームが外からの射撃を止める。",
       ASSASSIN: "バリアを飛び越え、砲塔へ直行する。",
       LANCER: "長射程の貫通射撃。重量艦と防衛砲塔を打ち抜く。",
-      VORTEX: "周囲すべてを攻撃し、近くの砲塔を遅くする。",
+      VORTEX: "放った渦が艦を引き込み、閉じるときに打撃を与える。基地では砲塔を遅くする。",
       EMP: "砲塔を短時間止め、バリアを破る。",
+      HOOK: "ケーブルを撃ち、捕まえた艦を味方の列へ引き寄せる。基地では砲塔を1基押さえる。",
+      MIRROR: "正面から来る長射程の直射を撃った相手へ返す。後ろは無防備。",
+      COLOSSUS: "長いチャージの後、ビームで前方の扇形をなぎ払う。チャージ中に扇形から出た艦には当たらない。",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -250,6 +256,12 @@ export const base2 = {
       huntsShips: "建物より近くの艦を先に狙う",
       armor: "装甲{{n}}：受ける攻撃のダメージを{{n}}減らす", shield: "前方の射撃を防ぐ{{n}}ポイントのエネルギーシールドを張る",
       dome: "周囲に{{n}}ポイントのドームを張る：外からの射撃はドームで止まる",
+      crush: "渦が閉じるとき、中に残る艦に攻撃の{{n}}倍のダメージを与える",
+      lance: "槍は列上のすべての艦を貫く。艦体を1つ貫くたびにダメージが半分になる",
+      hook: "ケーブルは進路上の最初の艦を引き寄せる。基地では砲塔を{{n}}秒押さえ、その砲塔はグラップラーしか撃てない",
+      mirror: "シールドが、正面から来る長射程の直射を撃った相手へ返す",
+      sweep: "発射前に{{n}}秒チャージする。なぎ払う範囲は地面に表示される",
+      burns: "建物に攻撃の{{n}}倍のダメージを与える",
     },
   },
   ramp: {
@@ -302,6 +314,9 @@ export const base2 = {
       escort: "護衛",
       emp: "砲を沈黙させる",
       vortex: "砲撃を遅らせる",
+      hook: "艦を引き寄せる",
+      mirror: "射撃を返す",
+      sweep: "なぎ払うビーム",
       stealth: "姿を隠して攻撃",
       shipHunter: "艦船ハンター",
       wallBreaker: "壁破壊",
@@ -691,6 +706,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "強化装甲", effect: "耐久+{{value}}%" },
       FRACTURE_AMP: { name: "破砕増幅器", effect: "装甲破損・バリア停止中の敵へダメージ+{{value}}%" },
       DEATH_SHRAPNEL: { name: "死の破片", effect: "撃沈時、近くの敵に耐久の{{value}}%の衝撃ダメージ" },
+      RICOCHET: { name: "跳弾バレル", effect: "射撃が標的の隣の敵へ跳ね、ダメージの{{value}}%を与える" },
+      REACTIVE_PLATES: { name: "反応装甲板", effect: "装甲板：{{value}}枚。1枚が攻撃1回を完全に受け止める" },
+      RUN_UP: { name: "助走コイル", effect: "長く飛んだ後の最初の攻撃がダメージ+{{value}}%" },
+      TETHER: { name: "負荷リンク", effect: "受けるダメージの{{value}}%を近くのリンク艦（最大2隻）が分担する。2隻以上に装着が必要" },
+      EVADE: { name: "脱出スラスター", effect: "耐久が{{value}}%を下回ると後方へ跳び、その間の射撃は外れる。戦闘中1回" },
+      AVENGER: { name: "報復コア", effect: "近くで味方が3隻落ちると、次の攻撃がダメージ+{{value}}%" },
     },
   },
   capsules: {

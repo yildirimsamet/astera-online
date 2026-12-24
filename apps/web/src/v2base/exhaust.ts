@@ -29,6 +29,10 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   // 2026-12-16 (owner): Girdap's and EMP's own new hulls.
   VORTEX: { side: [-0.15, 0.15], back: 0.44, wide: 0.12 },
   EMP: { side: [-0.055, 0.055], back: 0.44, wide: 0.1 },
+  // 2026-12-24: the Hook's one round drive, the Mirror's two rear pods, the Colossus's two barrels.
+  HOOK: { side: [0], back: 0.39, wide: 0.15 },
+  MIRROR: { side: [-0.12, 0.12], back: 0.42, wide: 0.08 },
+  COLOSSUS: { side: [-0.113, 0.113], back: 0.47, wide: 0.11 },
 };
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 4;
@@ -48,8 +52,14 @@ export function forwardPace(dx: number, dy: number, yaw: number, seconds: number
 /** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second; none in stealth (owner 2026-12-09 M2). */
 /** A Rage capsule's drive (R5): its own red-violet (the capsule's `#e0367a`), hotter to read over the engines' own. */
 export const RAGE_JET = '#ff4a9a';
+/**
+ * A loaded blow (Run-up full, Avenger's three fallen; 2026-12-24). What happens: the drives take the charge and burn
+ * half as long again until the blow is struck. Asset: the same tongue (`trail01`). Why: the player sees which ship is
+ * about to hit hard, on the ship itself, with no new mark over the fight.
+ */
+const CHARGED = 1.55;
 
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
+export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean; charged?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
   if (u.faded) return [];
   const n = NOZZLES[u.ship];
   const size = shipLook(u.ship);
@@ -60,7 +70,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h
     const flicker = 1 + 0.13 * Math.sin(t) + 0.09 * Math.sin(t * 2.37 + 1);
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
-      dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker, width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
+      dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker * (u.charged === true ? CHARGED : 1), width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
       color: u.raged === true ? RAGE_JET : u.team ? TEAM_MARK[u.team] : driveOf(u.ship),
     };
   });

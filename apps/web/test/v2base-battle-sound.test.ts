@@ -32,7 +32,10 @@ describe('what each moment sounds like', () => {
 
   it('a repairer makes no battle sound, and every other ship type has one', () => {
     expect(only(moment({ by: 'REPAIR' }))).toEqual([]);
-    for (const by of SHIP_TYPES.filter((s) => s !== 'REPAIR')) expect(only(moment({ by })), by).toHaveLength(1);
+    for (const by of SHIP_TYPES.filter((s) => s !== 'REPAIR' && s !== 'COLOSSUS')) expect(only(moment({ by })), by).toHaveLength(1);
+    // A Colossus's blow is its sweep, one beam however many it strikes.
+    expect(only(moment({ by: 'COLOSSUS' }))).toEqual([]);
+    expect(only(moment({ kind: 'SWEEP', by: 'COLOSSUS' }))).toHaveLength(1);
   });
 
   it('a glancing round pings off the plate, torn armour crunches, shrapnel goes off with a blast (Faz 4, savaş okunabilirliği R1)', () => {

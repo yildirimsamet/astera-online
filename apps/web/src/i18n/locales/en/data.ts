@@ -366,6 +366,27 @@ export const vocabulary = {
       pitch: "Cuts through Shields, Wardens, Vortexes and EMP ships. Vulnerable to light swarms and Hunters.",
       detail: "Lancer fires slow, heavy piercing shots at long range. It punishes armoured ships and towers, while fast light craft overwhelm it.",
     },
+    HOOK: {
+      name: "Grappler",
+      tag: "Drags its target into your line",
+      role: "A hunter that catches a ship on its cable and drags it into your line.",
+      pitch: "Brings Snipers and Repairers out of the back line. A crowded front line or a Swarm wastes its cable.",
+      detail: "The cable takes the first hull in its way. A caught ship keeps firing. The cable snaps if the Grappler falls.",
+    },
+    MIRROR: {
+      name: "Mirror",
+      tag: "Sends shots back",
+      role: "A tough ship whose front shield sends straight long-range shots back.",
+      pitch: "Strong against Snipers and Lancers. Weak to Hunters, Assassins and Bombers from the side.",
+      detail: "It covers only its front. Close shots, blasts and blows are not sent back; they wear the shield down.",
+    },
+    COLOSSUS: {
+      name: "Colossus",
+      tag: "Sweeps the arc in front with its beam",
+      role: "The largest ship: after a long charge its beam sweeps a wide arc in front.",
+      pitch: "Burns packed fleets and buildings. It cannot turn in time for fast ships that come close.",
+      detail: "The arc it will sweep shows during the charge. A ship outside the arc is not hit.",
+    },
   },
 
   resource: {

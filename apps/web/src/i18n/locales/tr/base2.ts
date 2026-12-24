@@ -217,6 +217,9 @@ export const base2 = {
     LANCER: "Mızrakçı",
     VORTEX: "Girdap",
     EMP: "EMP",
+    HOOK: "Çengel",
+    MIRROR: "Ayna",
+    COLOSSUS: "Kolos",
   },
   shipInfo: {
     role: {
@@ -231,8 +234,11 @@ export const base2 = {
       GUARDIAN: "Ağır refakatçi. Dostlarının yanında durur; kubbesi dışarıdan gelen atışları tutar.",
       ASSASSIN: "Bariyerin üstünden geçer, doğrudan kulelere dalar.",
       LANCER: "Uzun menzilli delici. Ağır gemileri ve savunma kulelerini yarar.",
-      VORTEX: "Çevresindeki her şeye vurur, yakınındaki kuleleri yavaşlatır.",
+      VORTEX: "Attığı kuyu gemileri içine çeker ve kapanınca vurur. Üste kuleleri yavaşlatır.",
       EMP: "Kuleleri kısa süre susturur, bariyeri deler.",
+      HOOK: "Kablosunu fırlatır, tuttuğu gemiyi kendi hattına çeker. Üste bir kuleyi kilitler.",
+      MIRROR: "Önüne gelen uzun menzilli düz atışları atana geri yollar. Arkası açıktır.",
+      COLOSSUS: "Uzun şarjdan sonra ışınıyla önündeki yayı tarar. Şarj sırasında yayın dışına çıkan gemiyi vuramaz.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -250,6 +256,12 @@ export const base2 = {
       huntsShips: "Binalardan önce yakındaki gemileri avlar",
       armor: "{{n}} zırh: ona gelen her vuruştan {{n}} hasar düşer", shield: "Önden gelen atışları tutan {{n}} puanlık enerji kalkanı açar",
       dome: "Çevresine {{n}} puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur",
+      crush: "Kuyusu kapanınca içinde kalan gemilere vuruşunun {{n}} katı hasar verir",
+      lance: "Mızrağı hattaki bütün gemilerden geçer; geçtiği her gövdede hasarı yarıya iner",
+      hook: "Kablosu yoluna çıkan ilk gemiyi çeker. Üste bir kuleyi {{n}} saniye tutar: kule yalnız Çengel’e ateş eder",
+      mirror: "Kalkanı önden gelen uzun menzilli düz atışı atana geri yollar",
+      sweep: "Ateşten önce {{n}} saniye şarj olur; tarayacağı yay yerde görünür",
+      burns: "Binalara vuruşunun {{n}} katı hasar verir",
     },
   },
   ramp: {
@@ -302,6 +314,9 @@ export const base2 = {
       escort: "Eskort",
       emp: "Silah susturur",
       vortex: "Atışı yavaşlatır",
+      hook: "Gemi çeker",
+      mirror: "Atış yansıtır",
+      sweep: "Işınla tarar",
       stealth: "Gizli vurur",
       shipHunter: "Gemi avcısı",
       wallBreaker: "Sur kırıcı",
@@ -691,6 +706,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Takviyeli Gövde", effect: "+%{{value}} can" },
       FRACTURE_AMP: { name: "Çatlak Yükseltici", effect: "Zırhı kırık ya da bariyeri düşmüş hedefe +%{{value}} hasar" },
       DEATH_SHRAPNEL: { name: "Ölüm Şarapneli", effect: "Yok olurken yakındaki düşmanlara canının %{{value}} kadarı şok hasarı" },
+      RICOCHET: { name: "Sekme Namlusu", effect: "Atışı, hedefin yanındaki düşmana da seker: hasarın %{{value}} kadarı" },
+      REACTIVE_PLATES: { name: "Reaktif Plaka", effect: "Plaka sayısı: {{value}}. Her plaka bir vuruşu bütünüyle yutar" },
+      RUN_UP: { name: "Hız Bobini", effect: "Uzun bir uçuştan sonraki ilk vuruşu +%{{value}} hasar verir" },
+      TETHER: { name: "Yük Bağı", effect: "Hasarının %{{value}} kadarını yakındaki en fazla 2 bağlı gemi paylaşır. En az iki gemide takılı olmalı" },
+      EVADE: { name: "Kaçış İticisi", effect: "Canı %{{value}} altına inince geri sıçrar; bu sırada atışlar ıskalar. Savaşta bir kez" },
+      AVENGER: { name: "İntikam Çekirdeği", effect: "Yakınında üç dost gemi düşünce sonraki vuruşu +%{{value}} hasar verir" },
     },
   },
   capsules: {

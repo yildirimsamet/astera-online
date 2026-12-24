@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BaseSide, type FleetShip } from '@astera/rules/siege2d';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
@@ -397,8 +397,8 @@ describe('v2 battle view: what lasts on the field (savaş okunabilirliği R5)', 
     const s = live();
     const b = s.battle!;
     expect(battleWells(s)).toEqual([]);
-    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick + 45, team: 'ATTACK' });
-    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick, team: 'ATTACK' });
+    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick + 45, team: 'ATTACK', by: 0, crush: 0 });
+    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick, team: 'ATTACK', by: 0, crush: 0 });
     const at = fieldToWorld(b.side, 20, 30);
     const [w, ...rest] = battleWells(s);
     expect(rest).toEqual([]);
@@ -557,8 +557,9 @@ describe('v2 battle view: the tactical camera', () => {
 describe('v2 battle view: each opening is framed in the part of the screen the HUD leaves free', () => {
   const size = { width: 350, height: 812 };
   const hud = { top: 32, bottom: 209 };
-  /** Every kind of ship a side: the largest fleet a battle holds. */
-  const BIG = SHIP_TYPES.flatMap((s) => sampleShips(s, 1, s === 'SWARM' ? 12 : 4));
+  /** Every kind of ship a side: the largest fleet a battle holds, what four hangars of the last level carry (4 × 84 = 336; this is 331). */
+  const LATE: readonly ShipType[] = ['HOOK', 'MIRROR', 'COLOSSUS'];
+  const BIG = SHIP_TYPES.flatMap((s) => sampleShips(s, 1, s === 'SWARM' ? 12 : LATE.includes(s) ? 3 : 4));
   const HOME = [...sampleKm5Garrisons(), { buildingId: 'fh1', ships: SHIP_TYPES.flatMap((s) => sampleShips(s, 1, s === 'SWARM' ? 8 : 3)) }];
   const fight = (side: BaseSide, fleet = FLEET, held = [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }]): LiveRaid => {
     const s = scoutSession({ raidId: 'r', layout, fleet });
@@ -592,8 +593,8 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     expect(frame.zoom).toBeGreaterThanOrEqual(SHIP_PX - 1e-9);
     const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose('E'), p).y));
     expect(Math.abs((y.lo + y.hi) / 2 - (hud.top + size.height - hud.bottom) / 2), 'within a pixel, seen from 85°').toBeLessThan(1);
-    // What does not fit is less than a ship's row at each end, not half a fleet.
-    expect(y.hi - (size.height - hud.bottom)).toBeLessThan(2.5 * frame.zoom);
+    // What does not fit is less than a ship's row at each end, not half a fleet (a row of the largest, the Colossus: 3 tiles).
+    expect(y.hi - (size.height - hud.bottom)).toBeLessThan(3 * frame.zoom);
   });
 
   it('a desk, wide and low, still sees both fleets whole', () => {
@@ -647,8 +648,10 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
 
   it('the siege: the fleet that won and the heart of the base it flies at are both in sight, whatever the side', () => {
     const clear = { top: 75, bottom: 235 };
+    // Fleets that end their field near enough for both; those that end it farther out are the next test's.
+    const early = <T extends { ship: ShipType }>(ships: readonly T[]) => ships.filter((x) => !LATE.includes(x.ship));
     for (const side of BASE_SIDES) {
-      const s = fight(side, BIG, HOME);
+      const s = fight(side, early(BIG), HOME.map((h) => ({ ...h, ships: early(h.ships) })));
       for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD' && !s.battle!.finished; i++) advanceLive(s, 1000 / 30);
       expect(s.battle!.phase, side).toBe('SIEGE');
       const frame = siegeFrame(s.battle!, size, clear)!;

@@ -81,7 +81,7 @@ export function shipView(ship: ShipType, level: number, t: TFunction, { ahead = 
   }));
   const facts: FactView[] = [
     ...stats.filter((s) => !SHIP_GROWS.includes(s.id)).map((s) => ({ id: s.id, label: t(`base2.shipInfo.stats.${s.id}`), value: figure(s), art: STAT_ART[SHIP_HUE[s.id]] })),
-    ...shipTraits(ship, level).map((x) => ({ id: `trait.${x.key}`, label: t('base2.shipInfo.trait'), value: t(`base2.shipInfo.traits.${x.key}`, { n: x.n ?? 0 }), wide: true })),
+    ...shipTraits(ship, level).map((x) => ({ id: `trait.${x.key}`, label: t('base2.shipInfo.trait'), value: t(`base2.shipInfo.traits.${x.key}`, { n: upTo(x.n ?? 0, 1) }), wide: true })),
     ...(lift.worn ?? []).filter((w) => !MODULES[w.id].effect.hpPct && !MODULES[w.id].effect.dmgPct)
       .map((w) => ({ id: `part.${w.id}`, label: t(`base2.modules.items.${w.id}.name`), value: t(`base2.modules.items.${w.id}.effect`, { value: partEffect(w.id, w.level) }), art: PART_ART[w.id], wide: true })),
   ];

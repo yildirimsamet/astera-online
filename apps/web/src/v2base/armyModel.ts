@@ -48,6 +48,8 @@ export interface CapsuleRow {
 /** One part on the workshop shelf: its level, what it adds now and at the next level (one bucket per part), the next price. */
 export interface ModuleRow {
   module: ModuleId;
+  /** The workshop level that sells it. */
+  opensAt: number;
   level: number;
   effect: number;
   nextEffect: number | null;
@@ -88,7 +90,7 @@ export function refit(worn: readonly ModuleId[], index: number, module: ModuleId
 /** The part's one effect value at `level` (0 below level 1). */
 export const partEffect = (id: ModuleId, level: number): number => {
   const e = MODULES[id].effect;
-  const steps = e.dmgPct ?? e.hpPct ?? e.vsBrokenPct ?? e.deathBlastPct;
+  const steps = e.dmgPct ?? e.hpPct ?? e.vsBrokenPct ?? e.deathBlastPct ?? e.ricochetPct ?? e.plates ?? e.runUpPct ?? e.tetherPct ?? e.evadeAt ?? e.avengePct;
   return level > 0 && steps ? steps[level - 1]! : 0;
 };
 
@@ -105,7 +107,7 @@ function workshopOf(doc: BaseDoc, now: number): WorkshopView {
       const top = lv >= MODULE_MAX_LEVEL;
       const price = top ? null : MODULES[module].prices[lv];
       return {
-        module, level: lv, effect: partEffect(module, lv), nextEffect: top ? null : partEffect(module, lv + 1),
+        module, opensAt: MODULES[module].workshopLevel, level: lv, effect: partEffect(module, lv), nextEffect: top ? null : partEffect(module, lv + 1),
         next: price ? { cost: price.cost, resource: MODULES[module].resource, seconds: price.seconds } : null,
         refusal: refusalOf(doc, { kind: 'START_MODULE', module }, now),
       };

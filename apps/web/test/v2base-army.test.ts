@@ -17,7 +17,7 @@ function armed(): BaseDoc {
 describe('v2 army view', () => {
   it('lists every ship: the ones the Shipyard trains with their price, the rest with the level that unlocks them', () => {
     const v = armyView(armed(), T0);
-    expect(v.ships).toHaveLength(13);
+    expect(v.ships).toHaveLength(16);
     const swarm = v.ships.find((s) => s.ship === 'SWARM');
     expect(swarm).toMatchObject({ locked: null, refusal: null, cost: SHIPS.SWARM.trainCost[0], resource: SHIPS.SWARM.trainResource, housing: SHIPS.SWARM.housing });
     expect(swarm?.deuterium).toBe(0);
@@ -154,7 +154,8 @@ describe('v2 module workshop view', () => {
   it('lists each part with its level, its effect now and next, and the next level’s price', () => {
     const v = armyView(shop({ modules: { FRACTURE_AMP: 1 } }), T0).workshop;
     expect(v).toMatchObject({ level: 1, slots: 1 });
-    expect(v.rows.map((r) => r.module)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
+    expect(v.rows.map((r) => r.module)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL', 'RICOCHET', 'REACTIVE_PLATES', 'RUN_UP', 'TETHER', 'EVADE', 'AVENGER']);
+    expect(v.rows.find((r) => r.module === 'RICOCHET')).toMatchObject({ level: 0, opensAt: 2, refusal: 'WORKSHOP_TOO_LOW' });
     expect(v.rows.find((r) => r.module === 'POWER_CORE')).toMatchObject({ level: 1, effect: 8, nextEffect: 11, next: { cost: 12_000, resource: 'CRYSTAL', seconds: 1_800 }, refusal: null });
     expect(v.rows.find((r) => r.module === 'DEATH_SHRAPNEL')).toMatchObject({ level: 0, effect: 0, nextEffect: 12, next: { cost: 8_000, resource: 'ALLOY', seconds: 900 } });
     const top = armyView(shop({ modules: { POWER_CORE: 3 } }), T0).workshop.rows.find((r) => r.module === 'POWER_CORE');
@@ -200,5 +201,7 @@ describe('v2 module workshop view', () => {
     expect(partEffect('POWER_CORE', 2)).toBe(11);
     expect(partEffect('DEATH_SHRAPNEL', 3)).toBe(18);
     expect(partEffect('FRACTURE_AMP', 0)).toBe(0);
+    // The mid and end game parts: one figure each, the one their line quotes.
+    expect((['RICOCHET', 'REACTIVE_PLATES', 'RUN_UP', 'TETHER', 'EVADE', 'AVENGER'] as const).map((id) => partEffect(id, 1))).toEqual([25, 1, 80, 30, 35, 100]);
   });
 });

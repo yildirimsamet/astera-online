@@ -5,7 +5,7 @@ import { frameAt } from './fieldAiRecord.js';
 /** Two-letter Turkish codes, so every ship reads at a glance on the dev canvas. */
 export const SHIP_CODE: Readonly<Record<string, string>> = {
   SWARM: 'Sü', BULWARK: 'Zı', SHIELD: 'Ka', GUARDIAN: 'Mu', HUNTER: 'Av', ASSASSIN: 'Su', REPAIR: 'Ta',
-  VORTEX: 'Gi', SHREDDER: 'Aş', EMP: 'EM', BOMBER: 'Bo', LANCER: 'Mı', SNIPER: 'Ni',
+  VORTEX: 'Gi', SHREDDER: 'Aş', EMP: 'EM', BOMBER: 'Bo', LANCER: 'Mı', SNIPER: 'Ni', HOOK: 'Ka', MIRROR: 'Ay', COLOSSUS: 'Ko',
 };
 const TEAM_COLOUR = { ATTACK: '#38bdf8', DEFENSE: '#fb923c' } as const;
 

@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
-import { SHIP_H, TEAR_ART, WELL_S, mendMotes, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
+import { LINK_ART, SHIP_H, TEAR_ART, WELL_S, cableMotes, chargeMotes, mendMotes, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
 import { LAB } from '../../v2base/labLook.js';
 
@@ -101,6 +101,28 @@ const heals = (now: number): Held[] => mendMotes(HEALS.map((rate, i) => {
   const x = HALF + (i - 1) * 7;
   return { id: i, x, y: HALF, radius: 2.5, open: now % 6, left: 6 - (now % 6), rate, hulls: [[-1.1, -0.6], [1.1, -0.2], [0, 1.3]].map(([dx = 0, dy = 0], idx) => ({ idx, ship: 'HUNTER' as const, x: x + dx, y: HALF + dy, h: SHIP_H })) };
 }), now);
+/** `?show=acts` (2026-12-24): what the mid and end game ships and parts do, one a column; `?show=sweep`: a Colossus's charge and beam. */
+const pair = (x: number) => (idx: number) => (idx === 0 ? { x: x - 0.4, y: HALF + 3, h: SHIP_H, yaw: Math.PI, width: 1.6 } : { x: x + 0.4, y: HALF - 2.5, h: SHIP_H, yaw: 0, width: 1.6 });
+const act = (kind: SiegeMoment['kind'], by: SiegeMoment['by'], over: Partial<SiegeMoment> = {}) => (x: number): Mote[] =>
+  motesOf({ kind, by, from: 0, to: 1, x0: x - 0.4, y0: HALF + 3, x1: x + 0.4, y1: HALF - 2.5, flight: 0.4, ...over }, pair(x));
+const ACTS: { label: string; at: (x: number) => Mote[] }[] = [
+  { label: 'claw out', at: (x) => [...act('BLOW', 'HOOK', { hurtApart: true })(x), ...later(act('HOOKED', 'HOOK')(x), 0.4)] },
+  { label: 'sent back', at: act('REFLECT', 'MIRROR') }, { label: 'ricochet', at: act('BOUNCE', 'SNIPER') }, { label: 'plate', at: act('PLATE', 'BULWARK') },
+  { label: 'share', at: act('SHARE', 'BULWARK') }, { label: 'leap', at: act('EVADE', 'HUNTER') }, { label: 'avenger', at: act('AVENGE', 'SNIPER') },
+  { label: 'well closes', at: (x) => motesOf({ kind: 'CRUSH', by: 'VORTEX', x0: x, y0: HALF, x1: x, y1: HALF }, () => undefined) },
+];
+/** `?show=cable`: a Hook's cable, one candidate link a column. */
+const LINKS: Mote['art'][] = ['CELL', 'STREAK', 'BLADE', 'LINE'];
+const cables = (now: number): Held[] => LINKS.flatMap((art, i) => cableMotes([{ by: 0, to: 1, foe: i % 2 === 1 }], pair(HALF + (i - 1.5) * GAP), now)
+  .filter((h) => art !== 'LINE' || h.mote.art !== LINK_ART)
+  .map((h) => (h.mote.art === LINK_ART ? { ...h, mote: { ...h.mote, art } } : h)));
+/** `?show=charge`: the arc a Colossus paints before it sweeps, one candidate mark a column. */
+const MARKS: Mote['art'][] = ['PULSE', 'BLADE', 'STREAK', 'TEAR'];
+const chargeAt = (x: number, now: number, foe: boolean): Held[] => chargeMotes([{ idx: 0, x, y: HALF + 4, reach: 8, arc: [-Math.PI / 2 - 0.61, -Math.PI / 2 + 0.61], done: Math.min(1, (now % LOOP_S) / 1.6), foe }], now);
+const charges = (now: number): Held[] => MARKS.flatMap((art, i) => chargeAt(HALF + (i - 1.5) * GAP * 2.6, now, i % 2 === 0).map((h) => ({ ...h, mote: { ...h.mote, art } })));
+const sweepAt = (x: number, foe: boolean): Mote[] => motesOf({ kind: 'SWEEP', by: 'COLOSSUS', from: 0, x0: x, y0: HALF + 4, x1: x, y1: HALF - 4, reach: 8, arc: [-Math.PI / 2 - 0.61, -Math.PI / 2 + 0.61], flight: 0.8, foe }, () => undefined);
+/** The beam's candidates, one a column (the second in the foe's colour). */
+const BEAMS: Mote['art'][] = ['RAIL', 'PLASMA', 'BOLT'];
 const params = new URLSearchParams(window.location.search);
 const show = params.get('show');
 const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.at }))
@@ -109,6 +131,10 @@ const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.
     ? motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined) : []) }))
   : show === 'tear' ? TEARS.map((t) => ({ label: t.label, spawn: (x: number): Mote[] => motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined)
     .map((m) => (m.art === TEAR_ART ? { ...m, art: t.art, size: t.size } : m)) }))
+  : show === 'acts' ? ACTS.map((c) => ({ label: c.label, spawn: c.at }))
+  : show === 'cable' ? LINKS.map((label) => ({ label, spawn: (): Mote[] => [] }))
+  : show === 'charge' ? MARKS.map((label) => ({ label, spawn: (): Mote[] => [] }))
+  : show === 'sweep' ? BEAMS.map((label, i) => ({ label, spawn: (x: number): Mote[] => sweepAt(HALF + (x - HALF) * 3, i === 1).map((m) => (m.art === 'RAIL' ? { ...m, art: label } : m)) }))
   : show === 'heal' ? HEALS.map((rate) => ({ label: `${String(rate)} %/s`, spawn: (): Mote[] => [] }))
   : show === 'mend' ? PACKETS.map((c) => ({ label: c.label, spawn: (x: number) => mendOf(c.art, x) }))
   : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
@@ -128,7 +154,7 @@ function Loop() {
       SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
     const now = performance.now() / 1000;
-    fx.current?.step(s, show === 'ruin' ? ruins(now) : show === 'well' ? wells(now) : show === 'state' ? states(now) : show === 'heal' ? heals(now) : undefined);
+    fx.current?.step(s, show === 'ruin' ? ruins(now) : show === 'well' ? wells(now) : show === 'state' ? states(now) : show === 'heal' ? heals(now) : show === 'cable' ? cables(now) : show === 'charge' ? charges(now) : undefined);
   });
   return <SiegeFx ref={fx} />;
 }
