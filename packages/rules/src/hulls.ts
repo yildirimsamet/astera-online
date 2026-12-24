@@ -177,6 +177,9 @@ export const HULLS: Record<HullId, Hull> = {
   HUNTER: { id: 'HUNTER', name: 'Hunter', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 440, crystal: 280, deuterium: 0, minShipyard: 4, requiredResearch: [], ground: false },
   GUARDIAN: { id: 'GUARDIAN', name: 'Guardian', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 600, crystal: 520, deuterium: 5, minShipyard: 4, requiredResearch: [], ground: false },
   LANCER: { id: 'LANCER', name: 'Lancer', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 420, crystal: 220, deuterium: 5, minShipyard: 4, requiredResearch: [], ground: false },
+  HOOK: { id: 'HOOK', name: 'Hook', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 300, crystal: 320, deuterium: 8, minShipyard: 4, requiredResearch: [], ground: false },
+  MIRROR: { id: 'MIRROR', name: 'Mirror', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 420, crystal: 460, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
+  COLOSSUS: { id: 'COLOSSUS', name: 'Colossus', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 900, crystal: 700, deuterium: 20, minShipyard: 4, requiredResearch: [], ground: false },
 };
 
 /** What may be put in an attack fleet. A Prospector is deliberately not here. */

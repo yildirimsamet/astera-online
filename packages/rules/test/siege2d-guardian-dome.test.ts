@@ -194,7 +194,7 @@ describe('the foe\'s mind sees where its shot will land', () => {
     const { s, a: [hunter], d: [g, under, open] } = stage(['HUNTER'], ['GUARDIAN', 'SNIPER', 'SNIPER']);
     put(g!, X, 10); put(under!, X + 2, 10); put(open!, X + 12, 10); put(hunter!, X + 7, 16);
     const foes = s.ships.filter((u) => u.team === 'DEFENSE');
-    const sight = { barriers: [g!], strikers: new Map<number, FieldShip[]>(), back: [], cabled: new Set() };
+    const sight = { barriers: [g!], strikers: new Map<number, FieldShip[]>(), back: [], cabled: new Set<number>() };
     expect(worthOf(hunter!, under!, foes, sight, T)).toBeLessThan(worthOf(hunter!, open!, foes, sight, T));
   });
 });

@@ -145,7 +145,7 @@ describe('neutral ready bases (PvE)', () => {
         expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
         expect(counts.HUNTER ?? 0).toBeGreaterThan(0);
         expect(counts.GUARDIAN ?? 0).toBeGreaterThan(0);
-        expect(counts.LANCER ?? 0).toBeGreaterThan(0);
+        expect(seed % 2 === 1 ? counts.HOOK ?? 0 : counts.LANCER ?? 0).toBeGreaterThan(0);
       }
 
       // Split across hangars like defenders(): every garrison id is a template hangar and balanced round-robin.
@@ -159,6 +159,11 @@ describe('neutral ready bases (PvE)', () => {
     }
 
     // Where SHIELD and SNIPER are locked (KM 1), their shares fall back to SWARM.
+    // from KM 7 half the bases hold Hooks where the others hold Lancers: two fleets that ask for two answers
+    const guns = (km: number, seed: number): string => neutralFleet(km, seed).flatMap((g) => g.ships).filter((s) => s.ship === 'HOOK' || s.ship === 'LANCER').map((s) => s.ship).join();
+    expect(guns(7, 12)).toMatch(/^LANCER(,LANCER)*$/);
+    expect(guns(7, 13)).toMatch(/^HOOK(,HOOK)*$/);
+    expect(guns(6, 13)).toMatch(/^LANCER(,LANCER)*$/);
     const km1 = neutralFleet(1, 17).flatMap((g) => g.ships);
     expect(km1.length).toBeGreaterThan(0);
     expect(km1.every((s) => s.ship === 'SWARM')).toBe(true);

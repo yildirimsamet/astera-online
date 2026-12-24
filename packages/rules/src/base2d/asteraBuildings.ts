@@ -140,9 +140,14 @@ export const CAPSULE_LAB_LEVELS: readonly CocLevel[] = [
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 3, cost: cost!, resource: 'CRYSTAL', seconds: seconds!, hp: 450 + 50 * i }));
 /**
  * THE MODULE WORKSHOP (docs/filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md §4.1, K7): levels ship parts one at a time
- * and gives one part slot per level (modules.ts). Lv 2 (KM 5) and Lv 3 (KM 7) come with the Mid/End parts (Faz 6/7).
+ * and gives one part slot per level (modules.ts). Lv 2 (KM 5) and Lv 3 (KM 7) open the mid and end
+ * game parts (docs/orta-son-oyun-savas-plani-2026-12-24.md §5).
  */
-export const MODULE_WORKSHOP_LEVELS: readonly CocLevel[] = [{ level: 1, km: 3, cost: 6_000, resource: 'ALLOY', seconds: 600, hp: 500 }];
+export const MODULE_WORKSHOP_LEVELS: readonly CocLevel[] = [
+  { level: 1, km: 3, cost: 6_000, resource: 'ALLOY', seconds: 600, hp: 500 },
+  { level: 2, km: 5, cost: 200_000, resource: 'ALLOY', seconds: 21_600, hp: 700 },
+  { level: 3, km: 7, cost: 900_000, resource: 'ALLOY', seconds: 86_400, hp: 900 },
+];
 const CAPSULE_SLOTS = [0, 2, 3, 4, 4, 5] as const;
 export const capsuleSlots = (level: number): number => CAPSULE_SLOTS[Math.max(0, Math.min(level, CAPSULE_SLOTS.length - 1))] ?? 0;
 

@@ -550,10 +550,10 @@ export const PHYSICAL_SPEED: Readonly<Record<PhysicalHullId, number>> = {
 
 /** Galaxy flight profiles for base-season extra warships. */
 export const BASE_EXTRA_ROUND_TRIP: Readonly<Record<BaseExtraHullId, number>> = {
-  BULWARK: 22, SHREDDER: 18, HUNTER: 15, GUARDIAN: 22, LANCER: 20,
+  BULWARK: 22, SHREDDER: 18, HUNTER: 15, GUARDIAN: 22, LANCER: 20, HOOK: 20, MIRROR: 22, COLOSSUS: 24,
 };
 export const BASE_EXTRA_SPEED: Readonly<Record<BaseExtraHullId, number>> = {
-  BULWARK: 500, SHREDDER: 620, HUNTER: 820, GUARDIAN: 520, LANCER: 520,
+  BULWARK: 500, SHREDDER: 620, HUNTER: 820, GUARDIAN: 520, LANCER: 520, HOOK: 560, MIRROR: 500, COLOSSUS: 460,
 };
 
 /**
