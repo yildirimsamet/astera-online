@@ -1,10 +1,9 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CountryCode } from '@astera/rules';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import { GameButton, Glyph } from '../game-ui/index.js';
 import { describeError } from '../i18n/errors.js';
-import { validUsername } from '../lib/credentials.js';
 import { ClaimDialog } from '../onboarding/ClaimDialog.js';
 import { InviteNote } from './invites/InviteNote.js';
 
@@ -37,7 +36,6 @@ export function V2AuthGateModal({
   const [busy, setBusy] = useState(false);
   const userId = useId();
   const passId = useId();
-  const userRef = useRef<HTMLInputElement>(null);
 
   if (mode === 'register') {
     return (
@@ -66,22 +64,17 @@ export function V2AuthGateModal({
     );
   }
 
-  const canLogin = validUsername(loginUser) && loginPass.length > 0;
+  // An account may sign in with its email, and must once that is verified: the server judges it, not the rule for new names.
+  const canLogin = loginUser.trim().length > 0 && loginPass.length > 0;
   const loginLabel = busy ? t('landing.form.submitBusy') : t('landing.form.submitLogin');
 
   const submitLogin = (): void => {
     if (busy || !canLogin) return;
-    const u = loginUser.trim();
-    if (!validUsername(u) || !loginPass) {
-      setLoginError(t('landing.form.badName'));
-      userRef.current?.focus();
-      return;
-    }
     setLoginError(undefined);
     setBusy(true);
     void (async () => {
       try {
-        await onLogin(u, loginPass);
+        await onLogin(loginUser.trim(), loginPass);
       } catch (err) {
         setLoginError(describeError(err));
         setBusy(false);
@@ -122,11 +115,10 @@ export function V2AuthGateModal({
         <div className="v2-auth-body">
           <div className="v2-auth-field">
             <label htmlFor={userId} className="v2-auth-label">
-              {t('landing.form.nameLabel')}
+              {t('accountSecurity.loginLabel')}
             </label>
             <input
               id={userId}
-              ref={userRef}
               type="text"
               autoComplete="username"
               value={loginUser}

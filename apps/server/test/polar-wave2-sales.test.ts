@@ -20,8 +20,8 @@ const wave = [
   'flag-sovereign', 'flag-kraken', 'flag-oni', 'flag-voideye', 'flag-valkyrie',
   'flag-scarab', 'flag-stag', 'flag-horizon', 'flag-tiger', 'flag-scorpion',
 ] as const;
-/** Drives added after the second wave (2026-11-13); the first-wave mapping never had them either. */
-const later = ['engine-mach', 'engine-pulsar', 'engine-ion'] as const;
+/** Looks added after the second wave (drives 2026-11-13, the skull ship 2026-12-24); the first-wave mapping never had them either. */
+const later = ['engine-mach', 'engine-pulsar', 'engine-ion', 'ship-skull'] as const;
 const root = resolve(import.meta.dirname, '../../..');
 const mapping = await readFile(resolve(root, 'config/polar-cosmetics.sandbox.json'), 'utf8');
 const template = parseEnv(await readFile(resolve(root, '.env.example'), 'utf8'));
