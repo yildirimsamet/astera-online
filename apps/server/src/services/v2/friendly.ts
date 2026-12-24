@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { battleBoosts, defenders, equipFleet, layoutOf, settleDoc, takeCapsules, withFreeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, planets, players, v2Bases, v2MockBattles } from '../../db/schema.js';
@@ -15,7 +16,6 @@ import { V2_ENGINE_VERSION } from './siege.js';
  * home fleet. Any time, no permission asked, nothing at stake. The host's base is only read, never locked. It shows the
  * base's traps, so whoever started one may not raid that base for a day (`raidRules.assertNoFriendly`).
  */
-const PER_HOUR = 10;
 const HOUR_MS = 3_600_000;
 const LOG_SIZE = 20;
 
@@ -30,8 +30,8 @@ async function baseOfPlayer(db: Db, playerId: string): Promise<BaseRow | null> {
 async function assertHourOpen(tx: Tx, accountId: string, now: Date): Promise<void> {
   const last = await tx.select({ at: v2MockBattles.createdAt }).from(v2MockBattles)
     .where(and(eq(v2MockBattles.accountId, accountId), eq(v2MockBattles.kind, 'FRIENDLY'), gt(v2MockBattles.createdAt, new Date(now.getTime() - HOUR_MS))))
-    .orderBy(desc(v2MockBattles.createdAt)).limit(PER_HOUR);
-  const tenth = last[PER_HOUR - 1];
+    .orderBy(desc(v2MockBattles.createdAt)).limit(FRIENDLY.perHour);
+  const tenth = last[FRIENDLY.perHour - 1];
   if (tenth) throw new GameError('FRIENDLY_LIMIT', 'That is enough friendly battles for now', 409, { until: new Date(tenth.at.getTime() + HOUR_MS).toISOString() });
 }
 

@@ -2,6 +2,7 @@ import {
   MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
   limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
+import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { base2 as en } from '../i18n/locales/en/base2.js';
 import { base2 as tr } from '../i18n/locales/tr/base2.js';
 import { RULE_TOPICS, rulesFacts } from '../v2base/rulesFacts.js';
@@ -17,7 +18,8 @@ import type { WikiBlock, WikiLanguage, WikiSection } from './model.js';
 export interface SiteArticle { slug: string; image: string; title: string; description: string; sections: readonly WikiSection[] }
 
 const WORDS = { en, tr };
-const facts = rulesFacts();
+const [first, second, third] = CHALLENGE.topGems;
+const facts = { ...rulesFacts(), gems: CHALLENGE.gems, first, second, third };
 const KMS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 const model = (type: string): string => `/assets/v2base/icons/model/${type}.webp`;
 
@@ -58,6 +60,11 @@ function shipSection(language: WikiLanguage, ship: ShipType): WikiSection {
 
 const minutes = ORBIT_MS / 60_000;
 
+/** The moment the challenge's week turns, on the clock of one zone. */
+const turns = (locale: string, timeZone: string, part: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale, { ...part, timeZone }).format(CHALLENGE.epochMs);
+const CHALLENGE_PAGE = { en: 'Weekly Challenge and Friendly Battle', tr: 'Haftalık Meydan Okuma ve Dost Savaşı' } as const;
+const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
+
 function turkish(): SiteArticle[] {
   const w = tr; const kapsul = w.capsules.items; const parca = w.modules.items;
   return [
@@ -96,7 +103,7 @@ function turkish(): SiteArticle[] {
         'Üssün dört yanından birini seç, gemilerini diz ve savaşı başlat.',
         'Önce meydanda savunan filoyla, sonra üssün kendisiyle savaşırsın.',
         'Ganimet kargo roketiyle, filonla birlikte eve gelir.')),
-      section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.')),
+      section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.', `Hiçbir şey kaybetmeden saldırmak istersen ${CHALLENGE_PAGE.tr} sayfasına bak.`)),
       section('quit', 'Erken çekilmek', p(w.live.quitNote)),
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Savaş ve yıldızlar', description: 'Meydan savaşı, kuşatma, savaş kapsülleri ve yıldızların nasıl kazanıldığı.', sections: [
@@ -127,7 +134,27 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
       section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', 'Aynı klandaki oyuncular birbirine saldıramaz.', 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', 'Aynı klandaki oyuncular birbirine saldıramaz.', `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+    ] },
+    { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.tr, description: 'Kaybetmeden savaşmanın iki yolu: herkesin aynı üsse saldırdığı haftalık yarış ve klan arkadaşının üssünde dost savaşı.', sections: [
+      section('challenge', w.challenge.title, p(`Her hafta bütün komutanlar aynı üsse, aynı ödünç gemilerle saldırır. Hangi gemiden kaç tane alacağını sen seçersin; filon ${String(CHALLENGE.room)} hangar yerine sığmalıdır. İlk derslerini bitirince üssünde ${w.challenge.title} düğmesi görünür.`), list(
+        `Yeni üs her ${turns('tr', 'Europe/Istanbul', { weekday: 'long' }).toLocaleLowerCase('tr')} gelir: Türkiye saatiyle ${turns('tr', 'Europe/Istanbul', CLOCK)}, UTC ile ${turns('tr', 'UTC', CLOCK)}.`,
+        `Haftada ${String(CHALLENGE.attacks)} saldırı hakkın vardır. Gemilerini dizip “${w.live.attack}” düğmesine bastığın anda bir hak harcanır.`,
+        `“${w.challenge.practice}” düğmesiyle aynı savaşı istediğin kadar denersin. Denemeler hak harcamaz ve sıralamaya girmez.`,
+        'Senin gemilerin, kapsüllerin, kaynakların ve kupaların eksilmez.')),
+      section('ranking', 'Sıralama ve ödül', list(
+        'Sıranı en iyi saldırın belirler. Önce yıldıza, sonra yıkım yüzdesine, sonra süreye bakılır: kısa süren savaş öne geçer. Hepsi eşitse savaşını önce bitiren üsttedir.',
+        fill(w.challenge.prizes),
+        `Hafta bittikten birkaç dakika sonra ödülünü ${w.challenge.title} ekranından alırsın. Ödül seni ${String(CHALLENGE.rewardWeeks)} hafta bekler.`,
+        `Hafta sürerken listede yalnız kendi savaşını izleyebilirsin. Hafta bitince “${w.challenge.weeks.LAST}” listesindeki herkesin en iyi savaşı izlenir.`)),
+      section('friendly', w.friendly.title, p(`Klanının üye listesinde arkadaşının yanındaki ${w.friendly.title} düğmesine bas. Üssünün o anki kopyasıyla savaşırsın; ondan izin gerekmez.`), list(
+        'Evdeki bütün gemilerin onarılmış birer kopya olarak gider. Evde hiç gemin yoksa başlayamazsın.',
+        w.friendly.copies,
+        'İki taraf da bir şey kaybetmez veya kazanmaz: ganimet, kupa ve kalkan değişmez.',
+        w.friendly.free,
+        `Savaş ikinizin de “${w.log.title}” listesinde görünür ve oradan izlenir.`,
+        `Saatte en çok ${String(FRIENDLY.perHour)} dost savaşı açabilirsin. Üssü keşfedip savaşmadan çıkman da sayılır.`,
+        `Savaş başlayınca üssün tuzaklarını görürsün. Bu yüzden biriniz klandan ayrılsa bile o arkadaşına ${String(FRIENDLY.blockHours)} saat saldıramazsın.`)),
     ] },
     { slug: 'gems', image: '/assets/v2base/ui/gem.webp', title: 'Elmas', description: 'Elmas nereden gelir, neye harcanır ve satın almadan nasıl kazanılır?', sections: [
       section('earn', 'Nasıl kazanılır?', list(`Oyuna ${String(STARTING_GEMS)} elmasla başlarsın.`, `Üssündeki enkazı temizlemek ${String(Math.max(...OBSTACLE_GEMS))} elmasa kadar verir.`, 'Ödüller sayfasındaki hedefler elmas verir.', 'Mağazadan gerçek parayla alınabilir.')),
@@ -175,7 +202,7 @@ function english(): SiteArticle[] {
         'Choose one of the four sides of the base, line up your ships and start the battle.',
         'You fight the defending fleet on the field first, then the base itself.',
         'The loot comes home in the cargo rocket together with your fleet.')),
-      section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.')),
+      section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.', `To attack with nothing to lose, see the page ${CHALLENGE_PAGE.en}.`)),
       section('quit', 'Leaving early', p(w.live.quitNote)),
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Battle and stars', description: 'The battle on the field, the siege, battle capsules and how stars are won.', sections: [
@@ -206,7 +233,27 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
       section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Your clan', list('A clan has its own chat.', 'Members of a clan cannot attack each other.', 'To join one, open the Clan key beside Intel.')),
+      section('clan', 'Your clan', list('A clan has its own chat.', 'Members of a clan cannot attack each other.', `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
+    ] },
+    { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.en, description: 'Two ways to fight with nothing to lose: the weekly contest over one base for everyone, and a friendly battle over a clan mate’s base.', sections: [
+      section('challenge', w.challenge.title, p(`Every week all commanders attack the same base with the same ships on loan. You choose how many of each ship to take; the fleet must fit in ${String(CHALLENGE.room)} hangar room. Once you finish your first lessons, the ${w.challenge.title} button stands on your base.`), list(
+        `A new base comes every ${turns('en-GB', 'UTC', { weekday: 'long' })} at ${turns('en-GB', 'UTC', CLOCK)} UTC.`,
+        `You have ${String(CHALLENGE.attacks)} attacks a week. One is spent the moment you line up your ships and press “${w.live.attack}”.`,
+        `Press “${w.challenge.practice}” to fight the same battle as often as you like. Practice spends no attack and does not count for the ranking.`,
+        'None of your own ships, capsules, resources or trophies are used up.')),
+      section('ranking', 'Ranking and rewards', list(
+        'Your best attack decides your place. Stars come first, then the percent destroyed, then time: the shorter battle ranks higher. If all of these are equal, whoever finished first stands above.',
+        fill(w.challenge.prizes),
+        `From a few minutes after the week ends, you can claim your reward on the ${w.challenge.title} screen. It waits for you for ${String(CHALLENGE.rewardWeeks)} weeks.`,
+        `While the week runs, you can watch only your own battle on the list. When it is over, everyone’s best battle on the “${w.challenge.weeks.LAST}” list can be watched.`)),
+      section('friendly', 'Friendly Battle', p(`In your clan’s member list, press ${w.friendly.title} beside a clan mate. You fight over a copy of their base as it stands now; they do not have to agree.`), list(
+        'All your ships at home go as repaired copies. With no ship at home you cannot start.',
+        w.friendly.copies,
+        'Neither side loses or wins anything: loot, trophies and shields stay as they are.',
+        w.friendly.free,
+        `The battle appears in the “${w.log.title}” of both of you, and both can watch it there.`,
+        `You can open at most ${String(FRIENDLY.perHour)} friendly battles an hour. Scouting the base and leaving without a fight counts too.`,
+        `Once the battle starts, you see the base’s traps. That is why you cannot raid that clan mate for ${String(FRIENDLY.blockHours)} hours, even if one of you leaves the clan.`)),
     ] },
     { slug: 'gems', image: '/assets/v2base/ui/gem.webp', title: 'Gems', description: 'Where gems come from, what they are spent on and how to earn them without buying any.', sections: [
       section('earn', 'How you get them', list(`You start the game with ${String(STARTING_GEMS)} gems.`, `Clearing the debris on your base gives up to ${String(Math.max(...OBSTACLE_GEMS))} gems.`, 'Goals on the Rewards page pay gems.', 'You can buy them in the shop with real money.')),

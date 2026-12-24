@@ -428,6 +428,13 @@ describe('the weekly challenge', () => {
       expect((await claim(me, 2)).json(), 'the running week').toMatchObject({ error: 'NOT_FINAL' });
     });
 
+    it('wears no mark for a week without a star, as it pays nothing', async () => {
+      await fought(me, score(1, 55, 3000));
+      await fought(await player('Starless'), score(0, 40, 3000));
+      at(FINAL);
+      expect((await look(me)).champions.map((c) => c.name)).toEqual(['Pilot']);
+    });
+
     it('lists a week that has been, and none that has not', async () => {
       await fought(me, score(2, 80, 3000));
       const top = (week: number | string) => me.call('GET', `/api/v2/challenge/${String(week)}/top`);

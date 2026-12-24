@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { EARLY_QUIT, NEUTRAL_HAULS, PAIR_RAIDS, belowReach, isHaul, neutralShare, pairOpensAt, settleDoc } from '@astera/rules/base2d';
+import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
@@ -64,7 +65,7 @@ export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId
 }
 
 /** How long a friendly battle closes the base it was fought on to its attacker's raids. */
-const FRIENDLY_BLOCK_MS = 24 * 3_600_000;
+const FRIENDLY_BLOCK_MS = FRIENDLY.blockHours * 3_600_000;
 /** A friendly battle opens a base's traps to its attacker (C2): whoever started one there may not raid it for a day. The host may raid them. */
 export async function assertNoFriendly(tx: Tx, attackerId: string, defenderId: string, now: Date): Promise<void> {
   const [last] = await tx.select({ at: v2MockBattles.committedAt }).from(v2MockBattles)

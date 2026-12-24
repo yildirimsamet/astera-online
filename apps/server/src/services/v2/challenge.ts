@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, inArray, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gte, inArray, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { settleDoc, tutorialOver } from '@astera/rules/base2d';
 import { CHALLENGE, challengeFleet, challengeGems, challengeOf, challengeWeek, challengeWindow, type BattlePlan, type ChallengePick, type ChallengeSetup } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
@@ -17,8 +17,6 @@ import { clearTable, mockBattleView, settleMocks, started, type MockBattleView }
  */
 const LISTED = 50;
 const PODIUM = 3;
-/** Finished weeks whose reward can still be taken. */
-const REWARD_WEEKS = 8;
 
 export interface ChallengeLine {
   rank: number; playerId: string; name: string; stars: number; percent: number; ticks: number;
@@ -79,7 +77,7 @@ async function won(q: Queryable, accountId: string, from: number, to: number, hi
   return rows.map((row) => ({ ...row, gems: challengeGems(row.rank, row.stars) })).filter((row) => row.gems > 0);
 }
 async function unpaid(db: Db, accountId: string, final: number, hidden: ReadonlySet<string>): Promise<ChallengeReward[]> {
-  const rewards = await won(db, accountId, final - REWARD_WEEKS + 1, final, hidden);
+  const rewards = await won(db, accountId, final - CHALLENGE.rewardWeeks + 1, final, hidden);
   if (rewards.length === 0) return [];
   const paid = await db.select({ ref: v2GemLedger.ref }).from(v2GemLedger)
     .where(and(eq(v2GemLedger.reason, 'CHALLENGE'), inArray(v2GemLedger.ref, rewards.map((w) => rewardRef(w.week, accountId)))));
@@ -99,7 +97,8 @@ export async function challengeView(db: Db, accountId: string, hidden: ReadonlyS
     spentAttacks(db, accountId, week),
     db.select({ id: v2MockBattles.id }).from(v2MockBattles).where(and(eq(v2MockBattles.accountId, accountId), eq(v2MockBattles.status, 'ACTIVE'))),
     places(db, week, hidden, (r) => or(lte(r.rank, LISTED), eq(r.accountId, accountId))),
-    places(db, final, hidden, (r) => lte(r.rank, PODIUM)),
+    // No mark without a star, as no gem (`challengeGems`).
+    places(db, final, hidden, (r) => and(lte(r.rank, PODIUM), gte(r.stars, 1))),
     unpaid(db, accountId, final, hidden),
   ]);
   return {
@@ -155,7 +154,7 @@ export async function claimChallenge(db: Db, accountId: string, week: number, hi
   // The worker has long been here, unless it was down over the turn of the week: no place may move once one is paid.
   await settleMocks(db, clock, eq(v2MockBattles.week, week));
   return db.transaction(async (tx) => {
-    const [reward] = week > final - REWARD_WEEKS ? await won(tx, accountId, week, week, hidden) : [];
+    const [reward] = week > final - CHALLENGE.rewardWeeks ? await won(tx, accountId, week, week, hidden) : [];
     if (!reward) throw new GameError('NO_REWARD', 'That week pays you nothing', 409);
     const { applied } = await creditAccountGems(tx, accountId, reward.gems, 'CHALLENGE', rewardRef(week, accountId), now);
     return applied ? { applied, gems: reward.gems } : { applied };

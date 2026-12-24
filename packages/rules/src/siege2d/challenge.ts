@@ -15,7 +15,12 @@ import type { Formation } from './field.js';
  */
 export const CHALLENGE = {
   epochMs: Date.UTC(2026, 11, 21, 6), weekMs: 7 * 24 * 3_600_000, attacks: 3, room: 60, gems: 10, topGems: [50, 30, 20],
+  /** Finished weeks whose reward can still be taken. */
+  rewardWeeks: 8,
 } as const;
+
+/** A friendly battle's two limits: how many one commander may open in an hour, and how long its attacker may not raid that base. */
+export const FRIENDLY = { perHour: 10, blockHours: 24 } as const;
 
 /** The challenge week at `nowMs`: 1 from the epoch on, and before it. */
 export const challengeWeek = (nowMs: number): number => Math.max(1, Math.floor((nowMs - CHALLENGE.epochMs) / CHALLENGE.weekMs) + 1);

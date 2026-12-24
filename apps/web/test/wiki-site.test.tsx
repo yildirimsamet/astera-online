@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SHIPS, SHIP_TYPES } from '@astera/rules/base2d';
+import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { base2 as en } from '../src/i18n/locales/en/base2.js';
 import { base2 as tr } from '../src/i18n/locales/tr/base2.js';
@@ -74,6 +75,27 @@ describe('the public Wiki', () => {
     for (const [language, guide, says] of [['tr', 'hizli-baslangic-rehberi.html', `ilk ${newHours} saat kalkan`], ['en', 'quick-start-guide.html', `first ${newHours} hours`]] as const) {
       expect(documentFor(renderWikiPage(sitePages.find((p) => p.slug === 'first-day' && p.language === language)!)).querySelector('main')!.textContent).toContain(says);
       expect(documentFor(readFileSync(resolve(import.meta.dirname, '../public', guide), 'utf8')).body.textContent).toContain(says);
+    }
+  });
+
+  it('tells of the weekly challenge and the friendly battle in both languages, with the figures the game runs on', () => {
+    const turn = new Date(CHALLENGE.epochMs), clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+    const utc = clock(turn.getUTCHours()), turkish = clock(turn.getUTCHours() + 3);
+    const [first, second, third] = CHALLENGE.topGems;
+    const perHour = String(FRIENDLY.perHour), blocked = String(FRIENDLY.blockHours);
+    const said = {
+      en: [`every ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][turn.getUTCDay()]!} at ${utc} UTC`, `${String(CHALLENGE.attacks)} attacks a week`, `${String(CHALLENGE.room)} hangar room`,
+        `${String(CHALLENGE.gems)} gems`, `${String(first)}, ${String(second)} and ${String(third)}`, `${perHour} friendly battles an hour`, `${blocked} hours`, `for ${String(CHALLENGE.rewardWeeks)} weeks`],
+      tr: [`her ${['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'][turn.getUTCDay()]!}`, `Türkiye saatiyle ${turkish}, UTC ile ${utc}`, `Haftada ${String(CHALLENGE.attacks)} saldırı`, `${String(CHALLENGE.room)} hangar yeri`,
+        `${String(CHALLENGE.gems)} elmas`, `${String(first)}, ${String(second)} ve ${String(third)}`, `Saatte en çok ${perHour} dost savaşı`, `${blocked} saat`, `${String(CHALLENGE.rewardWeeks)} hafta bekler`],
+    };
+    for (const language of ['en', 'tr'] as const) {
+      const text = (slug: string) => documentFor(renderWikiPage(sitePages.find((p) => p.slug === slug && p.language === language)!)).querySelector('main')!.textContent;
+      const page = siteArticles[language].find((a) => a.slug === 'challenge-and-friendly-battle');
+      expect(page?.title).toBe({ en: 'Weekly Challenge and Friendly Battle', tr: 'Haftalık Meydan Okuma ve Dost Savaşı' }[language]);
+      for (const line of said[language]) expect(text('challenge-and-friendly-battle')).toContain(line);
+      // Named where a reader would look for it.
+      for (const slug of ['attack', 'trophies-and-clans']) expect(text(slug), slug).toContain(page!.title);
     }
   });
 
