@@ -278,6 +278,14 @@ A sci-fi grapple ship built to catch other ships. A long narrow neck ends in one
 A sci-fi reflector ship: a flying mirror shield. One giant curved shield wall spans the whole front, wider than the ship is long, bowed forward like a crescent, made of large flat hexagonal polished silver plates with thin ice blue seams. Behind it a small, short, unarmoured body with open machinery, thick support struts holding the shield, and two exposed engines, so the back looks clearly weak. Bright clean silver and light steel, dark grey machinery, ice blue details. The plates are plain bright metal and show no reflected scenery.
 ```
 
+Owner 2026-12-24 on the first Mirror picture: the shield lower, and glass like an energy shield with a metal rim. Edit prompt, with that picture attached:
+
+```
+Edit the attached image. Keep the same ship, camera angle, body, engines, support struts, lighting and plain light grey background. Change only the front shield. 1) Make the shield about 25% lower in height, same width and same curve. 2) Replace all the metal hexagon plates with one smooth curved energy shield that looks like thick ice blue glass: clean, evenly coloured, slightly lighter towards the middle, with a faint, thin hexagon pattern inside the glass. No rivets, bolts, scratches or metal on the glass. 3) The glass is frosted, so nothing behind it can be seen through it. 4) Keep a strong dark metal frame around the outer edge of the glass, a little slimmer than now, with a few chunky clamps. No glow around the shield, no light beams, no reflected scenery, no shadow on the ground.
+```
+
+The glass is asked for frosted because image-to-3D paints whatever shows through clear glass onto it; the see-through look is given to the panel in the game.
+
 **Colossus**
 
 ```
