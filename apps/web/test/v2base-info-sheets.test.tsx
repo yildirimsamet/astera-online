@@ -61,6 +61,15 @@ describe('a building’s information and its upgrade', () => {
     }
   });
 
+  it('a Module Workshop\'s next level shows the parts it sells, each by its picture and name', () => {
+    render(<InfoSheet type="MODULE_WORKSHOP" level={1} onClose={() => undefined} />);
+    for (const part of ['RICOCHET', 'REACTIVE_PLATES', 'RUN_UP'] as const) {
+      const tile = screen.getByText(i18n.t(`base2.modules.items.${part}.name`)).closest('.v2-info__new')!;
+      expect(tile.querySelector('img')?.getAttribute('src')).toMatch(/\/parts\//);
+    }
+    expect(screen.getByText(i18n.t('base2.info.stats.partSlots'))).toBeInTheDocument();
+  });
+
   it('upgrade: the next level on the stage and the gains on the bars', () => {
     const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0);
     const id = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!.id;

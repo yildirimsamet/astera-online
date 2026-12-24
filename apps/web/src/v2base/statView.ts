@@ -32,7 +32,7 @@ const RESOURCE: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CR
 const FIXED: readonly StatId[] = ['range', 'deadZone', 'splash'];
 const BUILDING_HUE: Partial<Record<StatId, StatHue>> = {
   hp: 'hp', dps: 'dps', damage: 'dps', charges: 'dps', range: 'range', deadZone: 'range', radarRange: 'range', splash: 'splash',
-  housing: 'housing', capsuleSlots: 'housing', miners: 'housing', refill: 'time', mendSpeed: 'heal', perHour: 'storage', holds: 'storage',
+  housing: 'housing', capsuleSlots: 'housing', partSlots: 'housing', miners: 'housing', refill: 'time', mendSpeed: 'heal', perHour: 'storage', holds: 'storage',
 };
 const hueOf = (id: StatId): StatHue => (id.startsWith('storage.') || id.startsWith('cargo.') ? 'storage' : BUILDING_HUE[id] ?? 'hp');
 
