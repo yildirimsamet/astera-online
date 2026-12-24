@@ -226,8 +226,10 @@ function leaveField(state: BattleState): void {
     deployShip(s, { ship: f.ship, level: f.level, x: at[0]!.x, y: at[0]!.y, hpLost: f.hpLost, ...(f.modules ? { modules: f.modules } : {}) }, at);
     for (let i = first; i < s.units.length; i++) {
       const u = s.units[i]!, from = mine[i - first];
-      if (!from?.alive) { u.alive = false; u.hp = 0; u.deathBlast = 0; continue; }
+      if (!from?.alive) { u.alive = false; u.hp = 0; u.deathBlast = 0; u.mourned = true; continue; }
       u.hp = u.maxHp * (from.hp / from.maxHp);
+      // what its parts had left: a plate lost, a leap used, allies mourned
+      u.plates = from.plates; u.evadeAt = from.evadeAt; u.grief = from.grief;
       // its barrier or dome as the field left it, broken or not (owner 2026-12-18: no free refill at the base's edge);
       // an Assassin is unseen again and strikes first again: the towers have not seen it
       if (u.barrierMax > 0) { u.barrier = u.barrierMax * (from.barrier / from.barrierMax); u.down = from.down; u.calm = from.calm; }

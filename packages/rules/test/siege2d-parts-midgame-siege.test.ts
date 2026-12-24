@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import type { ModuleId } from '../src/base2d/modules.js';
+import { MODULES } from '../src/base2d/modules.js';
+import type { ShipType } from '../src/base2d/ships.js';
+import {
+  AVENGE, EVADE, RICOCHET, SIEGE, TETHER, createBattle, createSiege, deployShip, hurtUnit, shootShip, stepBattle, stepSiege,
+  type SiegeLayoutItem, type SiegeState, type SiegeUnit,
+} from '../src/siege2d/index.js';
+
+/** THE SAME PARTS OVER THE BASE (docs/orta-son-oyun-savas-plani-2026-12-24.md §5): one ship, one part, both battles. */
+const at = (id: string, type: SiegeLayoutItem['type'], x: number, y: number, level = 3): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, x, y, level } as SiegeLayoutItem);
+const BASE: SiegeLayoutItem[] = [at('cc', 'COMMAND_CENTER', 30, 30), at('a', 'ALLOY_STORAGE', 12, 12), at('b', 'CRYSTAL_STORAGE', 16, 12)];
+const worn = (id?: ModuleId, level = 1): { modules?: { id: ModuleId; level: number }[] } => (id ? { modules: [{ id, level }] } : {});
+
+function siege(ship: ShipType, id?: ModuleId, x = 13.5, y = 20): { s: SiegeState; u: SiegeUnit } {
+  const s = createSiege({ layout: BASE, seed: 1 });
+  deployShip(s, { ship, level: 1, x, y, ...worn(id) });
+  s.firstDropTick = 0;
+  const u = s.units[0]!;
+  u.order = s.buildings.findIndex((b) => b.id === 'a');
+  return { s, u };
+}
+const steps = (s: SiegeState, seconds: number, each: () => void = () => undefined): void => {
+  for (let i = 0; i < seconds * SIEGE.tickRate && !s.finished; i++) { stepSiege(s); each(); }
+};
+const building = (s: SiegeState, id: string) => s.buildings.find((b) => b.id === id)!;
+
+describe('Ricochet over the base', () => {
+  it('a blow on a building carries on to the nearest building beside it, with its share', () => {
+    const { s, u } = siege('SNIPER', 'RICOCHET');
+    steps(s, 12);
+    const a = building(s, 'a'), b = building(s, 'b');
+    expect(a.maxHp - a.hp).toBeGreaterThan(0);
+    expect((b.maxHp - b.hp) / (a.maxHp - a.hp)).toBeCloseTo(MODULES.RICOCHET.effect.ricochetPct![0] / 100, 6);
+    expect(u.hop).toMatchObject({ from: a.idx, to: b.idx });
+    expect(building(s, 'cc').hp).toBe(building(s, 'cc').maxHp);
+    expect(RICOCHET.siegeRadius).toBeLessThan(14);
+  });
+
+  it('without the part, only its own building is hurt', () => {
+    const { s } = siege('SNIPER');
+    steps(s, 12);
+    expect(building(s, 'a').hp).toBeLessThan(building(s, 'a').maxHp);
+    expect(building(s, 'b').hp).toBe(building(s, 'b').maxHp);
+  });
+});
+
+describe('Reactive Plates over the base', () => {
+  it('a gun’s hit takes a plate, not the hull', () => {
+    const { s, u } = siege('SNIPER', 'REACTIVE_PLATES');
+    expect(u.plates).toBe(MODULES.REACTIVE_PLATES.effect.plates![0]);
+    for (let left = u.plates - 1; left >= 0; left--) {
+      shootShip(s, u, 500, 0, 0);
+      expect(u.plates).toBe(left);
+      expect(u.hp).toBe(u.maxHp);
+    }
+    shootShip(s, u, 20, 0, 0);
+    expect(u.hp).toBeLessThan(u.maxHp);
+  });
+});
+
+describe('Run-up over the base', () => {
+  it('its first blow on a building is heavier for the way it flew, the next is not', () => {
+    const blows = (id?: ModuleId): number[] => {
+      const { s } = siege('BULWARK', id, 13.5, 32);
+      const a = building(s, 'a'), out: number[] = [];
+      let hp = a.hp;
+      steps(s, 40, () => { if (a.hp < hp) { out.push(hp - a.hp); hp = a.hp; } });
+      return out;
+    };
+    const plain = blows(), charged = blows('RUN_UP');
+    expect(charged[0]).toBeCloseTo(plain[0]! * (1 + MODULES.RUN_UP.effect.runUpPct![0] / 100), 6);
+    expect(charged[1]).toBeCloseTo(plain[1]!, 6);
+  });
+});
+
+describe('Tether over the base', () => {
+  const hit = (gap: number): number[] => {
+    const { s, u } = siege('BULWARK', 'TETHER');
+    deployShip(s, { ship: 'BULWARK', level: 1, x: 13.5, y: 20, ...worn('TETHER') });
+    const v = s.units[1]!;
+    v.x = u.x + gap; v.y = u.y;
+    hurtUnit(u, 100, s.units);
+    return [u, v].map((x) => x.maxHp - x.hp);
+  };
+  it('shares a hit with a linked ship near it, and not with one far off', () => {
+    const share = MODULES.TETHER.effect.tetherPct![0];
+    expect(hit(2)).toEqual([100 - share, share]);
+    expect(hit(TETHER.siegeRadius + 1)).toEqual([100, 0]);
+  });
+});
+
+describe('Evade over the base', () => {
+  it('hurt past its mark it backs off once, away from what it was facing', () => {
+    const { s, u } = siege('BULWARK', 'EVADE');
+    steps(s, 6);
+    const y = u.y;
+    hurtUnit(u, u.maxHp * 0.7, s.units);
+    expect(u.evadeAt).toBe(0);
+    steps(s, EVADE.seconds);
+    expect(u.y - y).toBeGreaterThan(EVADE.siegeTiles * 0.5);
+    expect(u.dash).toBe(0);
+  });
+});
+
+describe('Avenger over the base', () => {
+  it('ships of its side falling near it load one heavy blow', () => {
+    const { s, u } = siege('SNIPER', 'AVENGER');
+    for (let i = 0; i < AVENGE.pips; i++) deployShip(s, { ship: 'BOMBER', level: 1, x: u.x, y: u.y });
+    for (const d of s.units.slice(1)) hurtUnit(d, d.hp + 1, s.units);
+    const a = building(s, 'a'), blows: number[] = [];
+    let hp = a.hp;
+    steps(s, 12, () => { if (a.hp < hp) { blows.push(hp - a.hp); hp = a.hp; } });
+    expect(blows[0]).toBeCloseTo(blows[1]! * (1 + MODULES.AVENGER.effect.avengePct![0] / 100), 6);
+    expect(blows[2]).toBeCloseTo(blows[1]!, 6);
+  });
+});
+
+describe('what the field spent stays spent at the base', () => {
+  it('plates lost, a leap used and allies mourned come along with the ship', () => {
+    const fleet = [{ ship: 'SNIPER' as const, level: 1, hpLost: 0, modules: [{ id: 'REACTIVE_PLATES' as const, level: 2 }, { id: 'EVADE' as const, level: 1 }, { id: 'AVENGER' as const, level: 1 }] }];
+    const b = createBattle({
+      layout: BASE, seed: 1, fleet, held: [], formation: 'STANDARD', plan: { side: 'S', places: [{ x: 24, y: 50 }] },
+    });
+    const f = b.field.ships[0]!;
+    f.plates = 1; f.evadeAt = 0; f.grief = 2;
+    for (let i = 0; i < 400 && b.phase !== 'SIEGE'; i++) stepBattle(b);
+    expect(b.phase).toBe('SIEGE');
+    expect(b.siege.units[0]).toMatchObject({ plates: 1, evadeAt: 0, grief: 2 });
+  });
+});

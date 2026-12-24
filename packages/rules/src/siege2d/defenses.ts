@@ -4,6 +4,7 @@ import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { levelsOf } from '../base2d/settle.js';
 import { raisedBy } from '../base2d/tech.js';
 import { SHIP_SIZE } from '../base2d/ships.js';
+import { EVADE, TETHER } from './modifiers.js';
 import { invalidateFields } from './flow.js';
 import { BARRIER_REACH, armourDealt, barrierClock, domeEntry, facesFrom, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
@@ -37,10 +38,28 @@ export function killUnit(u: SiegeUnit): void {
   u.alive = false;
 }
 
-export function hurtUnit(u: SiegeUnit, amount: number): void {
-  if (!u.alive) return;
+/** What a hull takes: a plate swallows it whole; of the rest, linked ships near it (`units`) take a Tether's share, once. */
+export function hurtUnit(u: SiegeUnit, amount: number, units: readonly SiegeUnit[] = []): void {
+  if (!u.alive || amount <= 0) return;
+  if (u.plates > 0) { u.plates--; return; }
+  if (u.tetherPct > 0) {
+    const apart = (o: SiegeUnit): number => (o.x - u.x) * (o.x - u.x) + (o.y - u.y) * (o.y - u.y);
+    const mates = units.filter((o) => o !== u && o.alive && o.team === u.team && o.tetherPct > 0 && apart(o) <= sq(TETHER.siegeRadius))
+      .sort((a, b) => apart(a) - apart(b) || a.idx - b.idx).slice(0, TETHER.partners);
+    if (mates.length > 0) {
+      const away = (amount * u.tetherPct) / 100;
+      for (const o of mates) if (barrierUp(o)) wear(o, away / mates.length); else takeOff(o, away / mates.length);
+      amount -= away;
+    }
+  }
+  takeOff(u, amount);
+}
+
+/** Off its hull; hurt past its mark, one with an Evade left backs off (`units.ts` flies the leap). */
+function takeOff(u: SiegeUnit, amount: number): void {
   u.hp -= amount;
-  if (u.hp <= 0) killUnit(u);
+  if (u.hp <= 0) { killUnit(u); return; }
+  if (u.evadeAt > 0 && u.hp < (u.maxHp * u.evadeAt) / 100) { u.evadeAt = 0; u.dash = Math.round(EVADE.seconds * SIEGE.tickRate); }
 }
 
 const barrierUp = (w: SiegeUnit): boolean => w.alive && w.barrierMax > 0 && w.barrier > 0 && w.down === 0;
@@ -83,7 +102,7 @@ function wear(w: SiegeUnit, blow: number): void {
 /** A blow from (fx, fy) on a ship: a barrier in the way takes it whole, and it tells where; else the hull, less its armour. */
 export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number): ShotStop | null {
   const stop = barrierInWay(state, mark, fx, fy);
-  if (!stop) { hurtUnit(mark, armourDealt(blow, mark.armor)); return null; }
+  if (!stop) { hurtUnit(mark, armourDealt(blow, mark.armor), state.units); return null; }
   wear(stop.w, blow);
   return { by: stop.w.idx, x: fx + (mark.x - fx) * stop.t, y: fy + (mark.y - fy) * stop.t };
 }

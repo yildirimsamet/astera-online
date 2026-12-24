@@ -53,9 +53,11 @@ describe('moduleEffects: parts sum into buckets', () => {
     expect(DEATH_BLAST).toEqual({ radius: 6, siegeRadius: 1.2, min: 22, armorIgnore: 0.5 });
   });
   it('reads each part’s level from the table and adds same buckets together', () => {
-    expect(moduleEffects(undefined)).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 0, deathBlastPct: 0 });
-    expect(moduleEffects([{ id: 'POWER_CORE', level: 2 }, { id: 'REINFORCED_HULL', level: 3 }])).toEqual({ dmgPct: 11, hpPct: 18, vsBrokenPct: 0, deathBlastPct: 0 });
-    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 18, deathBlastPct: 18 });
+    const none = moduleEffects(undefined);
+    expect(Object.values(none).every((v) => v === 0)).toBe(true);
+    expect(moduleEffects([{ id: 'POWER_CORE', level: 2 }, { id: 'REINFORCED_HULL', level: 3 }])).toEqual({ ...none, dmgPct: 11, hpPct: 18 });
+    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ ...none, vsBrokenPct: 18, deathBlastPct: 18 });
+    expect(moduleEffects([{ id: 'RICOCHET', level: 1 }, { id: 'REACTIVE_PLATES', level: 3 }])).toEqual({ ...none, ricochetPct: 25, plates: 3 });
   });
 });
 

@@ -29,11 +29,11 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
     const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
       .sort((a, b) => bodyWeight(b) - bodyWeight(a) || a.idx - b.idx);
     for (const u of near) if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); }
-    for (const u of near) if (u.alive) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
+    for (const u of near) if (u.alive) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units);
     return;
   }
   const r = sq(data.combat.damageRadius / 100);
-  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
+  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units);
 }
 
 export function actTraps(state: SiegeState): void {

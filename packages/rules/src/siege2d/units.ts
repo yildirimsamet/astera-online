@@ -4,8 +4,8 @@ import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp, type SiegeBoosts } from '../
 import { actDefenses, burstOn, hurtUnit, shootShip } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import type { WornModule } from '../base2d/modules.js';
-import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
-import { detAtan2 } from '../combat2d/detMath.js';
+import { AVENGE, DEATH_BLAST, EVADE, RICOCHET, RUN_UP, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
+import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, closedTiles, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { GUARD_SLACK, commandSiege, siegeCommands } from './mind/siegeCommander.js';
@@ -109,6 +109,8 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       wallMult: role.wallMult ?? 1, healer: r.blow < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
       cooldown: 0, struck: false, armor: armourAt(drop.ship, drop.level), face: p.face, turnRate: r.turnRate,
       barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, inWay: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      ricochetPct: fx.ricochetPct, plates: fx.plates, runUpPct: fx.runUpPct, run: 0, tetherPct: fx.tetherPct, evadeAt: fx.evadeAt, dash: 0,
+      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null,
     });
   }
 }
@@ -191,7 +193,7 @@ function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): vo
 /** Death Shrapnel: a unit that died last tick bursts once on the foes in reach; a raider's also on the buildings it touches. */
 function deathBurst(state: SiegeState, d: SiegeUnit): void {
   const rSq = DEATH_BLAST.siegeRadius * DEATH_BLAST.siegeRadius;
-  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnit(o, armourDealt(d.deathBlast, o.armor * DEATH_BLAST.armorIgnore));
+  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnit(o, armourDealt(d.deathBlast, o.armor * DEATH_BLAST.armorIgnore), state.units);
   if (d.team === 'ATTACK') {
     for (const b of state.buildings) {
       const dx = Math.max(b.x - d.x, 0, d.x - (b.x + b.w)), dy = Math.max(b.y - d.y, 0, d.y - (b.y + b.h));
@@ -208,6 +210,8 @@ function deathBurst(state: SiegeState, d: SiegeUnit): void {
 function blowAftermath(state: SiegeState, u: SiegeUnit, mx: number, my: number): void {
   u.struck = true;
   u.stealth = 0;
+  u.run = 0;
+  if (avenges(u)) u.grief = 0;
   if (!u.blowEffect) return;
   const effect = u.blowEffect === 'EMP' ? PULSE : WELL;
   for (const b of state.buildings) {
@@ -241,7 +245,8 @@ function speedMultOf(state: SiegeState, u: SiegeUnit): number {
 }
 
 function dmgMultOf(state: SiegeState, u: SiegeUnit): number {
-  const first = u.ship === 'ASSASSIN' && !u.struck ? FIRST_STRIKE : 1;
+  const lift = partLift(u, RUN_UP.siegeTiles);
+  const first = (u.ship === 'ASSASSIN' && !u.struck ? FIRST_STRIKE : 1) * (lift > 0 ? 1 + lift / 100 : 1);
   if (state.zones.length === 0 || u.team !== 'ATTACK') return first;
   return inZone(state, 'RAGE', u.x, u.y) ? RAGE_DMG * first : first;
 }
@@ -605,7 +610,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
     if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
       const mult = dmgMultOf(state, u);
-      damageBuilding(state, b, mult === 1 ? u.hitDamage : u.hitDamage * mult);
+      const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
+      damageBuilding(state, b, blow);
+      if (u.ricochetPct > 0) hopOn(state, u, b, blow);
       u.cooldown = u.attackTicks;
       blowAftermath(state, u, b.cx, b.cy);
     }
@@ -629,6 +636,45 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   u.wayY = aim.y;
   u.wayFor = b.idx;
   moveToward(state, u, aim.x, aim.y);
+}
+
+/** A Ricochet over the base: the blow carries on to the nearest seen building beside the one it struck. */
+function hopOn(state: SiegeState, u: SiegeUnit, from: SiegeBuilding, blow: number): void {
+  let next: SiegeBuilding | undefined, best = RICOCHET.siegeRadius * RICOCHET.siegeRadius;
+  for (const o of state.buildings) {
+    if (o === from || !o.alive || !o.revealed) continue;
+    const dx = Math.max(o.x - (from.x + from.w), from.x - (o.x + o.w), 0), dy = Math.max(o.y - (from.y + from.h), from.y - (o.y + o.h), 0);
+    const d = dx * dx + dy * dy;
+    if (d < best || (d === best && !next)) { next = o; best = d; }
+  }
+  if (!next) return;
+  damageBuilding(state, next, (blow * u.ricochetPct) / 100);
+  u.hop = { tick: state.tick, from: from.idx, to: next.idx };
+}
+
+/** An Evade over the base: straight back from where its nose points, never onto a building; its place there is given up. */
+function backOff(state: SiegeState, u: SiegeUnit): void {
+  u.dash--;
+  if (u.cooldown > 0) u.cooldown--;
+  u.placedFor = -1;
+  u.placeX = Number.NaN;
+  u.placeY = Number.NaN;
+  const step = (EVADE.siegeTiles / EVADE.seconds) * SIEGE.dt;
+  const x = u.x - detCos(u.face) * step, y = u.y - detSin(u.face) * step;
+  const tx = Math.floor(x), ty = Math.floor(y);
+  if (tx >= 0 && ty >= 0 && tx < N && ty < N && (closedTiles(state, -1)[ty * N + tx] === 1 || state.walls[ty * N + tx]! > 0)) { u.dash = 0; return; }
+  u.x = x;
+  u.y = y;
+}
+
+/** Whoever of the raid fell since the last tick loads the Avengers near it, as on the field. */
+function mourn(state: SiegeState): void {
+  const r = AVENGE.siegeRadius * AVENGE.siegeRadius;
+  for (const d of state.units) {
+    if (d.alive || d.mourned) continue;
+    d.mourned = true;
+    for (const u of state.units) if (u.alive && u.team === d.team && u.avengePct > 0 && unitDistSq(u, d) <= r) u.grief += 1 / bodiesOf(d.ship);
+  }
 }
 
 /** Would the ship have its target within reach from (x, y)? */
@@ -711,6 +757,7 @@ export function stepSiege(state: SiegeState): void {
   beginTick(state);
   unmaskLast(state);
   for (const d of state.units) if (!d.alive && d.deathBlast > 0) deathBurst(state, d);
+  mourn(state);
   let landed = 0;
   while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
     const drop = state.pending[landed++]!;
@@ -732,7 +779,12 @@ export function stepSiege(state: SiegeState): void {
   for (const u of state.units) { before[2 * u.idx] = u.x; before[2 * u.idx + 1] = u.y; }
   for (const u of state.units) {
     if (!u.alive) continue;
+    if (u.dash > 0) { backOff(state, u); continue; }
     actAttacker(state, u);
+    if (u.runUpPct > 0) {
+      const mx = u.x - before[2 * u.idx]!, my = u.y - before[2 * u.idx + 1]!;
+      u.run = Math.min(RUN_UP.siegeTiles, u.run + Math.sqrt(mx * mx + my * my));
+    }
   }
   spreadOut(state, (u, x, y) => inReach(state, u, x, y), before);
   for (const u of state.units) {

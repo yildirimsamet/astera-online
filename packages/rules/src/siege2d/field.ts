@@ -5,7 +5,7 @@ import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
 import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
-import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
+import { AVENGE, DEATH_BLAST, EVADE, RICOCHET, RUN_UP, TETHER, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
 import { chance } from './ways.js';
 import { ARMOR_FLOOR, DOME, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourAt, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, shredAt, smokeParts, takesOrders, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
@@ -119,6 +119,14 @@ export interface FieldShip {
   drawnOff: number;
   /** The foe its side's commander sent it at (a diver on the back line, or whoever strikes its ward); -1: none. */
   peel: number;
+  /** Parts (docs/orta-son-oyun-savas-plani-2026-12-24.md §5): a landed shot's hop; plates left; the run-up and the tiles in it. */
+  ricochetPct: number; plates: number; runUpPct: number; run: number;
+  /** What linked partners take of its hurt; the hull share it leaps back below (0 = none or spent). */
+  tetherPct: number; evadeAt: number;
+  /** A leap under way: ticks left and its heading. */
+  dash: number; dashX: number; dashSy: number;
+  /** What a loaded Avenger's blow gains, the allies fallen near it, and whether its own fall has been told to its side. */
+  avengePct: number; grief: number; mourned: boolean;
 }
 /**
  * A group (docs/filo-zekasi-plani-2026-12-14.md §5): the ships that started within reach of each other. Until it meets
@@ -141,6 +149,8 @@ export interface FieldBolt {
   cleaveTargets: number; cleaveRadius: number; shred: number; shredTicks: number;
   /** Stopped on a dome: where on its edge, from the dome's ship (it moves with it); a pulse or a well comes about there. */
   edge?: { dx: number; dsy: number };
+  /** A Ricochet's second leg: it hops no further. */
+  hop?: true;
 }
 export interface FieldWell { x: number; y: number; sy: number; until: number; team: SiegeTeam }
 export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
@@ -160,7 +170,12 @@ export type FieldEvent =
   | { kind: 'BURST'; by: number; x: number; y: number }
   | { kind: 'WELL'; by: number; x: number; y: number }
   | { kind: 'PULSE'; by: number; x: number; y: number }
-  | { kind: 'DOWN'; to: number };
+  | { kind: 'DOWN'; to: number }
+  | { kind: 'RICOCHET'; by: number; from: number; to: number; flight: number }
+  | { kind: 'PLATE'; by: number; to: number; left: number }
+  | { kind: 'TETHER'; from: number; to: number; amount: number }
+  | { kind: 'EVADE'; by: number }
+  | { kind: 'AVENGE'; by: number; to: number };
 
 /**
  * Why a ship chose what it chose (the AI lab, docs/savas-zekasi-plani-2026-12-16.md F0b). Kept only when the field
@@ -375,6 +390,8 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly, aimToll: 0,
         barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0, dome: role.dome !== undefined ? DOME.radius : 0, postX: 0, postSy: 0,
         vsBrokenPct: fx.vsBrokenPct, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+        ricochetPct: fx.ricochetPct, plates: fx.plates, runUpPct: fx.runUpPct, run: 0, tetherPct: fx.tetherPct, evadeAt: fx.evadeAt,
+        dash: 0, dashX: 0, dashSy: 0, avengePct: fx.avengePct, grief: 0, mourned: false,
       });
     }
   });
@@ -631,7 +648,8 @@ function blowOf(state: FieldState, u: FieldShip): number {
   let blow = u.hitDamage;
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
   if (u.ship === 'ASSASSIN' && !u.struck) blow *= FIRST_STRIKE;
-  return rawBlow(u, blow);
+  const lift = partLift(u, RUN_UP.tiles);
+  return rawBlow(u, lift > 0 ? blow * (1 + lift / 100) : blow);
 }
 
 /** A ship stops aiming: what its aim held in its mark's ledger comes out. */
@@ -685,6 +703,8 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip, index: TickIn
   const blow = blowOf(state, u);
   u.stealth = 0;
   u.struck = true;
+  u.run = 0;
+  if (avenges(u)) { u.grief = 0; state.events.push({ kind: 'AVENGE', by: u.idx, to: mark.idx }); }
   const flight = flightOf(u, mark);
   if (u.ship === 'BOMBER') {
     // thrown where its burst takes the most round its mark when it lands (mind/utility.ts)
@@ -734,6 +754,77 @@ function mendBarrier(state: FieldState, w: FieldShip): void {
   if (++w.calm >= clock.calmSeconds * MEYDAN.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + clock.mendPerSecond * DT);
 }
 
+/**
+ * A Ricochet: from the hull `from` its shot landed on, to the nearest seen foe beside it. It is a shot like any other: a
+ * barrier on its way stops it. It hops once.
+ */
+function hopFrom(state: FieldState, index: TickIndex, by: FieldShip, from: FieldShip, blow: number): FieldBolt | undefined {
+  let next: FieldShip | undefined, best = Infinity;
+  for (const o of index.visible[from.team]) {
+    if (o === from) continue;
+    const d = centreGap(from, o);
+    if (d > RICOCHET.radius || d > best + EPS_TIE) continue;
+    if (!next || d < best - EPS_TIE || o.localId < next.localId) { next = o; best = d; }
+  }
+  if (!next) return undefined;
+  const wall = wallFor(from, next, index.barriers[from.team]), to = wall ? wall.by : next;
+  const flight = Math.max(1, Math.round((centreGap(from, wall ?? next) / by.fly) * MEYDAN.tickRate));
+  const carried = (blow * by.ricochetPct) / 100, toll = tollOf(by, to, carried, wall !== undefined);
+  to.incomingDmg += toll;
+  state.events.push({ kind: 'RICOCHET', by: by.idx, from: from.idx, to: to.idx, flight });
+  return { by: by.idx, to: to.idx, land: state.tick + flight, blow: carried, blocked: wall !== undefined, toll, cleaveTargets: 1, cleaveRadius: 0, shred: 0, shredTicks: 0, hop: true };
+}
+
+/**
+ * Tethered ships: of what each hull takes this tick, its share goes to its nearest linked partners, evenly, once. A
+ * partner takes it on its barrier or dome while that stands, else on its hull.
+ */
+function shareHurt(state: FieldState, index: TickIndex, hurt: Float64Array, worn: Float64Array): void {
+  const moved = new Float64Array(hurt.length);
+  for (const team of ['ATTACK', 'DEFENSE'] as const) {
+    const linked = index.alive[team].filter((u) => u.tetherPct > 0);
+    for (const u of linked) {
+      const took = hurt[u.idx]!;
+      if (took <= 0) continue;
+      const partners = linked.filter((o) => o !== u && centreGap(u, o) <= TETHER.radius)
+        .sort((a, b) => { const d = centreGap(u, a) - centreGap(u, b); return Math.abs(d) > EPS_TIE ? d : a.localId - b.localId; })
+        .slice(0, TETHER.partners);
+      if (partners.length === 0) continue;
+      const away = (took * u.tetherPct) / 100;
+      moved[u.idx]! -= away;
+      for (const o of partners) {
+        if (barrierUp(o)) { worn[o.idx]! += away / partners.length; o.calm = 0; }
+        else moved[o.idx]! += away / partners.length;
+        state.events.push({ kind: 'TETHER', from: u.idx, to: o.idx, amount: away / partners.length });
+      }
+    }
+  }
+  for (let i = 0; i < hurt.length; i++) hurt[i]! += moved[i]!;
+}
+
+/** Evade: straight away from what struck it (straight back when hurt through a tether), its aim let go. */
+function leap(state: FieldState, u: FieldShip, from: FieldShip | undefined): void {
+  const dx = from ? u.x - from.x : 0, dy = from ? u.sy - from.sy : 0, d = span(dx, dy);
+  u.dashX = d > 1e-6 ? dx / d : 0;
+  u.dashSy = d > 1e-6 ? dy / d : u.team === 'ATTACK' ? 1 : -1;
+  u.dash = Math.round(EVADE.seconds * MEYDAN.tickRate);
+  u.evadeAt = 0;
+  if (u.aiming > 0) { letGo(state, u); u.cooldown = 0; }
+  // what was flying at it strikes where it was
+  state.bolts = state.bolts.filter((b) => b.to !== u.idx || b.blocked);
+  u.incomingDmg = state.bolts.reduce((n, b) => n + (b.to === u.idx ? b.toll : 0), 0);
+  state.events.push({ kind: 'EVADE', by: u.idx });
+}
+
+/** Whoever fell since the last tick loads the Avengers of its side near it: a pip a ship, a share for each of its bodies. */
+function mourn(state: FieldState): void {
+  for (const d of state.ships) {
+    if (d.alive || d.mourned) continue;
+    d.mourned = true;
+    for (const u of state.ships) if (u.alive && u.team === d.team && u.avengePct > 0 && centreGap(u, d) <= AVENGE.radius) u.grief += 1 / bodiesOf(d.ship);
+  }
+}
+
 /** Simultaneous damage resolution for all due shells & bolts this tick (zero order-dependent mirror bias). */
 function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: readonly FieldShip[]): void {
   const n = state.ships.length;
@@ -744,6 +835,22 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
   const popped = new Set<number>();
   // ships a pulse reached this tick: jammed once every blow has landed, as all else here
   const jams: FieldShip[] = [];
+  const hops: FieldBolt[] = [];
+  // the heaviest blow on each hull this tick, and who struck it: what a ship leaps away from
+  const worst = new Float64Array(n), striker = new Int32Array(n).fill(-1);
+
+  /** `dealt` comes on a hull: a plate swallows it whole, else the hull takes it. */
+  const bite = (by: FieldShip, target: FieldShip, dealt: number): boolean => {
+    if (target.plates > 0) {
+      target.plates--;
+      state.events.push({ kind: 'PLATE', by: by.idx, to: target.idx, left: target.plates });
+      return false;
+    }
+    hpDeltas[target.idx]! += dealt;
+    if (dealt > worst[target.idx]!) { worst[target.idx] = dealt; striker[target.idx] = by.idx; }
+    state.events.push({ kind: 'HIT', by: by.idx, to: target.idx, amount: dealt });
+    return true;
+  };
 
   const queueHit = (by: FieldShip, target: FieldShip, blow: number, blocked: boolean): void => {
     const raw = blowOn(by, target, blow);
@@ -756,9 +863,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
       return;
     }
     const { dealt, absorbed } = applyFlatArmor(raw, target);
-    hpDeltas[target.idx]! += dealt;
-    state.events.push({ kind: 'HIT', by: by.idx, to: target.idx, amount: dealt });
-    if (absorbed >= raw * 0.4 && absorbed > 0.5) {
+    if (bite(by, target, dealt) && absorbed >= raw * 0.4 && absorbed > 0.5) {
       state.events.push({ kind: 'DEFLECT', by: by.idx, to: target.idx, absorbed });
     }
   };
@@ -790,6 +895,10 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
       to.incomingDmg = Math.max(0, to.incomingDmg - b.toll);
       if (!to.alive) continue;
       queueHit(by, to, b.blow, b.blocked);
+      if (by.ricochetPct > 0 && !b.blocked && !b.hop) {
+        const hop = hopFrom(state, index, by, to, b.blow);
+        if (hop) hops.push(hop);
+      }
 
       if (b.cleaveTargets > 1 && b.cleaveRadius > 0) {
         const extras = index.alive[to.team]
@@ -819,7 +928,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
         state.events.push({ kind: 'PULSE', by: by.idx, x: at.x, y: MID_Y + at.sy });
       }
     }
-    state.bolts = kept;
+    state.bolts = [...kept, ...hops];
   }
 
   // 3. Apply armor shred AoE (`SHRED_RADIUS`, so a Shredder cracks a clustered armoured front line)
@@ -839,8 +948,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     for (const o of index.alive[foeTeamOf(d.team)]) {
       if (centreGap(o, d) > DEATH_BLAST.radius) continue;
       const dealt = Math.max(d.deathBlast * ARMOR_FLOOR, d.deathBlast - Math.max(0, o.armor - o.shredded) * DEATH_BLAST.armorIgnore);
-      hpDeltas[o.idx]! += dealt;
-      state.events.push({ kind: 'HIT', by: d.idx, to: o.idx, amount: dealt });
+      bite(d, o, dealt);
     }
     state.events.push({ kind: 'SHRAPNEL', by: d.idx, x: d.x, y: MID_Y + d.sy, radius: DEATH_BLAST.radius });
     d.deathBlast = 0;
@@ -848,6 +956,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
 
   // 4. Commit all barrier & hull deltas and jams simultaneously
   for (const o of jams) o.jammed = PULSE.ticks;
+  shareHurt(state, index, hpDeltas, barDeltas);
   for (const u of state.ships) {
     if (!u.alive) continue;
     const bd = barDeltas[u.idx]!;
@@ -863,6 +972,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     if (hd > 0) {
       u.hp -= hd;
       if (u.hp <= 0) fall(state, u);
+      else if (u.evadeAt > 0 && u.hp < (u.maxHp * u.evadeAt) / 100) leap(state, u, state.ships[striker[u.idx]!]);
     }
   }
 }
@@ -1050,6 +1160,16 @@ const ARRIVE = 1.2;
 const GRIP = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: Goal): void {
+  if (u.dash > 0) {
+    u.dash--;
+    u.onWay = false;
+    u.vx = (u.dashX * EVADE.tiles) / EVADE.seconds;
+    u.vy = (u.dashSy * EVADE.tiles) / EVADE.seconds;
+    u.x += u.vx * DT;
+    u.sy += u.vy * DT;
+    if (u.dash === 0) { u.vx = 0; u.vy = 0; }
+    return;
+  }
   let speed = u.speed;
   const group = u.move === 'SUPPORT' ? undefined : marching(state, u);
   if (group) speed = Math.min(speed, group.speed);
@@ -1255,6 +1375,7 @@ export function stepField(state: FieldState): void {
   state.wells = state.wells.filter((w) => w.until > state.tick);
   const preIndex = buildTickIndex(state);
   resolveIncomingDamage(state, preIndex, blasts);
+  mourn(state);
 
   // Every ship's clocks run down before anything reads the field this tick, so every mind — the commanders, the drone
   // locks, each gun — reads the same field whatever its place in the order (mirror symmetry): a barrier raised, a jam
@@ -1309,7 +1430,7 @@ export function stepField(state: FieldState): void {
   const fatigue = healFatigue(state.tick);
 
   for (const u of state.ships) {
-    if (!u.alive) continue;
+    if (!u.alive || u.dash > 0) continue;
     if (u.aiming > 0) {
       const mark = state.ships[u.aimAt];
       // the mark gone, out of sight or reach, or finished by shots already flying: the aim is let go, the gun ready
@@ -1358,7 +1479,9 @@ export function stepField(state: FieldState): void {
 
   settle(state);
   for (const u of state.ships) {
-    const by = u.alive ? barrer(state, u, span(u.x - was[2 * u.idx]!, u.sy - was[2 * u.idx + 1]!)) : undefined;
+    const moved = span(u.x - was[2 * u.idx]!, u.sy - was[2 * u.idx + 1]!);
+    if (u.runUpPct > 0 && u.onWay) u.run = Math.min(RUN_UP.tiles, u.run + moved);
+    const by = u.alive ? barrer(state, u, moved) : undefined;
     u.barred = by ? u.barred + 1 : 0;
     u.bar = by ? by.idx : -1;
   }

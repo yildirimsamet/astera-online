@@ -44,7 +44,7 @@ export const hasFront = (u: FieldShip): boolean => u.barrierMax > 0 && u.dome ==
 export interface Wall { readonly by: FieldShip; readonly x: number; readonly sy: number }
 
 /** The nearest standing front of `barriers` (not `mark`'s own) facing `u` across its line of fire at `mark`, and how far along the line. */
-function frontInWay(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): { w: FieldShip; t: number } | undefined {
+function frontInWay(u: { x: number; sy: number }, mark: FieldShip, barriers: readonly FieldShip[]): { w: FieldShip; t: number } | undefined {
   const lx = mark.x - u.x, ly = mark.sy - u.sy, len2 = lx * lx + ly * ly;
   if (len2 < 1e-9) return undefined;
   let best: FieldShip | undefined, bestT = 1;
@@ -76,7 +76,7 @@ export function domeInWay(u: { x: number; sy: number }, at: { x: number; sy: num
  * Where `u`'s shot at `mark` is stopped: by the first barrier on its way — a front facing it across the line, or a dome it
  * comes into — else by `mark`'s own front facing `u`; none, the shot goes home.
  */
-export function wallFor(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): Wall | undefined {
+export function wallFor(u: { x: number; sy: number }, mark: FieldShip, barriers: readonly FieldShip[]): Wall | undefined {
   const front = frontInWay(u, mark, barriers), dome = domeInWay(u, mark, barriers);
   if (dome && (!front || dome.t < front.t)) return { by: dome.w, x: u.x + (mark.x - u.x) * dome.t, sy: u.sy + (mark.sy - u.sy) * dome.t };
   if (front) return { by: front.w, x: front.w.x, sy: front.w.sy };
@@ -161,6 +161,8 @@ export function tollOf(by: FieldShip, to: FieldShip, blow: number, blocked: bool
 
 /** The ledger finishes `o`: the blows on their way to it — in flight, and aimed unless `inFlightOnly` — take all it has (5 % to spare). */
 export function finished(o: FieldShip, inFlightOnly = false): boolean {
+  // Plates swallow blows whole, however heavy: what is on its way may take nothing off it.
+  if (o.plates > 0) return false;
   return (o.incomingDmg + (inFlightOnly ? 0 : o.aimedDmg)) * 0.95 >= o.hp + (o.down === 0 ? o.barrier : 0);
 }
 

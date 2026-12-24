@@ -132,6 +132,11 @@ export interface SiegeUnit {
   dropTick: number;
   /** Death Shrapnel (Faz 3): the blast still to go off where it dies; 0 = none or spent. */
   deathBlast: number;
+  /** The mid and end game parts, as on the field (`FieldShip`). */
+  ricochetPct: number; plates: number; runUpPct: number; run: number;
+  tetherPct: number; evadeAt: number; dash: number; avengePct: number; grief: number; mourned: boolean;
+  /** Its last blow's Ricochet, building to building (the picture's to tell). */
+  hop: { tick: number; from: number; to: number } | null;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */

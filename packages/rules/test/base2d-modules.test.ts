@@ -50,7 +50,7 @@ describe('the Module Workshop building', () => {
 
 describe('the first four parts', () => {
   it('lists the locked table: prices, times, effects and prerequisites', () => {
-    expect(MODULE_IDS).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
+    expect(MODULE_IDS.filter((m) => MODULES[m].workshopLevel === 1)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
     expect(MODULES.POWER_CORE).toMatchObject({
       workshopLevel: 1, resource: 'CRYSTAL', prices: [null, { cost: 12_000, seconds: 1_800 }, { cost: 32_000, seconds: 7_200 }],
       effect: { dmgPct: [8, 11, 14] },
@@ -74,9 +74,9 @@ describe('the first four parts', () => {
 
   it('owns nothing without a workshop; a workshop brings Power Core and Reinforced Hull at level 1', () => {
     const none = base(0);
-    expect(MODULE_IDS.map((m) => moduleLevel(none, m))).toEqual([0, 0, 0, 0]);
+    expect(MODULE_IDS.every((m) => moduleLevel(none, m) === 0)).toBe(true);
     const shop = base(1);
-    expect(MODULE_IDS.map((m) => moduleLevel(shop, m))).toEqual([1, 1, 0, 0]);
+    expect(MODULE_IDS.filter((m) => moduleLevel(shop, m) > 0)).toEqual(['POWER_CORE', 'REINFORCED_HULL']);
     expect(moduleLevel({ ...shop, modules: { POWER_CORE: 3, FRACTURE_AMP: 2 } }, 'POWER_CORE')).toBe(3);
     expect(moduleLevel({ ...shop, modules: { POWER_CORE: 3, FRACTURE_AMP: 2 } }, 'FRACTURE_AMP')).toBe(2);
   });
