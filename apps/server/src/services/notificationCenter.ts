@@ -314,7 +314,7 @@ export async function settlePaidAlert(db: Db, clock: Clock, alertId: string): Pr
   if (!delivery) return;
   // After COMMIT, so a slow or failing provider never holds the ledger open; at most once.
   const { alert, now, price } = delivery;
-  const accepted = await sendPush(db, delivery.devices, locale => messageFor(alert.kind, locale, alert.payload, now, alert.refId, alert.id), now, { paid: true })
+  const accepted = await sendPush(db, delivery.devices, locale => messageFor(alert.kind, locale, alert.payload, now, alert.refId, alert.id), now, { anyHour: true })
     .catch(() => 0);
   if (accepted > 0) return;
   await db.transaction(async (tx) => {
@@ -330,11 +330,12 @@ export async function settlePaidAlert(db: Db, clock: Clock, alertId: string): Pr
  * One message per language on these phones, and a token the provider has given up on is
  * forgotten. Answers how many phones the provider took it for.
  */
-export async function sendPush(db: Db, devices: readonly { token: string; locale: Locale }[], write: (locale: Locale) => PushMessage, now = new Date(), options: { paid?: boolean; nowOrNever?: boolean } = {}): Promise<number> {
+export async function sendPush(db: Db, devices: readonly { token: string; locale: Locale }[], write: (locale: Locale) => PushMessage, now = new Date(), options: { anyHour?: boolean; nowOrNever?: boolean } = {}): Promise<number> {
   if (!transport) return 0;
   const byLocale = new Map<Locale, string[]>();
+  // `anyHour`: the player asked for this one at this hour (a paid alert, their own fleet in orbit), so it rings at night too.
   // `nowOrNever`: news whose moment passes (Kuruluş Saati's last ten minutes) is dropped in quiet hours, not kept for the morning.
-  const ready = options.paid ? devices : await deferQuietPushes(db, devices, write, now, options.nowOrNever === true);
+  const ready = options.anyHour ? devices : await deferQuietPushes(db, devices, write, now, options.nowOrNever === true);
   for (const device of ready) byLocale.set(device.locale, [...(byLocale.get(device.locale) ?? []), device.token]);
   let accepted = 0;
   for (const [locale, tokens] of byLocale) {

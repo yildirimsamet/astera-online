@@ -3,6 +3,7 @@ import { TREE_NODE_IDS, isBaseItemType } from '@astera/rules/base2d';
 import i18n from '../i18n/index.js';
 import { buildingName, hullName, hullNameFor, instrumentName, researchName, satelliteLabel } from '../i18n/names.js';
 import type { LocalAlert } from './localAlerts.js';
+import { REMINDER_KINDS } from './reminders.js';
 
 
 /** A subject off the wire may be one this client does not know: then the line goes unnamed. */
@@ -27,6 +28,11 @@ function nameOf(alert: LocalAlert): string | null {
 
 /** Worded at scheduling time, in the language the game is in then. */
 export function localAlertText(alert: LocalAlert): { title: string; body: string } {
+  if (alert.category === 'night') return { title: i18n.t('notificationCenter.local.night.title', { jobs: alert.count ?? 0 }), body: i18n.t('notificationCenter.local.night.body') };
+  if (alert.category === 'remind') {
+    const kind = REMINDER_KINDS.find(id => id === alert.subject) ?? 'day3';
+    return { title: i18n.t(`notificationCenter.local.remind.${kind}.title`, { day: alert.count ?? 1 }), body: i18n.t(`notificationCenter.local.remind.${kind}.body`) };
+  }
   const name = nameOf(alert);
   const world = alert.world ?? '';
   const title = i18n.t(`notificationCenter.local.title.${alert.category}`);

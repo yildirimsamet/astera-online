@@ -185,12 +185,17 @@ describe('the phone permission', () => {
 
 describe('local alert settings', () => {
   // Owner 2026-12-21: on by default; the phone's own permission still decides whether anything is scheduled.
+  it('keep what the player switched off before the reminders came, and start those on', () => {
+    localStorage.setItem('astera:local-alerts:v1', JSON.stringify({ enabled: true, prefs: { build: false, research: true, ships: false, fleet: true } }));
+    expect(readLocalAlertSettings()).toEqual({ enabled: true, prefs: { build: false, research: true, ships: false, fleet: true, remind: true } });
+  });
+
   it('start on, with every category ready', () => {
-    expect(readLocalAlertSettings()).toEqual({ enabled: true, prefs: { build: true, research: true, ships: true, fleet: true } });
+    expect(readLocalAlertSettings()).toEqual({ enabled: true, prefs: { build: true, research: true, ships: true, fleet: true, remind: true } });
   });
 
   it('survive a reload and ignore a corrupt store', () => {
-    writeLocalAlertSettings({ enabled: true, prefs: { build: true, research: false, ships: true, fleet: false } });
+    writeLocalAlertSettings({ enabled: true, prefs: { build: true, research: false, ships: true, fleet: false, remind: true } });
     expect(readLocalAlertSettings()).toMatchObject({ enabled: true, prefs: { research: false, fleet: false } });
     globalThis.localStorage.setItem('astera:local-alerts:v1', '{bad');
     expect(readLocalAlertSettings().enabled).toBe(true);

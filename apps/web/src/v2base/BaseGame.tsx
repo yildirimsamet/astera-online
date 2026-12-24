@@ -21,6 +21,7 @@ import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import { setBaseSeason } from '../i18n/names.js';
 import { BaseGameContext, BaseScreenContext, type BaseGame } from './baseGame.js';
+import type { PushDestination } from '../platform/push.js';
 import { orbitCall } from './OrbitCall.js';
 import { nextRefresh, unfinishedRaid } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -34,7 +35,7 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onInvites, children }: {
+export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onInvites, tapped = null, onTapped, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
@@ -45,6 +46,9 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   onClose: () => void;
   /** The rewards, on the friends' invites. */
   onInvites?: () => void;
+  /** A tapped push that opens a battle or the log (owner 2026-12-24), until `onTapped` says it was taken. */
+  tapped?: PushDestination | null;
+  onTapped?: () => void;
   /** The galaxy turned to one world. */
   onShowWorld?: (planetId: string) => void;
   children: ReactNode;
@@ -120,6 +124,20 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const [story, setStory] = useState<StoredResource | null>(null);
   const [shelf, setShelf] = useState<ShopTab | null>(null);
   const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
+  const [logAsk, setLogAsk] = useState(false);
+  const taker = useRef(onTapped);
+  taker.current = onTapped;
+  const { refetch: readRaids } = raidsQuery;
+  useEffect(() => {
+    if (!tapped?.open) return;
+    taker.current?.();
+    if (tapped.open === 'log') { setLogAsk(true); return; }
+    // The fleet came over its target while the app was away: the raids at hand are older than the push.
+    void readRaids().then(({ data }) => {
+      const waiting = data?.find((raid) => raid.missionId === tapped.missionId && raid.role === 'ATTACKER' && raid.status === 'ORBIT_READY');
+      if (waiting) setFighting((now) => now ?? waiting);
+    });
+  }, [tapped, readRaids]);
   const [handsOn, setHandsOn] = useState(false);
   const [baseTaken, setBaseTaken] = useState(true);
   const [tutorialLocked, setTutorialLocked] = useState(false);
@@ -154,7 +172,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} onTaken={setBaseTaken} onTutorialLock={setTutorialLocked} />
+      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} logAsk={logAsk} onLogAsk={setLogAsk} onHands={setHandsOn} onTaken={setBaseTaken} onTutorialLock={setTutorialLocked} />
     </Suspense>
   );
   return (

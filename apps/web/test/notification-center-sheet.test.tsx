@@ -46,8 +46,10 @@ vi.mock('../src/platform/phoneSettings.js', () => ({
 const pushApi = { marker: 'api' };
 vi.mock('../src/api/context.js', () => ({ useApi: () => pushApi }));
 const connectPush = vi.fn((_api: unknown, _options: { locale: string; channelName: string; ask: boolean }) => Promise.resolve('on'));
-vi.mock('../src/platform/push.js', () => ({ connectPush: (api: unknown, options: { locale: string; channelName: string; ask: boolean }) => connectPush(api, options) }));
+const wanted = { on: true }; const setWanted = vi.fn((_api: unknown, on: boolean) => { wanted.on = on; return Promise.resolve(); });
+vi.mock('../src/platform/push.js', () => ({ pushWanted: () => wanted.on, pushAvailable: () => true, setPushWanted: (api: unknown, on: boolean) => setWanted(api, on), connectPush: (api: unknown, options: { locale: string; channelName: string; ask: boolean }) => connectPush(api, options) }));
 afterEach(() => {
+  wanted.on = true; setWanted.mockClear();
   door.there = false; door.opens = true; openSettings.mockClear(); want.mockClear();
   connectPush.mockClear(); connectPush.mockImplementation(() => Promise.resolve('on'));
   phone.enabled = false; permission.display = 'prompt'; permission.exact = 'granted'; allowExact.mockClear(); enable.mockClear(); disable.mockClear(); setPrefs.mockClear(); caps.localNotifications = true;
@@ -370,4 +372,37 @@ it('stands on the kit: the transmitter in the sheet’s head, the paid kinds on 
   const kinds = screen.getByRole('list', { name: 'Radar alerts' });
   expect(kinds).toHaveClass('gk-ledger');
   expect(within(kinds).getAllByRole('listitem')).toHaveLength(3);
+});
+
+/** v2 (owner 2026-12-24): battle news is free, so no wallet and nothing to build. The server refuses both there. */
+it('in v2 offers no center to build and no wallet, says what is sent and when it is quiet, and keeps the phone alerts', () => {
+  permission.display = 'granted';
+  render(<NotificationCenterSheet v2 onClose={vi.fn()} />);
+  expect(queried.every(on => !on)).toBe(true);
+  expect(document.querySelector('.gk-wallet, .gk-center__build')).toBeNull();
+  expect(document.querySelector('[data-notification-center]')).toHaveTextContent(/free/);
+  expect(document.querySelector('[data-notification-center]')).toHaveTextContent(/23:00/);
+  expect(document.querySelector('[data-notification-center]')).not.toHaveTextContent(/deuterium/i);
+  expect(screen.getByText('Order reminders')).toBeInTheDocument();
+});
+
+it('in v2 switches battle news off and on for this phone', async () => {
+  permission.display = 'granted';
+  render(<NotificationCenterSheet v2 onClose={vi.fn()} />);
+  const news = screen.getByRole('switch', { name: 'Send battle news' });
+  expect(news).toBeChecked();
+  fireEvent.click(news);
+  expect(setWanted).toHaveBeenCalledWith(pushApi, false);
+  expect(news).not.toBeChecked();
+  fireEvent.click(news);
+  await vi.waitFor(() => { expect(connectPush).toHaveBeenCalledWith(pushApi, expect.objectContaining({ ask: true })); });
+  expect(news).toBeChecked();
+});
+
+it('in v2 warns that battle news cannot reach a phone without permission, and asks for it there', () => {
+  permission.display = 'prompt';
+  render(<NotificationCenterSheet v2 onClose={vi.fn()} />);
+  expect(document.querySelector('[data-push-off]')).not.toHaveTextContent(/deuterium/i);
+  fireEvent.click(screen.getByRole('button', { name: 'Allow notifications' }));
+  expect(connectPush).toHaveBeenCalledWith(pushApi, expect.objectContaining({ ask: true }));
 });

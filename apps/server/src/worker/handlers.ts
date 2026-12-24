@@ -1,5 +1,6 @@
 import { landOnBase } from '../services/v2/homecoming.js';
 import { openOrbit } from '../services/v2/raids.js';
+import { RAID_COMING_KIND, RAID_FOUGHT_KIND, scheduleDefenderPush, sendDefenderPush } from '../services/v2/defenderPush.js';
 import { RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, sendRaidApproachPush, sendRaidOrbitPush } from '../services/v2/raidPush.js';
 import { settleBaseAt } from '../services/v2/base.js';
 import { z } from 'zod';
@@ -2211,6 +2212,11 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
         now,
       });
     }
+    // A v2 base hears it from its radar at once, free (owner 2026-12-24).
+    if (targetBase) {
+      await scheduleDefenderPush(tx, RAID_COMING_KIND, { seasonId: mission.seasonId, missionId, at: now });
+      return;
+    }
     // Bildirim Merkezi: the radar has it now; the paid push leaves at the commander's lead.
     await armPaidAlert(tx, {
       seasonId: mission.seasonId,
@@ -3405,6 +3411,10 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
     }
     if (event.payload?.kind === RAID_ORBIT_READY_KIND || event.payload?.kind === RAID_ORBIT_LAST_KIND) {
       await sendRaidOrbitPush(db, clock, event.payload.kind, event.refId);
+      return;
+    }
+    if (event.payload?.kind === RAID_COMING_KIND || event.payload?.kind === RAID_FOUGHT_KIND) {
+      await sendDefenderPush(db, clock, event.payload.kind, event.refId);
       return;
     }
     await settleBaseAt(db, event.refId, clock);

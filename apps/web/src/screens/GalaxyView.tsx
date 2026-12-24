@@ -1,7 +1,7 @@
 import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { useV2Base } from '../v2base/baseQuery.js';
-import { FleetPushAsk } from '../v2base/FleetPushAsk.js';
+import { PushAsk } from '../v2base/PushAsk.js';
 import { useReferrals } from '../v2base/invites/useReferrals.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
@@ -2838,7 +2838,7 @@ export function GalaxyView({
       )}
 
 
-      {fleetLeft && <FleetPushAsk onClose={() => { setFleetLeft(false); }} />}
+      <PushAsk moment={fleetLeft ? 'fleet' : null} onClose={() => { setFleetLeft(false); }} />
       {panel !== 'recap' && attacking && selected && planet.data && (
         // Marked for the onboarding gate (D56): it is opened BY a gated control,
         // so sealing it would trap the player inside the commitment they were

@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RaidView } from '../src/api/v2Schemas.js';
 import { galaxyCover } from '../src/lib/galaxyCover.js';
+import type { PushDestination } from '../src/platform/push.js';
 import { useContext } from 'react';
 import { BaseScreenContext, useBaseGame } from '../src/v2base/baseGame.js';
 
@@ -12,7 +13,7 @@ vi.mock('../src/lib/sound.js', async (actual) => ({ ...await actual<Record<strin
 vi.mock('../src/lib/haptics.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), haptic: felt.haptic }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
-vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onHands, onTaken }: { shown: boolean; story: string | null; onHands: (busy: boolean) => void; onTaken: (taken: boolean) => void }) => <><button type="button" onClick={() => { onTaken(false); }}>base drawn</button><button type="button" data-shown={shown} data-story={story ?? ''}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
+vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, logAsk, onHands, onTaken }: { shown: boolean; story: string | null; logAsk?: boolean; onHands: (busy: boolean) => void; onTaken: (taken: boolean) => void }) => <><button type="button" onClick={() => { onTaken(false); }}>base drawn</button><button type="button" data-shown={shown} data-story={story ?? ''} data-log={logAsk ?? false}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
 vi.mock('../src/v2base/GemPurchases.js', () => ({ GemPurchases: ({ ready }: { ready: boolean }) => <p>{`gems ${ready ? 'may come' : 'wait'}`}</p> }));
 vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
@@ -40,9 +41,9 @@ function Galaxy() {
     </div>
   );
 }
-const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; uncovered?: boolean; client?: QueryClient } = {}) => (
+const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; uncovered?: boolean; client?: QueryClient; tapped?: PushDestination; onTapped?: () => void } = {}) => (
   <QueryClientProvider client={over.client ?? new QueryClient()}>
-    <BaseGameHost open={open} warm={over.warm ?? false} uncovered={over.uncovered ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)}><Galaxy /></BaseGameHost>
+    <BaseGameHost open={open} warm={over.warm ?? false} uncovered={over.uncovered ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)} tapped={over.tapped ?? null} {...(over.onTapped ? { onTapped: over.onTapped } : {})}><Galaxy /></BaseGameHost>
   </QueryClientProvider>
 );
 
@@ -151,6 +152,32 @@ describe('v2 base over the galaxy', () => {
     act(() => { battle.click(); });
     await waitFor(() => { expect(screen.queryByText('battle r1')).toBeNull(); });
     expect(galaxyCover()).toBeNull();
+  });
+
+  /** A tapped push opens what it speaks of (owner 2026-12-24). */
+  it('a tapped "your fleet is ready" opens its battle, read anew, and is taken once', async () => {
+    const onTapped = vi.fn();
+    const client = new QueryClient();
+    // The app was open in the background: what it knows is from before the fleet arrived.
+    api.v2Raids.mockResolvedValueOnce([]);
+    const view = render(host(true, { client }));
+    await screen.findByText('galaxy 0');
+    view.rerender(host(true, { client, tapped: { panel: 'planet', planetId: 'p0', open: 'battle', missionId: 'm1' }, onTapped }));
+    expect(await screen.findByText('battle r1')).toBeTruthy();
+    expect(onTapped).toHaveBeenCalledOnce();
+  });
+
+  it('a tapped push for a fleet that has gone home opens no battle, and none of another fleet', async () => {
+    render(host(true, { tapped: { panel: 'planet', planetId: 'p0', open: 'battle', missionId: 'm-gone' } }));
+    await screen.findByText('galaxy 1');
+    await act(async () => { await new Promise((done) => { setTimeout(done, 30); }); });
+    expect(screen.queryByText('battle r1')).toBeNull();
+  });
+
+  it('a tapped "your base was attacked" asks the base for its log', async () => {
+    render(host(true, { tapped: { panel: 'planet', planetId: 'p0', open: 'log', missionId: 'm9' } }));
+    await waitFor(() => { expect(screen.getByText('base screen').dataset.log).toBe('true'); });
+    expect(screen.queryByText('battle r1')).toBeNull();
   });
 
   it('a replay opens over the base too', async () => {

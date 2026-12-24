@@ -100,7 +100,24 @@ export const notificationCenter = {
     "UNKNOWN": "Sonda Bildirim Merkezini okuyamadı."
   },
   "readingRule": "Sonda okuması yanlış olabilir. Keskin bir sonda daha az yanılır.",
+  "v2": {
+    "menuHint": "Telefonuna hangi haberlerin geleceğini seç.",
+    "lead": "Oyun kapalıyken telefonuna haber veririz; ücretsizdir. Gece 23.00-08.00 arasında yalnız yolladığın filo haber verir.",
+    "section": "Savaş haberleri",
+    "sectionBody": "Radar İstasyonun bir filo görünce, üssündeki savaş bitince ve yolladığın filo hedefe varınca.",
+    "switch": "Savaş haberlerini gönder",
+    "pushOff": "Telefon bildirimlere izin vermiyor. İzin verene kadar savaş haberleri gelmez.",
+    "orders": "Siparişlerin bitince, rafinerilerin dolunca ve hediyen hazır olunca bu telefon haber verir."
+  },
   "local": {
+    "night": { "title": "Gece {{jobs}} işin bitti", "body": "Üssünde yeni sipariş verebilirsin." },
+    "remind": {
+      "idle": { "title": "İnşaat dronların boşta", "body": "Yeni bir inşaat başlat; sen yokken bitsin." },
+      "full": { "title": "Rafinerilerin doldu", "body": "Toplayınca üretim yeniden başlar." },
+      "gift": { "title": "{{day}}. gün hediyen hazır", "body": "Aç, üssüne eklensin." },
+      "day3": { "title": "Üssün seni bekliyor", "body": "Kaldığın yerden devam edebilirsin." },
+      "day7": { "title": "Üssün Sessiz Uzay’da güvende", "body": "Orada kimse saldıramaz. Dönünce kaldığın yerden devam edersin." }
+    },
     "title": {
       "build": "İnşaat bitti",
       "research": "Araştırma bitti",
@@ -127,7 +144,8 @@ export const notificationCenter = {
       "build": "İnşaat",
       "research": "Araştırma",
       "ships": "Gemiler",
-      "fleet": "Dönen filolar"
+      "fleet": "Dönen filolar",
+      "remind": "Hediye ve üs hatırlatmaları"
     }
   },
   "hours_one": "{{count}} saat",

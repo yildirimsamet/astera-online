@@ -194,6 +194,13 @@ describe('raid orbit pushes', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('rings at night too: the player sent this fleet minutes ago and it waits five minutes (owner 2026-12-24)', async () => {
+    await registerPushDevice(t.db, atk.id, 'atk-phone', 'android', 'tr', t.clock, 12 * 60);
+    const f = await fly();
+    await at(Date.parse(f.arriveAt) + 2 * SEC);
+    expect(sent.map((s) => s.message.title)).toEqual(['Filon savaşa hazır']);
+  });
+
   it('sends nothing for a mission that has no waiting raid, or that does not exist', async () => {
     expect(await sendRaidOrbitPush(t.db, t.clock, RAID_ORBIT_READY_KIND, '00000000-0000-4000-8000-000000000000')).toBe(false);
     const f = await fly();

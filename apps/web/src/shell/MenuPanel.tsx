@@ -144,7 +144,7 @@ export function MenuPanel({
     setMetaTracking(next);
     void nativeMeta.setAdTrackingEnabled(next);
   };
-  const center = useNotificationCenter(platform.notificationCenter).data;
+  const center = useNotificationCenter(platform.notificationCenter && !seasonless).data;
   // Built, and the next attack alert at the commander's timing would not go out.
   const centerCovers = center?.built === true ? Math.floor(center.wallet / center.prices.incoming_attack[center.timing]) : null;
   // The first week pays every alert (plan 2026-11-06 Y8): an empty or missing wallet warns of nothing then.
@@ -246,8 +246,8 @@ export function MenuPanel({
                 label={t('menu.skinsInventoryLabel')} hint={t('menu.skinsInventoryHint')} onPress={() => { onOpen('skin-inventory'); }} />}
               {platform.notificationCenter && <MenuTile tile="center" wide glyph="bell" art={ATMOSPHERE.notificationCenter.src} artAt={ATMOSPHERE.notificationCenter.position}
                 {...(centerEmpty ? { tone: 'warn' as const, badge: t('notificationCenter.menuEmpty') } : {})}
-                label={t('notificationCenter.title')} hint={t('notificationCenter.menuHint')}
-                status={centerFree ? t('notificationCenter.menuFree') : centerCovers === null ? t('notificationCenter.menuHint') : centerEmpty ? t('notificationCenter.menuEmptyHint') : t('notificationCenter.menuCovers', { count: centerCovers })}
+                label={t('notificationCenter.title')} hint={t(seasonless ? 'notificationCenter.v2.menuHint' : 'notificationCenter.menuHint')}
+                status={seasonless ? t('notificationCenter.v2.menuHint') : centerFree ? t('notificationCenter.menuFree') : centerCovers === null ? t('notificationCenter.menuHint') : centerEmpty ? t('notificationCenter.menuEmptyHint') : t('notificationCenter.menuCovers', { count: centerCovers })}
                 onPress={() => { setCenterOpen(true); }} />}
             </TileGrid>
           </section>}
@@ -423,7 +423,7 @@ export function MenuPanel({
           )}
         </>
       )}
-      {centerOpen && <NotificationCenterSheet onClose={() => { setCenterOpen(false); }} />}
+      {centerOpen && <NotificationCenterSheet v2={seasonless} onClose={() => { setCenterOpen(false); }} />}
     </div>
   );
 }

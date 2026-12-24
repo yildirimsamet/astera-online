@@ -1758,6 +1758,39 @@ records probes, research, cargo, composition, loot or launch intent. An entry ma
 to a world only while that world still exists; an exhausted asteroid is history, not a dead
 action button.
 
+### Astera v2: notifications (owner, 2026-12-24)
+
+Code: `services/v2/defenderPush.ts`, `services/v2/raidPush.ts`, `apps/web/src/lib/reminders.ts`, `apps/web/src/lib/pushAsk.ts`.
+Everything here is free. It replaces, for v2 only, the paid attack alert (2026-10-30) and the single question after the first
+fleet (2026-12-21).
+
+**The question.** Android shows its own permission question twice at most, so the game asks first and only a yes opens
+Android's. Three moments, each once per phone and never two in one visit: the first welcome gift is put away; the first build of
+15 minutes or more, or the first fleet; the return to a base that was raided meanwhile. Each answer is recorded with its moment
+(`alert_permission`, `subject`).
+
+**What is sent.**
+
+| What | When | Who sends it |
+| --- | --- | --- |
+| A build, research, ship line or fleet is done | At its end | The phone |
+| Builder drones are idle | 45 min after leaving, if nothing builds and no job ends within the hour; once in 24 h | The phone |
+| Refineries are full | When the last collector fills (12 h from empty) | The phone |
+| The next welcome gift is ready | 20 h after the last one | The phone |
+| Your base is waiting / is safe in Silent Space | Day 3 / day 7 after leaving, then nothing | The phone |
+| A fleet is heading for your base | When the base's Radar Station sees it; a base without one is not told | The server |
+| Your base was attacked, with the raider and the loss | When a battle was fought, radar or not | The server |
+| Your fleet is over its target | At arrival and one minute before it leaves | The server |
+
+A fleet standing in orbit is never announced to its defender.
+
+**Night.** 23:00–08:00 on the phone's own clock is quiet. "Heading for your base" is dropped, the rest waits for 08:00 as one
+message per sender: the night's jobs as a count, the night's battles as a count with their summed loss. Only the player's own
+fleet in orbit rings at night: they sent it minutes ago and it waits five.
+
+The times are a first estimate, not measured: no reliable comparison of 30 and 60 minutes was found. `alert_opened` carries the
+kind of each tapped reminder (`remind.idle`, `remind.gift` …) to set them by.
+
 ## The unlock cascade
 
 No tutorial exists. Each system unlocks at the moment the player feels its absence:
