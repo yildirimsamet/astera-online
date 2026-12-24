@@ -59,7 +59,7 @@ def repaint(path: Path, paint) -> str:
     view = doc['bufferViews'][doc['images'][texture['extensions']['EXT_texture_webp']['source']]['bufferView']]
     at, was = view.get('byteOffset', 0), view['byteLength']
     out = io.BytesIO()
-    paint(np.asarray(Image.open(io.BytesIO(body[at:at + was])).convert('RGB'))).save(out, 'WEBP', quality=86, method=6)
+    paint(np.asarray(Image.open(io.BytesIO(body[at:at + was])).convert('RGB'))).save(out, 'WEBP', quality=82, method=6)
     new = out.getvalue()
     room = was + (-(at + was) % 8)
     grown = len(new) + (-(at + len(new)) % 8)

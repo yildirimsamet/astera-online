@@ -1,6 +1,8 @@
 {
   "ballista_lod.glb": "34c8a9b56a",
   "ballista.glb": "3053762760",
+  "cataclysm_lod.glb": "e71b9caf2a",
+  "cataclysm.glb": "988b8e6e28",
   "citadel_lod.glb": "5bb1603859",
   "citadel.glb": "1fc69d49f0",
   "corsair_lod.glb": "4b8b89731b",
@@ -43,12 +45,16 @@
   "images/ships/talon.webp": "a325d6cbe8",
   "images/ships/viper.webp": "1d31e314de",
   "images/ships/warden.webp": "0cc3d20f39",
+  "leviathan_lod.glb": "175698c419",
+  "leviathan.glb": "af3042a676",
   "nullifier_lod.glb": "b024a3fc6d",
   "nullifier.glb": "d56ef9809d",
   "paladin_lod.glb": "9acd8f55da",
   "paladin.glb": "a9881c0816",
   "pike_lod.glb": "54779c25e5",
   "pike.glb": "a4b48abbd8",
+  "praetorian_lod.glb": "553194ef4d",
+  "praetorian.glb": "6409c51d96",
   "sentinel_lod.glb": "d50899f828",
   "sentinel.glb": "3d1f69577e",
   "stronghold_lod.glb": "e7a177c616",
@@ -58,11 +64,5 @@
   "viper_lod.glb": "a2a58d9ec1",
   "viper.glb": "941f5719ab",
   "warden_lod.glb": "e140a60e09",
-  "warden.glb": "5605bc8d44",
-  "cataclysm.glb": "464595d3cf",
-  "cataclysm_lod.glb": "dfb900c220",
-  "praetorian.glb": "969480b2a7",
-  "praetorian_lod.glb": "8b7e7148ae",
-  "leviathan.glb": "3aaa342a7d",
-  "leviathan_lod.glb": "67a8199c00"
+  "warden.glb": "5605bc8d44"
 }

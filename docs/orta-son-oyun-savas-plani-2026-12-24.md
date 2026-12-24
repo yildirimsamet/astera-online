@@ -90,3 +90,30 @@ Bu dosya planın ve uygulamanın defteridir. Her adımdan önce ve her bağlam �
 
 - Ölçümler tek ya da iki tohumla, aynı tür gemi yığılı filolarla yapıldı; gerçek oyuncu filosu değil. Playtest gerekir.
 - Tersane Lv 9 (KM9, Ayna) ve Lv 10 (KM10, Kolos) geri geldi: CoC tablosunun fiyat ve süresi. Eski seviyelerin numarası kaymadı, migration gerekmez.
+
+### Adım 3 — görünüş, metin, ikon, Wiki
+
+Oyundaki adlar: Kanca = **Çengel**, Sektirici = **Sekme Namlusu**, Tepkili Zırh = **Reaktif Plaka**, Hız Koçu = **Hız Bobini**, Hasar Bağı = **Yük Bağı**, İntikam = **İntikam Çekirdeği**.
+
+- Modeller oyunda hazır duran üç gövde: Cataclysm (Çengel), Praetorian (Ayna), Leviathan (Kolos). Telefonda Avcı, Kalkan ve Tamirci ile karışıyorlardı; dokuları yeniden boyandı (`tools/v2-hull-paint.py`): siyah üstüne asit yeşili, parlak çelik, grafit üstüne altın.
+- Parça ikonları Blender'da çizildi (`tools/v2-part-icons.py`). `agy` görsel aracı izin vermediği için kullanılmadı.
+- Atölye yükseltmesi artık açtığı parçaları ve gemi başına yuva sayısını ödemeden önce gösteriyor.
+- Wiki (tr, en): on altı gemi, on parça, "Sık mı, açık mı dizmeli?" bölümü.
+- Denemek için: `?v2base=1&sim=1&preset=hook-vs-backline` (`mirror-vs-long-guns`, `colossus-vs-pack`). Üs için: `?v2base=1&practice=km5&ships=HOOK,COLOSSUS`.
+
+**VFX briefleri** (olay; asset; neden)
+
+1. Çengel: kablo fırlar, gemi zincirle çekilir; `CELL` halkaları ve `LOCK` ayraçları (`STREAK`, `BLADE`, `LINE` ile karşılaştırıldı); kimin kimi tuttuğu görünür.
+2. Ayna: atış plakaya çarpıp atana döner; `TEAR` ve beyaz `STREAK`; dönen atış gelen atıştan ayrılır.
+3. Kolos: süpüreceği yay yerde dolar, sonra ışın yayı tarar; `PULSE` çizgileri ve `RAIL` ışını (`PLASMA` ve `BOLT` gemileri örten düz beyaz blok oldu); kaçılacak alan önceden görünür.
+
+**El kitabı ilkeleri:** SB-01 ve SB-03 (hasar kesme %100'e çıkmaz), SB-04 (her çarpan bir kez), SB-05 (sekmenin sekmesi yok), SB-18 (kovalar ve sıra), DF-12 (görünür ödünleşim), GF-02 (şarj, atış, vuruş ayrı okunur), GF-15 (en kalabalık an), AC-01 (yalnız renkle bilgi yok: işaret ve biçim de var), EN-13 (etkileşim testleri; ayrıca rastgele parça karışımlı 94 meydan ve 42 üs savaşı, bozuk durum yok).
+
+**Doğrulanmayanlar:** gerçek oyuncu playtest'i, S22'de fps, ses kulakla dinlenmedi.
+
+## 8. Owner'a öneriler (yapılmadı)
+
+1. **Meydandan üsse yürüyüş uzun.** Rastgele filolarda ilk vuruşa kadar ortanca / en uzun bekleme (sn): eski türler 8/30, tüm türler 11/30, Çengel'li 20/37, Sniper'lı 14/37. Öneri: üs menzile girene kadar gemiler hızlı seyretsin. Bedeli: kuşatma süresi dengesi yeniden ölçülür.
+2. **Kurulum ekranında son yenilgi:** aynı üsse yeniden saldırırken önceki dizilişin soluk izi görünsün. "Bir daha deneyeyim" isteğini besler.
+3. **Tepe seviyede seçmeli savunma binası:** iki binadan biri kurulur; üsler birbirinden ayrılır, sondanın değeri artar.
+4. **Haftalık savaş kuralı** (ör. "bu hafta sekme iki kat"): savaş aynı kalır, en iyi filo değişir.

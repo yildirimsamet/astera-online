@@ -93,7 +93,7 @@ describe('what lasts is drawn for as long as it lasts', () => {
   it('a Colossus shows the arc it is about to sweep while it charges, filling as it does', () => {
     const s = live(), u = s.battle!.field.ships[idxOf(s, 'COLOSSUS', 'DEFENSE')]!;
     expect(battleCharges(s)).toEqual([]);
-    const whole = (FIELD_ROLE.COLOSSUS.aim ?? 0) * MEYDAN.tickRate;
+    const whole = FIELD_ROLE.COLOSSUS.aim * MEYDAN.tickRate;
     u.aiming = whole / 2;
     const [c] = battleCharges(s);
     expect(c).toMatchObject({ idx: u.idx, foe: true });

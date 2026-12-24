@@ -11,7 +11,7 @@ import {
  * THE MID AND END GAME PARTS (docs/orta-son-oyun-savas-plani-2026-12-24.md §5): each changes who is struck, when or
  * from where, and each has an answer on the field. Every mechanic is seen as an event.
  */
-type Put = { ship: ShipType; x: number; y: number; id?: ModuleId; level?: number };
+interface Put { ship: ShipType; x: number; y: number; id?: ModuleId; level?: number }
 const fleet = (put: readonly Put[]): FleetShip[] =>
   put.map((p) => ({ ship: p.ship, level: 1, hpLost: 0, ...(p.id ? { modules: [{ id: p.id, level: p.level ?? 1 }] } : {}) }));
 

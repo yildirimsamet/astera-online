@@ -9,7 +9,7 @@ import {
  * THE END GAME SHIPS (docs/orta-son-oyun-savas-plani-2026-12-24.md §4): the Hook drags a ship out of its line, the Mirror
  * sends a shot back at its gun, the Colossus sweeps an arc. Each is answered by where the foe stands or what it brings.
  */
-type Put = { ship: ShipType; x: number; y: number };
+interface Put { ship: ShipType; x: number; y: number }
 function lab(attack: readonly Put[], defence: readonly Put[], seed = 1): FieldState {
   const fleet = (p: readonly Put[]) => p.map(({ ship }) => ({ ship, level: 1, hpLost: 0 }));
   return createField({ seed, attack: { fleet: fleet(attack), places: attack }, defence: { fleet: fleet(defence), formation: 'STANDARD', places: defence } });

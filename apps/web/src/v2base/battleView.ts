@@ -533,7 +533,7 @@ export function battleCables(live: LiveRaid): Cable[] {
 export function battleCharges(live: LiveRaid): Charge[] {
   const b = live.battle;
   if (!b) return [];
-  const whole = (FIELD_ROLE.COLOSSUS.aim ?? 0) * MEYDAN.tickRate;
+  const whole = FIELD_ROLE.COLOSSUS.aim * MEYDAN.tickRate;
   const done = (left: number): number => Math.min(1, Math.max(0, 1 - left / whole));
   if (b.phase === 'SIEGE') {
     // Over the base it charges between two sweeps, once it stands in its place.
