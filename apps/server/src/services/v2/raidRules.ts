@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { EARLY_QUIT, NEUTRAL_HAULS, PAIR_RAIDS, belowReach, isHaul, neutralShare, pairOpensAt, settleDoc } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../../db/client.js';
-import { clanMemberships, missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
@@ -63,6 +63,16 @@ export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId
   return shared !== undefined;
 }
 
+/** How long a friendly battle closes the base it was fought on to its attacker's raids. */
+const FRIENDLY_BLOCK_MS = 24 * 3_600_000;
+/** A friendly battle opens a base's traps to its attacker (C2): whoever started one there may not raid it for a day. The host may raid them. */
+export async function assertNoFriendly(tx: Tx, attackerId: string, defenderId: string, now: Date): Promise<void> {
+  const [last] = await tx.select({ at: v2MockBattles.committedAt }).from(v2MockBattles)
+    .where(and(eq(v2MockBattles.accountId, attackerId), eq(v2MockBattles.hostAccountId, defenderId), gt(v2MockBattles.committedAt, new Date(now.getTime() - FRIENDLY_BLOCK_MS))))
+    .orderBy(desc(v2MockBattles.committedAt)).limit(1);
+  if (last?.at) throw new GameError('TARGET_FRIENDLY', 'You fought a friendly battle there today', 409, { until: new Date(last.at.getTime() + FRIENDLY_BLOCK_MS).toISOString() });
+}
+
 /** The launch's own gate: both worlds are locked by the caller. */
 export async function assertBaseRaid(
   tx: Tx,
@@ -80,6 +90,7 @@ export async function assertBaseRaid(
     // A base in Silent Space is off the galaxy (owner 2026-12-09, `silentSpace.ts`): there is nothing there to raid.
     if (them.silentSince !== null) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
     if (await clanMates(tx, originPlanetId, targetPlanetId)) throw new GameError('TARGET_CLANMATE', 'That commander is in your clan', 409);
+    await assertNoFriendly(tx, me.accountId, them.accountId, now);
     const block = raidBlock(me, them, now);
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
     await assertPairOpen(tx, me.accountId, them.accountId, now);

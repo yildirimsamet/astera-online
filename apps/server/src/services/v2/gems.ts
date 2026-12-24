@@ -23,6 +23,7 @@ export type GemCreditReason =
   | 'MILESTONE_REWARD'
   | 'REFERRAL'
   | 'REFERRAL_FRIEND'
+  | 'CHALLENGE'
   | 'ADMIN_GRANT';
 
 export type GemRefundReason = 'IAP_REFUND' | 'POLAR_REFUND' | 'SHOPIER_REFUND';

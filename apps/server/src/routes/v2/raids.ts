@@ -8,24 +8,24 @@ import { comebackQuote } from '../../services/ads/comeback.js';
 import { GameError } from '../../services/planet.js';
 import { requireAuth } from '../auth.js';
 
-const raidParams = z.object({ id: z.string().uuid() });
+export const raidParams = z.object({ id: z.string().uuid() });
 /** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship. */
-const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(400) });
+export const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(400) });
 const order = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), building: z.string().min(1).max(64) });
 // On the base or on the chosen side's field (both phases, owner 2026-12-06): `validateBattle` checks the ground.
 // A focus order on the field (owner 2026-12-15): fleet places at the home fleet's places.
 const focus = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), foes: z.array(z.number().int().min(0).max(399)).min(1).max(40) });
 const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().finite(), y: z.number().finite() });
 const commands = z.array(z.union([order, focus, capsuleDrop])).max(300);
-const commitBody = z.object({ plan });
-const checkpointBody = z.object({ commands });
-const finishBody = z.object({ commands, endTick: z.number().int().min(0).max(5400).optional() });
+export const commitBody = z.object({ plan });
+export const checkpointBody = z.object({ commands });
+export const finishBody = z.object({ commands, endTick: z.number().int().min(0).max(5400).optional() });
 
 /**
  * A page open since before a battle engine change would show another battle than the one this server settles (owner
  * 2026-12-22): it updates before it fights. Every page names its web commit; one that names no engine is older than this.
  */
-const sameEngine = (req: FastifyRequest): Promise<void> => {
+export const sameEngine = (req: FastifyRequest): Promise<void> => {
   if (req.headers['x-astera-web'] === undefined || req.headers['x-astera-engine'] === BATTLE_ENGINE) return Promise.resolve();
   return Promise.reject(new GameError('UPDATE_REQUIRED', 'Update Astera Online to fight this battle', 426));
 };

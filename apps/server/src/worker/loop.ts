@@ -17,6 +17,7 @@ import { BOTS } from '../services/bots/personas.js';
 import { BASE_RULESET_VERSION, type EngineMode } from '@astera/rules';
 import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queue.js';
 import { V2_EVENT_KINDS } from './engineMode.js';
+import { pruneV2MockBattles, sweepV2MockBattles } from '../services/v2/mockBattles.js';
 import { sweepV2Raids } from '../services/v2/raids.js';
 import { sweepAccountTraces } from '../services/v2/referrals.js';
 import { sweepV2SilentSpace } from '../services/v2/silentSpace.js';
@@ -280,6 +281,11 @@ export class EventWorker {
       } catch (err) {
         this.log.error({ err }, 'v2 raid sweep failed; the next tick tries again');
       }
+      try {
+        await sweepV2MockBattles(this.db, this.clock);
+      } catch (err) {
+        this.log.error({ err }, 'v2 mock battle sweep failed; the next tick tries again');
+      }
       if (now.getTime() - this.sweptAt >= SWEEP_EVERY_MS) {
         this.sweptAt = now.getTime();
         try {
@@ -293,8 +299,9 @@ export class EventWorker {
         try {
           await sweepV2SilentSpace(this.db, this.clock);
           await sweepAccountTraces(this.db, this.clock);
+          await pruneV2MockBattles(this.db, this.clock);
         } catch (err) {
-          this.log.error({ err }, 'v2 Silent Space or trace sweep failed; the next one tries again');
+          this.log.error({ err }, 'v2 Silent Space, trace or old mock battle sweep failed; the next one tries again');
         }
       }
       this.startBackgroundMaintenance(now);

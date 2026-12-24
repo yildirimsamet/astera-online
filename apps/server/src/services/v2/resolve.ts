@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
-import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
+import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids, type V2DefenceReport } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
+import { fightAgain } from './battleClock.js';
 import { RAID_FOUGHT_KIND, scheduleDefenderPush } from './defenderPush.js';
 import { flyHome } from './homecoming.js';
 import { clearTheSky, giveBackTime, tellSides, type LockedRaid, type RaidRow } from './raids.js';
@@ -39,12 +40,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
-  const checked = validateBattle(r.commands, r.fleet, r.capsules ?? {}, snap.garrisons);
-  if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid command: ${checked.code}`);
-  const battle = runBattle({
-    layout: snap.layout, seed: r.seed, fleet: r.fleet, held: snap.garrisons, formation: snap.formation ?? 'STANDARD',
-    silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
-  }, r.commands, endTick);
+  const battle = fightAgain({ ...r, snapshot: snap }, endTick);
   const fought = battleResult(battle);
   const quit = isEarlyQuit(battle.surrendered ? fought.ticks : null, fought.stars);
   const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
