@@ -683,6 +683,12 @@ Three engines — Mach Diamonds, Pulsar Jet, Ion Wake (`engine-mach`, `engine-pu
 
 The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, one new entry each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles. A page opened before this release cannot read a fleet that wears an unknown look until it reloads; later clients draw such a ship in its own hull.
 
+### Legendary worlds (2026-12-25)
+
+Six planet looks (`planet-horizon`, `-helios`, `-voideye`, `-prism`, `-tempest`, `-sovereign`) cost EUR 3.49 or 350 gems everywhere, Turkey included (owner 2026-12-25). Polar production and sandbox hold euro prices only (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-legend-2026-12-25`); Shopier sells in lira, so it does not offer them; Google Play / RevenueCat are `astera_cosmetic_planet_*`, with Turkey at Google's own conversion. No migration.
+
+The looks went live on 2026-12-24 for gems (`dd6cb57e`). Their Polar entries go into the live `POLAR_COSMETIC_PRODUCTS` with the image that follows. An image before `dd6cb57e` refuses these ids, so a rollback that far restores the old `.env` too, and once a checkout intent exists the webhook receiver never goes back behind it.
+
 ### Asteroid snapshots and calendar adoption
 
 Migration `0146_asteroid_generation_snapshot` adds nullable JSONB `asteroid_spawn_hours.generation`, without backfill/new event kind. Inventory all pending journal entries rather than assuming 0146 is the only one. Rehearse exact geometry/ID/claim/target preservation and measure locks. For the documented 0146 rollout, use a private one-off `DATABASE_URL` with `lock_timeout=1000&statement_timeout=30000`, preserving existing query parameters and normal runtime URL. Never print credentials. A held reader must cause a nonzero migration exit and unchanged journal; inspect/retry after release, without killing player transactions or silently extending timeout.

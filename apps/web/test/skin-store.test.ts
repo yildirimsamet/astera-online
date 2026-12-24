@@ -5,7 +5,6 @@ import {
   bundleSaving,
   currencyFor,
   priceText,
-  skinPrice,
 } from '../src/lib/skinStore.js';
 
 /**
@@ -24,12 +23,6 @@ describe('the skin store', () => {
     expect(priceText(2.99, 'EUR', 'en-US')).toBe('€2.99');
     // The same mark the checkout prints, in every language.
     expect(priceText(396, 'TRY', 'en-US')).toBe('₺396');
-  });
-
-  it('asks more for a legendary world, in either currency (owner 2026-12-24)', () => {
-    expect(skinPrice('planet-lava')).toEqual(SKIN_PRICE);
-    expect(skinPrice('planet-japan')).toEqual(SKIN_PRICE);
-    expect(skinPrice('planet-horizon')).toEqual({ TRY: 119, EUR: 3.49 });
   });
 
   it('sells the four together for less than the four apart, and says by how much', () => {

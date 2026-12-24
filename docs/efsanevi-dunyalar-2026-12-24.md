@@ -27,5 +27,5 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 
 ## Açık işler
 - S22'de fps ve ilk açılış takılması.
-- Play / Shopier / Polar ürünleri. Fiyat owner kararı (2026-12-24): **3,49 €**; elmas karşılığı formülden 350. Türkiye fiyatı 119 ₺ olarak yazıldı (99 ₺ × 3,49/2,99 ≈ 116), owner onayı bekliyor.
+- Fiyat (owner 2026-12-25): herkese **3,49 €** veya 350 elmas, Türkiye dahil; ayrı lira fiyatı ve Shopier satışı yok. Google Play 3,49 €'yu Türkiye için 229 ₺'ye çevirir (2026-12-25). Polar canlı ürünlerinin resmi panelden yüklenmeli.
 - Eski açık istemci yeni gezegen kimliğini okuyamaz; yenilenince düzelir. `node tools/n1-contract.mjs` canlı istemcide 0 bozuk alan verdi.

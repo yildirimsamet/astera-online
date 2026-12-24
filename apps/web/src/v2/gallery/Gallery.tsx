@@ -19,7 +19,6 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import type { BuildOrderView, PendingThread } from '../../api/schemas.js';
 import { nowEntries } from '../../lib/nowLine.js';
 import { roomOf } from '../../lib/fleetPage.js';
-import { skinPrice } from '../../lib/skinStore.js';
 import type { ClanWar, FaultView, GalaxyPlanet, IntelView, PlanetView, UnknownSignalView } from '../../api/schemas.js';
 import { UnknownSignalSheet } from '../../screens/UnknownSignalSheet.js';
 import { FaultSheet } from '../../screens/FaultSheet.js';
@@ -120,7 +119,7 @@ import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, isLegendSkin, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
@@ -1708,15 +1707,16 @@ function Views({ view }: { view: string }) {
   // `-app`: the Android shop, paid through Google Play. `-short`: a purse that cannot pay for the look in gems (owner 2026-12-24).
   if (view === 'skin-shop-live' || view === 'skin-shop-tr' || view === 'skin-shop-short' || view === 'skin-shop-app' || view === 'skin-shop-app-short') {
     const inApp = view.startsWith('skin-shop-app');
-    const liraQuote = (id: PlanetSkinId) => ({ formatted: `₺${String(skinPrice(id).TRY)}`, currencyCode: 'TRY' as const, amount: skinPrice(id).TRY * 100 });
+    const liraQuote = { formatted: '₺99', currencyCode: 'TRY' as const, amount: 9_900 };
+    const legendQuote = { formatted: '€3.49', currencyCode: 'EUR' as const, amount: 349 };
     const euroQuote = { formatted: '€2.99', currencyCode: 'EUR' as const, amount: 299 };
     const euroCountries = new Set<PlanetSkinId>(SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'));
     return (
       <Sheet detents={['full']} bleed kit={{ art: artIconSrc('menu-shop'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsShopLabel')} onClose={noop}>
         <DeliveringShop commander="Samet" onOpenInventory={noop} enabled
-          {...(view === 'skin-shop-tr' ? { shopier: { prices: Object.fromEntries([...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS, 'bundle'].map((id) => [id, id === 'bundle' ? 27_900 : skinPrice(id).TRY * 100])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } } : {})}
+          {...(view === 'skin-shop-tr' ? { shopier: { prices: Object.fromEntries([...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS, 'bundle'].map((id) => [id, id === 'bundle' ? 27_900 : 9_900])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } } : {})}
           onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} storePrices={inApp} showGemsTab
-          prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, euroCountries.has(id) ? euroQuote : liraQuote(id)])),
+          prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, isLegendSkin(id) ? legendQuote : euroCountries.has(id) ? euroQuote : liraQuote])),
             ...Object.fromEntries(EXTRA_COSMETIC_IDS.map((id) => [id, { formatted: id.startsWith('ship-') || id.startsWith('probe-') ? '₺129' : '₺69', currencyCode: 'TRY' as const }])), bundle: { formatted: '₺279', currencyCode: 'TRY', amount: 27_900 } }} />
       </Sheet>
     );

@@ -80,12 +80,12 @@ const BY_ITEM_ID = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p)
 export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
   PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299,
 };
-/** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24). */
-export const LEGEND_PRICE = { eurCents: 349, tryKurus: 11900 } as const;
+/** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24), in Turkey too. */
+const LEGEND_EUR_CENTS = 349;
 export const isLegendSkin = (id: string): boolean => LEGEND_SKIN_IDS.some((legend) => legend === id);
 /** What one look costs in money, in euro cents. */
 export const cosmeticEurCents = (id: CosmeticId): number =>
-  isLegendSkin(id) ? LEGEND_PRICE.eurCents : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
+  isLegendSkin(id) ? LEGEND_EUR_CENTS : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
 /** The four elemental looks together. */
 export const BUNDLE_EUR_CENTS = 849;
 

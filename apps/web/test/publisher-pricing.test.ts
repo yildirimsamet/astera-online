@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { COSMETICS, GEM_PACKS } from '@astera/rules';
+import { COSMETICS, GEM_PACKS, LEGEND_SKIN_IDS } from '@astera/rules';
 import { hydratePublisherPricing } from '../public/publisher-pricing.js';
 
 const markup = `<!doctype html><html lang="tr"><body>
@@ -42,6 +42,15 @@ describe('publisher pricing from the live catalog', () => {
       expect(price?.textContent.trim()).toBe(`€${amount}`);
       expect(price?.closest('li')?.querySelector('img')?.getAttribute('src')?.endsWith(`/${item.id}.webp`)).toBe(true);
     }
+  });
+
+  it.each(['pricing.html', 'fiyatlar.html'])('publishes the six legendary worlds at 3.49 € in %s, and takes their live price', async filename => {
+    const document = new DOMParser().parseFromString(await readFile(resolve(process.cwd(), 'public', filename), 'utf8'), 'text/html');
+    const shown = (id: string) => [...document.querySelectorAll(`[data-offer-price="${id}"]`)].map(price => price.textContent);
+    for (const id of LEGEND_SKIN_IDS) expect(shown(id), id).toEqual(['€3.49']);
+    const prices = Object.fromEntries(LEGEND_SKIN_IDS.map(id => [id, { formatted: '€3,49', currencyCode: 'EUR' }]));
+    await hydratePublisherPricing(document, vi.fn(() => Promise.resolve(new Response(JSON.stringify({ countryCode: 'TR', prices })))));
+    for (const id of LEGEND_SKIN_IDS) expect(shown(id), id).toEqual(['€3,49']);
   });
 
   it.each([['pricing.html', 'en-IE'], ['fiyatlar.html', 'tr-TR']] as const)('lists the six gem packs with their EUR and Turkish lira prices in %s', async (filename, locale) => {

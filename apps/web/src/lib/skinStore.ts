@@ -1,13 +1,10 @@
-import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS, LEGEND_PRICE, isLegendSkin } from '@astera/rules';
+import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS } from '@astera/rules';
 
 /** Prices shown by the live Paddle catalog. Paddle supplies the formatted total,
  * including tax and currency, so the UI does not re-compute checkout amounts. */
 export type Currency = 'TRY' | 'EUR';
 
 export const SKIN_PRICE: Readonly<Record<Currency, number>> = { TRY: 99, EUR: COSMETIC_EUR_CENTS.PLANET / 100 };
-const LEGEND: Readonly<Record<Currency, number>> = { TRY: LEGEND_PRICE.tryKurus / 100, EUR: LEGEND_PRICE.eurCents / 100 };
-/** One planet look's price. */
-export const skinPrice = (id: string): Readonly<Record<Currency, number>> => isLegendSkin(id) ? LEGEND : SKIN_PRICE;
 export const BUNDLE_PRICE: Readonly<Record<Currency, number>> = { TRY: 279, EUR: BUNDLE_EUR_CENTS / 100 };
 
 /** Currency follows the visitor's country, independent of the selected UI language. */

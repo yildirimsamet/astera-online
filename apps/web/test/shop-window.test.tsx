@@ -130,6 +130,14 @@ describe('what stands in the window', () => {
     expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('350');
   });
 
+  it('asks 3.49 € for a legendary world in Turkey too, where the other planets are paid in lira (owner 2026-12-25)', () => {
+    render(front({ initialId: 'planet-horizon', countryCode: 'TR', prices: { 'planet-lava': { formatted: '₺99', currencyCode: 'TRY' }, 'planet-horizon': { formatted: '€3.49', currencyCode: 'EUR' } } }));
+    expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('€3.49');
+    expect(screen.getByRole('button', { name: /^Sun Cage/ })).toHaveTextContent('€3.49');
+    expect(screen.getByRole('button', { name: /^Lava/ })).toHaveTextContent('₺99');
+    expect(within(screen.getByRole('region', { name: i18n.t('skins.priceTitle') })).getByRole('button', { name: /€3\.49/ })).toBeEnabled();
+  });
+
   it('never repeats a look on a shelf, offers nothing off sale, and keeps what is owned for last', () => {
     const owned = ['planet-ice', 'planet-toxic'];
     for (const { category, tiles, total } of shopWindow(owned)) {

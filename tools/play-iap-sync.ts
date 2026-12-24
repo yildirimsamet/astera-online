@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, LEGEND_PRICE, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
 import { titleAndDescription } from './play-iap-csv.js';
 
 /**
@@ -86,14 +86,14 @@ function turkeyPrice(product: PlayStoreProduct): Money {
     if (!pack) throw new Error(`unknown gem pack ${product.itemId}`);
     return fromCents('TRY', pack.tryKurus);
   }
-  if (isLegendSkin(product.itemId)) return fromCents('TRY', LEGEND_PRICE.tryKurus);
   const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
   return fromCents('TRY', lira * 100);
 }
 
 export function playOneTimeProduct(product: PlayStoreProduct, converted: RegionPrices): PlayOneTimeProduct {
   const copy = titleAndDescription(product);
-  const prices: Record<string, Money> = { ...converted.regions, TR: turkeyPrice(product) };
+  // A legendary world is 3.49 € everywhere: Turkey pays what Google converts that to (owner 2026-12-25).
+  const prices: Record<string, Money> = isLegendSkin(product.itemId) ? converted.regions : { ...converted.regions, TR: turkeyPrice(product) };
   return {
     packageName: PACKAGE_NAME,
     productId: product.playSku,
