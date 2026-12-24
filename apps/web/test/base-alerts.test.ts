@@ -9,7 +9,7 @@ import { localAlertText } from '../src/lib/localAlertText.js';
 const NOW = Date.UTC(2026, 11, 21, 12);
 const min = (n: number): number => NOW + n * 60_000;
 const HOME = '7d1f2f0e-6f43-4c39-9b52-0a3a3f1d2c11';
-const all = { build: true, research: true, ships: true, fleet: true };
+const all = { build: true, research: true, ships: true, fleet: true, remind: true };
 const plan = (over: Partial<BaseDoc>, now = NOW): LocalAlert[] =>
   planLocalAlerts({ now, prefs: all, worlds: [baseAlertWorld({ planetId: HOME, doc: { ...starterBase(NOW), ...over } }, 'Vega')], pending: [] });
 const training = (ships: BaseDoc['training'][number]['ship'][]): BaseDoc['training'] =>

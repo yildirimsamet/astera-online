@@ -407,7 +407,9 @@ describe('the probe defence battery', () => {
       const at = new Date(Math.max(a.arriveAt.getTime(), b.arriveAt.getTime()));
       for (const id of [a.id, b.id]) {
         await f.db.update(missions).set({ arriveAt: at }).where(eq(missions.id, id));
-        await f.db.update(scheduledEvents).set({ resolveAt: at }).where(eq(scheduledEvents.refId, id));
+        // The battery fires while they still fly; at the arrival's own instant the queue may land them first.
+        await f.db.update(scheduledEvents).set({ resolveAt: new Date(at.getTime() - 1_000) }).where(and(eq(scheduledEvents.refId, id), eq(scheduledEvents.kind, 'probe_defence')));
+        await f.db.update(scheduledEvents).set({ resolveAt: at }).where(and(eq(scheduledEvents.refId, id), eq(scheduledEvents.kind, 'mission_arrival')));
       }
       await land(at);
       expect(await f.db.select().from(probeShots)).toHaveLength(1);
