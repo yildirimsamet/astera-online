@@ -54,7 +54,8 @@ export const TREE_NODES: readonly TreeNodeSpec[] = [
   node('SHIP_GUNS', 'ATTACK', 1, null, PCT_A),
   node('HULL_PLATE', 'ATTACK', 2, 'SHIP_GUNS', PCT_A),
   node('WIDE_HOLD', 'ATTACK', 1, null, [5, 8, 10]),
-  node('FIELD_REPAIR', 'ATTACK', 2, 'WIDE_HOLD', [15, 25, 35]),
+  // What the raid's free capsule heals a second, whole (2 % without it, `capsuleHeal`), owner 2026-12-24.
+  node('FIELD_REPAIR', 'ATTACK', 2, 'WIDE_HOLD', [3, 4, 5]),
   tip('SIEGE_MASTER', 'ATTACK'),
   node('HARD_BUILDINGS', 'DEFENCE', 1, null, PCT_A),
   node('BARRIER_POWER', 'DEFENCE', 2, 'HARD_BUILDINGS', PCT_B),
@@ -152,16 +153,16 @@ export const droneSeconds = (seconds: number, tree?: TreeLevels): number => {
 };
 /** The share of a raidable pool BURIED_VAULTS keeps hidden, in percent (0 when absent). */
 export const buriedShare = (tree?: TreeLevels): number => effectIn(tree, 'BURIED_VAULTS');
-/** The share of ships lost in a raid that limp home after FIELD_REPAIR, in percent (0 when absent). */
-export const fieldRepairPct = (tree?: TreeLevels): number => effectIn(tree, 'FIELD_REPAIR');
 /** Extra Capsule Lab slots from SIEGE_MASTER. */
 export const extraCapsuleSlots = (tree?: TreeLevels): number => effectIn(tree, 'SIEGE_MASTER');
 
 /**
  * Battle boosts, whole percents. The base's own (defender) boosts: buildingHp (HARD_BUILDINGS, every building but
  * walls), wallHp (BARRIER_POWER, walls and gates), turretDmg (TURRET_FIRE), trapDmg (TRAP_CHARGE), shieldPct
- * (FORTRESS_SHIELD: buildings take that much less damage for the first 30 s).
- * The raider's own: shipDmg (SHIP_GUNS) and shipHp (HULL_PLATE) on the fleet it sends.
+ * (FORTRESS_SHIELD: buildings take that much less damage for 30 s from the first hit on one).
+ * The raider's own: shipDmg (SHIP_GUNS) and shipHp (HULL_PLATE) on the fleet it sends. The defender's same two nodes
+ * raise its home fleet, on the field: homeDmg and homeHp (owner 2026-12-24; before v4.4 only the raider's counted).
+ * fieldMend (FIELD_REPAIR) is no raise but the percent a second the raider's free capsule heals (`capsuleHeal`).
  */
 export interface SiegeBoosts {
   buildingHp?: number;
@@ -171,6 +172,9 @@ export interface SiegeBoosts {
   shieldPct?: number;
   shipDmg?: number;
   shipHp?: number;
+  homeDmg?: number;
+  homeHp?: number;
+  fieldMend?: number;
 }
 
 /** Hit points raised by a whole percent, rounded half up in integers (unchanged when there is no boost). */
@@ -178,15 +182,19 @@ export const raisedHp = (hp: number, pct: number | undefined): number =>
   pct === undefined ? hp : Math.floor((hp * (100 + pct) + 50) / 100);
 /** A damage figure raised by a whole percent (unchanged when there is no boost). */
 export const raisedBy = (value: number, pct: number | undefined): number => (pct === undefined ? value : (value * (100 + pct)) / 100);
-/** Battle ticks FORTRESS_SHIELD lasts: the siege's first 30 s (30 ticks a second). */
+/**
+ * Battle ticks FORTRESS_SHIELD lasts: 30 s from the first hit on a building (`SiegeState.shieldFrom`). Counted from the
+ * battle's start, the field used most or all of it up before the fleet reached the base (audit 2026-12-24).
+ */
 export const FORTRESS_SHIELD_TICKS = 30 * 30;
 
 type DefenderBoost = 'buildingHp' | 'wallHp' | 'turretDmg' | 'trapDmg' | 'shieldPct';
-type AttackerBoost = 'shipDmg' | 'shipHp';
+type FleetBoost = 'shipDmg' | 'shipHp' | 'fieldMend';
 const DEFENDER_BOOSTS: readonly (readonly [DefenderBoost, TreeNodeId])[] = [
   ['buildingHp', 'HARD_BUILDINGS'], ['wallHp', 'BARRIER_POWER'], ['turretDmg', 'TURRET_FIRE'], ['trapDmg', 'TRAP_CHARGE'], ['shieldPct', 'FORTRESS_SHIELD'],
 ];
-const ATTACKER_BOOSTS: readonly (readonly [AttackerBoost, TreeNodeId])[] = [['shipDmg', 'SHIP_GUNS'], ['shipHp', 'HULL_PLATE']];
+const FLEET_BOOSTS: readonly (readonly [FleetBoost, TreeNodeId])[] = [['shipDmg', 'SHIP_GUNS'], ['shipHp', 'HULL_PLATE'], ['fieldMend', 'FIELD_REPAIR']];
+const HOME_BOOSTS: readonly (readonly ['homeDmg' | 'homeHp', TreeNodeId])[] = [['homeDmg', 'SHIP_GUNS'], ['homeHp', 'HULL_PLATE']];
 
 function collect(tree: TreeLevels | undefined, table: readonly (readonly [keyof SiegeBoosts, TreeNodeId])[]): SiegeBoosts {
   const out: SiegeBoosts = {};
@@ -197,14 +205,14 @@ function collect(tree: TreeLevels | undefined, table: readonly (readonly [keyof 
   return out;
 }
 
-/** Every boost this base's tree gives, for either side of a fight. */
+/** Every boost this base's tree gives; `shipDmg` and `shipHp` are its own ships', wherever they fight. */
 export function siegeBoosts(doc: Pick<BaseDoc, 'tree'>): SiegeBoosts | undefined {
-  const out: SiegeBoosts = { ...collect(doc.tree, DEFENDER_BOOSTS), ...collect(doc.tree, ATTACKER_BOOSTS) };
+  const out: SiegeBoosts = { ...collect(doc.tree, DEFENDER_BOOSTS), ...collect(doc.tree, FLEET_BOOSTS) };
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** A fight's boosts: the base's from the defender's tree, the fleet's from the attacker's. */
+/** A fight's boosts: the base's and the home fleet's from the defender's tree, the raiding fleet's from the attacker's. */
 export function battleBoosts(attacker: Pick<BaseDoc, 'tree'>, defender: Pick<BaseDoc, 'tree'>): SiegeBoosts | undefined {
-  const out: SiegeBoosts = { ...collect(defender.tree, DEFENDER_BOOSTS), ...collect(attacker.tree, ATTACKER_BOOSTS) };
+  const out: SiegeBoosts = { ...collect(defender.tree, DEFENDER_BOOSTS), ...collect(defender.tree, HOME_BOOSTS), ...collect(attacker.tree, FLEET_BOOSTS) };
   return Object.keys(out).length > 0 ? out : undefined;
 }

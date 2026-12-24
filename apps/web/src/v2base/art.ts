@@ -1,18 +1,7 @@
-import { isBaseItemType, isTrap, type CapsuleType, type ModuleId } from '@astera/rules/base2d';
-import { sheetOf, tierOf } from './spriteModel.js';
+import type { CapsuleType, ModuleId } from '@astera/rules/base2d';
 
-/** Temporary art aliases for buildings waiting for their own paintings (G7: Capsule Lab uses Weapons Workshop). */
-const ART_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP', MODULE_WORKSHOP: 'WEAPONS_WORKSHOP' };
-
-/** A thing's picture for the shop, the cards and the lists, at the look it wears at `level`. */
-export function itemArt(type: string, level: number): string {
-  const src = ART_ALIAS[type] ?? type;
-  const tiered = isBaseItemType(src) && !isTrap(src) && sheetOf(src) !== null;
-  return `/assets/v2base/icons/${tiered ? `${src}_${String(tierOf(src, level))}` : src}.webp`;
-}
-
-/** A thing's photograph as its 3D model stands on the base (owner 2026-12-16): the build menu's pictures, from `tools/v2-building-icons.mjs`. */
-export const modelArt = (type: string): string => `/assets/v2base/icons/model/${type}.webp`;
+/** A thing's photograph as its 3D model stands on the base, for the shop, the cards and the lists (owner 2026-12-16, from `tools/v2-building-icons.mjs`). */
+export const itemArt = (type: string): string => `/assets/v2base/icons/model/${type}.webp`;
 
 /** Crisp accent colour and icon for each battle capsule (no soft glow). */
 export const CAPSULE_ART: Readonly<Record<CapsuleType, { art: string; color: string }>> = {

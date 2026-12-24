@@ -1,9 +1,10 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { COSMETIC_CATEGORIES, MOBILE_HULLS, cosmeticById, type CosmeticEquipment, type CosmeticId,
   planetSkinById, type PlanetSkinId, type ShipCosmeticEquipment } from '@astera/rules';
 import type { Db, Queryable, Tx } from '../db/client.js';
 import { accounts, planets, cosmeticEntitlements, players, clanMemberships } from '../db/schema.js';
 import { publishShard } from '../stream/bus.js';
+import { deferLegacyRefresh } from './legacy.js';
 import { GameError } from './planet.js';
 import { commanderForAccount } from './ownership.js';
 import { accountCosmeticEquipment, clanCosmeticFlags } from './cosmeticEquipment.js';
@@ -164,4 +165,41 @@ export async function grantPlanetSkin(
     }
     return { accountId, skinId, grantedAt: inserted.grantedAt };
   });
+}
+
+/** Takes back the looks of one purchase. A look still owned another way stays; a planet that wears one lost takes it off. */
+export async function revokeLooksInTx(tx: Tx, accountId: string, source: 'REVENUECAT' | 'GEMS', orderId: string,
+  skinIds: readonly string[], now: Date): Promise<void> {
+  for (const skinId of skinIds) {
+    await tx
+      .update(cosmeticEntitlements)
+      .set({ revokedAt: now })
+      .where(and(
+        eq(cosmeticEntitlements.source, source),
+        eq(cosmeticEntitlements.orderRef, `${orderId}:${skinId}`),
+        isNull(cosmeticEntitlements.revokedAt),
+      ));
+    const [active] = await tx
+      .select({ id: cosmeticEntitlements.id })
+      .from(cosmeticEntitlements)
+      .where(and(
+        eq(cosmeticEntitlements.accountId, accountId),
+        eq(cosmeticEntitlements.cosmeticId, skinId),
+        isNull(cosmeticEntitlements.revokedAt),
+      ))
+      .limit(1);
+    if (active) continue;
+    const changed = await tx
+      .update(planets)
+      .set({ equippedSkinId: null })
+      .where(and(
+        eq(planets.equippedSkinId, skinId),
+        inArray(planets.controllerPlayerId, tx.select({ id: players.id }).from(players).where(eq(players.accountId, accountId))),
+      ))
+      .returning({ seasonId: planets.seasonId });
+    for (const seasonId of new Set(changed.map((r) => r.seasonId))) await publishShard(tx, seasonId, 'world');
+  }
+  deferLegacyRefresh(tx, accountId, now);
+  const ownerSeasons = await tx.select({ id: players.seasonId }).from(players).where(eq(players.accountId, accountId));
+  for (const seasonId of new Set(ownerSeasons.map((r) => r.id))) await publishShard(tx, seasonId, 'world');
 }

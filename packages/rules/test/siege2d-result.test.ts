@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CANNOT_FIGHT, shipMaxHp } from '../src/base2d/army.js';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
-import { FIELD_ROLE, createSiege, deployShip, queueDrops, siegeResult, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+import { SHIP_TYPES, type ShipType } from '../src/base2d/ships.js';
+import { FIELD_ROLE, battleResult, createBattle, createSiege, deployShip, formationPlaces, queueDrops, siegeResult, stepBattle, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
  * v2 STEP 2.8 (plan §4.3). A siege ends at 180 s, at 100 %, when every ship is down with none
@@ -84,7 +85,27 @@ describe('a ship that lives on the hit points of its Reinforced Hull (prod 2026-
     u.hp = 1;
     const out = siegeResult(s).ships[0]!;
     expect(out).toMatchObject({ alive: true, hpLost: own * CANNOT_FIGHT });
-    u.hp = u.maxHp - 10;
-    expect(siegeResult(s).ships[0]!.hpLost).toBeCloseTo(10);
+    // The wound is the share the raised hull lost, on the ship's own hit points (as the field counts it), 2026-12-24.
+    u.hp = u.maxHp * 0.9;
+    expect(siegeResult(s).ships[0]!.hpLost).toBeCloseTo(own * 0.1, 9);
+  });
+});
+
+describe('a wound never grows by itself (audit 2026-12-24, B1)', () => {
+  const layout = [B('cc', 'COMMAND_CENTER', 18, 18, 2), B('st', 'ALLOY_STORAGE', 24, 18, 2)];
+  const raid = (ship: ShipType, hpLost: number, raised: boolean): number => {
+    const fleet = [{ ship, level: 3, hpLost, ...(raised ? { modules: [{ id: 'REINFORCED_HULL' as const, level: 3 }] } : {}) }];
+    const b = createBattle({ layout, seed: 1, fleet, held: [], formation: 'STANDARD', plan: { side: 'S', places: formationPlaces(fleet, 'STANDARD', 'ATTACK') }, ...(raised ? { boosts: { shipHp: 10 } } : {}) });
+    while (!b.finished && b.phase === 'FIELD') stepBattle(b);
+    expect(b.phase).toBe('SIEGE');
+    stepBattle(b);
+    return battleResult(b).ships[0]!.hpLost;
+  };
+  // A Repair ship alone never reaches the base; every other ship stands there unhurt.
+  it.each(SHIP_TYPES.filter((s) => s !== 'REPAIR'))('%s: a saved wound comes home as it left, with Hull Plate and a Reinforced Hull as without', (ship) => {
+    const wound = shipMaxHp(ship, 3) * 0.3;
+    expect(raid(ship, wound, false)).toBeCloseTo(wound, 6);
+    expect(raid(ship, wound, true)).toBeCloseTo(wound, 6);
+    expect(raid(ship, 0, true)).toBeCloseTo(0, 6);
   });
 });

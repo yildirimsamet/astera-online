@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lootTaken } from '@astera/rules/base2d';
+import { applyWideHold, capTaken, lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
@@ -50,7 +50,7 @@ describe('v2 live raid moments', () => {
   it('tells a shot, a sprung trap and a fall once each, where they happen', () => {
     const s = fresh();
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
-      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1 });
     const w = new SiegeWatcher();
     w.observe(s);
     const gun = s.buildings.find((b) => b.isDefense && b.revealed)!;
@@ -71,7 +71,7 @@ describe('v2 live raid moments', () => {
   it('lists the living ships with their side, place and share of health left', () => {
     const s = fresh();
     s.units.push({ idx: 0, team: 'DEFENSE', ship: 'SNIPER', level: 1, drop: 0, x: 5, y: 6, hp: 5, maxHp: 10, alive: true, speed: 1, range: 1,
-      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1 });
     s.units.push({ ...s.units[0]!, idx: 1, alive: false });
     expect(unitSprites(s)).toEqual([{ idx: 0, ship: 'SNIPER', team: 'DEFENSE', x: 5, y: 6, health: 0.5, faded: false }]);
   });
@@ -81,7 +81,7 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
   const ship = (over: Partial<SiegeState['units'][number]>): SiegeState['units'][number] => ({
     idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
     attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null,
-    cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
+    cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1, ...over,
   });
 
   it('tells each ship blow from the ship to what it strikes: a building, a wall tile, a ship', () => {
@@ -237,7 +237,7 @@ describe('v2 live raid score', () => {
 describe('v2 live raid: what turns and what is hit (5.7)', () => {
   const ship = (over: Partial<SiegeState['units'][number]> = {}): SiegeState['units'][number] => ({
     idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 10, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
-    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
+    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1, ...over,
   });
 
   it('a ship faces the way it flies, then what it strikes, the short way round', () => {
@@ -409,6 +409,21 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     expect(liveLoot(s, table, { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 })).toEqual({ ALLOY: 300, CRYSTAL: 100, DEUTERIUM: 0 });
   });
 
+  it('counts Wide Hold as the server pays it: on top of what the rocket carries, not a bigger rocket (audit 2026-12-24)', () => {
+    const s = fresh();
+    const b = s.buildings[0]!;
+    const total = { ALLOY: 1000, CRYSTAL: 101, DEUTERIUM: 0 }, hold = { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 };
+    const table = { perBuilding: { [b.id]: { ALLOY: 1000, CRYSTAL: 101 } }, total, cap: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } };
+    b.hp = 0;
+    for (const level of [1, 2, 3]) {
+      const tree = { WIDE_HOLD: level };
+      // resolve.ts: the taken loot cut to the pad's hold, then Wide Hold on it
+      const paid = applyWideHold(capTaken(lootTaken(table, siegeResult(s).destroyed), hold).total, tree);
+      expect(liveLoot(s, table, hold, tree)).toEqual(paid);
+      expect(paid.ALLOY).toBeGreaterThan(hold.ALLOY);
+    }
+  });
+
   it('says the rocket is full only once every resource it carries has reached its hold (owner 2026-12-17)', () => {
     const hold = { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 };
     expect(holdReached({ ALLOY: 299, CRYSTAL: 300, DEUTERIUM: 20 }, hold)).toBe(false);
@@ -442,7 +457,7 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const unit = s.units.length;
     s.units.push({ idx: unit, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
-      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1 });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = unit;
     const m = new SiegeMotion();
     for (const type of ['BASTION', 'HARPOON', 'MORTAR', 'THORN']) {
@@ -461,7 +476,7 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const harpoon = items.find((i) => i.type === 'HARPOON')!;
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
-      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, inWay: -1 });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = 0;
     const m = new SiegeMotion();
     let at = null;

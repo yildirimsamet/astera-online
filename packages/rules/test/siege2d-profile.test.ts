@@ -18,4 +18,18 @@ describe('a ship’s profile', () => {
         .toEqual([u.range, u.splash, u.speed, u.prefersDefense, u.jumper, u.wallMult, u.stealth, u.blowEffect]);
     }
   });
+
+  /** Owner 2026-12-24: the cards left the commander's own research and parts out. */
+  it('with research and parts is what the battle puts on the field too, a mender mended by its part alone', () => {
+    const boosts = { shipDmg: 28, shipHp: 22 };
+    const worn = [{ id: 'POWER_CORE', level: 3 }, { id: 'REINFORCED_HULL', level: 2 }] as const;
+    for (const ship of SHIP_TYPES) for (const lift of [{ boosts }, { worn }, { boosts, worn }]) {
+      const s = createSiege({ layout: [], seed: 1, ...('boosts' in lift ? { boosts } : {}) });
+      deployShip(s, { ship, level: 2, x: 2, y: 2, ...('worn' in lift ? { modules: worn } : {}) });
+      const u = s.units[0]!;
+      const p = shipProfile(ship, 2, lift);
+      expect(p.hp, ship).toBe(u.maxHp * bodiesOf(ship));
+      expect(u.healer ? p.heal : p.dps, ship).toBeCloseTo(Math.abs(u.hitDamage) * 30 / u.attackTicks * p.bodies, 6);
+    }
+  });
 });

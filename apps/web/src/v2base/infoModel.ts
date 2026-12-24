@@ -4,8 +4,8 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
-  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, nodeCost, rampCharges, repairSpeed, researchStep,
+  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, nodeCost, raisedBy as raised, raisedHp, rampCharges, repairSpeed, researchStep, siegeBoosts,
   treeNodeMaxLevel, weaponsOf, type BaseItemType, type LabCapsuleType, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 
@@ -65,9 +65,15 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
     if (!now) return;
     stats.push({ id, now, next: next && then !== undefined && then !== now ? then : null, max: Math.max(now, most ?? now), ...(resource ? { resource } : {}) });
   };
-  add('hp', here?.hp, next?.hp, last?.hp);
-  add('dps', here?.dps, next?.dps, last?.dps);
-  add('damage', here?.trapDamage, next?.trapDamage, last?.trapDamage);
+  // What it does in this commander's own base: their research is in the figures, as in a battle (audit 2026-12-24).
+  const boosts = siegeBoosts({ tree }) ?? {};
+  const own = (id: StatId, of: (l: (typeof levels)[number]) => number | undefined, by: (n: number) => number) => {
+    const at = (l: (typeof levels)[number] | undefined) => { const n = l && of(l); return n === undefined ? undefined : by(n); };
+    add(id, at(here), at(next), at(last));
+  };
+  own('hp', (l) => l.hp, (n) => raisedHp(n, type === 'ENERGY_WALL' ? boosts.wallHp : boosts.buildingHp));
+  own('dps', (l) => l.dps, (n) => raised(n, boosts.turretDmg));
+  own('damage', (l) => l.trapDamage, (n) => raised(n, boosts.trapDmg));
   if (isTrap(type)) {
     add('splash', COC_TRAPS[type].combat.damageRadius / 100, undefined, undefined);
   } else if (!isAsteraBuilding(type)) {
@@ -125,11 +131,13 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
   }
   if (type === 'LAUNCH_PAD') {
     // What the cargo rocket carries home from a raid (owner 2026-12-04, L10).
-    for (const r of RESOURCES) add(`cargo.${r}`, cargoHold(level)[r], next ? cargoHold(level + 1)[r] : undefined, cargoHold(top)[r], r);
+    const hold = (l: number) => applyWideHold(cargoHold(l), tree);
+    for (const r of RESOURCES) add(`cargo.${r}`, hold(level)[r], next ? hold(level + 1)[r] : undefined, hold(top)[r], r);
     notes.push({ key: 'padCarries' });
   }
   if (type === 'CAPSULE_LAB') {
-    add('capsuleSlots', capsuleSlots(level), next ? capsuleSlots(level + 1) : undefined, capsuleSlots(top));
+    const slots = (l: number) => capsuleCapacity([{ type, level: l }], tree);
+    add('capsuleSlots', slots(level), next ? slots(level + 1) : undefined, slots(top));
   }
   return { level, nextLevel: next ? level + 1 : null, stats, notes, unlocks: next ? unlocksOf(type, level + 1) : [] };
 }

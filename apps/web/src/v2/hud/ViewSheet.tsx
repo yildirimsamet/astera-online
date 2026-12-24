@@ -141,7 +141,7 @@ export function ViewSheet({
         </div>
         {radar === undefined && onBuildRadar !== undefined && (
           <Door label={t('view.buildRadar')} detail={t('view.buildRadarDetail')}
-            mark={<img src={itemArt('RADAR_STATION', 1)} alt="" draggable={false} />} onOpen={() => { onClose(); onBuildRadar(); }} />
+            mark={<img src={itemArt('RADAR_STATION')} alt="" draggable={false} />} onOpen={() => { onClose(); onBuildRadar(); }} />
         )}
         <Door label={t('view.events')} mark={<Glyph id="timed" />} onOpen={onOpenEvents} />
       </div>

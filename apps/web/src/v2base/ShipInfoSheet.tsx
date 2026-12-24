@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ShipType } from '@astera/rules/base2d';
+import type { ShipLift } from '@astera/rules/siege2d';
 import { GameButton, LevelBadge, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { useShipArt } from './shipSkin.js';
@@ -16,7 +17,7 @@ export interface ResearchOffer { cost: ReactNode; refusal: string | null; onRese
  * A SHIP'S INFORMATION (owner 2026-12-04, K4 + D1): the ship big on its stage, what it is for, its hull and fire as
  * bars (with what the next level adds only when the Lab offers the research), its fixed figures and traits as facts; from the Lab, the research on one press.
  */
-export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipType; level: number; research?: ResearchOffer; onClose: () => void }) {
+export function ShipInfoSheet({ ship, level, lift, research, onClose }: { ship: ShipType; level: number; lift?: ShipLift; research?: ResearchOffer; onClose: () => void }) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const name = t(`base2.ships.${ship}`);
@@ -32,7 +33,7 @@ export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipTy
       <div className="grid gap-2">
         <UnitStage art={shipArt(ship)} label={name} figure={<ShipFigure ship={ship} />}><LevelBadge level={level} /></UnitStage>
         <p className="gk-sub m-0">{t(shipLineKey(ship))}</p>
-        <StatBlock view={shipView(ship, level, t, { ahead: research !== undefined })} />
+        <StatBlock view={shipView(ship, level, t, { ahead: research !== undefined, ...(lift ? { lift } : {}) })} />
       </div>
     </Sheet>
   );

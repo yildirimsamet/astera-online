@@ -122,7 +122,7 @@ export const view = {
   telescope: 'Teleskop menzili',
   telescopeDetail: 'Dünyalarının filo durumunu gördüğü alan',
   radar: 'Radar menzili',
-  radarDetail: 'Radarının gelen filoyu haber verdiği alan',
+  radarDetail: "Yalnız alanı gösterir. Kapalıyken de radarın çalışır.",
   buildRadar: "Radar İstasyonu kur",
   buildRadarDetail: "Sana yönelen filoları ve varış saatlerini gör",
   events: 'Galaksi olayları rehberi',

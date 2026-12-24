@@ -1,5 +1,5 @@
 import {
-  BRANCH_OPENS_AT, TIP_NEEDS, TREE_NODES, V2_HIDDEN_TREE_NODES, applyCommand, branchLevels, levelIn, nodeCost, nodeEffect, speedUpGems, treeNodeMaxLevel, treeNodeSpec,
+  BRANCH_OPENS_AT, FREE_CAPSULE, TIP_NEEDS, TREE_NODES, V2_HIDDEN_TREE_NODES, applyCommand, branchLevels, capsuleHeal, levelIn, nodeCost, nodeEffect, speedUpGems, treeNodeMaxLevel, treeNodeSpec,
   type BaseDoc, type StoredResource, type TreeBranch, type TreeNodeId,
 } from '@astera/rules/base2d';
 
@@ -209,7 +209,8 @@ export interface NodeCard {
   state: TreeNodeState;
   gate: TreeGate | null;
   refusal: string | null;
-  nowEffect: number;
+  /** What it does now; null for nothing yet. The free capsule heals before its research does more. */
+  nowEffect: number | null;
   nextEffect: number | null;
   price: NodePrice | null;
   rows: NodeCardRow[];
@@ -230,17 +231,17 @@ export function nodeCard(doc: BaseDoc, id: TreeNodeId, now: number): NodeCard {
     : null;
   return {
     id, branch: view.branch, tip: view.tip, level, max: view.max, state: view.state, gate: view.gate, refusal: view.refusal,
-    nowEffect: nodeEffect(id, level), nextEffect: level < view.max ? nodeEffect(id, level + 1) : null,
+    nowEffect: level > 0 ? nodeEffect(id, level) : id === 'FIELD_REPAIR' ? capsuleHeal(FREE_CAPSULE) : null, nextEffect: level < view.max ? nodeEffect(id, level + 1) : null,
     price: level < view.max ? nodeCost(id, level + 1) : null, rows, running,
   };
 }
 
-export type EffectUnit = 'pct' | 'min' | 'slot';
+export type EffectUnit = 'pct' | 'pctSec' | 'min' | 'slot';
 const EFFECT_PARTS: Readonly<Record<TreeNodeId, { sign: '+' | '−' | ''; unit: EffectUnit }>> = {
   ORE_YIELD: { sign: '+', unit: 'pct' }, WIDE_STORES: { sign: '+', unit: 'pct' }, BUILD_DRONES: { sign: '−', unit: 'pct' },
   THRUSTERS: { sign: '−', unit: 'pct' }, FUEL_CYCLE: { sign: '−', unit: 'pct' }, FAST_PROBE: { sign: '+', unit: 'pct' },
   SHIP_GUNS: { sign: '+', unit: 'pct' }, HULL_PLATE: { sign: '+', unit: 'pct' }, WIDE_HOLD: { sign: '+', unit: 'pct' },
-  FIELD_REPAIR: { sign: '', unit: 'pct' }, SIEGE_MASTER: { sign: '+', unit: 'slot' },
+  FIELD_REPAIR: { sign: '', unit: 'pctSec' }, SIEGE_MASTER: { sign: '+', unit: 'slot' },
   HARD_BUILDINGS: { sign: '+', unit: 'pct' }, BARRIER_POWER: { sign: '+', unit: 'pct' }, TURRET_FIRE: { sign: '+', unit: 'pct' },
   TRAP_CHARGE: { sign: '+', unit: 'pct' }, EARLY_WARNING: { sign: '+', unit: 'min' },
   BURIED_VAULTS: { sign: '−', unit: 'pct' }, FORTRESS_SHIELD: { sign: '−', unit: 'pct' },

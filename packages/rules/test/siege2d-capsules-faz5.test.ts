@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAPSULES, FREE_CAPSULE, RAID_CAPSULE_KINDS, capsulesCount, returnCapsules, starterBase, takeCapsules, withFreeCapsules, type BaseDoc,
+  CAPSULES, FREE_CAPSULE, RAID_CAPSULE_KINDS, battleBoosts, capsulesCount, returnCapsules, starterBase, takeCapsules, withFreeCapsules, type BaseDoc,
 } from '../src/base2d/index.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
@@ -48,7 +48,7 @@ describe('the free FIELD_MEND', () => {
     ], brought, 10)).toEqual({ ok: false, index: 1, code: 'NO_CAPSULE_LEFT' });
   });
 
-  it('heals attacking ships 2% max hp a second for 6 s within 2.5 tiles: clearly weaker than a paid MEND', () => {
+  it('heals attacking ships 2% max hp a second for 6 s within 3.5 tiles (owner 2026-12-24: wider): clearly weaker than a paid MEND', () => {
     const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 5, 11, 10)], seed: 1, reserve: 1 });
     queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 200, x: 10.5, y: 11.5 }]);
     queueCapsuleDrops(s, [{ tick: 0, capsule: 'FIELD_MEND', x: 10.5, y: 11.5 }]);
@@ -64,7 +64,32 @@ describe('the free FIELD_MEND', () => {
 
     const healed = (c: 'MEND' | 'FIELD_MEND'): number =>
       (CAPSULES[c].healPctPerSecond ?? 0) * CAPSULES[c].durationSeconds * CAPSULES[c].radius ** 2;
-    expect(healed('FIELD_MEND')).toBeLessThan(healed('MEND') / 3);
+    expect(healed('FIELD_MEND')).toBeLessThan(healed('MEND') / 2);
+  });
+
+  // Owner 2026-12-24: FIELD_REPAIR no longer brings lost ships back, it raises the free capsule.
+  it('its research heals 3, 4, 5 % a second in both phases; the paid MEND stays 5 % and heals each ship longer', () => {
+    const healsIn1s = (capsule: 'MEND' | 'FIELD_MEND', level: number) => {
+      const boosts = battleBoosts({ tree: { FIELD_REPAIR: level } }, {});
+      const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 5, 11, 10)], seed: 1, reserve: 1, ...(boosts ? { boosts } : {}) });
+      queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 200, x: 10.5, y: 11.5 }]);
+      queueCapsuleDrops(s, [{ tick: 0, capsule, x: 10.5, y: 11.5 }]);
+      for (let i = 0; i < 30; i++) stepSiege(s);
+      const siege = (s.units[0]!.hp - (s.units[0]!.maxHp - 200)) / s.units[0]!.maxHp;
+
+      const fleet: FleetShip[] = [{ ship: 'SHIELD', level: 1, hpLost: 200 }];
+      const f = createField({ seed: 1, attack: { fleet, places: [{ x: 27, y: 6 }] }, defence: { fleet: [{ ship: 'SHIELD', level: 1, hpLost: 0 }], formation: 'STANDARD' }, ...(boosts ? { boosts } : {}) });
+      throwCapsule(f, capsule, f.ships[0]!.x, f.ships[0]!.y);
+      const before = f.ships[0]!.hp;
+      for (let i = 0; i < 30; i++) stepField(f);
+      return [siege, (f.ships[0]!.hp - before) / f.ships[0]!.maxHp].map((x) => Math.round(x * 10_000) / 100);
+    };
+    expect([0, 1, 2, 3].map((l) => healsIn1s('FIELD_MEND', l))).toEqual([[2, 2], [3, 3], [4, 4], [5, 5]]);
+    for (const l of [0, 3]) expect(healsIn1s('MEND', l)).toEqual([5, 5]);
+    // The free one reaches a little further, but even fully researched it gives a ship three quarters of what the paid one does.
+    expect(5 * CAPSULES.FIELD_MEND.durationSeconds).toBeLessThanOrEqual(5 * CAPSULES.MEND.durationSeconds * 0.75);
+    // Only the raider's own: a defender's research heals nobody.
+    expect(battleBoosts({}, { tree: { FIELD_REPAIR: 3 } })).toBeUndefined();
   });
 });
 

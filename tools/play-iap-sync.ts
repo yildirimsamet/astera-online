@@ -2,8 +2,8 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
-import { COSMETIC_EUR_CENTS, titleAndDescription } from './play-iap-csv.js';
+import { BUNDLE_EUR_CENTS, COSMETICS, COSMETIC_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { titleAndDescription } from './play-iap-csv.js';
 
 /**
  * Creates or updates all 52 active Astera one-time products in Google Play through the
@@ -35,7 +35,6 @@ const COSMETIC_TRY_LIRA: Readonly<Record<string, number>> = {
   SHIP: 99,
   MINER: 99,
 };
-const BUNDLE_EUR_CENTS = 849;
 const BUNDLE_TRY_LIRA = 279;
 
 const moneySchema = z.object({ currencyCode: z.string(), units: z.string().default('0'), nanos: z.number().int().default(0) });
@@ -68,7 +67,7 @@ const fromCents = (currencyCode: string, cents: number): Money => ({
   nanos: (cents % 100) * 10_000_000,
 });
 
-const cosmeticCategory = (product: PlayStoreProduct): string =>
+const cosmeticCategory = (product: PlayStoreProduct): CosmeticCategory =>
   COSMETICS.find((c) => c.id === product.itemId)?.category ?? 'PLANET';
 
 export function playBasePrice(product: PlayStoreProduct): Money {
@@ -78,7 +77,7 @@ export function playBasePrice(product: PlayStoreProduct): Money {
     return fromCents('USD', pack.usdCents);
   }
   if (product.itemId === 'bundle') return fromCents('EUR', BUNDLE_EUR_CENTS);
-  return fromCents('EUR', COSMETIC_EUR_CENTS[cosmeticCategory(product)] ?? 299);
+  return fromCents('EUR', COSMETIC_EUR_CENTS[cosmeticCategory(product)]);
 }
 
 function turkeyPrice(product: PlayStoreProduct): Money {

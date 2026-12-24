@@ -6,7 +6,6 @@ import type { Db, Tx } from '../db/client.js';
 import {
   accounts,
   cosmeticEntitlements,
-  planets,
   players,
   revenuecatEvents,
   v2Bases,
@@ -14,6 +13,7 @@ import {
 } from '../db/schema.js';
 import type { Env } from '../env.js';
 import { publishShard } from '../stream/bus.js';
+import { revokeLooksInTx } from './cosmetics.js';
 import { deferLegacyRefresh } from './legacy.js';
 import { GameError } from './planet.js';
 import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
@@ -25,7 +25,7 @@ const ELEMENTAL_BUNDLE_SKINS: readonly CosmeticId[] = [
   'planet-desert',
 ];
 
-const cosmeticsForItem = (itemId: CosmeticId | 'bundle'): readonly CosmeticId[] =>
+export const cosmeticsForItem = (itemId: CosmeticId | 'bundle'): readonly CosmeticId[] =>
   itemId === 'bundle' ? ELEMENTAL_BUNDLE_SKINS : [itemId];
 
 const uuidSchema = z.string().uuid();
@@ -64,69 +64,30 @@ export function verifyRevenueCatAuth(header: string | undefined, secret: string)
   return timingSafeEqual(expected, received);
 }
 
-async function grantCosmeticsInTx(
+/** The looks of one purchase, whoever took the payment; answers how many of them are new. */
+export async function grantCosmeticsInTx(
   tx: Tx,
   accountId: string,
   itemId: CosmeticId | 'bundle',
+  source: 'REVENUECAT' | 'GEMS',
   txId: string,
   now: Date,
-): Promise<boolean> {
-  let granted = false;
+): Promise<number> {
+  let granted = 0;
   for (const skinId of cosmeticsForItem(itemId)) {
     const inserted = await tx
       .insert(cosmeticEntitlements)
-      .values({ accountId, cosmeticId: skinId, source: 'REVENUECAT', orderRef: `${txId}:${skinId}`, grantedAt: now })
+      .values({ accountId, cosmeticId: skinId, source, orderRef: `${txId}:${skinId}`, grantedAt: now })
       .onConflictDoNothing()
       .returning({ id: cosmeticEntitlements.id });
-    if (inserted.length > 0) granted = true;
+    granted += inserted.length;
   }
-  if (granted) {
+  if (granted > 0) {
     deferLegacyRefresh(tx, accountId, now);
     const ownerSeasons = await tx.select({ id: players.seasonId }).from(players).where(eq(players.accountId, accountId));
     for (const seasonId of new Set(ownerSeasons.map((r) => r.id))) await publishShard(tx, seasonId, 'world');
   }
   return granted;
-}
-
-async function revokeCosmeticsInTx(
-  tx: Tx,
-  accountId: string,
-  itemId: CosmeticId | 'bundle',
-  txId: string,
-  now: Date,
-): Promise<void> {
-  for (const skinId of cosmeticsForItem(itemId)) {
-    await tx
-      .update(cosmeticEntitlements)
-      .set({ revokedAt: now })
-      .where(and(
-        eq(cosmeticEntitlements.source, 'REVENUECAT'),
-        eq(cosmeticEntitlements.orderRef, `${txId}:${skinId}`),
-        isNull(cosmeticEntitlements.revokedAt),
-      ));
-    const [active] = await tx
-      .select({ id: cosmeticEntitlements.id })
-      .from(cosmeticEntitlements)
-      .where(and(
-        eq(cosmeticEntitlements.accountId, accountId),
-        eq(cosmeticEntitlements.cosmeticId, skinId),
-        isNull(cosmeticEntitlements.revokedAt),
-      ))
-      .limit(1);
-    if (active) continue;
-    const changed = await tx
-      .update(planets)
-      .set({ equippedSkinId: null })
-      .where(and(
-        eq(planets.equippedSkinId, skinId),
-        inArray(planets.controllerPlayerId, tx.select({ id: players.id }).from(players).where(eq(players.accountId, accountId))),
-      ))
-      .returning({ seasonId: planets.seasonId });
-    for (const seasonId of new Set(changed.map((r) => r.seasonId))) await publishShard(tx, seasonId, 'world');
-  }
-  deferLegacyRefresh(tx, accountId, now);
-  const ownerSeasons = await tx.select({ id: players.seasonId }).from(players).where(eq(players.accountId, accountId));
-  for (const seasonId of new Set(ownerSeasons.map((r) => r.id))) await publishShard(tx, seasonId, 'world');
 }
 
 export interface RevenueCatProcessResult {
@@ -254,7 +215,7 @@ export async function processRevenueCatWebhook(
         if (!gemsSold(env)) throw new GameError('GEMS_UNAVAILABLE', 'Gems are not sold on this server yet', 503);
         await creditAccountGems(tx, accountId, product.gems, 'IAP_REVENUECAT', txId, now);
       } else {
-        await grantCosmeticsInTx(tx, accountId, product.itemId, txId, now);
+        await grantCosmeticsInTx(tx, accountId, product.itemId, 'REVENUECAT', txId, now);
       }
       return { status: 'PROCESSED' };
     }
@@ -274,7 +235,7 @@ export async function processRevenueCatWebhook(
       if (!delivered) return { status: 'IGNORED', reason: 'NOT_DELIVERED' };
       await reverseAccountGems(tx, accountId, product.gems, 'IAP_REFUND', txId, now);
     } else {
-      await revokeCosmeticsInTx(tx, accountId, product.itemId, txId, now);
+      await revokeLooksInTx(tx, accountId, 'REVENUECAT', txId, cosmeticsForItem(product.itemId), now);
     }
     return { status: 'REVERSED' };
   });

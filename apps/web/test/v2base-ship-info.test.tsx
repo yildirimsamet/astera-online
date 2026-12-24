@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SHIP_TYPES, V2_WALLS_ENABLED, starterBase, settleDoc } from '@astera/rules/base2d';
+import { SHIP_TYPES, TREE_NODES, V2_WALLS_ENABLED, starterBase, settleDoc } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import i18n from '../src/i18n/index.js';
+import { full } from '../src/lib/format.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { shipLineKey, shipStats, shipTraits } from '../src/v2base/shipInfo.js';
+import { HangarFleet } from '../src/v2base/HangarFleet.js';
+import { StatBar } from '../src/game-ui/index.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
 
 // The stage's live 3D hull needs WebGL; the sheet's words are what these read.
@@ -106,5 +109,64 @@ describe('a ship’s traits', () => {
       expect(i18n.getFixedT(code)(`base2.ships.${ship}`)).not.toContain('base2.');
       expect(i18n.getFixedT(code)(`base2.shipInfo.role.${ship}`)).not.toContain('base2.');
     }
+  });
+});
+
+/** Owner 2026-12-24: "tabiki gösterilmeli, düzgün kaliteli akıllıca": what research and parts give a ship is in its figures. */
+describe('a ship’s own research and parts in its figures', () => {
+  const worn = [{ id: 'REINFORCED_HULL', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 1 }] as const;
+  const kitted = () => {
+    const d = doc();
+    return {
+      ...d, tree: { ...d.tree, HULL_PLATE: 1, SHIP_GUNS: 1 }, army: [{ ship: 'HUNTER' as const, level: 1, hpLost: 0 }],
+      econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'mw', type: 'MODULE_WORKSHOP' as const, level: 2 }] },
+      modules: { ...d.modules, DEATH_SHRAPNEL: 1 }, loadouts: { HUNTER: worn.map((w) => w.id) },
+    };
+  };
+  const plate = TREE_NODES.find((n) => n.id === 'HULL_PLATE')!.effect[0]!;
+  const lift = () => armyView(kitted(), T0).lift('HUNTER');
+  const about = (name: RegExp) => { fireEvent.click(screen.getByRole('button', { name })); return screen.getByRole('dialog'); };
+
+  it('a figure is the whole of it, says what the ship has without them and where the rest comes from', () => {
+    const hp = shipStats('HUNTER', 1, lift()).find((s) => s.id === 'hp')!;
+    expect(hp.now).toBe(shipProfile('HUNTER', 1, lift()).hp);
+    expect(hp.base).toBe(shipProfile('HUNTER', 1).hp);
+    expect(hp.now).toBeGreaterThan(hp.base);
+    expect(hp.from).toEqual([{ id: 'HULL_PLATE', pct: plate }, { id: 'REINFORCED_HULL', pct: 10 }]);
+    expect(hp.next).toBe(shipProfile('HUNTER', 2, lift()).hp);
+    expect(hp.max).toBe(shipProfile('HUNTER', 5, lift()).hp);
+    expect(shipStats('HUNTER', 1).every((s) => s.from.length === 0 && s.base === s.now)).toBe(true);
+  });
+
+  it('a mender’s healing is raised by its part and not by Ship Guns, as in battle', () => {
+    const heal = shipStats('REPAIR', 1, { boosts: { shipDmg: 20 }, worn: [{ id: 'POWER_CORE', level: 1 }] }).find((s) => s.id === 'heal')!;
+    expect(heal.from).toEqual([{ id: 'POWER_CORE', pct: 8 }]);
+  });
+
+  it('the hangar’s card shows the whole figure lit, and its sheet names each source; a part that raises no figure is told as a fact', () => {
+    const view = armyView(kitted(), T0);
+    render(<HangarFleet army={kitted().army} view={view} />);
+    const heart = tile('HUNTER')!.querySelector('[data-stat="heart"]')!;
+    expect(heart).toHaveTextContent(full(shipProfile('HUNTER', 1, lift()).hp));
+    expect(heart).toHaveAttribute('data-lit');
+    const sheet = about(/^Information: Hunter/);
+    expect(sheet).toHaveTextContent(`Hull Plate+${String(plate)}%`);
+    expect(sheet).toHaveTextContent('Reinforced Hull+10%');
+    expect(sheet).toHaveTextContent('Death Shrapnel');
+  });
+
+  it('a commander with neither sees plain figures and no source', () => {
+    const d = { ...doc(), army: [{ ship: 'HUNTER' as const, level: 1, hpLost: 0 }] };
+    render(<HangarFleet army={d.army} view={armyView(d, T0)} />);
+    expect(tile('HUNTER')!.querySelector('[data-stat="heart"]')).not.toHaveAttribute('data-lit');
+    expect(about(/^Information: Hunter/).querySelector('.gk-statbar__from')).toBeNull();
+  });
+
+  it('the bar tells the added share apart from the ship’s own', () => {
+    const { container } = render(<StatBar hue="hp" label="Hull" value="120" now={120} base={100} next={null} max={200} maxed="MAX" />);
+    const bar = container.querySelector<HTMLElement>('.gk-statbar')!;
+    expect(bar.style.getPropertyValue('--fill')).toBe('60%');
+    expect(bar.style.getPropertyValue('--added')).toBe('10%');
+    expect(container.querySelector('.gk-statbar__added')).not.toBeNull();
   });
 });

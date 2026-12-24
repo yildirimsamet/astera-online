@@ -14,6 +14,8 @@ import { GameError } from './planet.js';
 import { botLegacyPieces } from './bots/legacy.js';
 
 const DAY = 86_400_000;
+/** Where a bought look came from: every store, Google Play's (REVENUECAT) included, and gems (owner 2026-12-24). */
+const BOUGHT_FROM = ['PADDLE', 'POLAR', 'SHOPIER', 'REVENUECAT', 'GEMS'];
 const deferred = new WeakMap<Tx, Map<string, Date>>();
 type Award = typeof legacyAwards.$inferInsert;
 
@@ -269,7 +271,7 @@ async function legacyState(db: Queryable, accountId: string, at: Date) {
   const rights = await db.select().from(cosmeticEntitlements)
     .where(and(eq(cosmeticEntitlements.accountId, accountId), isNull(cosmeticEntitlements.revokedAt)));
   totals.set('SUPPORTER', rights.some(right => right.cosmeticId === 'badge-supporter') ? 1 : 0);
-  totals.set('PAID_COSMETICS', new Set(rights.filter(right => ['PADDLE', 'POLAR', 'SHOPIER'].includes(right.source)
+  totals.set('PAID_COSMETICS', new Set(rights.filter(right => BOUGHT_FROM.includes(right.source)
     && cosmeticById(right.cosmeticId) !== null).map(right => right.cosmeticId)).size);
   totals.set('LOYAL_SEASONS', loyal.length);
   const firstLoyal = [...loyal].sort((a, b) => a.through.getTime() - b.through.getTime())[0];
@@ -280,7 +282,7 @@ async function legacyState(db: Queryable, accountId: string, at: Date) {
   const supporter = rights.filter(right => right.cosmeticId === 'badge-supporter').sort((a, b) => a.grantedAt.getTime() - b.grantedAt.getTime())[0];
   if (supporter) earnedDates.set('SUPPORTER:1', supporter.grantedAt);
   const paid = new Map<string, Date>();
-  for (const right of rights.filter(right => ['PADDLE', 'POLAR', 'SHOPIER'].includes(right.source) && cosmeticById(right.cosmeticId) !== null)) {
+  for (const right of rights.filter(right => BOUGHT_FROM.includes(right.source) && cosmeticById(right.cosmeticId) !== null)) {
     const previous = paid.get(right.cosmeticId);
     if (!previous || right.grantedAt < previous) paid.set(right.cosmeticId, right.grantedAt);
   }

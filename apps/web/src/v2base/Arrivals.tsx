@@ -15,7 +15,7 @@ export function Arrivals({ unlocks, level }: { unlocks: readonly Unlock[]; level
   if (unlocks.length === 0) return null;
   const tile = (u: Unlock): { key: string; art: string; name: string; gain?: string } => {
     switch (u.kind) {
-      case 'BUILDING': return { key: u.type, art: itemArt(u.type, 1), name: t(`base2.items.${u.type}`), gain: `+${String(u.more)}` };
+      case 'BUILDING': return { key: u.type, art: itemArt(u.type), name: t(`base2.items.${u.type}`), gain: `+${String(u.more)}` };
       case 'SHIP': return { key: u.ship, art: shipArt(u.ship), name: t(`base2.ships.${u.ship}`), ...(u.level ? { gain: t('base2.card.level', { level: u.level }) } : {}) };
       case 'NODE': return { key: u.node, art: treeArt(u.node), name: t(`base2.tree.items.${u.node}.name`), gain: t('base2.card.level', { level: u.level }) };
       case 'CAPSULE': return { key: u.capsule, art: capsuleArt(u.capsule), name: t(`base2.capsules.items.${u.capsule}.name`) };

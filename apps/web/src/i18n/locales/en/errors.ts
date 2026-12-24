@@ -78,6 +78,7 @@ export const errors = {
   SKIN_NOT_OWNED: 'This appearance is not in your inventory. Choose one you own.',
   SKIN_SLOT_MISMATCH: 'This appearance does not fit the selected type or ship. Choose a matching appearance.',
   SKIN_ALREADY_OWNED: 'You already own at least one appearance in this offer. Check your inventory.',
+  SKIN_PRICE_CHANGED: 'The gem price of this appearance is now {{price}}. No gems were spent. Update or reopen the game to buy it.',
   SKIN_SHOP_CLOSED: 'This product cannot be purchased right now. Check again later.',
   SKIN_CHECKOUT_IN_PROGRESS: 'Another checkout for this appearance is open. Complete it or wait for it to expire.',
   SKIN_CHECKOUT_STARTING: 'Checkout is being prepared. Try again shortly.',

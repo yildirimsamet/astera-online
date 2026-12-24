@@ -1,5 +1,5 @@
 import { capsuleSlots } from './asteraBuildings.js';
-import { extraCapsuleSlots, type TreeLevels } from './tech.js';
+import { extraCapsuleSlots, type SiegeBoosts, type TreeLevels } from './tech.js';
 import type { BaseDoc } from './doc.js';
 import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
 
@@ -45,6 +45,7 @@ export interface CapsuleSpec {
 /**
  * Faz 5 (owner 2026-12-16: "fiyatlar yarıya insin", "var olan kapsüllerin özelliklerine biraz buff"): half the old price,
  * 3 min to make, the old five a little stronger. SMOKE cuts the defender's sight at its edge (field and siege alike).
+ * FIELD_MEND reaches 3.5 tiles, not 2.5 (owner 2026-12-24): a fleet spreads out, and the throw missed most of it.
  */
 export const CAPSULES: Readonly<Record<CapsuleType, CapsuleSpec>> = {
   RAGE: { labLevel: 1, cost: 2_000, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3, damagePct: 35, speedPct: 25 },
@@ -53,11 +54,15 @@ export const CAPSULES: Readonly<Record<CapsuleType, CapsuleSpec>> = {
   BLIGHT: { labLevel: 3, cost: 30, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 10, radius: 3, damagePctPerSecond: 6, slowPct: 30, fireSlowPct: 20 },
   BREAKER: { labLevel: 4, cost: 40, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 0, radius: 3.5, wallMaxHpPct: 40, buildingMaxHpPct: 10 },
   SMOKE: { labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3.5 },
-  FIELD_MEND: { labLevel: 0, cost: 0, resource: 'CRYSTAL', seconds: 0, durationSeconds: 6, radius: 2.5, healPctPerSecond: 2 },
+  FIELD_MEND: { labLevel: 0, cost: 0, resource: 'CRYSTAL', seconds: 0, durationSeconds: 6, radius: 3.5, healPctPerSecond: 2 },
 };
 
 /** What a raid takes into battle: the capsules taken from the base, and the free one. */
 export const withFreeCapsules = (taken: CapsuleCounts): CapsuleCounts => ({ ...taken, [FREE_CAPSULE]: 1 });
+
+/** Percent of a ship's hull this capsule heals a second: the free one by its thrower's research (owner 2026-12-24), a paid one always the same. */
+export const capsuleHeal = (capsule: CapsuleType, boosts?: Pick<SiegeBoosts, 'fieldMend'>): number =>
+  (capsule === FREE_CAPSULE ? boosts?.fieldMend : undefined) ?? CAPSULES[capsule].healPctPerSecond ?? 0;
 
 export const isCapsuleType = (v: string): v is CapsuleType => Object.hasOwn(CAPSULES, v);
 

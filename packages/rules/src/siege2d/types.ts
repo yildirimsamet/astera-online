@@ -136,6 +136,8 @@ export interface SiegeUnit {
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */
   order: number;
+  /** The building it breaks through on its way to one closed in on every side (index), −1 none. */
+  inWay: number;
 }
 
 /** An active battle capsule zone on the field (G7). */
@@ -181,6 +183,8 @@ export interface SiegeState {
   reserve: number;
   /** The research tree's boosts for this battle (empty = none). */
   boosts: SiegeBoosts;
+  /** The tick the first building was hit, when the base has a Fortress Shield: its 30 s run from here (null = not hit yet). */
+  shieldFrom: number | null;
   surrendered: boolean;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;

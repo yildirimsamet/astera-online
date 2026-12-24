@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   SHIPS, TREE_NODES, TREE_NODE_IDS, applyCommand, applyWideHold, battleBoosts, buildSeconds, capsuleCapacity,
-  collectorPerHour, earlyWarningMinutes, isTreeNodeId, fieldRepairPct, levelsOf, lootTable, makeCapsule, nodeCost, nodeEffect, nodeLevel,
+  collectorPerHour, earlyWarningMinutes, isTreeNodeId, levelsOf, lootTable, makeCapsule, nodeCost, nodeEffect, nodeLevel,
   probeSpeedMult, raidFuelCost, raidSpeedMult, settleDoc, shipMaxHp, siegeBoosts, starterBase, stockOf,
-  shipCanFight, storageCapacity, trainSeconds, treeNodeSpec, type BaseBuilding, type BaseDoc, type TreeNodeId,
+  storageCapacity, trainSeconds, treeNodeSpec, type BaseBuilding, type BaseDoc, type TreeNodeId,
 } from '../src/base2d/index.js';
 import { fleetAfterBattle, type FleetShip, type SiegeResult } from '../src/siege2d/index.js';
 import { withStarterCollectors } from './fixtures/starterCollectors.js';
@@ -54,7 +54,7 @@ describe('tree catalogue', () => {
     expect(table('SHIP_GUNS')).toEqual([4, 7, 9, 10]);
     expect(table('HULL_PLATE')).toEqual([4, 7, 9, 10]);
     expect(table('WIDE_HOLD')).toEqual([5, 8, 10]);
-    expect(table('FIELD_REPAIR')).toEqual([15, 25, 35]);
+    expect(table('FIELD_REPAIR')).toEqual([3, 4, 5]);
     expect(table('SIEGE_MASTER')).toEqual([1]);
     expect(table('HARD_BUILDINGS')).toEqual([4, 7, 9, 10]);
     expect(table('BARRIER_POWER')).toEqual([8, 14, 18, 20]);
@@ -291,23 +291,18 @@ describe('what the levels do', () => {
     }
   });
 
-  it('FIELD_REPAIR: a share of the ships lost in a raid limp home, wounded past fighting, round half up', () => {
-    expect([0, 1, 2, 3].map((l) => fieldRepairPct(l === 0 ? undefined : { FIELD_REPAIR: l }))).toEqual([0, 15, 25, 35]);
+  it('a ship lost in a raid stays lost, whatever the research (owner 2026-12-24)', () => {
     const fleet: FleetShip[] = Array.from({ length: 10 }, (_, i) => ({ ship: 'SNIPER', level: 1, hpLost: i }));
     const lost = (n: number): SiegeResult => ({
       percent: 0, commandCenterDestroyed: false, stars: 0, destroyed: {}, defenders: [], capsulesUsed: {}, ticks: 0,
       ships: fleet.map((f, drop) => ({ drop, ship: f.ship, level: f.level, alive: drop >= n, hpLost: 1 })),
     });
-    expect(fleetAfterBattle(fleet, lost(4))).toHaveLength(6);
-    expect(fleetAfterBattle(fleet, lost(4), 0)).toHaveLength(6);
-    const back = fleetAfterBattle(fleet, lost(4), 25);
-    expect(back).toHaveLength(7);
-    const limp = back.filter((s) => !shipCanFight(s));
-    expect(limp).toHaveLength(1);
-    expect(limp[0]!.hpLost).toBe(shipMaxHp('SNIPER', 1) * 0.95);
-    expect(fleetAfterBattle(fleet, lost(10), 15)).toHaveLength(2);
-    expect(fleetAfterBattle(fleet, lost(3), 15)).toHaveLength(7);
-    expect(fleetAfterBattle(fleet, lost(0), 35)).toHaveLength(10);
+    expect(fleetAfterBattle(fleet, lost(4))).toEqual(fleet.slice(4).map((f) => ({ ...f, hpLost: 1 })));
+  });
+
+  it('FIELD_REPAIR: what the free capsule heals a second travels with the raiding fleet (owner 2026-12-24)', () => {
+    expect([0, 1, 2, 3].map((l) => battleBoosts(base({ FIELD_REPAIR: l }), {})?.fieldMend)).toEqual([undefined, 3, 4, 5]);
+    expect(battleBoosts({}, base({ FIELD_REPAIR: 3 }))).toBeUndefined();
   });
 
   it('SIEGE_MASTER: one more capsule slot in the Capsule Lab', () => {
@@ -342,10 +337,13 @@ describe('battle boosts', () => {
     expect(siegeBoosts(base({ HULL_PLATE: 4 }))).toEqual({ shipHp: 10 });
   });
 
-  it('takes the ship boosts from the attacker and the base boosts from the defender', () => {
+  it('takes the raiding fleet\'s boosts from the attacker, the base\'s and the home fleet\'s from the defender (owner 2026-12-24)', () => {
     const atk = base({ SHIP_GUNS: 1, HULL_PLATE: 2, HARD_BUILDINGS: 4 });
     const def = base({ HARD_BUILDINGS: 3, TURRET_FIRE: 1, SHIP_GUNS: 4 });
-    expect(battleBoosts(atk, def)).toEqual({ shipDmg: 4, shipHp: 7, buildingHp: 9, turretDmg: 4 });
+    expect(battleBoosts(atk, def)).toEqual({ shipDmg: 4, shipHp: 7, buildingHp: 9, turretDmg: 4, homeDmg: 10 });
+    expect(battleBoosts(base(), base({ SHIP_GUNS: 2, HULL_PLATE: 4 }))).toEqual({ homeDmg: 7, homeHp: 10 });
+    // a neutral base has no tree: nothing for its fleet
+    expect(battleBoosts(atk, {})).toEqual({ shipDmg: 4, shipHp: 7 });
   });
 
   it('keeps the wound arithmetic of an unboosted ship unchanged', () => {

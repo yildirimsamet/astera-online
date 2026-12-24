@@ -122,7 +122,7 @@ export const view = {
   telescope: 'Teleskop-Reichweite',
   telescopeDetail: 'Wo deine Welten den Flottenstatus sehen',
   radar: 'Radar-Reichweite',
-  radarDetail: 'Wo dein Radar vor anfliegenden Flotten warnt',
+  radarDetail: "Zeigt nur den Bereich. Dein Radar läuft auch, wenn das aus ist.",
   buildRadar: "Radarstation bauen",
   buildRadarDetail: "Sieh Flotten, die auf dich zielen, und wann sie landen",
   events: 'Leitfaden zu Galaxie-Ereignissen',

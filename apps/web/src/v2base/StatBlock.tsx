@@ -12,7 +12,7 @@ export function StatBlock({ view, bars }: { view: StatView; bars?: readonly BarV
         <div className="grid gap-1">
           {shown.map((b) => (
             <StatBar key={b.id} hue={b.hue} art={b.art} label={b.label} value={b.value} {...(b.gain === undefined ? {} : { gain: b.gain })}
-              now={b.now} next={b.next} max={b.max} maxed={t('base2.army.maxed')} />
+              now={b.now} {...(b.base === undefined ? {} : { base: b.base })} {...(b.from === undefined ? {} : { from: b.from })} next={b.next} max={b.max} maxed={t('base2.army.maxed')} />
           ))}
         </div>
       )}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectorPerHour, collectorResource, settleDoc, starterBase, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
-import { baseStock, hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
+import { baseStock, hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft, treeNow } from '../src/v2base/hudModel.js';
 import { withStarterCollectors } from './starterCollectors';
 
 /**
@@ -27,6 +27,12 @@ describe('v2 base HUD', () => {
     expect(hud.km).toBe(1);
   });
 
+  it('counts a research from the moment it ends, as the server does, before the next answer (review 2026-12-24)', () => {
+    const doc: BaseDoc = { ...starterBase(T0), tree: { WIDE_HOLD: 1 }, researching: { node: 'WIDE_HOLD', toLevel: 2, endsAt: T0 + 60_000 } };
+    expect(treeNow(view(doc), T0 + 59_000)?.WIDE_HOLD).toBe(1);
+    expect(treeNow(view(doc), T0 + 60_000)?.WIDE_HOLD).toBe(2);
+  });
+
   it('gives the shell’s one top bar its stores: the same bar on the galaxy and on the base (K5)', () => {
     const stock = baseStock(hudOf(view(withStarterCollectors(starterBase(T0))), T0));
     expect(Object.keys(stock)).toEqual(['alloy', 'crystal', 'deuterium']);
@@ -44,6 +50,14 @@ describe('v2 base HUD', () => {
     for (const r of hud.resources) expect(r.perHour, r.id).toBe(expected(r.id));
     expect(hud.resources.some((r) => r.perHour > 0)).toBe(true);
     expect(baseStock(hud).alloy.perHour).toBe(hud.resources.find((r) => r.id === 'ALLOY')!.perHour);
+  });
+
+  it('while the comeback boost lasts, the rate is the doubled one the base really makes (audit 2026-12-24, B3)', () => {
+    const doc = withStarterCollectors(starterBase(T0));
+    const boosted: BaseDoc = { ...doc, econ: { ...doc.econ, boostUntil: T0 + 30 * 60_000 } };
+    const rate = (d: BaseDoc, at: number) => hudOf(view(d), at).resources.find((r) => r.id === 'ALLOY')!.perHour;
+    expect(rate(boosted, T0)).toBe(2 * rate(doc, T0));
+    expect(rate(boosted, T0 + 30 * 60_000)).toBe(rate(doc, T0));
   });
 
   it('a collector being upgraded makes nothing, so it leaves the rate', () => {

@@ -27,6 +27,7 @@ import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { shieldCost, shieldLine } from './ownShield.js';
 import { neutralDay } from './raidModel.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
+import { capsuleEffect, shipLiftOf } from './armyModel.js';
 import { shipStats } from './shipInfo.js';
 
 /**
@@ -112,11 +113,11 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
         </div>
       )}>
       <div className="gk gk-launch">
-        {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
+        {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD')} title={t('base2.raid.noShips')} body="" /> : (
           <div className="gk-unitgrid">
             {types.map((s) => {
-              // What it hits (or mends) and how much it holds, at its researched level (owner 2026-12-18), then speed and fuel.
-              const figures = shipStats(s, settled ? researchLevel(settled, s) : 1);
+              // What it hits (or mends) and how much it holds, at its researched level with research and parts (owner 2026-12-18, 12-24), then speed and fuel.
+              const figures = settled ? shipStats(s, researchLevel(settled, s), shipLiftOf(settled, s)) : shipStats(s, 1);
               const hits = figures.find((f) => f.id === 'dps') ?? figures.find((f) => f.id === 'heal');
               const hull = figures.find((f) => f.id === 'hp');
               return (
@@ -140,7 +141,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
             {/* A capsule is a power to throw in the battle, not a ship (owner 2026-12-18): its orb, what it does, how many. */}
             <div className="grid gap-1.5">
               {capsuleTypes.map((c) => (
-                <SkillPick key={c} data-capsule={c} name={t(`base2.capsules.items.${c}.name`)} effect={t(`base2.capsules.items.${c}.effect`)}
+                <SkillPick key={c} data-capsule={c} name={t(`base2.capsules.items.${c}.name`)} effect={capsuleEffect(t, c, tree)}
                   art={CAPSULE_ART[c].art} accent={CAPSULE_ART[c].color}
                   have={readyCapsules[c] ?? 0} most={kindsGoing >= RAID_CAPSULE_KINDS && !going(c) ? 0 : readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
                   onChange={(n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />

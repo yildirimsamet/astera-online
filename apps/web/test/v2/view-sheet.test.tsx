@@ -213,6 +213,12 @@ describe('the view sheet', () => {
    * just drew is on screen at once — and the Academy's Telescope exercise, which
    * offers no close button, is not left under a sheet.
    */
+  /** Owner 2026-12-24: the lever read as the Radar's own power switch; it only draws the area. */
+  it('says the Radar lever only shows the area and the Radar works either way', () => {
+    render(<ViewSheet {...props({ radar: false, onToggleRadar: vi.fn() })} />);
+    expect(screen.getByRole('switch', { name: /Radar reach/ })).toHaveTextContent('Only shows the area. Your radar works even when this is off.');
+  });
+
   it('closes itself once a layer is switched, so the result shows on the map', async () => {
     const onClose = vi.fn();
     const onToggleTelescope = vi.fn();

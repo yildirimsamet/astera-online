@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPSULE_TYPES, type CapsuleType } from '@astera/rules/base2d';
 import type { SiegeZone } from '@astera/rules/siege2d';
-import { CapsuleWatcher, zoneBites, zoneLeft } from '../src/v2base/battleView.js';
+import { CapsuleWatcher, mendFields, zoneBites, zoneLeft } from '../src/v2base/battleView.js';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { flashesOf } from '../src/v2base/battleLight.js';
 import { DROP_S, motesOf, shakeOf } from '../src/v2base/siegeFx.js';
@@ -126,12 +126,10 @@ describe('the zone', () => {
 describe('the bite', () => {
   const ships = [ship(0, 20, 21), ship(1, 30, 30), ship(2, 21, 20, 'DEFENSE'), ship(3, 22.5, 21)];
 
-  it('Rage and the mends touch my ships inside; Blight the enemy ships inside; Smoke, Plasma and Breaker none', () => {
+  it('Rage touches my ships inside; Blight the enemy ships inside; the mends (their own field), Smoke, Plasma and Breaker none', () => {
     expect(zoneBites([zone('RAGE')], ships, []).map((b) => b.idx)).toEqual([0, 3]);
-    expect(zoneBites([zone('MEND')], ships, []).map((b) => b.idx)).toEqual([0, 3]);
-    expect(zoneBites([zone('FIELD_MEND', { radius: 2 })], ships, []).map((b) => b.idx)).toEqual([0]);
     expect(zoneBites([zone('BLIGHT')], ships, []).map((b) => b.idx)).toEqual([2]);
-    for (const c of ['SMOKE', 'PLASMA', 'BREAKER'] as const) expect(zoneBites([zone(c)], ships, [])).toEqual([]);
+    for (const c of ['MEND', 'FIELD_MEND', 'SMOKE', 'PLASMA', 'BREAKER'] as const) expect(zoneBites([zone(c)], ships, [])).toEqual([]);
   });
 
   it('Blight bites the guns it reaches any part of (owner 2026-12-16: "Kuşatmada toplara etki etsin")', () => {
@@ -140,7 +138,32 @@ describe('the bite', () => {
   });
 
   it('a ship in two zones is bitten by each, with where it is', () => {
-    const bites = zoneBites([zone('RAGE'), zone('MEND', { id: 2 })], [ship(0, 20, 20)], []);
-    expect(bites).toEqual([{ capsule: 'RAGE', idx: 0, x: 20, y: 20 }, { capsule: 'MEND', idx: 0, x: 20, y: 20 }]);
+    const bites = zoneBites([zone('RAGE'), zone('RAGE', { id: 2 })], [ship(0, 20, 20)], []);
+    expect(bites).toEqual([{ capsule: 'RAGE', idx: 0, x: 20, y: 20 }, { capsule: 'RAGE', idx: 0, x: 20, y: 20 }]);
+  });
+});
+
+describe('the open repair fields', () => {
+  const at = (tick: number) => () => tick;
+  const drawn = [{ ...ship(0, 20, 21), h: 2.4, health: 0.5 }, { ...ship(1, 30, 30), health: 0.5 }, { ...ship(2, 21, 20, 'DEFENSE'), health: 0.5 }];
+
+  it('opens once the canister is down, with my ships inside where they are drawn', () => {
+    expect(mendFields([zone('MEND')], at(30), {}, drawn)).toEqual([]);
+    const [f, ...rest] = mendFields([zone('MEND')], at(90), {}, drawn);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ x: 20, y: 20, radius: 3, rate: 5, left: 6 });
+    expect(f!.open).toBeCloseTo(2 - DROP_S, 6);
+    expect(f!.hulls).toEqual([{ idx: 0, ship: drawn[0]!.ship, x: 20, y: 21, h: 2.4 }]);
+  });
+
+  it('no plate flies to a ship with nothing to mend', () => {
+    const hurt = { ...ship(0, 20, 21), health: 0.4 }, whole = { ...ship(1, 21, 20), health: 1 };
+    expect(mendFields([zone('MEND')], at(90), {}, [hurt, whole])[0]!.hulls.map((u) => u.idx)).toEqual([0]);
+  });
+
+  it('the free one heals what my research makes it heal; only the mends are repair fields', () => {
+    expect(mendFields([zone('FIELD_MEND')], at(90), {}, drawn)[0]!.rate).toBe(2);
+    expect(mendFields([zone('FIELD_MEND')], at(90), { fieldMend: 5 }, drawn)[0]!.rate).toBe(5);
+    expect(mendFields([zone('RAGE'), zone('BLIGHT')], at(90), {}, drawn)).toEqual([]);
   });
 });

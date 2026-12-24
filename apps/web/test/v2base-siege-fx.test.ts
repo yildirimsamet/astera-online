@@ -6,7 +6,7 @@ import { JET_FLICKER_RATE, RAGE_JET, forwardPace, jetsOf } from '../src/v2base/e
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
-import { MEND_FLOW_S, SHIP_H, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, wellMotes, TEAR_ART, WELL_S, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { MEND_FLOW_S, SHIP_H, fireOf, mendMotes, moteAt, motesOf, ruinMotes, shakeOf, statusMotes, wellMotes, TEAR_ART, WELL_S, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -849,5 +849,55 @@ describe('a blow on a wall piece', () => {
     const biggest = (ms: readonly { size: readonly number[] }[]) => Math.max(...ms.map((m) => Math.max(...m.size)));
     expect(biggest(chip)).toBeLessThan(biggest(brk));
     expect(motesOf(moment({ kind: 'HIT', id: 'st' }), none)).toEqual([]);
+  });
+});
+
+/**
+ * A REPAIR FIELD (owner 2026-12-24: "heal atan bir yapıya çevir, vfx'ini de baştan seç"). The canister unlocks into a
+ * repair collar on the deck; hull plates leave it and lock onto each of my ships inside, as many as the percent it heals
+ * a second, and a solid cross lifts off the hull.
+ */
+describe('v2 battle: a repair field', () => {
+  const field = { id: 3, x: 10, y: 12, radius: 2.5, open: 2, left: 4, rate: 2, hulls: [{ idx: 0, ship: 'SWARM' as const, x: 10.5, y: 12, h: 2.3 }, { idx: 4, ship: 'BULWARK' as const, x: 9, y: 13, h: 2.4 }] };
+  const arts = (over: Partial<typeof field> = {}, now = 1.3) => mendMotes([{ ...field, ...over }], now);
+  const of = (art: Mote['art'], over: Partial<typeof field> = {}) => arts(over).filter((h) => h.mote.art === art);
+
+  it('lays one collar on the deck, inside its reach, turning', () => {
+    const [collar, ...rest] = of('COUPLER');
+    expect(rest).toEqual([]);
+    expect(collar!.mote.ground).toBe(true);
+    expect(collar!.mote.from.slice(0, 2)).toEqual([10, 12]);
+    expect(collar!.mote.size[0]).toBe(collar!.mote.size[1]);
+    expect(mendMotes([field], 2.3).find((h) => h.mote.art === 'COUPLER')!.mote.turn).not.toBeCloseTo(collar!.mote.turn, 3);
+  });
+
+  it('its collar snaps open as the canister lands and fades over its last moments', () => {
+    expect(of('COUPLER', { open: 0.02 })[0]!.mote.size[1]).toBeLessThan(of('COUPLER')[0]!.mote.size[1] * 0.7);
+    const late = of('COUPLER', { open: 5.9, left: 0.1 })[0]!;
+    expect(moteAt(late.mote, late.age / late.mote.life).alpha).toBeLessThan(0.5);
+  });
+
+  it('sends as many plates to each hull as the percent it heals a second, from the deck onto the hull', () => {
+    for (const rate of [2, 3, 4, 5]) expect(of('CELL', { rate })).toHaveLength(rate * 2);
+    for (const { mote: m, age } of of('CELL')) {
+      const hull = field.hulls.find((h) => Math.hypot(m.to[0] - h.x, m.to[1] - h.y) < 0.8);
+      expect(hull).toBeDefined();
+      expect(m.from[2]).toBeLessThan(1);
+      expect(m.to[2]).toBeCloseTo(hull!.h, 0);
+      expect(age).toBeGreaterThanOrEqual(0);
+      expect(age).toBeLessThan(m.life);
+    }
+  });
+
+  it('one solid cross climbs off each hull it mends; an empty field shows only its collar', () => {
+    expect(of('PLUS')).toHaveLength(2);
+    for (const { mote: m } of of('PLUS')) expect(m.to[2]).toBeGreaterThan(m.from[2]);
+    expect(arts({ hulls: [] }).map((h) => h.mote.art)).toEqual(['COUPLER']);
+  });
+
+  it('is never a soft wave or a glow ball, and stays cheap with a whole fleet inside', () => {
+    const fleet = Array.from({ length: 60 }, (_, idx) => ({ idx, ship: 'SWARM' as const, x: 10, y: 12, h: 2.3 }));
+    expect(arts({ rate: 5, hulls: fleet }).length).toBeLessThanOrEqual(260);
+    expect(new Set(arts().map((h) => h.mote.art))).toEqual(new Set(['COUPLER', 'CELL', 'PLUS']));
   });
 });

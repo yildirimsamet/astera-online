@@ -39,8 +39,8 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('names the engine in play (v4.3: armour grows with the level, a Swarm is four drones, owner 2026-12-22) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v4.3');
+  it('names the engine in play (v4.4: ships break through to a building closed in on every side, owner 2026-12-24) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v4.4');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
     expect([bodiesOf('SWARM'), FIELD_ROLE.SWARM.hp, FIELD_ROLE.SWARM.blow]).toEqual([4, 62, 11.5]);

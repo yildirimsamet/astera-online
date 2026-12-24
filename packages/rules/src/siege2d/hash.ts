@@ -4,7 +4,7 @@ import type { SiegeState } from './types.js';
 /**
  * Exact-bit fingerprint of a siege (MP-05 desync check, golden tests): FNV-1a over the IEEE 754
  * bits of every unit's position and hit points, every building's and wall's hit points, the
- * traps, active capsule zones, and the tick.
+ * traps, active capsule zones, when a Fortress Shield was first hit, and the tick.
  */
 const view = new DataView(new ArrayBuffer(8));
 const CAPSULE_CODE: Record<CapsuleType, number> = { RAGE: 1, MEND: 2, PLASMA: 3, BLIGHT: 4, BREAKER: 5, SMOKE: 6, FIELD_MEND: 7 };
@@ -21,5 +21,6 @@ export function hashSiege(state: SiegeState): string {
   for (const z of state.zones) {
     mix(z.id); mix(CAPSULE_CODE[z.capsule]); bits(z.x); bits(z.y); mix(z.endTick); mix(z.boltsLeft); mix(z.nextBoltTick);
   }
+  if (state.shieldFrom !== null) mix(state.shieldFrom);
   return (h >>> 0).toString(16).padStart(8, '0');
 }

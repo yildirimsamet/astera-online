@@ -64,7 +64,7 @@ describe('Capsule Lab and capsule production rules', () => {
     expect(CAPSULES.SMOKE).toMatchObject({ labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3.5 });
     expect(CAPSULES.BLIGHT).toMatchObject({ labLevel: 3, cost: 30, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 10, radius: 3, damagePctPerSecond: 6, slowPct: 30, fireSlowPct: 20 });
     expect(CAPSULES.BREAKER).toMatchObject({ labLevel: 4, cost: 40, resource: 'DEUTERIUM', seconds: 180, radius: 3.5, wallMaxHpPct: 40, buildingMaxHpPct: 10 });
-    expect(CAPSULES.FIELD_MEND).toMatchObject({ labLevel: 0, cost: 0, seconds: 0, durationSeconds: 6, radius: 2.5, healPctPerSecond: 2 });
+    expect(CAPSULES.FIELD_MEND).toMatchObject({ labLevel: 0, cost: 0, seconds: 0, durationSeconds: 6, radius: 3.5, healPctPerSecond: 2 });
   });
 
   it('MAKE_CAPSULE checks lab, unlock level, room and resources; settles sequentially; CANCEL_CAPSULE refunds half and shifts queue', () => {

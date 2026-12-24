@@ -11,7 +11,7 @@ import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { capsuleEffectKey, partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
+import { capsuleEffect, partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
@@ -74,7 +74,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
     const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;
     const next = row?.next ?? null;
     return (
-      <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }}
+      <ShipInfoSheet ship={about.ship} level={about.level} lift={view.lift(about.ship)} onClose={() => { setAbout(null); }}
         {...(row && next ? {
           research: {
             cost: <CostLine cost={{ ...costOf(next.resource, next.cost), ...(next.deuterium > 0 ? { deuterium: next.deuterium } : {}) }} held={held} time={<span className="gk-num">{countdown(next.seconds * 1000)}</span>} />,
@@ -114,7 +114,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                 const about = info(s.ship, s.level);
                 const short = heldOf(held, s.resource) < s.cost;
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
-                const base = { ...cardOf(s.ship, s.level, figures(s.ship, s.level, 'TRAIN'), about), time: { value: cardClock(s.seconds), label: t('base2.army.trainTime') }, count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
+                const base = { ...cardOf(s.ship, s.level, figures(s.ship, s.level, 'TRAIN', view.lift(s.ship)), about), time: { value: cardClock(s.seconds), label: t('base2.army.trainTime') }, count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
                 const isTarget = guideShip !== null && s.ship === guideShip;
                 const dimmed = guided && !isTarget;
                 const place = () => {
@@ -158,7 +158,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                   {view.lab.rows.map((r) => {
                     const here = running !== null && !('node' in running) && running.ship === r.ship;
                     const open = () => { setAbout({ ship: r.ship, level: r.level, lab: true }); };
-                    const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH'), info(r.ship, r.level)), onPress: open };
+                    const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH', view.lift(r.ship)), info(r.ship, r.level)), onPress: open };
                     if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
                     if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
                     if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
@@ -246,7 +246,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                     actions={<GameButton tone="ghost" wide onPress={() => { setCapsuleInfo(null); }}>{t('base2.army.close')}</GameButton>}>
                     <div className="grid justify-items-center gap-2">
                       <img className="h-16 w-16 object-contain" src={capsuleArt(capsuleInfo)} alt="" draggable={false} />
-                      <p className="m-0 text-center">{t(capsuleEffectKey(capsuleInfo))}</p>
+                      <p className="m-0 text-center">{capsuleEffect(t, capsuleInfo)}</p>
                     </div>
                   </Dialog>
                 )}
@@ -269,7 +269,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
 /** A department whose building does not stand yet: its picture, and the way to build it (G-26). */
 function BuildFirst({ type, title, onBuild }: { type: BaseItemType; title: string; onBuild: (type: BaseItemType) => void }) {
   const { t } = useTranslation();
-  return <EmptyState art={itemArt(type, 1)} title={title} body="" action={<GameButton tone="action" glyph="next" onPress={() => { onBuild(type); }}>{t('base2.shop.open')}</GameButton>} />;
+  return <EmptyState art={itemArt(type)} title={title} body="" action={<GameButton tone="action" glyph="next" onPress={() => { onBuild(type); }}>{t('base2.shop.open')}</GameButton>} />;
 }
 
 function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: {

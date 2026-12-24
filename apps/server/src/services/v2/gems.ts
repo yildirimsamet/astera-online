@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.js';
 import type { Env } from '../../env.js';
-import { adminActions, v2GemLedger } from '../../db/schema.js';
+import { adminActions, cosmeticEntitlements, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { settleDoc, type BaseDoc } from '@astera/rules/base2d';
+import { revokeLooksInTx } from '../cosmetics.js';
 import { docOf, ensureBaseInTx, saveBase, settleRow, type BaseRow } from './base.js';
 
 /**
@@ -101,10 +102,36 @@ export async function seeGemPurchases(db: Db, accountId: string, ids: readonly n
 }
 
 /**
+ * A refund's debt is paid with the looks its gems could buy (owner 2026-12-24): the newest first, each whole order at the gems
+ * it took, until the balance is no longer below zero. Answers the balance after it; looks paid with money are never touched.
+ */
+async function takeBackLooks(tx: Tx, row: BaseRow, debt: number, now: Date): Promise<number> {
+  const { accountId } = row;
+  const held = await tx.select({ id: cosmeticEntitlements.cosmeticId, orderRef: cosmeticEntitlements.orderRef }).from(cosmeticEntitlements)
+    .where(and(eq(cosmeticEntitlements.accountId, accountId), eq(cosmeticEntitlements.source, 'GEMS'), isNull(cosmeticEntitlements.revokedAt)));
+  if (held.length === 0) return debt;
+  const orders = await tx.select({ ref: v2GemLedger.ref, delta: v2GemLedger.delta }).from(v2GemLedger)
+    .where(and(eq(v2GemLedger.accountId, accountId), eq(v2GemLedger.reason, 'SKIN'), isNotNull(v2GemLedger.ref)))
+    .orderBy(desc(v2GemLedger.id));
+  let balance = debt;
+  for (const { ref, delta } of orders) {
+    if (balance >= 0) break;
+    const looks = held.filter((look) => look.orderRef === `${String(ref)}:${look.id}`).map((look) => look.id);
+    if (ref === null || looks.length === 0) continue;
+    await revokeLooksInTx(tx, accountId, 'GEMS', ref, looks, now);
+    balance -= delta;
+    await tx.insert(v2GemLedger).values({ accountId, delta: -delta, balance, reason: 'SKIN_TAKEN_BACK', ref, at: now });
+  }
+  if (balance !== debt) await publish(tx, row.home.playerId, 'private:cosmetics');
+  return balance;
+}
+
+/**
  * Reverse gems after a store refund/chargeback (owner 2026-12-18, CoC/Supercell negative debt model).
  *
- * Balance may go negative if the player already spent the refunded gems; all gem spending requires
- * `gems >= price`, blocking further spends until new earned or purchased gems clear the debt.
+ * Balance may go negative if the player already spent the refunded gems: looks bought with gems go back first
+ * (`takeBackLooks`). For the rest, all gem spending requires `gems >= price`, blocking further spends until new
+ * earned or purchased gems clear the debt.
  * Logs an admin alert (`IAP_REPEAT_REFUND_ALERT`) whenever an account reaches 2+ refunds.
  */
 export async function reverseAccountGems(
@@ -120,9 +147,10 @@ export async function reverseAccountGems(
   if (await seenRef(tx, reason, ref)) return { applied: false, balance: settleDoc(docOf(row), now.getTime()).econ.gems, repeatRefundAlert: false };
   const settled = await settleRow(tx, row, now);
 
-  const nextBalance = settled.econ.gems - amount;
+  const refunded = settled.econ.gems - amount;
+  await tx.insert(v2GemLedger).values({ accountId, delta: -amount, balance: refunded, reason, ref, at: now });
+  const nextBalance = refunded < 0 ? await takeBackLooks(tx, row, refunded, now) : refunded;
   const nextDoc = { ...settled, econ: { ...settled.econ, gems: nextBalance } };
-  await tx.insert(v2GemLedger).values({ accountId, delta: -amount, balance: nextBalance, reason, ref, at: now });
   // Taken back before it was shown: there is nothing left to celebrate.
   await tx.update(v2GemLedger).set({ seenAt: now })
     .where(and(eq(v2GemLedger.accountId, accountId), eq(v2GemLedger.ref, ref), isNull(v2GemLedger.seenAt)));

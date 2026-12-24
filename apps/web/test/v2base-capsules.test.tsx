@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CAPSULE_TYPES, settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
-import { formationPlaces, sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
-import '../src/i18n/index.js';
+import { CAPSULE_TYPES, settleDoc, starterBase, type BaseCommand, type BaseDoc, type CapsuleType } from '@astera/rules/base2d';
+import { MEYDAN, fieldToWorld, formationPlaces, sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
+import i18n from '../src/i18n/index.js';
+import { LANGUAGES } from '../src/i18n/languages.js';
 import { keys } from '../src/api/keys.js';
 import { commandRequest } from '../src/api/v2Commands.js';
 import { baseDocSchema, raidViewSchema, replaySchema } from '../src/api/v2Schemas.js';
 import { ArmySheet } from '../src/v2base/ArmySheet.js';
-import { armyView } from '../src/v2base/armyModel.js';
+import { armyView, capsuleEffect } from '../src/v2base/armyModel.js';
 import { itemArt } from '../src/v2base/art.js';
 import { BattleHud } from '../src/v2base/BattleHud.js';
 import { KIT_MODELS } from '../src/v2base/kitModels.js';
@@ -54,9 +55,9 @@ function labDoc(labLevel: number, over: Partial<BaseDoc> = {}): BaseDoc {
 }
 
 describe('capsule model, shop, and ArmySheet tab', () => {
-  it('places CAPSULE_LAB in the ARMY shop tab using Weapons Workshop art', () => {
+  it('places CAPSULE_LAB in the ARMY shop tab with its own picture', () => {
     expect(SHOP_TABS.ARMY).toContain('CAPSULE_LAB');
-    expect(itemArt('CAPSULE_LAB', 1)).toBe(itemArt('WEAPONS_WORKSHOP', 1));
+    expect(itemArt('CAPSULE_LAB')).toBe('/assets/v2base/icons/model/CAPSULE_LAB.webp');
     expect(KIT_MODELS.CAPSULE_LAB[0]?.node).toBe('WEAPONS_WORKSHOP');
     expect(commandRequest({ kind: 'MAKE_CAPSULE', capsule: 'RAGE' })).toEqual({ method: 'POST', path: '/api/v2/capsules/make', body: { capsule: 'RAGE' } });
     expect(commandRequest({ kind: 'CANCEL_CAPSULE', index: 1 })).toEqual({ method: 'DELETE', path: '/api/v2/capsules/queue/1' });
@@ -258,6 +259,24 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
   });
 
+  it('a Shield Breaker thrown on the field is refused with its own words, and stays in hand and in the tray (audit 2026-12-24, P4)', () => {
+    const layout = sampleKm5Base();
+    const s = scoutSession({ raidId: 'r1', layout, fleet: sampleShips('SHIELD', 2, 2), capsules: { BREAKER: 1 } });
+    commitPlan(s);
+    beginBattle(s, { seed: 7, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
+    const field = fieldToWorld(s.side, MEYDAN.width / 2, MEYDAN.depth / 2);
+    for (const at of [field, { x: 20, y: 20 }]) {
+      selectCapsule(s, 'BREAKER');
+      expect(throwAt(s, at.x, at.y)).toEqual({ ok: false, code: 'SIEGE_ONLY' });
+    }
+    expect(refusalKey('SIEGE_ONLY')).toBe('SIEGE_ONLY');
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'BREAKER', left: 1 }]);
+    expect(s.selectedCapsule).toBe('BREAKER');
+    while (s.battle!.phase === 'FIELD' && !s.battle!.finished) advanceLive(s, 1000 / 30);
+    expect(throwAt(s, 20, 20)).toMatchObject({ ok: true });
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'BREAKER', left: 0 }]);
+  });
+
   it('renders capsules as round powers in their own row over the ship cards (owner 2026-12-18), and practice + replay carry capsules', () => {
     const onSelectCap = vi.fn();
     render(
@@ -320,7 +339,7 @@ describe('locales for battle capsules (all 6 languages)', () => {
     expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir, topları yavaşlatır (10 sn)' });
     expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %40, binalara %10 hasar', effectNoWalls: 'Binalara %10 hasar' });
     expect(trBase2.capsules.items.SMOKE).toEqual({ name: 'Duman', effect: 'Savunma bulutun kenarından öteye ateş edemez (8 sn)' });
-    expect(trBase2.capsules.items.FIELD_MEND).toEqual({ name: 'Saha Onarımı', effect: 'Her akında 1 tane ücretsiz: gemileri saniyede %2 onarır (6 sn)' });
+    expect(trBase2.capsules.items.FIELD_MEND).toEqual({ name: 'Saha Onarımı', effect: 'Her akında 1 tane ücretsiz: gemileri saniyede %{{rate}} onarır (6 sn)' });
 
     for (const loc of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
       expect(loc.items.CAPSULE_LAB).toBeTruthy();
@@ -332,6 +351,15 @@ describe('locales for battle capsules (all 6 languages)', () => {
         expect(loc.capsules.items[id].name).toBeTruthy();
         expect(loc.capsules.items[id].effect).toBeTruthy();
       }
+    }
+  });
+
+  it('the free capsule\'s line says the player\'s own rate, in every language (owner 2026-12-24)', () => {
+    for (const code of LANGUAGES) {
+      const says = (capsule: CapsuleType, level: number) => capsuleEffect(i18n.getFixedT(code), capsule, { FIELD_REPAIR: level });
+      [2, 3, 4, 5].forEach((rate, level) => { expect(says('FIELD_MEND', level), code).toMatch(new RegExp(`(%${String(rate)}|${String(rate)}\\s?%)`)); });
+      expect(says('MEND', 3), code).toBe(says('MEND', 0));
+      for (const id of CAPSULE_TYPES) expect(says(id, 3), `${code} ${id}`).not.toContain('{{');
     }
   });
 });

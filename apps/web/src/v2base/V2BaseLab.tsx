@@ -79,6 +79,7 @@ function ArmyLab({ tab: first }: { tab: ArmyTab }) {
     return settleDoc({
       ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, ...built] },
       army: SHIP_TYPES.flatMap((ship) => [0, 1].map(() => ({ ship, level: 1, hpLost: 0 }))),
+      tree: { ...d.tree, SHIP_GUNS: 4, HULL_PLATE: 3 },
       modules: { POWER_CORE: 1, REINFORCED_HULL: 2, FRACTURE_AMP: 1 }, loadouts: { SWARM: ['REINFORCED_HULL', 'POWER_CORE'], SNIPER: ['FRACTURE_AMP'] },
       moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: ARMY_LAB_T0 + 9 * 60_000 },
     }, ARMY_LAB_T0);

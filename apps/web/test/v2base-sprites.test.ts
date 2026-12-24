@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type * as BuildingModels from '../src/v2base/buildingModels.js';
 import { itemArt } from '../src/v2base/art.js';
 import { describe, expect, it, vi } from 'vitest';
-import { isBaseItemType, levelsOf, spanOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, isBaseItemType, levelsOf, spanOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
 import * as THREE from 'three';
 import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
 import { sheetMaterial } from '../src/v2base/SpriteLayer.js';
@@ -225,10 +226,12 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
 });
 
 describe('v2 item pictures (shop, cards, lists)', () => {
-  it('a painted building shows the painting of its look at that level; an unpainted thing keeps its plain icon', () => {
-    expect(itemArt('ALLOY_REFINERY', 1)).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
-    expect(itemArt('COMMAND_CENTER', 9)).toBe(`/assets/v2base/icons/COMMAND_CENTER_${String(tierOf('COMMAND_CENTER', 9))}.webp`);
-    expect(itemArt('PLASMA_MINE', 1)).toBe('/assets/v2base/icons/PLASMA_MINE.webp');
+  /** Owner 2026-12-24: the upgrade sheet still showed the old paintings of what a level needs and opens. */
+  it('every building and trap a base can stand is pictured as its 3D model, and the picture is on disk', () => {
+    for (const type of Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS })) {
+      expect(itemArt(type)).toBe(`/assets/v2base/icons/model/${type}.webp`);
+      expect(existsSync(resolve(import.meta.dirname, '../public', itemArt(type).slice(1))), type).toBe(true);
+    }
   });
 });
 

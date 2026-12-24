@@ -122,7 +122,7 @@ export const view = {
   telescope: 'Alcance del telescopio',
   telescopeDetail: 'Donde tus mundos ven el estado de las flotas',
   radar: 'Alcance del radar',
-  radarDetail: 'Donde tu radar avisa de flotas entrantes',
+  radarDetail: "Solo muestra el área. Tu radar funciona aunque esté apagado.",
   buildRadar: "Construir una estación de radar",
   buildRadarDetail: "Ve las flotas que van hacia ti y cuándo llegan",
   events: 'Guía de eventos galácticos',

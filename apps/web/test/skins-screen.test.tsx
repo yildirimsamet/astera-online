@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n/index.js';
+import { LANGUAGES } from '../src/i18n/languages.js';
 import { PLANET_SKIN_IDS } from '@astera/rules';
 import { SkinShopContent } from '../src/screens/SkinsScreen.js';
 import { SkinInventoryContent } from '../src/screens/SkinInventoryScreen.js';
@@ -175,6 +176,19 @@ describe('the skin store', () => {
     fireEvent.click(card(/germany/i));
     fireEvent.click(screen.getByRole('button', { name: /buy.*129,99/i }));
     expect(onPurchase).toHaveBeenCalledWith('planet-germany');
+  });
+
+  /** Owner 2026-12-24: the app is paid through Google Play alone; its presses still said "Buy with Polar". */
+  it.each(LANGUAGES)('in the app, no buying press names Polar (%s)', async (language) => {
+    await i18n.changeLanguage(language);
+    const play = Object.fromEntries(['ring-aurora', ...Object.keys(prices)].map((id) => [id, { formatted: '€2.99', currencyCode: 'EUR' }]));
+    for (const initialId of ['planet-lava', 'ring-aurora'] as const) {
+      const view = render(<SkinShopContent collection={none} commander="Samet" onOpenInventory={vi.fn()} prices={play} storePrices enabled onPurchase={vi.fn()} initialId={initialId} />);
+      expect(within(view.container).getAllByRole('button', { name: /€2\.99/ }).length).toBeGreaterThan(0);
+      expect(view.container).not.toHaveTextContent(/polar/i);
+      view.unmount();
+    }
+    await i18n.changeLanguage('en');
   });
 
   it('keeps every non-Turkey country look in EUR when location pricing is unavailable', () => {

@@ -6,7 +6,7 @@ import {
 } from '../src/siege2d/index.js';
 import { roomOf } from '../src/siege2d/ways.js';
 import { SHIPS, SHIP_TYPES, type ShipType } from '../src/base2d/ships.js';
-import { levelsOf, limitAt } from '../src/base2d/index.js';
+import { CAPSULE_TYPES, levelsOf, limitAt } from '../src/base2d/index.js';
 
 /** The most room any base's hangars ever hold: every one it may have, at its Command Center's top level. */
 const FULL_ROOM = Math.max(...Array.from({ length: 10 }, (_, i) => i + 1)
@@ -278,6 +278,33 @@ describe('orders in the siege', () => {
       expect(u.target).not.toBeNull();
     }
   });
+  /** Owner 2026-12-24: what does a fleet do when the building it is sent at is walled in by other buildings? It stood still for the whole siege. */
+  const sealed = (rings: number): SiegeLayoutItem[] => {
+    const out: SiegeLayoutItem[] = [{ id: 'core', kind: 'BUILDING', type: 'CRYSTAL_STORAGE', level: 3, x: 20, y: 20 }];
+    for (let i = -rings; i <= rings; i++) for (let j = -rings; j <= rings; j++) {
+      if (i !== 0 || j !== 0) out.push({ id: `r${String(i)}_${String(j)}`, kind: 'BUILDING', type: 'ALLOY_REFINERY', level: 3, x: 20 + i * 3, y: 20 + j * 3 });
+    }
+    return out;
+  };
+  const sentAtCore = (ship: ShipType, rings: number): BattleState => {
+    const b = runTo(battle({ fleet: sampleShips(ship, 3, 4), layout: sealed(rings) }), 'SIEGE');
+    orderShips(b, { tick: b.tick, ships: [0, 1, 2, 3], building: 'core' });
+    while (!b.finished && b.siege.buildings[0]!.alive) stepBattle(b);
+    return b;
+  };
+  it.each(['BULWARK', 'SWARM', 'BOMBER'] as const)('sent at a building with no gap round it, %s breaks through what stands in the way, then strikes it', (ship) => {
+    const b = sentAtCore(ship, 2);
+    const fallen = b.siege.buildings.filter((x) => !x.alive).map((x) => x.id);
+    expect(fallen).toContain('core');
+    // Through the ring, not all round it.
+    expect(fallen.length).toBeLessThanOrEqual(1 + 2 * 4);
+    expect(b.siege.units.filter((u) => u.alive).every((u) => u.order === 0 || u.order === -1)).toBe(true);
+  });
+  it('a ship whose reach goes over the ring strikes the building it was sent at, and nothing else', () => {
+    const b = sentAtCore('SNIPER', 1);
+    expect(b.siege.buildings.filter((x) => !x.alive || x.hp < x.maxHp).map((x) => x.id)).toEqual(['core']);
+  });
+
   it('a Repair ship takes no order: it strikes nothing (owner 2026-12-22)', () => {
     const fleet = [...sampleShips('SNIPER', 3, 2), ...sampleShips('REPAIR', 3, 1)];
     const b = runTo(battle({ fleet }), 'SIEGE');
@@ -438,17 +465,30 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
   });
   it('the base takes no capsule while the fleets fight on the field: it is not thrown, and not spent (owner 2026-12-22)', () => {
     const b = createBattle({ ...input, plan: plan(FLEET) });
-    expect(takesCapsule(b, 20, 20)).toBe(false);
-    expect(takesCapsule(b, fieldMid.x, fieldMid.y)).toBe(true);
+    expect(takesCapsule(b, 'RAGE', 20, 20)).toBe(false);
+    expect(takesCapsule(b, 'RAGE', fieldMid.x, fieldMid.y)).toBe(true);
     queueBattleCapsules(b, [{ tick: 5, capsule: 'PLASMA', x: 20, y: 20 }, { tick: 6, capsule: 'RAGE', x: fieldMid.x, y: fieldMid.y }]);
     runTo(b, 'SIEGE');
-    expect(takesCapsule(b, 20, 20)).toBe(true);
+    expect(takesCapsule(b, 'RAGE', 20, 20)).toBe(true);
     for (let i = 0; i < 3; i++) stepBattle(b);
     expect(b.siege.zones).toHaveLength(0);
     expect(battleResult(b).capsulesUsed, 'the one behind it in line still goes').toEqual({ RAGE: 1 });
     queueBattleCapsules(b, [{ tick: b.tick, capsule: 'PLASMA', x: 20, y: 20 }]);
     stepBattle(b);
     expect(battleResult(b).capsulesUsed).toEqual({ PLASMA: 1, RAGE: 1 });
+  });
+  it('a Shield Breaker strikes walls and buildings only, so the field takes none: not thrown, not spent (audit 2026-12-24, P4)', () => {
+    const b = createBattle({ ...input, plan: plan(FLEET) });
+    const field = CAPSULE_TYPES.filter((c) => takesCapsule(b, c, fieldMid.x, fieldMid.y));
+    expect(field).toEqual(CAPSULE_TYPES.filter((c) => c !== 'BREAKER'));
+    expect(takesCapsule(b, 'BREAKER', 20, 20)).toBe(false);
+    queueBattleCapsules(b, [{ tick: 5, capsule: 'BREAKER', x: fieldMid.x, y: fieldMid.y }]);
+    runTo(b, 'SIEGE');
+    expect(battleResult(b).capsulesUsed).toEqual({});
+    expect(takesCapsule(b, 'BREAKER', 20, 20)).toBe(true);
+    queueBattleCapsules(b, [{ tick: b.tick, capsule: 'BREAKER', x: 20, y: 20 }]);
+    stepBattle(b);
+    expect(battleResult(b).capsulesUsed).toEqual({ BREAKER: 1 });
   });
   it('thrown at the base in the very tick the siege begins, it lands live and in the replay alike', () => {
     for (const held of [[], input.held]) {
