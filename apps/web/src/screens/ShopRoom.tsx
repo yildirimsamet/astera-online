@@ -69,7 +69,7 @@ export function ShopRoom({ category, selected, owned, equipment, till, commander
   return (
     <div className="gk-shop">
       <LookStage id={selected} status={recovers ? status : 'NORMAL'} won={won}>
-        {onTry && (planet || category === 'RING') && <GameButton tone="self" size="compact" glyph="eye" onPress={() => { onTry(selected); }}>{t('skins.tryOnWorld')}</GameButton>}
+        {onTry && (planet || category === 'RING') && <GameButton tone="self" size="sm" className="gk-btn--compact" glyph="eye" onPress={() => { onTry(selected); }}>{t('skins.tryOnWorld')}</GameButton>}
       </LookStage>
       <div className="gk-shop__body">
         <section aria-label={t('skins.priceTitle')} className="gk-cut gk-shop__price">

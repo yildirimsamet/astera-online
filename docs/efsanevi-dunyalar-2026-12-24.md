@@ -29,3 +29,9 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 - S22'de fps ve ilk açılış takılması.
 - Fiyat (owner 2026-12-25): herkese **3,49 €** veya 350 elmas, Türkiye dahil; ayrı lira fiyatı ve Shopier satışı yok. Google Play 3,49 €'yu Türkiye için 229 ₺'ye çevirir (2026-12-25). Polar canlı ürünlerinin resmi panelden yüklenmeli.
 - Eski açık istemci yeni gezegen kimliğini okuyamaz; yenilenince düzelir. `node tools/n1-contract.mjs` canlı istemcide 0 bozuk alan verdi.
+
+## Olay Ufku adayları (2026-12-25)
+
+- Owner: yön değişince çirkin. Sebep: disk yana yatıyor ve kenardan geçerken yön değiştiriyor (açıklık .13–.34'e sıkıştırılmıştı).
+- Adaylar: A Altın Ufuk (disk hep iyi yüzünü gösterir), B Kuasar (gerçek eğim + kutup jetleri), C Yutulan Dünya (ortadan kırılmış 3B gezegen, içinde kara delik). Kaynak: `~/Desktop/olay-ufku-adaylari/kaynak`. Seçim owner'da; oyuna alınmadı, telefonda ölçülmedi.
+- Dalda, canlıda değil: "Gezegenimde dene" etiketli düğme; gemiler görünümün `reach` değerine göre durur (kara deliğin diskine giriyordu).
