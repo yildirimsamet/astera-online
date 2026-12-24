@@ -117,3 +117,34 @@ Oyundaki adlar: Kanca = **Çengel**, Sektirici = **Sekme Namlusu**, Tepkili Zır
 2. **Kurulum ekranında son yenilgi:** aynı üsse yeniden saldırırken önceki dizilişin soluk izi görünsün. "Bir daha deneyeyim" isteğini besler.
 3. **Tepe seviyede seçmeli savunma binası:** iki binadan biri kurulur; üsler birbirinden ayrılır, sondanın değeri artar.
 4. **Haftalık savaş kuralı** (ör. "bu hafta sekme iki kat"): savaş aynı kalır, en iyi filo değişir.
+
+## 9. Park edilen sorunlar (review 2026-12-24; owner: "not et ve şimdilik park et, en son bakarız")
+
+Yayına çıkmadan önce bu listeye dön. Hiçbiri düzeltilmedi.
+
+1. **Ayna, metninin söylediği işi iyi yapmıyor.** `tr/data.ts` "Nişancı ve Mızrakçıya karşı güçlüdür" diyor. Filonun %30'una sırayla üç gemi kondu, geri kalanı Nişancı ve Tamirci; 24'er savaş (4 diziliş × 3 filo boyu × 2 taraf), galibiyet sayısı:
+
+   | Rakip hat | Ayna | Kalkan | Muhafız |
+   |---|---|---|---|
+   | Nişancı + Kalkan + Tamirci | 18 | 10 | 24 |
+   | Mızrakçı + Kalkan + Tamirci | 10 | 8 | 20 |
+   | Kolos + Kalkan | 24 | 24 | 14 |
+
+   Öneri: canını veya kalkanını artır, yeniden ölç; yetmezse metni değiştir.
+2. **Kolos şarjını boşa atıyor** (`packages/rules/src/siege2d/field.ts`, "the aim is let go" satırı). Hedefini uçan atışlar bitirecekse 1,8 sn'lik şarj iptal oluyor, yayda başka düşman olsa bile. Sürü'ye karşı 72 şarjın 42'si gitti. Denenen düzeltme: yedek hedef arayan koşula `finished(mark, true)` ekle ve yedeği de bitmemişlerden seç. Sürü'ye karşı ışın 232'den 322'ye çıktı, galibiyet sayısı değişmedi.
+3. **Kalabalık Bombacı filosu bir tick'i uzatıyor; canlıdaki v4.4'te de var** (`packages/rules/src/siege2d/mind/utility.ts` `burstAt`). İki taraf aynı boyda, saldıranın %80'i Bombacı, rakip Sürü; bu PC'de en uzun tick: 120 yer 84 ms, 200 yer 384 ms, 336 yer 2.346 ms (bir tick 33 ms'dir). Koddan okunan neden: her Bombacı her nokta için bütün düşmanları sayıyor; profil çıkarılmadı. Öneri: yalnız hedefin yakınındakileri say, sonuç birebir aynı kalsın.
+
+Küçükler: sıçrayan gemi kabloya takılırsa kablo bitene kadar ateş edemiyor (28 gerçek sıçramada hiç olmadı); `fieldAiRenderer.ts` Çengel ve Kalkan'a aynı kodu ("Ka") veriyor.
+
+## 10. Sıradaki yön: KM 11+, rekabet, aidiyet (öneri, owner kararı bekliyor)
+
+Koddan ölçülen durum:
+- KM 10'a kadar bütün binaları bitirmek 176 dron-günü: 5 dronla en az 35 gün, 2 dronla 88 gün. v2, 2026-12-21'den beri canlıda.
+- KM 6, 8, 9 ve 10 görünen yeni bir bina türü açmıyor. Gemi araştırması Laboratuvar 7'de bitiyor.
+- `leagueOf` ve `COC_LEAGUES` hiçbir ekranda veya sunucu yolunda kullanılmıyor; sıralama tek bir kupa listesi.
+- Klan savaşı, hazinesi, seviyesi, desteği ve yardımı v2'de kapalı (`engineGate.ts`).
+- Bir geminin kimliği yok: `ArmyShip` yalnız tür, seviye ve hasar tutar. Savaş tekrarını paylaşma yolu yok.
+
+Önerilen sıra: (1) kayıpsız savaş altyapısı ile haftalık meydan okuma ve dost savaşı; (2) gemi sicili; (3) KM 8–10'a seçmeli savunma; (4) haftalık lig; (5) KM 11 Komutan Gemisi ile, ilk oyuncular KM 9'a varınca.
+
+Araştırma raporları: `arastirma-oyuncu-motivasyonu-2026-12-24.md`, `arastirma-savas-mekanikleri-2026-12-24.md`.
