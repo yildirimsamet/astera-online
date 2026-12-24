@@ -1,5 +1,5 @@
 import { speedUpGems } from './gems.js';
-import { shipLevelStats, type ShipType } from './ships.js';
+import { SHIP_TYPES, shipLevelStats, type ShipType } from './ships.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 import type { StoredResource } from './settle.js';
 
@@ -53,7 +53,7 @@ export interface ModuleSpec {
 }
 
 /** Ships of one hull: a Swarm's four drones carry no part that would play out on each of them (unreadable on a phone). */
-const ONE_HULL = ['BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER', 'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP'] as const satisfies readonly ShipType[];
+const ONE_HULL: readonly ShipType[] = SHIP_TYPES.filter((t) => t !== 'SWARM');
 
 const MID: ModuleSpec['prices'] = [{ cost: 60_000, seconds: 7_200 }, { cost: 120_000, seconds: 21_600 }, { cost: 240_000, seconds: 43_200 }];
 const LATE: ModuleSpec['prices'] = [{ cost: 200_000, seconds: 21_600 }, { cost: 400_000, seconds: 43_200 }, { cost: 800_000, seconds: 86_400 }];
@@ -109,7 +109,8 @@ export function moduleLevel(doc: BaseDoc, id: ModuleId): number {
   return MODULES[id].prices[0] === null ? Math.max(1, owned) : owned;
 }
 
-const fits = (ship: ShipType, id: ModuleId): boolean =>
+/** Whether `ship` can wear the part at all. */
+export const partFits = (ship: ShipType, id: ModuleId): boolean =>
   (MODULES[id].requires !== 'HAS_WEAPON' || shipLevelStats(ship, 1).dps > 0) && (MODULES[id].only?.includes(ship) ?? true);
 
 interface Refusal<C extends string> { ok: false; code: C }
@@ -154,7 +155,7 @@ export function setLoadout(doc: BaseDoc, ship: ShipType, modules: readonly Modul
   if (modules.length > slots) return { ok: false, code: 'TOO_MANY', slots };
   if (new Set(modules).size !== modules.length) return { ok: false, code: 'DUPLICATE' };
   if (modules.some((m) => moduleLevel(doc, m) === 0)) return { ok: false, code: 'NOT_OWNED' };
-  if (modules.some((m) => !fits(ship, m))) return { ok: false, code: 'REQUIRES' };
+  if (modules.some((m) => !partFits(ship, m))) return { ok: false, code: 'REQUIRES' };
   const { [ship]: _gone, ...rest } = doc.loadouts ?? {};
   return { ok: true, doc: { ...doc, loadouts: modules.length === 0 ? rest : { ...rest, [ship]: [...modules] } } };
 }
@@ -162,7 +163,7 @@ export function setLoadout(doc: BaseDoc, ship: ShipType, modules: readonly Modul
 /** The parts a ship of this type wears from a loadout: owned ones it can use, no part twice, at most `slots`. */
 export function wornModules(ship: ShipType, loadout: readonly ModuleId[], levelOf: (id: ModuleId) => number, slots: number): WornModule[] {
   return [...new Set(loadout)]
-    .filter((id) => levelOf(id) > 0 && fits(ship, id))
+    .filter((id) => levelOf(id) > 0 && partFits(ship, id))
     .slice(0, slots)
     .map((id): WornModule => ({ id, level: Math.min(MODULE_MAX_LEVEL, levelOf(id)) }));
 }

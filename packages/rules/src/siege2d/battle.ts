@@ -117,7 +117,12 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
 //       from the battle's start, the field and the flight used them up. The base owner's Ship Guns and Hull Plate raise the
 //       home fleet as a raider's raise a raid (owner 2026-12-24). The free capsule heals by its thrower's research, 2 to 5 %
 //       a second within 3.5 tiles, not 2.5, and no research brings a lost ship back (owner 2026-12-24). The field takes no Shield Breaker.
-export const BATTLE_ENGINE = 'v4.4';
+// v5.0: the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). Three ships (Hook, Mirror, Colossus) and six parts
+//       (Ricochet, Reactive Plates, Run-up, Tether, Evade, Avenger). A lance leaves half its blow in each hull it runs
+//       through, and the Lancer is frailer and slower to reload: no line-up answered it. A Vortex's well pulls harder and
+//       strikes what is still in it as it closes; an EMP's pulse is wider and its shot heavier: both cost a fleet more than
+//       they brought.
+export const BATTLE_ENGINE = 'v5.0';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

@@ -24,10 +24,11 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-22 (docs/gemi-zekasi-incelemesi-2026-12-22.md): a Guardian strikes the building its ship strikes where its dome
   // loses nobody by it, looks the way it flies, and does not wait on a Repair ship: only the raid with one moves.
   // 2026-12-22 (v4.2.1, owner): a Swarm lands as four drones, not five, each with a blow of 11.5, not 11.
+  // 2026-12-24 (v5.0): the EMP's wider pulse and heavier shot, and the frailer Lancer, move the two raids that bring them.
   km5Mixed: 'c6205278@5030 67% 2★',
-  specialsRaid: 'd8d5e3df@2354 19% 0★',
+  specialsRaid: 'a58d9ab7@1702 22% 0★',
   capsulesRaid: '4bd1a335@4822 67% 2★',
-  g9SynergyRaid: '07886f4f@4984 100% 3★',
+  g9SynergyRaid: '4b7d063b@3898 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

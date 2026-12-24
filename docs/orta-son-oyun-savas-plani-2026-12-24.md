@@ -71,3 +71,22 @@ Bu dosya planın ve uygulamanın defteridir. Her adımdan önce ve her bağlam �
 - Son ölçüm (130 alan, 3 filo × 6 rakip, parça Lv 2, çıplak filoya göre kazanç): eskiler 0,11–0,25; yeniler 0,09–0,24. Yeni parçaların her biri en az bir eşleşmede en iyi seçim.
 - Lancer'a karşı hiçbir parça fark etmiyor (kazanç ≈ 0). Bu iş gemilere kaldı.
 - Atölye Lv 2 ve Lv 3 henüz açık değil (adım 5); parça fiyatları geçici.
+
+### Adım 2 — üç gemi, motor (v5.0)
+
+- Kanca, Ayna, Kolos meydanda ve kuşatmada çalışıyor. Testler: `siege2d-ships-endgame.test.ts` (davranış), `siege2d-balance-late.test.ts` (denge kapısı). Ölçüm aracı: `tools/battle-balance.ts ships | added | parts | base`.
+- Kanca: kablo gövdelerin kenarından geçer, tam önünü kapatan ilk gövdeye takılır. Kabloya takılan gemiyi bütün taraf hedef alır; ilk sürümde çekilen gemi ölmüyordu.
+- Ayna: atışın tamamını geri yollar (0,6 denendi, etkisiz kaldı). Mızrak ve ışın Ayna'da biter. Çalıştığı yön dar: burnunun iki yanında 65°.
+- Kolos: 1,8 sn şarj, 70° yay. Üste binalara 2,5 kat vurur; onsuz 90 alanlık filoyu %100'den %75'e düşürüyordu, şimdi %90.
+- Kuşatmada: Kanca bir savunmayı 4 sn tutar (o savunma yalnız Kanca'ya ateş eder). Ayna savunma atışını savunmaya yollar.
+
+**Canlıdaki gemilerde değişenler (eski → yeni) ve nedeni**
+
+| Gemi | Eski | Yeni | Neden (ölçüm) |
+| --- | --- | --- | --- |
+| Lancer | hp 200, 3,4 sn; hedef tam, hattaki diğerleri ×0,7 | hp 160, 4,4 sn; mızrak geçtiği her gövdede yarıya iner | Eşit alanda 14 filonun 14'ünü yeniyordu (ortalama +0,90). Şimdi 11 galibiyet, Sniper, Guardian ve Assassin filolarına kaybediyor |
+| Vortex | çekim 1,1 | çekim 2; kuyu kapanırken içindekilere 2 kat vuruş | Filoya eklendiğinde zarardı (−0,37); şimdi +0,01, dalan gemilere karşı +0,63 |
+| EMP | vuruş 22, darbe yarıçapı 2,8, sersem gemi ×0,6, alan 7 | vuruş 44, 3,4, ×0,5, alan 5 | Filoya eklendiğinde zarardı (−0,23); şimdi +0,02, Lancer'a +0,48, dalanlara +0,57 |
+
+- Ölçümler tek ya da iki tohumla, aynı tür gemi yığılı filolarla yapıldı; gerçek oyuncu filosu değil. Playtest gerekir.
+- Tersane Lv 9 (KM9, Ayna) ve Lv 10 (KM10, Kolos) geri geldi: CoC tablosunun fiyat ve süresi. Eski seviyelerin numarası kaymadı, migration gerekmez.

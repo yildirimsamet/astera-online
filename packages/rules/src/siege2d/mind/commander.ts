@@ -3,7 +3,7 @@ import type { ShipType } from '../../base2d/ships.js';
 import { FIELD_ROLE, KITE_WALL, MEYDAN, mendFatigue } from '../roles.js';
 import type { SiegeTeam } from '../types.js';
 import { assign, type Fit, type Given, type Job } from './assign.js';
-import { DIVER_REACH, EPS_TIE, STRIKE_SLACK, TRAVEL_SECONDS, dpsOn, farStoppable, gapOf, hasFront, isBack, marching, nearestTo, note, sense, span, type Sensed } from './board.js';
+import { DIVER_REACH, EPS_TIE, STRIKE_SLACK, TRAVEL_SECONDS, dpsOn, gapOf, hasFront, isBack, marching, nearestTo, note, screensFrom, sense, span, type Sensed } from './board.js';
 
 /**
  * THE COMMANDER (docs/savas-zekasi-plani-2026-12-16.md §5.2, F2): twice a second (`field.ts`), before its ships
@@ -17,7 +17,7 @@ export function command(state: FieldState, team: SiegeTeam, tickRate: number): v
   const side = state.ships.filter((u) => u.alive && u.team === team);
   mend(state, side, tickRate);
   guard(state, side);
-  screen(state, side, sensed, tickRate);
+  for (const kind of ['MIRROR', 'SHIELD'] as const) screen(state, side, sensed, tickRate, kind);
   peel(state, team, side, tickRate);
 }
 
@@ -204,9 +204,13 @@ function guard(state: FieldState, side: readonly FieldShip[]): void {
  * far gun strikes either, the job is gone and the Shield charges. The far guns open fire before the lines meet, so a
  * Shield takes its job while its group still marches, and leaves the march for it (`board.ts` `marching`).
  */
-function screen(state: FieldState, side: readonly FieldShip[], { strikers, aimed }: Sensed, tickRate: number): void {
-  const shields = side.filter(hasFront);
+function screen(state: FieldState, side: readonly FieldShip[], { strikers, aimed }: Sensed, tickRate: number, kind: 'SHIELD' | 'MIRROR'): void {
+  const shields = side.filter((s) => hasFront(s) && s.ship === kind);
   if (shields.length === 0) return;
+  const farStoppable = screensFrom(shields[0]!);
+  // a Mirror also feels the lances and beams a Shield cannot stop, which `farThreat` leaves out
+  const felt = (o: FieldShip): number =>
+    (kind === 'SHIELD' ? o.farThreat : (strikers.get(o.idx) ?? []).filter(farStoppable).reduce((sum, f) => sum + dpsOn(f, o, tickRate), 0));
   const farOn = (o: FieldShip): boolean => (strikers.get(o.idx) ?? []).some(farStoppable);
   const farDrawnOff = (o: FieldShip): FieldShip[] => (aimed.get(o.idx) ?? []).filter((f) => farStoppable(f) && f.target !== o.idx);
   const screens = (o: FieldShip): FieldShip[] => shields.filter((s) => s.ward === o.idx);
@@ -214,7 +218,7 @@ function screen(state: FieldState, side: readonly FieldShip[], { strikers, aimed
     .filter((o) => o.barrierMax === 0 && (farOn(o) || farDrawnOff(o).length > 0 || screens(o).some(farOn)))
     .map((o) => {
       const drawn = farDrawnOff(o).reduce((sum, f) => sum + dpsOn(f, o, tickRate), 0);
-      return { at: o, worth: atStake(o, screens(o).reduce((sum, s) => sum + s.farThreat, o.farThreat + drawn)), need: 1, cap: 1 };
+      return { at: o, worth: atStake(o, screens(o).reduce((sum, s) => sum + felt(s), felt(o) + drawn)), need: 1, cap: 1 };
     });
   const fit: Fit<FieldShip, FieldShip> = {
     eta: (s, j) => Math.max(0, gapOf(s, j.at)) / s.speed,

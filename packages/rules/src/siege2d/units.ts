@@ -1,7 +1,7 @@
 import { CAPSULES, capsuleHeal, type CapsuleType } from '../base2d/capsules.js';
 import { SHIPS, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
-import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
-import { actDefenses, burstOn, hurtUnit, shootShip } from './defenses.js';
+import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
+import { actDefenses, burstOn, damageBuilding, hurtUnit, shootShip } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import type { WornModule } from '../base2d/modules.js';
 import { AVENGE, DEATH_BLAST, EVADE, RICOCHET, RUN_UP, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
@@ -9,7 +9,7 @@ import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, closedTiles, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { GUARD_SLACK, commandSiege, siegeCommands } from './mind/siegeCommander.js';
-import { DOME, FIELD_ROLE, barrierClock, FIRST_STRIKE, PULSE, armourAt, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
+import { CABLE, DOME, FIELD_ROLE, SWEEP, barrierClock, FIRST_STRIKE, PULSE, armourAt, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, facesFrom, levelMult, splashOf } from './roles.js';
 import { SIEGE } from './setup.js';
 import { claimPlace, dropPlace, edgeDistSq, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
@@ -40,7 +40,7 @@ export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
  * It goes for the guns first when on the field it draws fire (a tank), goes for armour or the back line, or when its
  * blow acts on guns: at a base the guns are what fights back.
  */
-const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX'; prefersShips?: true; escort?: true }>> = {
+const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX'; prefersShips?: true; prefersDefense?: true; escort?: true }>> = {
   SWARM: { jumper: true },
   BOMBER: { wallMult: 4 },
   HUNTER: { prefersShips: true },
@@ -48,9 +48,12 @@ const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth
   ASSASSIN: { jumper: true, stealth: STEALTH_SECONDS * SIEGE.tickRate },
   VORTEX: { blowEffect: 'VORTEX' },
   EMP: { wallMult: 3, blowEffect: 'EMP' },
+  // the guns' shots are what it sends back
+  MIRROR: { prefersDefense: true },
+  COLOSSUS: { wallMult: 3 },
 };
 const prefersDefenseOf = (ship: ShipType): boolean =>
-  FIELD_ROLE[ship].taunts || FIELD_ROLE[ship].pick === 'ARMORED' || FIELD_ROLE[ship].pick === 'BACKLINE' || ROLE[ship]?.blowEffect !== undefined;
+  FIELD_ROLE[ship].taunts || FIELD_ROLE[ship].pick === 'ARMORED' || FIELD_ROLE[ship].pick === 'BACKLINE' || ROLE[ship]?.blowEffect !== undefined || ROLE[ship]?.prefersDefense === true;
 
 /** What a ship is in a battle at that level, in tiles and seconds: the figures its card shows (owner 2026-12-04). */
 export interface ShipProfile {
@@ -110,7 +113,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       cooldown: 0, struck: false, armor: armourAt(drop.ship, drop.level), face: p.face, turnRate: r.turnRate,
       barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, inWay: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
       ricochetPct: fx.ricochetPct, plates: fx.plates, runUpPct: fx.runUpPct, run: 0, tetherPct: fx.tetherPct, evadeAt: fx.evadeAt, dash: 0,
-      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null,
+      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null, sentBack: null, swept: null,
     });
   }
 }
@@ -178,16 +181,6 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
   };
   const defense = u.prefersDefense ? pick(true) : -1;
   return defense >= 0 ? defense : pick(false);
-}
-
-function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): void {
-  if (!b.alive) return;
-  if (state.boosts.shieldPct !== undefined) {
-    state.shieldFrom ??= state.tick;
-    if (state.tick - state.shieldFrom < FORTRESS_SHIELD_TICKS) amount = (amount * (100 - state.boosts.shieldPct)) / 100;
-  }
-  b.hp -= amount;
-  if (b.hp <= 0) { b.hp = 0; b.alive = false; invalidateFields(state); }
 }
 
 /** Death Shrapnel: a unit that died last tick bursts once on the foes in reach; a raider's also on the buildings it touches. */
@@ -574,6 +567,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
       if (u.cooldown === 0 && u.aim === 0) {
         const mult = dmgMultOf(state, u);
         damageWall(state, u.target.idx, mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult);
+        if (u.ship === 'COLOSSUS') sweepOn(state, u, null, wx + 0.5, wy + 0.5, u.hitDamage * SWEEP.buildings * mult);
         u.cooldown = u.attackTicks;
         blowAftermath(state, u, wx + 0.5, wy + 0.5);
       }
@@ -610,9 +604,12 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
     if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
       const mult = dmgMultOf(state, u);
-      const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
+      const base = u.ship === 'COLOSSUS' ? u.hitDamage * SWEEP.buildings : u.hitDamage;
+      const blow = mult === 1 ? base : base * mult;
       damageBuilding(state, b, blow);
       if (u.ricochetPct > 0) hopOn(state, u, b, blow);
+      if (u.ship === 'COLOSSUS') sweepOn(state, u, b, b.cx, b.cy, blow);
+      if (u.ship === 'HOOK' && b.isDefense) b.held = { by: u.idx, until: state.tick + CABLE.holdSeconds * SIEGE.tickRate };
       u.cooldown = u.attackTicks;
       blowAftermath(state, u, b.cx, b.cy);
     }
@@ -650,6 +647,17 @@ function hopOn(state: SiegeState, u: SiegeUnit, from: SiegeBuilding, blow: numbe
   if (!next) return;
   damageBuilding(state, next, (blow * u.ricochetPct) / 100);
   u.hop = { tick: state.tick, from: from.idx, to: next.idx };
+}
+
+/** A Colossus's beam over the base, swept round (x, y): every seen building a part of which is in its arc and reach, but `struck`. */
+function sweepOn(state: SiegeState, u: SiegeUnit, struck: SiegeBuilding | null, x: number, y: number, blow: number): void {
+  const face = detAtan2(y - u.y, x - u.x), reach = u.range + SWEEP.past * SIEGE_REACH;
+  const inArc = (px: number, py: number): boolean => facesFrom(face, px - u.x, py - u.y, detCos(SWEEP.arc / 2));
+  for (const b of state.buildings) {
+    if (b === struck || !b.alive || !b.revealed || edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h) > reach * reach) continue;
+    if (inArc(b.cx, b.cy) || [b.x, b.x + b.w].some((px) => [b.y, b.y + b.h].some((py) => inArc(px, py)))) damageBuilding(state, b, blow);
+  }
+  u.swept = { tick: state.tick, face };
 }
 
 /** An Evade over the base: straight back from where its nose points, never onto a building; its place there is given up. */

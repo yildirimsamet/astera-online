@@ -2,11 +2,11 @@ import { CAPSULES } from '../base2d/capsules.js';
 import { COC_BUILDINGS } from '../base2d/cocData.generated.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { levelsOf } from '../base2d/settle.js';
-import { raisedBy } from '../base2d/tech.js';
+import { FORTRESS_SHIELD_TICKS, raisedBy } from '../base2d/tech.js';
 import { SHIP_SIZE } from '../base2d/ships.js';
 import { EVADE, TETHER } from './modifiers.js';
 import { invalidateFields } from './flow.js';
-import { BARRIER_REACH, armourDealt, barrierClock, domeEntry, facesFrom, smokeParts } from './roles.js';
+import { BARRIER_REACH, MIRROR, armourDealt, barrierClock, domeEntry, facesFrom, frontOf, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
 import type { ShotStop, SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
@@ -31,6 +31,16 @@ function blighted(state: SiegeState, b: SiegeBuilding): boolean {
     if (dx * dx + dy * dy <= z.radius * z.radius) return true;
   }
   return false;
+}
+
+export function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): void {
+  if (!b.alive) return;
+  if (state.boosts.shieldPct !== undefined) {
+    state.shieldFrom ??= state.tick;
+    if (state.tick - state.shieldFrom < FORTRESS_SHIELD_TICKS) amount = (amount * (100 - state.boosts.shieldPct)) / 100;
+  }
+  b.hp -= amount;
+  if (b.hp <= 0) { b.hp = 0; b.alive = false; invalidateFields(state); }
 }
 
 export function killUnit(u: SiegeUnit): void {
@@ -84,12 +94,12 @@ function barrierInWay(state: SiegeState, mark: SiegeUnit, fx: number, fy: number
       const t = ((w.x - fx) * lx + (w.y - fy) * ly) / len2;
       if (t <= 0 || t >= Math.min(1, bestT)) continue;
       const px = fx + lx * t - w.x, py = fy + ly * t - w.y, reach = 0.5 * SHIP_SIZE[w.ship] + BARRIER_REACH;
-      if (px * px + py * py > reach * reach || !facesFrom(w.face, fx - w.x, fy - w.y)) continue;
+      if (px * px + py * py > reach * reach || !facesFrom(w.face, fx - w.x, fy - w.y, frontOf(w.ship))) continue;
       best = w; bestT = t;
     }
   }
   if (best) return { w: best, t: bestT };
-  return barrierUp(mark) && mark.dome === 0 && facesFrom(mark.face, fx - mark.x, fy - mark.y) ? { w: mark, t: 1 } : undefined;
+  return barrierUp(mark) && mark.dome === 0 && facesFrom(mark.face, fx - mark.x, fy - mark.y, frontOf(mark.ship)) ? { w: mark, t: 1 } : undefined;
 }
 
 /** A barrier takes a blow whole; worn through, it is down for its overload. */
@@ -99,11 +109,18 @@ function wear(w: SiegeUnit, blow: number): void {
   if (w.barrier <= 0) { w.barrier = 0; w.down = Math.round(barrierClock(w.dome).downSeconds * SIEGE.tickRate); }
 }
 
-/** A blow from (fx, fy) on a ship: a barrier in the way takes it whole, and it tells where; else the hull, less its armour. */
-export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number): ShotStop | null {
+/**
+ * A blow from (fx, fy) on a ship: a barrier in the way takes it whole, and it tells where; else the hull, less its armour.
+ * A Mirror's front sends a share of the straight shot of a gun of the base (`gun`) back into it.
+ */
+export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number, gun?: SiegeBuilding): ShotStop | null {
   const stop = barrierInWay(state, mark, fx, fy);
   if (!stop) { hurtUnit(mark, armourDealt(blow, mark.armor), state.units); return null; }
   wear(stop.w, blow);
+  if (gun && stop.w.ship === 'MIRROR') {
+    damageBuilding(state, gun, blow * MIRROR.share);
+    stop.w.sentBack = { tick: state.tick, to: gun.idx };
+  }
   return { by: stop.w.idx, x: fx + (mark.x - fx) * stop.t, y: fy + (mark.y - fy) * stop.t };
 }
 
@@ -172,7 +189,9 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   const max = sq(weapon.range / 100);
   const min = sq(weapon.minRange / 100);
   const seesStealth = b.type === 'THORN';
+  if (b.held && (b.held.until <= state.tick || !state.units[b.held.by]!.alive)) b.held = null;
   const fits = (u: SiegeUnit): boolean => {
+    if (b.held && u.idx !== b.held.by) return false;
     const d = distSq(b, u);
     return d <= max && d >= min && (u.stealth === 0 || seesStealth) && !smokeParts(state.zones, b.cx, b.cy, u.x, u.y);
   };
@@ -189,7 +208,7 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   b.cooldown = blighted(state, b) ? Math.round(reload * BLIGHT_FIRE) : reload;
   b.stopped = weapon.splash > 0
     ? burstOn(state, attackers, blow, b.cx, b.cy, mark.x, mark.y, sq(weapon.splash / 100))
-    : shootShip(state, mark, blow, b.cx, b.cy);
+    : shootShip(state, mark, blow, b.cx, b.cy, b);
 }
 
 /** Every standing defense, in layout order. */

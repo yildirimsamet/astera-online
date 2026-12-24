@@ -64,10 +64,11 @@ export const FLEET_HANGAR_LEVELS: readonly CocLevel[] = COC_BUILDINGS.FLEET_HANG
   (i < FLEET_HANGAR_HOUSING.length ? { ...l, housing: FLEET_HANGAR_HOUSING[i]! } : l));
 
 /**
- * THE SHIPYARD (owner 2026-12-22): CoC's Barracks without the levels that open no ship here (its 3, 4, 11 and 12), numbered
- * without a gap. Migration 0286 moved the bases built on the old numbers.
+ * THE SHIPYARD (owner 2026-12-22): CoC's Barracks without the levels that open no ship here (its 3 and 4), numbered
+ * without a gap. Migration 0286 moved the bases built on the old numbers. Its 11 and 12 came back as levels 9 and 10 with
+ * the Mirror and the Colossus (2026-12-24); the numbers below them did not move.
  */
-const SHIPLESS_YARD_LEVELS: ReadonlySet<number> = new Set([3, 4, 11, 12]);
+const SHIPLESS_YARD_LEVELS: ReadonlySet<number> = new Set([3, 4]);
 export const SHIPYARD_LEVELS: readonly CocLevel[] = COC_BUILDINGS.SHIPYARD.levels
   .filter((l) => !SHIPLESS_YARD_LEVELS.has(l.level)).map((l, i) => ({ ...l, level: i + 1 }));
 

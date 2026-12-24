@@ -1,5 +1,5 @@
 import { CAPSULES, capsuleHeal, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
-import { SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
+import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
 import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
@@ -7,10 +7,10 @@ import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
 import { AVENGE, DEATH_BLAST, EVADE, RICOCHET, RUN_UP, TETHER, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
 import { chance } from './ways.js';
-import { ARMOR_FLOOR, DOME, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourAt, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, shredAt, smokeParts, takesOrders, type Move, type Pick } from './roles.js';
+import { ARMOR_FLOOR, CABLE, DOME, MIRROR, SWEEP, returnable, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourAt, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, shredAt, smokeParts, takesOrders, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 import {
-  EPS_TIE, STRIKE_SLACK, barrierUp, blowOn, domeInWay, rawBlow, farStoppable, finished, gapOf, hasFront, isBack, lanceStop, lanceThrough, marching, note, span, strikersOf, threatSide,
+  EPS_TIE, STRIKE_SLACK, barrierUp, blowOn, cableTakes, domeInWay, rawBlow, finished, gapOf, hasFront, isBack, lanceStop, lanceThrough, marching, note, screensFrom, span, strikersOf, sweptBy, threatSide,
   tollOf, wallFor,
   wrapAngle,
 } from './mind/board.js';
@@ -149,10 +149,15 @@ export interface FieldBolt {
   cleaveTargets: number; cleaveRadius: number; shred: number; shredTicks: number;
   /** Stopped on a dome: where on its edge, from the dome's ship (it moves with it); a pulse or a well comes about there. */
   edge?: { dx: number; dsy: number };
-  /** A Ricochet's second leg: it hops no further. */
+  /** A Ricochet's second leg, or a shot a Mirror sent back: it hops no further. */
   hop?: true;
+  /** A Hook's: the ship it lands on is on the cable. */
+  cable?: true;
 }
-export interface FieldWell { x: number; y: number; sy: number; until: number; team: SiegeTeam }
+/** A ship (`to`) on the cable of a Hook (`by`), dragged to it till `until` (`CABLE`). */
+export interface FieldCable { by: number; to: number; until: number }
+/** A Vortex's well; as it closes it strikes every foe still in it (`WELL.crush` of its ship's blow). */
+export interface FieldWell { x: number; y: number; sy: number; until: number; team: SiegeTeam; by: number; crush: number }
 export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
 export type FieldEvent =
   | { kind: 'HIT'; by: number; to: number; amount: number }
@@ -169,12 +174,16 @@ export type FieldEvent =
   | { kind: 'SHELL'; by: number; x: number; y: number; flight: number }
   | { kind: 'BURST'; by: number; x: number; y: number }
   | { kind: 'WELL'; by: number; x: number; y: number }
+  | { kind: 'CRUSH'; by: number; x: number; y: number }
   | { kind: 'PULSE'; by: number; x: number; y: number }
   | { kind: 'DOWN'; to: number }
   | { kind: 'RICOCHET'; by: number; from: number; to: number; flight: number }
   | { kind: 'PLATE'; by: number; to: number; left: number }
   | { kind: 'TETHER'; from: number; to: number; amount: number }
   | { kind: 'EVADE'; by: number }
+  | { kind: 'HOOKED'; by: number; to: number; ticks: number }
+  | { kind: 'REFLECT'; by: number; to: number; flight: number }
+  | { kind: 'SWEEP'; by: number; face: number; reach: number; ticks: number }
   | { kind: 'AVENGE'; by: number; to: number };
 
 /**
@@ -186,7 +195,7 @@ export interface FieldNote { tick: number; ship: number; kind: 'TARGET' | 'MEND'
 export interface FieldState {
   /** Choices and their reasons (AI lab only; absent in real battles). */
   trace?: FieldNote[];
-  seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[];
+  seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[]; cables: FieldCable[];
   /** Each side's groups: ships that stood together at the start advance together until they meet the foe (§ Movement). */
   groups: FieldGroup[];
   zones: FieldZone[]; capsulesUsed: CapsuleCounts;
@@ -201,8 +210,8 @@ export interface FieldState {
 type Rank = 0 | 1 | 2;
 /** 3 tactical ranks matching the 3 range bands (K9): 0 = Close/Front, 1 = Mid/Support & Control, 2 = Long/Artillery. */
 const RANK: Readonly<Record<ShipType, Rank>> = {
-  SHIELD: 0, BULWARK: 0, GUARDIAN: 0, SWARM: 0, HUNTER: 0, ASSASSIN: 0,
-  REPAIR: 1, SHREDDER: 1, VORTEX: 1, EMP: 1, BOMBER: 1,
+  SHIELD: 0, BULWARK: 0, GUARDIAN: 0, SWARM: 0, HUNTER: 0, ASSASSIN: 0, MIRROR: 0,
+  REPAIR: 1, SHREDDER: 1, VORTEX: 1, EMP: 1, BOMBER: 1, HOOK: 1, COLOSSUS: 1,
   LANCER: 2, SNIPER: 2,
 };
 interface Segment { cx: number; width: number }
@@ -407,7 +416,7 @@ export function createField(input: {
   trace?: boolean;
 }): FieldState {
   const state: FieldState = {
-    seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
+    seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], cables: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
     groups: [],
     ...(input.trace ? { trace: [] } : {}), ...(input.boosts?.fieldMend !== undefined ? { fieldMend: input.boosts.fieldMend } : {}),
   };
@@ -526,7 +535,7 @@ const RETHINK_TICKS = 15;
 /** What `team` sees of the field as its guns choose this tick (mind/utility.ts `Sight`). */
 function sightOf(state: FieldState, team: SiegeTeam, index: TickIndex): Sight {
   const foeTeam = foeTeamOf(team);
-  return { barriers: index.barriers[foeTeam], strikers: strikersOf(state, foeTeam), back: index.alive[team].filter(isBack) };
+  return { barriers: index.barriers[foeTeam], strikers: strikersOf(state, foeTeam), back: index.alive[team].filter(isBack), cabled: new Set(state.cables.map((c) => c.to)) };
 }
 
 function choose(state: FieldState, u: FieldShip, index: TickIndex, locks: SwarmLocks, sight: Sight, comesReady: boolean): Choice {
@@ -542,6 +551,12 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, locks: SwarmL
     }
   }
   if (foes.length === 0) return NONE;
+
+  // A foe on a Hook's cable is the whole side's mark while it is in reach: dragged out of its line, it is there to be brought down.
+  if (sight.cabled.size > 0) {
+    const caught = bestFor(u, foes, { admit: (o) => sight.cabled.has(o.idx) && gapOf(u, o) <= u.range + CABLE.slack && !finished(o, o.idx === u.target) });
+    if (caught) return { idx: caught.idx, why: 'on the cable: the side turns on it' };
+  }
 
   // Sent by its side's commander (mind/commander.ts) at a diver on the back line.
   // A drone sent off the tank it is locked on gives up its lock; one sent at that very tank keeps it, and one sent at a
@@ -718,6 +733,14 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip, index: TickIn
     return;
   }
   if (u.ship === 'LANCER') { lance(state, u, mark, blow, index, pendingBolts); return; }
+  if (u.ship === 'COLOSSUS') { sweep(state, u, blow, index, pendingBolts); return; }
+  if (u.ship === 'HOOK') {
+    const caught = cableTakes(u, mark, index.visible[mark.team]), out = flightOf(u, caught);
+    loose(u, caught, state.tick + out, blow, false, pendingBolts, false);
+    pendingBolts[pendingBolts.length - 1]!.cable = true;
+    state.events.push({ kind: 'SHOT', by: u.idx, to: caught.idx, flight: out });
+    return;
+  }
   const wall = wallFor(u, mark, index.barriers[mark.team]);
   if (wall) {
     const stop = flightOf(u, wall), w = wall.by;
@@ -737,12 +760,53 @@ function lance(state: FieldState, u: FieldShip, mark: FieldShip, blow: number, i
   const dx = (mark.x - u.x) / len, dy = (mark.sy - u.sy) / len;
   const reach = u.range + u.radius + LANCE.past;
   const through = lanceThrough(u, mark, index.visible[foeTeamOf(u.team)]);
+  let left = blow;
   for (const v of through) {
     const stop = lanceStop(u, v, index.barriers[v.team]);
-    loose(u, stop ?? v, state.tick + flightOf(u, v), v === mark ? blow : blow * LANCE.share, stop !== undefined, pendingBolts, false);
+    loose(u, stop ?? v, state.tick + flightOf(u, v), left, stop !== undefined, pendingBolts, false);
+    left *= LANCE.share;
   }
   const endX = u.x + dx * reach, endSy = u.sy + dy * reach;
   state.events.push({ kind: 'LANCE', by: u.idx, to: mark.idx, x: endX, y: MID_Y + endSy, flight: flightOf(u, { x: endX, sy: endSy }), through: through.map((v) => v.idx) });
+}
+
+/**
+ * A Colossus's beam: it sweeps its arc round the nose from the field's low `x` to the high (alike for both sides) and
+ * comes on each foe there once, as it passes; like a lance it runs through hulls and barriers, but ends on a Mirror.
+ */
+function sweep(state: FieldState, u: FieldShip, blow: number, index: TickIndex, pendingBolts: FieldBolt[]): void {
+  const ticks = Math.round(SWEEP.seconds * MEYDAN.tickRate), way = u.team === 'ATTACK' ? 1 : -1;
+  for (const { v, off } of sweptBy(u, u.face, index.visible[foeTeamOf(u.team)])) {
+    const stop = lanceStop(u, v, index.barriers[v.team]);
+    loose(u, stop ?? v, state.tick + 1 + Math.round((0.5 + (way * off) / SWEEP.arc) * ticks), blow, stop !== undefined, pendingBolts, false);
+  }
+  state.events.push({ kind: 'SWEEP', by: u.idx, face: u.face, reach: u.range + u.radius + SWEEP.past, ticks });
+}
+
+/** A foe is in the arc a Colossus's beam would sweep now; every other gun fires whichever way it faces. */
+const bears = (u: FieldShip, o: FieldShip): boolean =>
+  u.ship !== 'COLOSSUS' || Math.abs(wrapAngle(detAtan2(o.sy - u.sy, o.x - u.x) - u.face)) <= SWEEP.arc / 2;
+
+/** A Mirror sends a far gun's straight shot back at it: a shot like any other, a barrier on its way stops it; it goes back once. */
+function sendBack(state: FieldState, index: TickIndex, mirror: FieldShip, gun: FieldShip, blow: number): FieldBolt {
+  const wall = wallFor(mirror, gun, index.barriers[gun.team]), to = wall ? wall.by : gun;
+  const flight = Math.max(1, Math.round((centreGap(mirror, wall ?? gun) / gun.fly) * MEYDAN.tickRate));
+  const carried = blow * MIRROR.share, toll = tollOf(mirror, to, carried, wall !== undefined);
+  to.incomingDmg += toll;
+  state.events.push({ kind: 'REFLECT', by: mirror.idx, to: to.idx, flight });
+  return { by: mirror.idx, to: to.idx, land: state.tick + flight, blow: carried, blocked: wall !== undefined, toll, cleaveTargets: 1, cleaveRadius: 0, shred: 0, shredTicks: 0, hop: true };
+}
+
+/** The way each ship on a cable is dragged this tick (tiles a second), read before any ship moves: straight at its Hook. */
+function towing(state: FieldState): Map<number, { vx: number; vy: number }> {
+  const out = new Map<number, { vx: number; vy: number }>();
+  for (const c of state.cables) {
+    const by = state.ships[c.by]!, to = state.ships[c.to]!, d = Math.max(1e-6, centreGap(by, to));
+    // drawn up to the Hook it is held there while the cable lasts
+    const pull = gapOf(by, to) > CABLE.slack ? CABLE.pull[SHIPS[to.ship].armourClass] : 0;
+    out.set(c.to, { vx: ((by.x - to.x) / d) * pull, vy: ((by.sy - to.sy) / d) * pull });
+  }
+  return out;
 }
 
 function mendBarrier(state: FieldState, w: FieldShip): void {
@@ -810,6 +874,7 @@ function leap(state: FieldState, u: FieldShip, from: FieldShip | undefined): voi
   u.dash = Math.round(EVADE.seconds * MEYDAN.tickRate);
   u.evadeAt = 0;
   if (u.aiming > 0) { letGo(state, u); u.cooldown = 0; }
+  state.cables = state.cables.filter((c) => c.to !== u.idx);
   // what was flying at it strikes where it was
   state.bolts = state.bolts.filter((b) => b.to !== u.idx || b.blocked);
   u.incomingDmg = state.bolts.reduce((n, b) => n + (b.to === u.idx ? b.toll : 0), 0);
@@ -899,6 +964,12 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
         const hop = hopFrom(state, index, by, to, b.blow);
         if (hop) hops.push(hop);
       }
+      if (b.blocked && !b.hop && to.ship === 'MIRROR' && to.down === 0 && by.alive && returnable(by.ship)) hops.push(sendBack(state, index, to, by, b.blow));
+      if (b.cable && by.alive && !state.cables.some((c) => c.to === to.idx)) {
+        const ticks = Math.round(CABLE.seconds * MEYDAN.tickRate);
+        state.cables.push({ by: by.idx, to: to.idx, until: state.tick + ticks });
+        state.events.push({ kind: 'HOOKED', by: by.idx, to: to.idx, ticks });
+      }
 
       if (b.cleaveTargets > 1 && b.cleaveRadius > 0) {
         const extras = index.alive[to.team]
@@ -916,7 +987,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
       // a well or a pulse comes about where the shot lands: on its mark, or on the dome's edge that stopped it
       const at = b.edge ? { x: to.x + b.edge.dx, sy: to.sy + b.edge.dsy } : to;
       if (by.ship === 'VORTEX') {
-        state.wells.push({ x: at.x, y: MID_Y + at.sy, sy: at.sy, until: state.tick + WELL.ticks, team: by.team });
+        state.wells.push({ x: at.x, y: MID_Y + at.sy, sy: at.sy, until: state.tick + WELL.ticks, team: by.team, by: by.idx, crush: b.blow * WELL.crush });
         state.events.push({ kind: 'WELL', by: by.idx, x: at.x, y: MID_Y + at.sy });
       } else if (by.ship === 'EMP') {
         if (b.edge) popped.add(to.idx);
@@ -930,6 +1001,14 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     }
     state.bolts = [...kept, ...hops];
   }
+
+  // Wells closing this tick strike what is still in them: no barrier stands between a ship and the well it is in.
+  for (const w of state.wells) {
+    if (w.until > state.tick) continue;
+    for (const o of index.alive[foeTeamOf(w.team)]) if (span(o.x - w.x, o.sy - w.sy) <= WELL.radius) queueHit(state.ships[w.by]!, o, w.crush, false);
+    state.events.push({ kind: 'CRUSH', by: w.by, x: w.x, y: MID_Y + w.sy });
+  }
+  state.wells = state.wells.filter((w) => w.until > state.tick);
 
   // 3. Apply armor shred AoE (`SHRED_RADIUS`, so a Shredder cracks a clustered armoured front line)
   for (const sh of shredApply) {
@@ -1089,8 +1168,9 @@ const SCREEN_GAP = 0.3;
 function screenSide(state: FieldState, u: FieldShip): { x: number; sy: number } | undefined {
   const w = hasFront(u) && u.ward >= 0 ? state.ships[u.ward] : undefined;
   if (!w?.alive || w.team !== u.team) return undefined;
-  const striking = (f: FieldShip): boolean => farStoppable(f) && f.target === w.idx && gapOf(f, w) <= f.range + STRIKE_SLACK;
-  return threatSide(state, w, MEYDAN.tickRate, striking) ?? threatSide(state, w, MEYDAN.tickRate, farStoppable);
+  const stops = screensFrom(u);
+  const striking = (f: FieldShip): boolean => stops(f) && f.target === w.idx && gapOf(f, w) <= f.range + STRIKE_SLACK;
+  return threatSide(state, w, MEYDAN.tickRate, striking) ?? threatSide(state, w, MEYDAN.tickRate, stops);
 }
 
 /**
@@ -1372,10 +1452,15 @@ export function stepField(state: FieldState): void {
 
   const blasts = state.ships.filter((u) => !u.alive && u.deathBlast > 0);
   actZones(state);
-  state.wells = state.wells.filter((w) => w.until > state.tick);
   const preIndex = buildTickIndex(state);
   resolveIncomingDamage(state, preIndex, blasts);
   mourn(state);
+  if (state.cables.length > 0) {
+    state.cables = state.cables.filter((c) => {
+      const by = state.ships[c.by]!, to = state.ships[c.to]!;
+      return by.alive && to.alive && c.until > state.tick;
+    });
+  }
 
   // Every ship's clocks run down before anything reads the field this tick, so every mind — the commanders, the drone
   // locks, each gun — reads the same field whatever its place in the order (mirror symmetry): a barrier raised, a jam
@@ -1415,9 +1500,15 @@ export function stepField(state: FieldState): void {
   // 2-pass movement -> nose turn so both sides observe identical positions before aiming/blocking.
   const was = new Float64Array(2 * state.ships.length);
   for (const u of state.ships) { was[2 * u.idx] = u.x; was[2 * u.idx + 1] = u.sy; }
+  const tows = towing(state);
   for (const u of state.ships) {
-    const goal = goals[u.idx];
-    if (goal) steer(state, u, goal);
+    const goal = goals[u.idx], tow = tows.get(u.idx);
+    if (tow && u.alive) {
+      // on a cable it goes where it is dragged; its gun is its own
+      u.onWay = false;
+      u.vx = tow.vx; u.vy = tow.vy;
+      u.x += u.vx * DT; u.sy += u.vy * DT;
+    } else if (goal) steer(state, u, goal);
     else u.onWay = false;
   }
   for (const u of state.ships) if (u.alive) turnNose(state, u);
@@ -1432,7 +1523,11 @@ export function stepField(state: FieldState): void {
   for (const u of state.ships) {
     if (!u.alive || u.dash > 0) continue;
     if (u.aiming > 0) {
-      const mark = state.ships[u.aimAt];
+      let mark = state.ships[u.aimAt];
+      // a Colossus charges for whoever stands in its arc: its mark gone, the beam goes on for another there
+      if (u.ship === 'COLOSSUS' && !(mark?.alive && sees(state, u, mark) && gapOf(u, mark) <= u.range + SWEEP.past)) {
+        mark = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && bears(u, o) });
+      }
       // the mark gone, out of sight or reach, or finished by shots already flying: the aim is let go, the gun ready
       if (!mark?.alive || !sees(state, u, mark) || gapOf(u, mark) > u.range + 1.5 || finished(mark, true)) { letGo(state, u); u.cooldown = 0; continue; }
       if (--u.aiming === 0) { letGo(state, u); release(state, u, mark, postIndex, pendingBolts); }
@@ -1454,12 +1549,12 @@ export function stepField(state: FieldState): void {
     }
     if (!t?.alive) continue;
     // no shot at a ship the ledger already finishes (Zero-K's overkill prevention)
-    if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t)) {
+    if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t) && bears(u, t)) {
       aim(state, u, t, postIndex, pendingBolts);
     } else if (u.focus.length > 0 && u.stealth === 0 && gapOf(u, t) > u.range) {
       // On its way to the group the player named it fires at the foe in its reach it is soonest on (owner 2026-12-22): its
       // mark and its way stay the group. A cloaked ship holds its first strike for that group.
-      const near = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && !finished(o) });
+      const near = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && !finished(o) && bears(u, o) });
       if (near) aim(state, u, near, postIndex, pendingBolts);
     }
   }

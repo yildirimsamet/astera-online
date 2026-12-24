@@ -11,22 +11,22 @@ import type { BaseBuilding } from '../src/base2d/settle.js';
  * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold.
  */
 describe('base2d ships and hangars', () => {
-  it('has the thirteen ships with housing, unlock KM, armour class and max level', () => {
+  it('has the sixteen ships with housing, unlock KM, armour class and max level', () => {
     expect(SHIP_TYPES).toEqual([
       'SWARM', 'BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER',
-      'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
+      'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'HOOK', 'EMP', 'MIRROR', 'COLOSSUS',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([4, 5, 3, 5, 5, 5, 3, 3, 5, 4, 5, 7, 7]);   // one room less each (owner 2026-12-22)
-    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([4, 5, 3, 5, 5, 5, 3, 3, 5, 4, 5, 7, 5, 5, 6, 10]);   // one room less each (owner 2026-12-22); EMP 7 → 5 (2026-12-24)
+    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 10]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3, 3, 3, 3]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].armourClass)).toEqual([
       'LIGHT', 'HEAVY', 'LIGHT', 'HEAVY', 'SUPPORT', 'SUPPORT',
-      'LIGHT', 'LIGHT', 'HEAVY', 'LIGHT', 'LIGHT', 'HEAVY', 'HEAVY',
+      'LIGHT', 'LIGHT', 'HEAVY', 'LIGHT', 'LIGHT', 'HEAVY', 'HEAVY', 'HEAVY', 'HEAVY', 'HEAVY',
     ]);
   });
 
   it('a ship needs the first Shipyard level that its unlock KM allows', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 10]);
   });
 
   it('training costs run from the plan’s level-1 to max-level price, in crystal then deuterium', () => {
@@ -41,9 +41,9 @@ describe('base2d ships and hangars', () => {
     expect(SHIPS.ASSASSIN.trainCost).toEqual([35, 50, 65, 80]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual([
       'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL',
-      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
+      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150]);   // plan × 3 (owner 2026-12-22: twice 2026-12-09's)
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150, 150, 165, 270]);   // plan × 3 (owner 2026-12-22: twice 2026-12-09's)
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {

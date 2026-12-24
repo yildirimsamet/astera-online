@@ -134,6 +134,15 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'e149baf5@4386 ATTACK 100% 3★',
     homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
   },
+  // 2026-12-24: v5.0 — the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). `lateGame` is new: the three new
+  // ships and the six new parts. The other pins move by the Lancer alone (a lance leaves half its blow in each hull; hp 160,
+  // 4.4 s) and, in homeHolds, the Vortex's stronger, closing well.
+  'v5.0': {
+    fieldAndSiege: 'c0dbb937@4937 ATTACK 100% 3★',
+    emptySky: '11701b0d@4630 ATTACK 100% 3★',
+    homeHolds: 'd077c10f@468 DEFENSE 0% 0★',
+    lateGame: '463aaff7@5400 ATTACK 48% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

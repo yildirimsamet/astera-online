@@ -40,6 +40,8 @@ export interface SiegeBuilding {
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
   locked: number;
   slowed: number;
+  /** A Hook's cable on it (`CABLE`): till that tick it can fire at nothing but that ship. */
+  held: { by: number; until: number } | null;
 }
 
 export interface SiegeTrap {
@@ -137,6 +139,9 @@ export interface SiegeUnit {
   tetherPct: number; evadeAt: number; dash: number; avengePct: number; grief: number; mourned: boolean;
   /** Its last blow's Ricochet, building to building (the picture's to tell). */
   hop: { tick: number; from: number; to: number } | null;
+  /** A Mirror's last shot sent back, and the gun it went to; a Colossus's last sweep and its heading (the picture's to tell). */
+  sentBack: { tick: number; to: number } | null;
+  swept: { tick: number; face: number } | null;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */
