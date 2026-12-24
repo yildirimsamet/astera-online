@@ -35,7 +35,7 @@ const building = (leftMs: number): BaseDoc => {
   return { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, upgradeEndsAt: Date.now() + leftMs } : b)) } };
 };
 const raided: RaidLogEntry = { id: 'r9', missionId: 'm9', role: 'DEFENDER', status: 'RESOLVED', planetId: 'p1', opponent: 'Vega', arrivesAt: new Date(Date.now() - 60 * MIN).toISOString(),
-  orbitExpiresAt: null, busy: false, aborted: null, result: null, resolvedAt: new Date(Date.now() - 50 * MIN).toISOString() };
+  orbitExpiresAt: new Date(Date.now() - 55 * MIN).toISOString(), busy: false, aborted: null, result: null, resolvedAt: new Date(Date.now() - 50 * MIN).toISOString() };
 const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(),
   handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
 const show = (doc: BaseDoc, over: { logAsk?: boolean; onLogAsk?: (open: boolean) => void } = {}) => {
