@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_IDS, challengeFleet, challengeOf, challengeSetup } from '@astera/rules/siege2d';
 import { SHIPS, housingOf } from '@astera/rules/base2d';
 import type { ChallengeLine, ChallengeView } from '../src/api/v2Schemas.js';
-import { attackLock, attacksLeft, moreFit, pickWith, practiceLock, rankingOf, readPick, rewardOf, roomTaken, tickClock, writePick } from '../src/v2base/challengeModel.js';
+import i18n from '../src/i18n/index.js';
+import { attackLock, attacksLeft, moreFit, pickWith, practiceLock, rankingOf, readPick, rewardOf, roomTaken, scoreClock, tickClock, writePick } from '../src/v2base/challengeModel.js';
 
 /** The weekly challenge's screen as plain figures (C3 item 3): what fits, what may be pressed and why not, and who stands where. */
 const setup = challengeOf(1);
@@ -117,4 +118,16 @@ describe('the list', () => {
 
 it('says a battle\'s time in minutes and seconds, thirty ticks to a second', () => {
   expect([0, 29, 30, 59 * 30, 60 * 30, 130 * 30, 180 * 30].map(tickClock)).toEqual(['0:00', '0:00', '0:01', '0:59', '1:00', '2:10', '3:00']);
+});
+
+describe('a ranking\'s time', () => {
+  afterEach(async () => { await i18n.changeLanguage('en'); });
+  it('goes on to the hundredth, so that no two times of a second read the same', () => {
+    expect([0, 1, 29, 30, 3617, 5400].map(scoreClock)).toEqual(['0:00.00', '0:00.03', '0:00.96', '0:01.00', '2:00.56', '3:00.00']);
+    expect(new Set(Array.from({ length: 30 }, (_, tick) => scoreClock(3600 + tick))).size).toBe(30);
+  });
+  it('writes the comma where the language does', async () => {
+    await i18n.changeLanguage('tr');
+    expect(scoreClock(3617)).toBe('2:00,56');
+  });
 });

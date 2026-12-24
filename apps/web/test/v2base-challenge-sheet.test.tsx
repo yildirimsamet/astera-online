@@ -67,7 +67,7 @@ describe('the attack side', () => {
     expect(sheet).toHaveTextContent('Ends in 4d');
     expect(sheet).toHaveTextContent('Attacks left: 2/3');
     expect(sheet).toHaveTextContent('64%');
-    expect(sheet).toHaveTextContent('2:10');
+    expect(sheet).toHaveTextContent('2:10.00');
     expect(sheet).toHaveTextContent('Place 7');
   });
   it('an empty fleet locks both presses with the reason; a ship opens them, and the fleet is remembered', () => {
@@ -122,6 +122,11 @@ describe('the attack side', () => {
   });
 });
 
+it('never says I have not attacked when no attack of mine is ranked', () => {
+  open({ attacks: { used: 1, max: 3 }, mine: null });
+  expect(screen.getByText('The best of your 3 attacks counts.')).toBeInTheDocument();
+});
+
 describe('a reward that waits', () => {
   it('is claimed once on a double press, and its gems fly to the counter', async () => {
     let pay: (paid: { applied: true; gems: number }) => void = () => undefined;
@@ -154,7 +159,7 @@ describe('the ranking', () => {
     expect(rows).toHaveLength(12);
     expect(rows[11]).toHaveTextContent('Commander 12');
     expect(rows[11]).toHaveTextContent('88%');
-    expect(rows[11]).toHaveTextContent('2:22');
+    expect(rows[11]).toHaveTextContent('2:22.00');
     expect(rows.filter((r) => r.getAttribute('aria-current') === 'true')).toEqual([rows[6]]);
     expect(screen.getAllByText(/One star earns 10 gems/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Attack/ })).toBeNull();
@@ -165,7 +170,14 @@ describe('the ranking', () => {
     const pinned = document.querySelector('[data-challenge-mine]');
     expect(pinned).toHaveTextContent('73');
     expect(pinned).toHaveTextContent('55%');
-    expect(pinned).toHaveTextContent('1:30');
+    expect(pinned).toHaveTextContent('1:30.00');
+  });
+  it('tells two commanders within the same second apart, and says what decides', () => {
+    open({ top: [line(1, { stars: 3, percent: 100, ticks: 3601 }), line(2, { stars: 3, percent: 100, ticks: 3625 })] }, 'THIS');
+    const [ahead, behind] = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(ahead).toHaveTextContent('2:00.03');
+    expect(behind).toHaveTextContent('2:00.83');
+    expect(screen.getAllByText('Order: stars, destruction, time. If all are equal, the battle that ended first ranks higher.')).toHaveLength(1);
   });
   it('last week\'s rows can be watched, and lead back to that list', async () => {
     api.v2ChallengeTop.mockResolvedValue({ week: 1, top: [line(1, { battleId: 'b1' }), line(2, { battleId: 'b2' })], mine: null });

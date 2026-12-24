@@ -2,11 +2,11 @@
  * THE WEEKLY CHALLENGE'S BASES, MEASURED (C1). Every base fought without a player: a side and the standard line-up, no
  * orders, no focus, no capsules. A fleet's result is the best of its four sides.
  *
- *   node_modules/.bin/tsx tools/challenge-difficulty.ts [id...]    the named bases, or all eight
+ *   node_modules/.bin/tsx tools/challenge-difficulty.ts [id...]    the named bases, or all of them
  *
  * Per base it tries every offered type alone, every pair at 50/50 and 70/30, and twenty mixes of three to five types, the
  * first of them the "sensible" one: a third front, a third damage, the rest support. It splits over four processes of
- * 1 GiB each (15 to 20 seconds a base, two and a half minutes for all eight) and reads no database.
+ * 1 GiB each (15 to 20 seconds a base, five minutes for all sixteen) and reads no database.
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,9 @@ type Task = readonly [id: ChallengeId, entry: Entry];
 type Measured = readonly [id: ChallengeId, row: Row];
 const WORKERS = 4;
 const MIXES = 20;
+/** The last week of each round of eight is its hardest: fewer fleets need to take a star there. */
+const HARDEST: readonly ChallengeId[] = ['LAST_STAND', 'STORM_EYE'];
+const ROUND = 8;
 
 const PART: Readonly<Record<ShipType, 'FRONT' | 'DAMAGE' | 'SUPPORT'>> = {
   BULWARK: 'FRONT', SHIELD: 'FRONT', GUARDIAN: 'FRONT', SWARM: 'DAMAGE', SNIPER: 'DAMAGE', BOMBER: 'DAMAGE', HUNTER: 'DAMAGE',
@@ -100,10 +103,12 @@ function report(id: ChallengeId, measured: readonly Row[]): Row {
   const rows = [...measured].sort((a, b) => compareChallenge(a.score, b.score));
   const single = rows.find((r) => r.kind === 'SINGLE')!, plain = rows.find((r) => r.kind === 'SENSIBLE')!;
   const winners = new Set(rows.filter((r) => r.score.stars === 3).map((r) => biggest(r.pick)));
-  const most = id === 'OPEN_GATE' ? 0.4 : 0.25, least = id === 'LAST_STAND' ? 0.25 : 0.5;
+  const most = id === 'OPEN_GATE' ? 0.4 : 0.25, least = HARDEST.includes(id) ? 0.25 : 0.5;
   console.log(`\n${id}  ${String(rows.length)} fleets: 1★ or more ${percentOf(share(rows, 1))}, 2★ or more ${percentOf(share(rows, 2))}, 3★ ${percentOf(share(rows, 3))}`);
   for (const r of rows.slice(0, 5)) console.log(`        ${told(r)}`);
   console.log(`  alone ${told(single)}\n  plain ${told(plain)}`);
+  const idle = challengeSetup(id).ships.map((s) => s.ship).filter((ship) => !rows.some((r) => r.score.stars === 3 && (r.pick[ship] ?? 0) > 0));
+  if (idle.length > 0) console.log(`  in no fleet with three stars: ${idle.join(', ')}`);
   verdict(winners.size >= 2, `a. three stars with different biggest types: ${[...winners].join(', ') || 'none'}`);
   verdict(single.score.stars < 3, 'b. no single type takes three stars');
   verdict(share(rows, 3) <= most, `c. at most ${percentOf(most)} take three stars`);
@@ -129,8 +134,11 @@ if (worker !== null) {
     child.on('exit', (code) => { if (code === 0) done(JSON.parse(out) as Measured[]); else fail(new Error(`worker ${String(k)} ended with ${String(code)}`)); });
   })));
   const best = ids.map((id) => report(id, parts.flat().filter(([of]) => of === id).map(([, row]) => row)));
-  const leads = new Map<ShipType, number>();
-  for (const { pick } of best) leads.set(biggest(pick), (leads.get(biggest(pick)) ?? 0) + 1);
   console.log(`\nALL ${String(ids.length)}`);
-  verdict(Math.max(...leads.values()) <= 3, `the biggest type of the best fleets: ${[...leads].map(([ship, n]) => `${ship} ${String(n)}`).join(', ')}`);
+  for (let from = 0; from < CHALLENGE_IDS.length; from += ROUND) {
+    const leads = new Map<ShipType, number>();
+    for (const { pick } of best.filter((_, k) => CHALLENGE_IDS.slice(from, from + ROUND).includes(ids[k]!))) leads.set(biggest(pick), (leads.get(biggest(pick)) ?? 0) + 1);
+    if (leads.size === 0) continue;
+    verdict(Math.max(...leads.values()) <= 3, `weeks ${String(from + 1)} to ${String(from + ROUND)}, the biggest type of the best fleets: ${[...leads].map(([ship, n]) => `${ship} ${String(n)}`).join(', ')}`);
+  }
 }

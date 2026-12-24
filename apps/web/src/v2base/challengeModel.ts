@@ -1,6 +1,7 @@
 import { SHIPS, SHIP_TYPES, housingOf, type ShipType } from '@astera/rules/base2d';
 import { challengeFleet, type ChallengePick, type ChallengeSetup } from '@astera/rules/siege2d';
 import { z } from 'zod';
+import { clockSeconds } from '../lib/format.js';
 import type { ChallengeLine, ChallengeView } from '../api/v2Schemas.js';
 
 /** THE WEEKLY CHALLENGE'S SCREEN AS PLAIN FIGURES (C3): what the fleet on loan takes, what is locked and why, who stands where. */
@@ -10,6 +11,10 @@ export const tickClock = (ticks: number): string => {
   const seconds = Math.floor(ticks / 30);
   return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
 };
+
+/** The same clock to the hundredth: a ranking is decided inside a second. */
+export const scoreClock = (ticks: number): string =>
+  `${String(Math.floor(ticks / 1800))}:${clockSeconds(Math.floor(((ticks % 1800) * 100) / 30) / 100)}`;
 
 export const attacksLeft = ({ attacks }: ChallengeView): number => Math.max(0, attacks.max - attacks.used);
 

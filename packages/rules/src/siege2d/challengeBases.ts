@@ -7,7 +7,7 @@ import type { HeldShips } from './battle.js';
 import type { ChallengeId, ChallengeSetup, ChallengeShip } from './challenge.js';
 
 /**
- * THE EIGHT BASES OF THE WEEKLY CHALLENGE (C1), each asking for another plan. A base is grown from a ready one
+ * THE BASES OF THE WEEKLY CHALLENGE (C1), each asking for another plan. A base is grown from a ready one
  * (`templateBase`) and changed by the few steps below; `tools/challenge-difficulty.ts` measures it. A change here, or to
  * `templateBase`, during a live week mixes two battles in one ranking: the test pins every base.
  */
@@ -132,5 +132,70 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       loan('LANCER', 4, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('VORTEX', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('EMP', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'),
     ],
     capsules: { RAGE: 1, MEND: 1, BREAKER: 1 },
+  }),
+  /** Most guns on the east side: where to land is half the plan. */
+  BACK_DOOR: () => ({
+    ...grown(5, 9, (ready) => standAll(keep(ready, { BASTION: 2, HARPOON: 3, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 }),
+      [['bastion-1', 31, 14], ['harpoon-1', 31, 20], ['bastion-2', 31, 27], ['harpoon-2', 27, 17], ['harpoon-3', 27, 25], ['mortar-1', 26, 12], ['thorn-1', 35, 17]])),
+    held: [hangar(1, ['BULWARK', 2, 1]), hangar(2, ['SNIPER', 2, 3]), hangar(3, ['HUNTER', 1, 1])], formation: 'STANDARD',
+    ships: [loan('SWARM', 5), loan('BULWARK', 3), loan('SNIPER', 2), loan('BOMBER', 5), loan('SHREDDER', 5, 3, 'POWER_CORE'), loan('REPAIR', 3)],
+    capsules: { RAGE: 1, PLASMA: 1 },
+  }),
+  /** Mortars that reach over half the base: a crowd is one target. */
+  SHELL_STORM: () => ({
+    ...grown(7, 42, (ready) => standAll(keep(ready, { THORN: 0, ARC_PYLON: 0, MORTAR: 3, BASTION: 2, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 }),
+      [['mortar-1', 21, 16], ['mortar-2', 16, 25], ['mortar-3', 26, 25]])),
+    held: [hangar(1, ['BOMBER', 2, 2]), hangar(2, ['SHIELD', 1, 1]), hangar(3, ['SNIPER', 1, 1])], formation: 'STANDARD',
+    ships: [loan('SHIELD', 4), loan('GUARDIAN', 4), loan('BULWARK', 5), loan('HUNTER', 4), loan('ASSASSIN', 2, 2, 'POWER_CORE'), loan('LANCER', 4)],
+    capsules: { MEND: 1, SMOKE: 2 },
+  }),
+  /** No heavy ship on loan: speed and aim have to do what armour does elsewhere. */
+  LIGHT_FLEET: () => ({
+    ...grown(6, 59, (ready) => keep(ready, { THORN: 2, MORTAR: 0, BASTION: 2, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 })),
+    held: [hangar(1, ['SNIPER', 1, 2]), hangar(2, ['SWARM', 2, 1])], formation: 'PINCER',
+    ships: [loan('SWARM', 4, 2, 'REINFORCED_HULL'), loan('SNIPER', 4), loan('BOMBER', 5, 3, 'POWER_CORE'), loan('HUNTER', 4), loan('SHREDDER', 5, 3, 'POWER_CORE'), loan('REPAIR', 5)],
+    capsules: { MEND: 2, RAGE: 1 },
+  }),
+  /** Guardians at home: what is fired from outside a dome stays outside it. */
+  UNDER_DOMES: () => ({
+    ...grown(6, 28, (ready) => keep(ready, { THORN: 1, MORTAR: 0, BASTION: 1, HARPOON: 2, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 })),
+    held: [hangar(1, ['GUARDIAN', 2, 1], ['SNIPER', 2, 1]), hangar(2, ['GUARDIAN', 2, 1]), hangar(3, ['LANCER', 1, 1])], formation: 'FORTRESS',
+    ships: [loan('SWARM', 5, 2, 'POWER_CORE'), loan('BULWARK', 5), loan('HUNTER', 4), loan('LANCER', 3), loan('SHREDDER', 4, 2, 'POWER_CORE'), loan('REPAIR', 5)],
+    capsules: { PLASMA: 1, MEND: 1, RAGE: 1 },
+  }),
+  /** Arc Pylons nobody sees until they fire. */
+  HIDDEN_FIRE: () => ({
+    ...grown(7, 45, (ready) => standAll(keep(ready, { THORN: 0, MORTAR: 1, ARC_PYLON: 2, BASTION: 1, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 }),
+      [['arc_pylon-1', 13, 21], ['arc_pylon-2', 29, 21]])),
+    held: [hangar(1, ['HUNTER', 2, 1]), hangar(2, ['ASSASSIN', 1, 1])], formation: 'STANDARD',
+    ships: [loan('SHIELD', 5), loan('GUARDIAN', 4), loan('SNIPER', 5, 3, 'POWER_CORE'), loan('BOMBER', 5, 1, 'POWER_CORE'), loan('EMP', 3, 3, 'POWER_CORE'), loan('REPAIR', 5)],
+    capsules: { SMOKE: 1, BREAKER: 1, MEND: 1 },
+  }),
+  /** Two halves with the Command Center between them: the clock runs for both. */
+  TWIN_FORTS: () => ({
+    ...grown(7, 30, (ready) => standAll(keep(ready, { THORN: 2, MORTAR: 2, ARC_PYLON: 0, BASTION: 2, HARPOON: 2, ALLOY_REFINERY: 2, CRYSTAL_EXTRACTOR: 2 }), [
+      ['mortar-1', 11, 21], ['thorn-1', 11, 16], ['bastion-1', 7, 18], ['harpoon-1', 7, 24], ['alloy_storage-1', 11, 26], ['crystal_storage-1', 7, 13],
+      ['mortar-2', 31, 21], ['thorn-2', 31, 26], ['bastion-2', 35, 24], ['harpoon-2', 35, 18], ['alloy_storage-2', 31, 16], ['crystal_storage-2', 35, 29],
+    ])),
+    held: [hangar(1, ['SWARM', 1, 1]), hangar(2, ['SHIELD', 2, 1]), hangar(3, ['HUNTER', 1, 2])], formation: 'PINCER',
+    ships: [loan('SHIELD', 5), loan('BULWARK', 5), loan('HUNTER', 5), loan('BOMBER', 5), loan('VORTEX', 3, 2, 'POWER_CORE'), loan('LANCER', 4)],
+    capsules: { RAGE: 2, MEND: 1 },
+  }),
+  /** Assassins at home: they are among the rear ships before the front has met anyone. */
+  NIGHT_WATCH: () => ({
+    ...grown(7, 47, (ready) => keep(ready, { THORN: 1, MORTAR: 1, ARC_PYLON: 0, BASTION: 1, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 })),
+    held: [hangar(1, ['ASSASSIN', 1, 2]), hangar(2, ['SNIPER', 2, 2]), hangar(3, ['BULWARK', 1, 1])], formation: 'HOOK',
+    ships: [loan('GUARDIAN', 4), loan('SWARM', 5, 2, 'REINFORCED_HULL'), loan('SNIPER', 5), loan('HUNTER', 4), loan('SHREDDER', 5, 3, 'POWER_CORE'), loan('VORTEX', 3, 3, 'REINFORCED_HULL')],
+    capsules: { SMOKE: 1, RAGE: 1, MEND: 1 },
+  }),
+  /** The hardest of the second eight: a Vortex and an EMP over strong guns. */
+  STORM_EYE: () => ({
+    ...grown(7, 80, (ready) => keep(ready, { MORTAR: 2, THORN: 1, ARC_PYLON: 1, BASTION: 2, HARPOON: 2, ALLOY_REFINERY: 2, CRYSTAL_EXTRACTOR: 2, DEUTERIUM_DRILL: 1 })),
+    held: [hangar(1, ['VORTEX', 1, 1]), hangar(2, ['EMP', 1, 1]), hangar(3, ['BULWARK', 2, 1])], formation: 'STANDARD',
+    ships: [
+      loan('SHIELD', 5, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('BOMBER', 5, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('ASSASSIN', 3, 2, 'POWER_CORE', 'REINFORCED_HULL'),
+      loan('LANCER', 3, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('EMP', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('REPAIR', 5, 3, 'REINFORCED_HULL'),
+    ],
+    capsules: { BREAKER: 1, MEND: 1, RAGE: 1 },
   }),
 };

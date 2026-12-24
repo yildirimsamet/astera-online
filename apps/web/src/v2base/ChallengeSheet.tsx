@@ -20,7 +20,7 @@ import { describe, useToast } from '../ui/Toast.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { CAPSULE_ART } from './art.js';
 import type { ChallengePage, MockFight } from './baseGame.js';
-import { attackLock, attacksLeft, moreFit, pickWith, practiceLock, rankingOf, readPick, rewardOf, roomTaken, tickClock, writePick } from './challengeModel.js';
+import { attackLock, attacksLeft, moreFit, pickWith, practiceLock, rankingOf, readPick, rewardOf, roomTaken, scoreClock, writePick } from './challengeModel.js';
 import { ChampionMark } from './ChampionMark.js';
 import { pillIcon } from './flyResource.js';
 import { holdGems, releaseGems } from './gemsLanding.js';
@@ -233,6 +233,7 @@ function RankingPage({ list, error, hasLast, page, onPage, onWatch }: {
     <>
       {hasLast && <Choices size="sm" label={t('base2.challenge.tabs.RANKING')} value={page} onChange={onPage} options={[{ id: 'THIS', label: t('base2.challenge.weeks.THIS') }, { id: 'LAST', label: t('base2.challenge.weeks.LAST') }]} />}
       <p className="gk-sub">{t('base2.challenge.prizes', { gems: CHALLENGE.gems, first: gold, second: silver, third: bronze })}</p>
+      <p className="gk-sub">{t('base2.challenge.order')}</p>
       {list === undefined
         ? <p className="gk-label" role="status">{error ? t(`base2.refuse.${refusalKey(refusalOf(error).code)}`) : t('base2.loading')}</p>
         : rows.length === 0
@@ -256,7 +257,7 @@ function RankRow({ rank, name, playerId, score, self, watch }: { rank: number; n
   const { t } = useTranslation();
   return (
     <div className="gk-lb__row v2-challenge__row" {...(self ? { 'data-self': '' } : {})}>
-      <span className="sr-only">{t('base2.challenge.row', { rank, name, stars: score.stars, percent: score.percent, time: tickClock(score.ticks) })}</span>
+      <span className="sr-only">{t('base2.challenge.row', { rank, name, stars: score.stars, percent: score.percent, time: scoreClock(score.ticks) })}</span>
       <span aria-hidden="true" className="v2-challenge__rank">{isPlace(rank) ? <Medal place={rank} size={23} /> : <span className="gk-lb__rank gk-num">{rank}</span>}</span>
       <span className="v2-challenge__who"><span aria-hidden="true" className="gk-lb__name">{name}</span>{playerId !== undefined && <ChampionMark playerId={playerId} />}</span>
       <span aria-hidden="true"><ScoreLine score={score} /></span>
@@ -266,5 +267,5 @@ function RankRow({ rank, name, playerId, score, self, watch }: { rank: number; n
 }
 
 function ScoreLine({ score: { stars, percent, ticks } }: { score: Omit<Score, 'rank'> }) {
-  return <span className="v2-challenge__score gk-num"><LevelStars level={stars} max={3} /><b>{percentText(percent / 100)}</b><span>{tickClock(ticks)}</span></span>;
+  return <span className="v2-challenge__score gk-num"><LevelStars level={stars} max={3} /><b>{percentText(percent / 100)}</b><span>{scoreClock(ticks)}</span></span>;
 }

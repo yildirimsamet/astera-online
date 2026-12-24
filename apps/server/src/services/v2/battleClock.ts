@@ -1,5 +1,5 @@
 import type { CapsuleCounts, LayoutItem, SiegeBoosts } from '@astera/rules/base2d';
-import { SCOUT_WINDOW_S, challengeWeek, runBattle, validateBattle, type BattleCommand, type BattleState, type FleetShip, type Formation, type HeldShips } from '@astera/rules/siege2d';
+import { CHALLENGE, SCOUT_WINDOW_S, challengeWeek, runBattle, validateBattle, type BattleCommand, type BattleState, type FleetShip, type Formation, type HeldShips } from '@astera/rules/siege2d';
 import { GameError } from '../planet.js';
 
 /**
@@ -74,10 +74,5 @@ export function fightAgain(battle: Commanded & { id: string; seed: number; snaps
   }, battle.commands, endTick);
 }
 
-/**
- * A challenge week is final this long after its end: a battle ends `TTL_MS` after its start at the latest and is settled or
- * called off `CALL_OFF_MS` after that, so nothing of the week moves any more.
- */
-const FINAL_MS = 5 * 60_000;
 /** The last challenge week that is final at `now`; 0 before the first one is. */
-export const finalWeek = (now: Date): number => challengeWeek(now.getTime() - FINAL_MS) - 1;
+export const finalWeek = (now: Date): number => challengeWeek(now.getTime() - CHALLENGE.finalMs) - 1;

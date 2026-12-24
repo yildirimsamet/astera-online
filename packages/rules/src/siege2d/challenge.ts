@@ -17,6 +17,11 @@ export const CHALLENGE = {
   epochMs: Date.UTC(2026, 11, 21, 6), weekMs: 7 * 24 * 3_600_000, attacks: 3, room: 60, gems: 10, topGems: [50, 30, 20],
   /** Finished weeks whose reward can still be taken. */
   rewardWeeks: 8,
+  /**
+   * A week is final this long after its end: a battle ends `TTL_MS` after its start at the latest and is settled or called
+   * off `CALL_OFF_MS` after that (the server's `battleClock.ts`), so nothing of the week moves any more.
+   */
+  finalMs: 5 * 60_000,
 } as const;
 
 /** A friendly battle's two limits: how many one commander may open in an hour, and how long its attacker may not raid that base. */
@@ -31,7 +36,10 @@ export function challengeWindow(week: number): { startsAt: number; endsAt: numbe
 }
 
 /** The bases in the order the weeks take them; after the last the first comes again. */
-export const CHALLENGE_IDS = ['OPEN_GATE', 'GUN_LINE', 'SWARM_NEST', 'IRON_WALL', 'BUNKER', 'MINEFIELD', 'WIDE_CITY', 'LAST_STAND'] as const;
+export const CHALLENGE_IDS = [
+  'OPEN_GATE', 'GUN_LINE', 'SWARM_NEST', 'IRON_WALL', 'BUNKER', 'MINEFIELD', 'WIDE_CITY', 'LAST_STAND',
+  'BACK_DOOR', 'SHELL_STORM', 'LIGHT_FLEET', 'UNDER_DOMES', 'HIDDEN_FIRE', 'TWIN_FORTS', 'NIGHT_WATCH', 'STORM_EYE',
+] as const;
 export type ChallengeId = (typeof CHALLENGE_IDS)[number];
 
 /** A ship type on loan, as every ship of it comes. */

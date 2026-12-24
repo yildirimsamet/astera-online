@@ -549,6 +549,25 @@ describe('the event stream', () => {
     expect(asked).toContain('galaxy');
   });
 
+  /** The challenge's week turns by the clock, so no event tells a phone that slept through it. */
+  it('re-reads the challenge after a sleep on a v2 server, and never on the old game', () => {
+    const wake = (): readonly unknown[] => {
+      const read = vi.spyOn(client, 'invalidateQueries');
+      act(() => {
+        window.dispatchEvent(restored());
+        vi.advanceTimersByTime(300);
+      });
+      const seen = read.mock.calls.map(([filters]) => filters?.queryKey);
+      read.mockRestore();
+      return seen;
+    };
+    mountCaughtUp();
+    expect(wake()).not.toContainEqual(keys.v2Challenge);
+    client.setQueryData(keys.v2Base, {});
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(wake()).toContainEqual(keys.v2Challenge);
+  });
+
   it('ignores focus and an ordinary pageshow while the page stays visible', () => {
     mountCaughtUp();
     act(() => {

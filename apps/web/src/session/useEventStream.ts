@@ -175,8 +175,9 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
       client.getQueryData(keys.v2Raids) !== undefined || client.getQueryData(keys.v2Base) !== undefined;
     const baseReads = (): readonly (readonly string[])[] =>
       hasBase() ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.v2GemPurchases] : [];
+    /** The challenge's week turns by the clock and tells nobody: a phone that slept through it learns it here. */
     const resync = (): void => {
-      for (const key of [...LIVE_READS, ...baseReads()]) void refreshQueries(client, { queryKey: key });
+      for (const key of [...LIVE_READS, ...baseReads(), ...(hasBase() ? [keys.v2Challenge] : [])]) void refreshQueries(client, { queryKey: key });
     };
 
     // Browsers throttle timers and can suspend the event stream while a tab is in

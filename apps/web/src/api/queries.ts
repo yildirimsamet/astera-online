@@ -9,6 +9,7 @@ import { playSound } from '../lib/sound.js';
 import { ApiError, type MaintenanceAction, type MaintenanceSelection, type RepairRequest } from './client.js';
 import type { CosmeticCategory, CosmeticId, HonorBenefitTier, MobileHullId, StoreItemId } from '@astera/rules';
 import type { CapsuleCounts } from '@astera/rules/base2d';
+import { CHALLENGE } from '@astera/rules/siege2d';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   useInfiniteQuery,
@@ -374,7 +375,8 @@ export function useSeeGemPurchases() {
 
 /**
  * The weekly challenge (C3): one read, shared by its button, its screen and the champions' marks, and asked for again as
- * the week ends. Past its end the server may still be turning the week, so a stale answer is asked about again slowly.
+ * the week ends and when the ended one is final, which brings its rewards and champions. Past its end the server may still
+ * be turning the week, so a stale answer is asked about again slowly.
  */
 export function useChallenge(enabled = true) {
   const api = useApi();
@@ -385,9 +387,13 @@ export function useChallenge(enabled = true) {
     staleTime: 60_000,
     refetchInterval: ({ state }) => {
       if (!state.data) return false;
-      const left = Date.parse(state.data.endsAt) - serverNow();
-      return left > 0 ? left + 500 : NET_MS;
+      const now = serverNow(), left = Date.parse(state.data.endsAt) - now;
+      // The clock is an estimate, good to a second, and a read can fail: until one lands well past the final mark, it is owed.
+      const final = Date.parse(state.data.startsAt) + CHALLENGE.finalMs + 5_000, readAt = state.dataUpdatedAt + now - Date.now();
+      if (left <= 0 || (readAt < final && now >= final)) return NET_MS;
+      return (readAt < final ? final - now : left) + 500;
     },
+    refetchIntervalInBackground: true,
   });
 }
 

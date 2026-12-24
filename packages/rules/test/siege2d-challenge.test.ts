@@ -46,11 +46,20 @@ describe('what a week holds', () => {
   const lawful = (ship: ShipType, worn: readonly WornModule[]): WornModule[] =>
     wornModules(ship, worn.map((m) => m.id), (id) => worn.find((m) => m.id === id)?.level ?? 0, MODULE_MAX_LEVEL);
 
-  it('takes the bases in turn and starts over after the eighth', () => {
-    expect(new Set(CHALLENGE_IDS).size).toBe(8);
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17].map((week) => challengeOf(week).id))
-      .toEqual([...CHALLENGE_IDS, CHALLENGE_IDS[0], CHALLENGE_IDS[7], CHALLENGE_IDS[0]]);
-    expect(challengeOf(11)).toBe(challengeOf(3));
+  it('takes the bases in turn, sixteen weeks without a repeat', () => {
+    expect(new Set(CHALLENGE_IDS).size).toBe(16);
+    expect(Array.from({ length: 16 }, (_, k) => challengeOf(k + 1).id)).toEqual([...CHALLENGE_IDS]);
+    expect([17, 32, 33].map((week) => challengeOf(week).id)).toEqual([CHALLENGE_IDS[0], CHALLENGE_IDS[15], CHALLENGE_IDS[0]]);
+    expect(challengeOf(19)).toBe(challengeOf(3));
+  });
+
+  it('keeps the first eight weeks as they were announced', () => {
+    expect(CHALLENGE_IDS.slice(0, 8)).toEqual(['OPEN_GATE', 'GUN_LINE', 'SWARM_NEST', 'IRON_WALL', 'BUNKER', 'MINEFIELD', 'WIDE_CITY', 'LAST_STAND']);
+  });
+
+  it('lends no two weeks the same types', () => {
+    const types = setups.map((s) => s.ships.map((o) => o.ship).sort().join());
+    expect(new Set(types).size).toBe(16);
   });
 
   it('stands on a lawful layout, KM 4 to 8', () => {
@@ -88,8 +97,9 @@ describe('what a week holds', () => {
     for (const { id, capsules } of setups) expect(takeCapsules({ ...starterBase(0), capsules }, capsules), id).toMatchObject({ ok: true, taken: capsules });
   });
 
-  it('lends every ship type in two weeks at least', () => {
-    for (const ship of SHIP_TYPES) expect(setups.filter((s) => s.ships.some((o) => o.ship === ship)).length, ship).toBeGreaterThanOrEqual(2);
+  it('lends every ship type in two weeks at least of each eight', () => {
+    for (const round of [setups.slice(0, 8), setups.slice(8)])
+      for (const ship of SHIP_TYPES) expect(round.filter((s) => s.ships.some((o) => o.ship === ship)).length, ship).toBeGreaterThanOrEqual(2);
   });
 
   /**
@@ -101,6 +111,8 @@ describe('what a week holds', () => {
     expect(Object.fromEntries(setups.map((s) => [s.id, print(s)]))).toEqual({
       OPEN_GATE: '5060b7a2b67b74c6', GUN_LINE: '0e08cb0770be463a', SWARM_NEST: '662fbf947b5f492b', IRON_WALL: 'd7aad79e24edadb9',
       BUNKER: '5be9b0dec669f01a', MINEFIELD: 'f4fae73761ab512d', WIDE_CITY: '0af1006b6ee76ed8', LAST_STAND: 'f3d71bada78f8f09',
+      BACK_DOOR: '7eb31231f87d80ce', SHELL_STORM: '91a279e862e5bbb4', LIGHT_FLEET: 'b94914919c340e75', UNDER_DOMES: 'e3b98c6825305f51',
+      HIDDEN_FIRE: '32297361f36282c7', TWIN_FORTS: '0760cdcd50c1e173', NIGHT_WATCH: '30d876545ad49732', STORM_EYE: '38f62fd6a72c7b0c',
     });
   });
 });
@@ -175,6 +187,14 @@ describe('every base has two answers, and no single type is one', () => {
     MINEFIELD: { wins: { drones: ['W', { SWARM: 11, BULWARK: 3 }], snipers: ['S', { BULWARK: 3, SNIPER: 15 }] }, alone: ['N', { SWARM: 15 }] },
     WIDE_CITY: { wins: { hunters: ['W', { SWARM: 4, GUARDIAN: 2, HUNTER: 8, LANCER: 2 }], lances: ['E', { GUARDIAN: 4, LANCER: 8 }] }, alone: ['E', { SWARM: 15 }] },
     LAST_STAND: { wins: { lances: ['S', { BULWARK: 4, LANCER: 8 }], snipers: ['S', { BULWARK: 6, SNIPER: 10 }] }, alone: ['N', { LANCER: 12 }] },
+    BACK_DOOR: { wins: { snipers: ['S', { BULWARK: 3, SNIPER: 15 }], mix: ['S', { SWARM: 3, BULWARK: 2, SNIPER: 6, BOMBER: 3, REPAIR: 2 }] }, alone: ['E', { SWARM: 15 }] },
+    SHELL_STORM: { wins: { hunters: ['N', { GUARDIAN: 3, HUNTER: 15 }], lances: ['E', { GUARDIAN: 4, LANCER: 8 }] }, alone: ['W', { LANCER: 12 }] },
+    LIGHT_FLEET: { wins: { hunters: ['W', { HUNTER: 15, REPAIR: 3 }], shells: ['W', { BOMBER: 15, REPAIR: 3 }] }, alone: ['E', { SNIPER: 20 }] },
+    UNDER_DOMES: { wins: { drones: ['W', { SWARM: 7, HUNTER: 5, REPAIR: 3 }], lances: ['S', { BULWARK: 4, LANCER: 8 }] }, alone: ['E', { LANCER: 12 }] },
+    HIDDEN_FIRE: { wins: { snipers: ['E', { SHIELD: 3, SNIPER: 15 }], shells: ['S', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['E', { SNIPER: 20 }] },
+    TWIN_FORTS: { wins: { hunters: ['E', { SHIELD: 3, HUNTER: 15 }], lances: ['N', { SHIELD: 4, LANCER: 8 }] }, alone: ['E', { HUNTER: 20 }] },
+    NIGHT_WATCH: { wins: { drones: ['S', { GUARDIAN: 4, SWARM: 10 }], snipers: ['S', { SNIPER: 10, HUNTER: 10 }] }, alone: ['S', { SWARM: 15 }] },
+    STORM_EYE: { wins: { lances: ['E', { SHIELD: 4, LANCER: 8 }], shells: ['E', { SHIELD: 6, BOMBER: 10 }] }, alone: ['W', { ASSASSIN: 15 }] },
   };
   const starsOf = (id: ChallengeId, [side, pick]: Plan): number => {
     const setup = challengeSetup(id), made = challengeFleet(setup, pick);
