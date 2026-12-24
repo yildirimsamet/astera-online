@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EXTRA_COSMETIC_IDS, GEM_PACKS, cosmeticById, isGemPackId } from '@astera/rules';
+import { COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACKS, cosmeticById, isGemPackId } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
@@ -30,6 +30,8 @@ describe('approved Polar cosmetic launch catalogue', () => {
         : item.category === 'ENGINE' ? { eurAmount: 249, tryAmount: 6900 }
           : { eurAmount: 199, tryAmount: 4900 };
       expect(products[item.id]).toMatchObject(expected);
+      // The gem price is worked out from this table (owner 2026-12-24): the two must name the same money.
+      expect(products[item.id]?.eurAmount, item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
     }
     for (const id of ['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian'] as const) expect(products[id]).toBeUndefined();
   });

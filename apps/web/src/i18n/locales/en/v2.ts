@@ -127,7 +127,7 @@ export const view = {
   telescope: 'Telescope reach',
   telescopeDetail: 'Where your worlds see fleet status',
   radar: 'Radar reach',
-  radarDetail: 'Where your radar warns of incoming fleets',
+  radarDetail: "Only shows the area. Your radar works even when this is off.",
   buildRadar: "Build a Radar Station",
   buildRadarDetail: "See fleets aimed at you, and when they land",
   events: 'Galaxy events guide',

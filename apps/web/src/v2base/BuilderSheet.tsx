@@ -37,7 +37,7 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
         <div className="grid gap-1.5">
           {jobs.length === 0 && <Banner tone="info" glyph="repair" title={t('base2.builder.allIdle')} />}
           {jobs.map((j) => (
-            <SiteRow key={j.id} art={itemArt(j.type, j.toLevel)} title={name(j.type)}
+            <SiteRow key={j.id} art={itemArt(j.type)} title={name(j.type)}
               sub={j.toLevel > 1 ? t('base2.builder.to', { from: j.toLevel - 1, to: j.toLevel }) : t(j.toLevel === 1 ? 'base2.builder.first' : 'base2.card.clearing')}
               progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(timeLeft(j.endsAt - now))}
               action={j.toLevel > 0 ? (
@@ -55,7 +55,7 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
             <SectionTag>{t('base2.builder.next')}</SectionTag>
             <div className="grid gap-1.5">
               {next.map((s) => (
-                <SiteRow key={`${s.type}:${String(s.level)}`} art={itemArt(s.type, s.level + 1)} title={name(s.type)} count={s.count} dim={!s.ready}
+                <SiteRow key={`${s.type}:${String(s.level)}`} art={itemArt(s.type)} title={name(s.type)} count={s.count} dim={!s.ready}
                   sub={t('base2.builder.to', { from: s.level, to: s.level + 1 })}
                   price={<CostLine cost={costOf(s.resource, s.cost)} held={held} time={<span className="gk-num">{countdown(s.seconds * 1000)}</span>} />}
                   onPress={() => { onGo(s.id); }} />

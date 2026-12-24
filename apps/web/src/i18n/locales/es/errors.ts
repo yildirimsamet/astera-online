@@ -78,6 +78,7 @@ export const errors = {
   SKIN_NOT_OWNED: 'Esta apariencia no está en tu inventario. Elige una que tengas.',
   SKIN_SLOT_MISMATCH: 'Esta apariencia no corresponde al tipo o la nave seleccionados. Elige una apariencia compatible.',
   SKIN_ALREADY_OWNED: 'Ya tienes al menos una apariencia de esta oferta. Revisa tu inventario.',
+  SKIN_PRICE_CHANGED: 'Esta apariencia cuesta ahora {{price}} gemas. No se gastó ninguna gema. Actualiza el juego o vuelve a abrirlo para comprarla.',
   SKIN_SHOP_CLOSED: 'Este producto no se puede comprar ahora. Vuelve a comprobarlo más tarde.',
   SKIN_CHECKOUT_IN_PROGRESS: 'Hay otro pago abierto para esta apariencia. Complétalo o espera a que caduque.',
   SKIN_CHECKOUT_STARTING: 'Se está preparando el pago. Inténtalo de nuevo en un momento.',

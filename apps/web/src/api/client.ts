@@ -743,6 +743,10 @@ export class Api {
   v2GemPurchases = () => this.send('/api/v2/gems/purchases', gemPurchasesSchema);
   v2SeeGemPurchases = (ids: readonly number[]) => this.send('/api/v2/gems/purchases/seen', okSchema, { method: 'POST', body: { ids } });
 
+  /** v2: a look for gems; `price` is the one shown, and the server refuses any other than its own. */
+  v2BuySkin = (itemId: CosmeticId | 'bundle', price: number) =>
+    this.send('/api/v2/skins/buy', okSchema, { method: 'POST', body: { itemId, price } });
+
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */
   v2Command = (cmd: BaseCommand) => {
     const request = commandRequest(cmd);

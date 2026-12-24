@@ -78,6 +78,7 @@ export const errors = {
   SKIN_NOT_OWNED: 'Dieses Aussehen ist nicht in deinem Inventar. Wähle eines, das du besitzt.',
   SKIN_SLOT_MISMATCH: 'Dieses Aussehen passt nicht zum gewählten Typ oder Schiff. Wähle ein passendes Aussehen.',
   SKIN_ALREADY_OWNED: 'Du besitzt bereits mindestens ein Aussehen aus diesem Angebot. Prüfe dein Inventar.',
+  SKIN_PRICE_CHANGED: 'Dieses Aussehen kostet jetzt {{price}} Edelsteine. Es wurde nichts abgezogen. Aktualisiere das Spiel oder öffne es neu, um es zu kaufen.',
   SKIN_SHOP_CLOSED: 'Dieses Produkt kann derzeit nicht gekauft werden. Schau später noch einmal nach.',
   SKIN_CHECKOUT_IN_PROGRESS: 'Für dieses Aussehen ist bereits eine Zahlung offen. Schließe sie ab oder warte, bis sie abläuft.',
   SKIN_CHECKOUT_STARTING: 'Die Zahlung wird vorbereitet. Versuche es gleich noch einmal.',

@@ -1,11 +1,11 @@
-import { CAPSULES, GRID, type CapsuleType } from '@astera/rules/base2d';
+import { CAPSULES, GRID, capsuleHeal, type CapsuleType, type SiegeBoosts } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue,
+  BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, SIEGE, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, NO_HUD, framed, framedWith, tacticalPose, type Clear, type Pose } from './cameraView.js';
 import { rocketSpotOf } from './rocket.js';
-import { DROP_S, LANDING_S } from './siegeFx.js';
+import { DROP_S, LANDING_S, SHIP_H, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
@@ -490,6 +490,9 @@ export function battleWells(live: LiveRaid): { x: number; y: number; radius: num
 /** Field zones are numbered from here (`battleZones`): their ticks are the field's, not the siege's. */
 export const FIELD_ZONE_ID = 10_000;
 
+/** The clock a zone counts by: a field zone the field's, a siege zone the siege's. */
+export const zoneTick = (b: BattleState, z: SiegeZone): number => (z.id >= FIELD_ZONE_ID ? b.field.tick : b.siege.tick);
+
 export function battleZones(live: LiveRaid): SiegeZone[] {
   const b = live.battle;
   if (!b) return [];
@@ -544,17 +547,37 @@ export function zoneLeft(z: Pick<SiegeZone, 'startTick' | 'endTick'>, tick: numb
 
 /** A gun's footprint, as the rules test a Blight cloud against it (`defenses.ts` `blighted`). */
 export interface GunSpot { x: number; y: number; w: number; h: number; cx: number; cy: number }
+/**
+ * The repair fields open now, as `mendMotes` draws them: each once its canister is down, with what it heals a second (the
+ * free one by the raider's research) and my damaged ships inside, where they are drawn. `tickOf` is the clock a zone counts by.
+ */
+export function mendFields(zones: readonly SiegeZone[], tickOf: (z: SiegeZone) => number, boosts: SiegeBoosts, drawn: readonly UnitSprite[]): MendField[] {
+  return zones.filter((z) => z.capsule === 'MEND' || z.capsule === 'FIELD_MEND').flatMap((z) => {
+    const open = (tickOf(z) - z.startTick) / SIEGE.tickRate - DROP_S;
+    const left = (z.endTick - tickOf(z)) / SIEGE.tickRate;
+    if (open < 0 || left <= 0) return [];
+    const hulls = drawn.filter((u) => u.team === 'ATTACK' && !u.faded && u.health < 1 && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius)
+      .map((u) => ({ idx: u.idx, ship: u.ship, x: u.x, y: u.y, h: u.h ?? SHIP_H }));
+    return [{ id: z.id, x: z.x, y: z.y, radius: z.radius, open, left, rate: capsuleHeal(z.capsule, boosts), hulls }];
+  });
+}
+/** `mendFields` of the live battle. */
+export function openMends(live: LiveRaid, drawn: readonly UnitSprite[]): MendField[] {
+  const b = live.battle;
+  return b ? mendFields(battleZones(live), (z) => zoneTick(b, z), b.siege.boosts, drawn) : [];
+}
+
 export interface ZoneBite { capsule: CapsuleType; idx?: number; x: number; y: number }
 
 /**
- * What each zone touches now, as the rules do: Rage and the mends my ships inside, Blight the enemy's ships inside and
- * the guns it reaches any part of (owner 2026-12-16: "Kuşatmada toplara etki etsin"). Smoke, Plasma and Breaker bite
- * through their own beats, not each hull.
+ * What Rage and Blight touch now, as the rules do: Rage my ships inside, Blight the enemy's ships inside and
+ * the guns it reaches any part of (owner 2026-12-16: "Kuşatmada toplara etki etsin"). The mends are drawn by
+ * `mendMotes`; Smoke, Plasma and Breaker bite through their own beats, not each hull.
  */
 export function zoneBites(zones: readonly SiegeZone[], ships: readonly UnitSprite[], guns: readonly GunSpot[]): ZoneBite[] {
   const out: ZoneBite[] = [];
   for (const z of zones) {
-    const team = z.capsule === 'BLIGHT' ? 'DEFENSE' : z.capsule === 'RAGE' || z.capsule === 'MEND' || z.capsule === 'FIELD_MEND' ? 'ATTACK' : null;
+    const team = z.capsule === 'BLIGHT' ? 'DEFENSE' : z.capsule === 'RAGE' ? 'ATTACK' : null;
     if (!team) continue;
     for (const u of ships) if (u.team === team && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius) out.push({ capsule: z.capsule, idx: u.idx, x: u.x, y: u.y });
     if (z.capsule !== 'BLIGHT') continue;

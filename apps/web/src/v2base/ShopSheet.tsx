@@ -5,7 +5,7 @@ import { CostLine, GameTabs, ShopTile, type ShopFamily } from '../game-ui/index.
 import { cardClock } from '../lib/time.js';
 import { V2_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { modelArt } from './art.js';
+import { itemArt } from './art.js';
 import { costOf } from './cost.js';
 import { InfoSheet } from './InfoSheet.js';
 import { tileFacts } from './infoModel.js';
@@ -51,7 +51,7 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = n
             return (
               <div key={e.type} className={`flex h-full${dimmed ? ' v2-tutorial-dim' : ''}`} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>
                 <ShopTile tile={e.type} family={FAMILY[activeTab]} done={done} owned={e.built > 0}
-                  {...(locked !== null && !done && e.unlockKm !== null ? { unlock: { art: modelArt('COMMAND_CENTER'), level: e.unlockKm } } : {})} art={e.art} name={t(`base2.items.${e.type}`)}
+                  {...(locked !== null && !done && e.unlockKm !== null ? { unlock: { art: itemArt('COMMAND_CENTER'), level: e.unlockKm } } : {})} art={e.art} name={t(`base2.items.${e.type}`)}
                   count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.tree)}
                   {...(guideTarget ? {} : { info: { label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } } })}
                   onPress={() => { if (!dimmed) onChoose(e.type); }}

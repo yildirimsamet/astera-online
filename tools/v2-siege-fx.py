@@ -38,6 +38,8 @@ SHEETS = {
     'BURST': (F + 'unique-aoe-magic-v1/textures--spritesheets--circlewave02-5x5.png', 5, 5, range(0, 25, 2), False, 144),
     'SPIKES': (T + 'vfx-graph-hits-impacts-v2/textures--t-impact-2x2.png', 2, 2, range(4), False, 128),
     'TONGUE': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteflames01-3x3.png', 3, 3, range(9), False, 128),
+    # A repair field's plates and its collar (fx-lab `show=heal`, 2026-12-24: picked over `spiralwhite01` and `fire-flarering`, soft glows).
+    'CELL': (T + 'unique-scifi-pack-v1/textures--t-hexagon-1x2.png', 1, 2, range(1), False, 72),
 }
 ONES = {
     'BOLT': 'trails/unique-projectiles-v1/textures--trails--laserbeam02.png',
@@ -63,6 +65,7 @@ ONES = {
     # A blast's pressure wave tearing along the floor (fx-lab 2026-12-15: picked over the soft `explosionshockwave` disc,
     # `circlewave02` and the `impactring01` spikes).
     'WAVE': T + 'stylized-vfx-bundle/stylized-aoe-vfx--shared--textures--t-vfx-ring-burst-01.tga',
+    'COUPLER': T + 'unique-scifi-pack-v1/textures--t-circle04v2.png',
     'SCORCH': T + 'unique-stylized-explosions-v1/textures--groundcracksmall01.png',
     'MUZZLE': K + 'muzzleflash--muzzlespit.png',
 }

@@ -53,7 +53,7 @@ export function WeaponsSheet({ level, planet, held, now, pending, onBuild, onClo
   const lead = building[0];
   const left = lead?.readyAt ? Math.max(0, lead.readyAt.getTime() - now) : 0;
   return (
-    <Sheet kit={{ tone: 'self', art: itemArt('WEAPONS_WORKSHOP', level) }} title={t('base2.items.WEAPONS_WORKSHOP')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'self', art: itemArt('WEAPONS_WORKSHOP') }} title={t('base2.items.WEAPONS_WORKSHOP')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
         <Lever label={t('base2.weapons.open')} value={weapon}
           options={WEAPONS.map((id) => ({ id, label: BOMB[id] === null ? t('focus.planet.deathStar') : t('base2.weapons.bomb', { level: BOMB[id] }) }))}

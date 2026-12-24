@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids, type V2DefenceReport } from '../../db/schema.js';
@@ -51,7 +51,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const usedCaps = capsulesCount(fought.capsulesUsed) > 0 ? fought.capsulesUsed : undefined;
   const nowMs = now.getTime();
   const atkSettled = settleDoc(docOf(atk), nowMs);
-  const survivors = fleetAfterBattle(r.fleet, fought, fieldRepairPct(atkSettled.tree));
+  const survivors = fleetAfterBattle(r.fleet, fought);
   // The cargo rocket carries home what its pad's level holds (owner 2026-12-04, L10); the rest stays with the defender.
   const taken = capTaken(lootTaken(snap.loot, fought.destroyed), cargoHold(topLevel(atkSettled.econ.buildings, 'LAUNCH_PAD')));
 

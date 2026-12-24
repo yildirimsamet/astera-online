@@ -98,9 +98,12 @@ describe('v2 research tree & finish research over the API', () => {
     expect(after.doc.researching).toBeNull();
   });
 
+  /** The raider's guns, plate and capsule research; the base's own, its home fleet's among them (owner 2026-12-24). */
+  const BOOSTS = { shipDmg: 4, shipHp: 7, fieldMend: 5, homeDmg: 9, homeHp: 10, buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20 };
+
   it('battle snapshot carries the base and fleet boosts to battle view, replay and server resolution; WIDE_HOLD pays loot on top', async () => {
     await t.setHome(def, {
-      doc: (doc) => ({ ...km5Doc(doc), tree: { HARD_BUILDINGS: 2, BARRIER_POWER: 1, TURRET_FIRE: 1, FORTRESS_SHIELD: 1 } }),
+      doc: (doc) => ({ ...km5Doc(doc), tree: { HARD_BUILDINGS: 2, BARRIER_POWER: 1, TURRET_FIRE: 1, FORTRESS_SHIELD: 1, SHIP_GUNS: 3, HULL_PLATE: 4 } }),
       resources: { ALLOY: 150_000, CRYSTAL: 150_000 },
     });
     await t.setHome(atk, {
@@ -127,7 +130,7 @@ describe('v2 research tree & finish research over the API', () => {
     const commitRes = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan: await t.plan(raidId) });
     expect(commitRes.statusCode, commitRes.body).toBe(200);
     const battle = battleViewSchema.parse(commitRes.json());
-    expect(battle.base.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
+    expect(battle.base.boosts).toEqual(BOOSTS);
 
     const beforeDef = await t.view(def);
     t.later(10 * SEC);
@@ -136,9 +139,9 @@ describe('v2 research tree & finish research over the API', () => {
     const done = doneRes.json<{ result: { survivors: unknown; loot: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number } } }>();
 
     const [raid] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
-    expect(raid?.snapshot?.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
+    expect(raid?.snapshot?.boosts).toEqual(BOOSTS);
     const replay = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
-    expect(replay.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
+    expect(replay.boosts).toEqual(BOOSTS);
 
     // Re-run with boosts to verify exact loot & WIDE_HOLD bonus
     const b = runBattle({ layout: raid!.snapshot!.layout, seed: raid!.seed, fleet: raid!.fleet, held: raid!.snapshot!.garrisons,
@@ -148,17 +151,44 @@ describe('v2 research tree & finish research over the API', () => {
     const pad = Math.max(0, ...(await t.view(atk)).doc.econ.buildings.filter((x) => x.type === 'LAUNCH_PAD').map((x) => x.level));
     const expectedPayout = applyWideHold(capTaken(taken, cargoHold(pad)).total, { WIDE_HOLD: 2 });
     expect(done.result.loot).toEqual(expectedPayout);
-    // FIELD_REPAIR 3: 35 % of the ships the battle lost limp home.
+    // FIELD_REPAIR brings no lost ship back (owner 2026-12-24): the survivors are the battle's own.
     const fought = battleResult(b);
     expect(fought.ships.some((o) => !o.alive)).toBe(true);
-    expect(done.result).toMatchObject({ survivors: fleetAfterBattle(raid!.fleet, fought, 35) });
-    expect(fleetAfterBattle(raid!.fleet, fought, 35).length).toBeGreaterThan(fleetAfterBattle(raid!.fleet, fought).length);
+    expect(done.result).toMatchObject({ survivors: fleetAfterBattle(raid!.fleet, fought) });
+    expect(fleetAfterBattle(raid!.fleet, fought)).toHaveLength(fought.ships.filter((o) => o.alive).length);
 
     // Defender loses only `taken`, not the WIDE_HOLD bonus
     const afterDef = await t.view(def);
     expect(beforeDef.doc.econ.resources.ALLOY - afterDef.doc.econ.resources.ALLOY).toBeLessThanOrEqual(taken.total.ALLOY);
     const [ret] = await t.db.select().from(missions).where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight')));
     expect(ret?.loot).toEqual({ alloy: expectedPayout.ALLOY, crystal: expectedPayout.CRYSTAL, deuterium: expectedPayout.DEUTERIUM });
+  });
+
+  it('a raid committed before v4.4 has a snapshot without the new fields: it still loads and settles, by what it stored', async () => {
+    await t.setHome(def, { doc: (doc) => ({ ...km5Doc(doc), tree: { SHIP_GUNS: 3, HULL_PLATE: 4 } }), resources: { ALLOY: 150_000, CRYSTAL: 150_000 } });
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, research: { SHIELD: 2, SNIPER: 2, BOMBER: 2 }, tree: { FIELD_REPAIR: 3, SHIP_GUNS: 1 } }), army: ARMY, resources: { DEUTERIUM: 200 } });
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, (await t.row(atk)).planetId));
+    const defPlanet = (await t.row(def)).planetId;
+    await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, defPlanet));
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: defPlanet, fleet: { SHIELD: 4, SNIPER: 8, BOMBER: 3 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
+    await t.tick();
+    const raidId = z.array(z.object({ id: z.string() }).passthrough()).parse((await atk.call('GET', '/api/v2/raids')).json())[0]!.id;
+    await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
+    expect((await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan: await t.plan(raidId) })).statusCode).toBe(200);
+    const [stored] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    const old = { ...stored!.snapshot!, boosts: { shipDmg: 4 } };
+    await t.db.update(v2Raids).set({ snapshot: old, engineVersion: 'v4.3' }).where(eq(v2Raids.id, raidId));
+
+    t.later(10 * SEC);
+    const done = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [] });
+    expect(done.statusCode, done.body).toBe(200);
+    const [raid] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    expect(raid?.status).toBe('RESOLVED');
+    const fought = battleResult(runBattle({ layout: old.layout, seed: raid!.seed, fleet: raid!.fleet, held: old.garrisons, formation: old.formation ?? 'STANDARD', boosts: { shipDmg: 4 } }, raid!.commands, null));
+    expect(done.json<{ result: unknown }>().result).toMatchObject({ survivors: fleetAfterBattle(raid!.fleet, fought) });
+    expect(replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json()).replayable).toBe(false);
   });
 
   it('FAST_PROBE flies faster by its level; the report is never blurred and counts no traps', async () => {

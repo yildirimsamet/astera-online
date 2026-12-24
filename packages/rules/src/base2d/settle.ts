@@ -194,6 +194,20 @@ export function collectorsFullAt(state: BaseState): number | null {
   return last > from && last <= productionStopsAt(state) ? Math.ceil(last) : null;
 }
 
+const plainPerHour = (state: BaseState, resource: StoredResource): number => state.buildings
+  .reduce((sum, b) => sum + (COLLECTS[b.type] === resource && b.upgradeEndsAt === undefined ? collectorPerHour(b.type, b.level, state.tech) : 0), 0);
+
+/** What the working collectors of `resource` make an hour at `settledAt`: ×2 while the boost lasts, nothing from one being upgraded. */
+export const madePerHour = (state: BaseState, resource: StoredResource): number =>
+  plainPerHour(state, resource) * (state.boostUntil > state.settledAt ? BOOST : 1);
+
+/** How long the working collectors take to make `amount` from `settledAt` on, with the boost for as long as it lasts. */
+export function msToMake(state: BaseState, resource: StoredResource, amount: number): number {
+  const ms = (amount / plainPerHour(state, resource)) * HOUR;
+  const boostLeft = Math.max(0, state.boostUntil - state.settledAt);
+  return Math.max(ms / BOOST, ms - (BOOST - 1) * boostLeft);
+}
+
 export function settleBaseAt(state: BaseState, now: number): BaseState {
   if (now < state.settledAt) return state;
   const from = state.settledAt;

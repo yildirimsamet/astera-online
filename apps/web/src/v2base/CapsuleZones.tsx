@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID, type CapsuleType } from '@astera/rules/base2d';
 import type { SiegeZone } from '@astera/rules/siege2d';
-import { FIELD_ZONE_ID, battleSprites, battleZones, zoneBites, zoneLeft, type GunSpot } from './battleView.js';
+import { battleSprites, battleZones, zoneBites, zoneLeft, zoneTick, type GunSpot } from './battleView.js';
 import { DROP_S, SHIP_H } from './siegeFx.js';
 import type { LiveRaid } from './liveRaid.js';
 
@@ -16,10 +16,7 @@ import type { LiveRaid } from './liveRaid.js';
  * - Library: `capsule-rage-spark.png` (Synty POLYGON Sci-Fi Cyber City `textures--fx--sparkle.png`).
  * - Why: upward angular sparks read immediately as overdrive speed and damage without soft glowing blobs.
  *
- * MEND (Onarım Alanı) — VFX brief:
- * - In the world: a crisp green perimeter line surrounds rising diagnostic repair crosses drifting upward off ships.
- * - Library: `capsule-mend-cross.png` (Gabriel Aguiar Unique Magic Abilities Vol.2 URP `textures--t-cross01.png`).
- * - Why: unmistakable healing crosses inside a hard-edged ring tell the commander exactly who is being mended.
+ * MEND / FIELD MEND: only the crisp line and its ticks here; the collar, plates and crosses are `siegeFx` `mendMotes`.
  *
  * PLASMA (Plazma Çarpması) — VFX brief:
  * - In the world: three vertical plasma bolts strike from orbit 0.4 s apart, each leaving a sharp ground spark burst.
@@ -39,7 +36,7 @@ import type { LiveRaid } from './liveRaid.js';
  * Faz 5 step 5.8b (owner 2026-12-16: "Oyuncuya geçen his sıfır"): the throw and the landing are `siegeFx` `dropOf`; here
  * every zone waits for its canister to land, opens, and counts its time down in ticks round its edge (they blink in the
  * last quarter: decision support, when to throw the next). The bite sits on what it touches (`zoneBites`): Rage's sparks
- * and the mends' crosses climb off my hulls inside, Blight's vapour clings to the enemy hulls and guns it slows.
+ * climb off my hulls inside, Blight's vapour clings to the enemy hulls and guns it slows.
  *
  * SMOKE (Duman) — VFX brief:
  * - In the world: thick grey smoke banks fill the zone low over the deck and churn slowly; what is inside is hard to see.
@@ -50,7 +47,6 @@ import type { LiveRaid } from './liveRaid.js';
 const HALF = GRID.size / 2;
 const MAX_ZONES = 16;
 const RAGE_PER_ZONE = 16;
-const MEND_PER_ZONE = 14;
 const BLIGHT_PER_ZONE = 28;
 const BREAKER_SHARDS_PER_ZONE = 24;
 const SMOKE_PER_ZONE = 16;
@@ -61,7 +57,6 @@ const MAX_BITES = 64;
 const TICK_RATE = 30;
 
 const RAGE_TEX = '/assets/vfx/library/capsule-rage-spark.png';
-const MEND_TEX = '/assets/vfx/library/capsule-mend-cross.png';
 const BLIGHT_TEX = '/assets/vfx/library/sck-smoke-8x8.webp';
 const BREAKER_TEX = '/assets/vfx/library/capsule-breaker-crack.png';
 const PLASMA_BOLT_TEX = '/assets/vfx/library/lightning-5x5.webp';
@@ -99,7 +94,6 @@ function seed01(a: number, b: number): number {
 
 export function CapsuleZones({ live }: { live: LiveRaid }) {
   const rageMap = useLoader(THREE.TextureLoader, RAGE_TEX);
-  const mendMap = useLoader(THREE.TextureLoader, MEND_TEX);
   const blightSrc = useLoader(THREE.TextureLoader, BLIGHT_TEX);
   const breakerMap = useLoader(THREE.TextureLoader, BREAKER_TEX);
   const boltSrc = useLoader(THREE.TextureLoader, PLASMA_BOLT_TEX);
@@ -136,7 +130,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
   const mats = useMemo(() => ({
     ring: new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, toneMapped: false, depthWrite: false }),
     rage: new THREE.MeshBasicMaterial({ map: rageMap, color: ZONE_COLOR.RAGE, transparent: true, alphaTest: 0.12, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
-    mend: new THREE.MeshBasicMaterial({ map: mendMap, color: ZONE_COLOR.MEND, transparent: true, alphaTest: 0.12, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     blight: new THREE.MeshBasicMaterial({ map: textures.blight, color: ZONE_COLOR.BLIGHT, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     crack: new THREE.MeshBasicMaterial({ map: breakerMap, color: ZONE_COLOR.BREAKER, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     shard: new THREE.MeshBasicMaterial({ color: ZONE_COLOR.BREAKER, toneMapped: false }),
@@ -144,7 +137,7 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
     flash: new THREE.MeshBasicMaterial({ map: textures.flash, color: ZONE_COLOR.PLASMA, transparent: true, alphaTest: 0.08, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
     smoke: new THREE.MeshBasicMaterial({ map: smokeMap, color: '#8a929c', transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide }),
     tick: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthWrite: false }),
-  }), [rageMap, mendMap, breakerMap, smokeMap, textures]);
+  }), [rageMap, breakerMap, smokeMap, textures]);
 
   useLayoutEffect(() => () => {
     for (const t of Object.values(textures)) t.dispose();
@@ -154,7 +147,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
 
   const ringsRef = useRef<THREE.InstancedMesh>(null);
   const rageRef = useRef<THREE.InstancedMesh>(null);
-  const mendRef = useRef<THREE.InstancedMesh>(null);
   const blightRef = useRef<THREE.InstancedMesh>(null);
   const cracksRef = useRef<THREE.InstancedMesh>(null);
   const shardsRef = useRef<THREE.InstancedMesh>(null);
@@ -168,14 +160,11 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
     FACE_CAM.setFromEuler(FACE_YAW.set(0, Math.atan2(-LOOKING.x, -LOOKING.z), 0));
     const b = live.battle;
     const zones: readonly SiegeZone[] = battleZones(live);
-    // A field zone counts the field's ticks, a siege zone the siege's.
-    const tickOf = (z: SiegeZone): number => (z.id >= FIELD_ZONE_ID ? b?.field.tick ?? 0 : b?.siege.tick ?? 0);
     const t = clock.elapsedTime;
 
     let ringCount = 0;
     let tickCount = 0;
     let rageCount = 0;
-    let mendCount = 0;
     let blightCount = 0;
     let crackCount = 0;
     let shardCount = 0;
@@ -191,7 +180,7 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
 
     const open: SiegeZone[] = [];
     for (const z of zones) {
-      const tick = tickOf(z);
+      const tick = b ? zoneTick(b, z) : 0;
       // Seconds since the canister landed (Plasma has none: its first bolt strikes on the throw).
       const landed = (tick - z.startTick) / TICK_RATE - (z.capsule === 'PLASMA' ? 0 : DROP_S);
       if (landed < 0) continue;
@@ -231,15 +220,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
           const sz = (0.36 + seed01(z.id * 17, i) * 0.28) * (1 - phase * 0.5);
           M4.compose(POS.set(wx + Math.cos(ang) * rad, 0.15 + phase * 2.1, wz + Math.sin(ang) * rad), FACE_CAM, SCALE.set(sz, sz * 1.3, 1));
           rageRef.current.setMatrixAt(rageCount++, M4);
-        }
-      } else if ((z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') && mendRef.current) {
-        for (let i = 0; i < MEND_PER_ZONE && mendCount < MAX_ZONES * MEND_PER_ZONE; i++) {
-          const ang = seed01(z.id * 89, i) * Math.PI * 2;
-          const rad = Math.sqrt(seed01(z.id * 43, i + 11)) * (z.radius - 0.2);
-          const phase = (t * 0.85 + seed01(z.id * 29, i + 5)) % 1;
-          const sz = (0.34 + seed01(z.id * 13, i) * 0.22) * (1 - phase * 0.35);
-          M4.compose(POS.set(wx + Math.cos(ang) * rad, 0.2 + phase * 1.9, wz + Math.sin(ang) * rad), FACE_CAM, SCALE.set(sz, sz, 1));
-          mendRef.current.setMatrixAt(mendCount++, M4);
         }
       } else if (z.capsule === 'BLIGHT' && blightRef.current) {
         for (let i = 0; i < BLIGHT_PER_ZONE && blightCount < MAX_ZONES * BLIGHT_PER_ZONE; i++) {
@@ -300,7 +280,7 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
       }
     }
 
-    // The bite, on what each zone touches: sparks and crosses climb off my hulls, vapour clings to theirs and to the guns.
+    // The bite, on what each zone touches: sparks climb off my hulls, vapour clings to theirs and to the guns.
     const guns: GunSpot[] = b?.phase === 'SIEGE' ? b.siege.buildings.filter((g) => g.alive && g.isDefense) : [];
     const bites = open.length > 0 ? zoneBites(open, battleSprites(live), guns).slice(0, MAX_BITES) : [];
     bites.forEach((bite, n) => {
@@ -312,9 +292,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
         if (bite.capsule === 'RAGE' && rageRef.current) {
           M4.compose(POS.set(bx + side, base + phase * 1.3, bz - side), FACE_CAM, SCALE.set(0.42 * (1 - phase * 0.4), 0.55 * (1 - phase * 0.4), 1));
           rageRef.current.setMatrixAt(rageCount++, M4);
-        } else if ((bite.capsule === 'MEND' || bite.capsule === 'FIELD_MEND') && mendRef.current && k === 0) {
-          M4.compose(POS.set(bx, base + phase * 1.2, bz), FACE_CAM, SCALE.set(0.42, 0.42, 1));
-          mendRef.current.setMatrixAt(mendCount++, M4);
         } else if (bite.capsule === 'BLIGHT' && blightRef.current) {
           const sz = 0.55 + phase * 0.4;
           M4.compose(POS.set(bx + side, base + phase * 0.35, bz + side * 0.5), FACE_CAM, SCALE.set(sz, sz, 1));
@@ -335,7 +312,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
     sync(ringsRef.current, ringCount, true);
     sync(ticksRef.current, tickCount, true);
     sync(rageRef.current, rageCount);
-    sync(mendRef.current, mendCount);
     sync(blightRef.current, blightCount);
     sync(smokeRef.current, smokeCount);
     sync(cracksRef.current, crackCount);
@@ -351,7 +327,6 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
       <instancedMesh ref={ticksRef} args={[geos.tick, mats.tick, MAX_ZONES * TICKS]} count={0} renderOrder={2} frustumCulled={false} raycast={() => undefined} />
       <instancedMesh ref={cracksRef} args={[geos.groundQuad, mats.crack, MAX_ZONES]} count={0} renderOrder={1} frustumCulled={false} raycast={() => undefined} />
       <instancedMesh ref={rageRef} args={[geos.particle, mats.rage, MAX_ZONES * RAGE_PER_ZONE + BITES]} count={0} renderOrder={5} frustumCulled={false} raycast={() => undefined} />
-      <instancedMesh ref={mendRef} args={[geos.particle, mats.mend, MAX_ZONES * MEND_PER_ZONE + BITES]} count={0} renderOrder={5} frustumCulled={false} raycast={() => undefined} />
       <instancedMesh ref={blightRef} args={[geos.particle, mats.blight, MAX_ZONES * BLIGHT_PER_ZONE + BITES]} count={0} renderOrder={5} frustumCulled={false} raycast={() => undefined} />
       <instancedMesh ref={smokeRef} args={[geos.particle, mats.smoke, MAX_ZONES * SMOKE_PER_ZONE]} count={0} renderOrder={6} frustumCulled={false} raycast={() => undefined} />
       <instancedMesh ref={shardsRef} args={[geos.shard, mats.shard, MAX_ZONES * BREAKER_SHARDS_PER_ZONE]} count={0} renderOrder={5} frustumCulled={false} raycast={() => undefined} />

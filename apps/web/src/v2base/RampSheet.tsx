@@ -35,7 +35,7 @@ export function RampSheet({ level, planet, held, now, pending, onBuild, onClose 
     .sort((a, b) => (a.readyAt?.getTime() ?? 0) - (b.readyAt?.getTime() ?? 0))[0];
   const left = lead?.readyAt ? Math.max(0, lead.readyAt.getTime() - now) : 0;
   return (
-    <Sheet kit={{ tone: 'self', art: itemArt('INTERCEPT_RAMP', level) }} title={t('base2.items.INTERCEPT_RAMP')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'self', art: itemArt('INTERCEPT_RAMP') }} title={t('base2.items.INTERCEPT_RAMP')} detents={['fit']} placement="page" onClose={onClose}>
       <ArmCard glyph="shield" locked={false} working={lead !== undefined} art={ATMOSPHERE.interceptor} name={t('base2.ramp.charge')}
         stock={<ArmStock ready={count('READY')} loading={count('BUILDING')} paused={count('PAUSED')} total={total} />}
         marks={{ 'data-ramp': level }}>

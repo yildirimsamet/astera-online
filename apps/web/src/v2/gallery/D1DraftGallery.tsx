@@ -85,7 +85,7 @@ function BuildingSheet({ type, level }: { type: 'BASTION'; level: number }) {
     <SheetFrame title={t(`base2.items.${type}`)} meta={<span className="gk-num" style={LEVEL}>{t('base2.card.level', { level })}</span>} onClose={noop}
       footer={next && <Upgrade cost={next.cost} resource={next.resource} seconds={next.seconds} short={HELD[next.resource] < next.cost} />}>
       <div className="grid gap-2">
-        <UnitStage art={itemArt(type, level)} label={t(`base2.items.${type}`)}><LevelBadge level={level} /></UnitStage>
+        <UnitStage art={itemArt(type)} label={t(`base2.items.${type}`)}><LevelBadge level={level} /></UnitStage>
         <div className="grid gap-1">
           {grows.map((s) => {
             const hue = BUILDING_HUE[s.id] ?? 'hp';

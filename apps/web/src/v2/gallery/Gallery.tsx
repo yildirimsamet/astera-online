@@ -1700,16 +1700,18 @@ function Views({ view }: { view: string }) {
       </Sheet>
     );
   }
-  if (view === 'skin-shop-live') {
+  // `-app`: the Android shop, paid through Google Play. `-short`: a purse that cannot pay for the look in gems (owner 2026-12-24).
+  if (view === 'skin-shop-live' || view === 'skin-shop-short' || view === 'skin-shop-app' || view === 'skin-shop-app-short') {
+    const inApp = view.startsWith('skin-shop-app');
     const liraQuote = { formatted: '₺99', currencyCode: 'TRY' as const };
     const euroQuote = { formatted: '€2.99', currencyCode: 'EUR' as const };
     const euroCountries = new Set<PlanetSkinId>(SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'));
     return (
       <Sheet detents={['full']} bleed kit={{ art: artIconSrc('menu-shop'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsShopLabel')} onClose={noop}>
         <SkinShopContent collection={{ ownedSkinIds: [], planets: [] }} commander="Samet" onOpenInventory={noop} enabled
-          onPurchase={noop} countryCode="TR"
+          onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} onGemPurchase={() => Promise.resolve()} storePrices={inApp} showGemsTab
           prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, euroCountries.has(id) ? euroQuote : liraQuote])),
-            bundle: { formatted: '₺279', currencyCode: 'TRY' } }} />
+            'ring-aurora': { formatted: '₺49', currencyCode: 'TRY' }, bundle: { formatted: '₺279', currencyCode: 'TRY' } }} />
       </Sheet>
     );
   }

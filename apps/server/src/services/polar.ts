@@ -1,4 +1,4 @@
-import { EXTRA_COSMETIC_IDS, GEM_PACK_IDS, isGemPackId, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
+import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, isGemPackId, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -32,10 +32,11 @@ export function polarReady(env: Env): boolean {
 
 export type PolarItemId = CosmeticId | 'bundle' | GemPackId;
 
+const PLANET_EUR = COSMETIC_EUR_CENTS.PLANET;
 const euroPrices: Record<PlanetSkinId | 'bundle', number> = {
-  'planet-lava': 299, 'planet-ice': 299, 'planet-toxic': 299, 'planet-desert': 299,
-  'planet-turkey': 299, 'planet-germany': 299, 'planet-france': 299,
-  'planet-spain': 299, 'planet-japan': 299, bundle: 849,
+  'planet-lava': PLANET_EUR, 'planet-ice': PLANET_EUR, 'planet-toxic': PLANET_EUR, 'planet-desert': PLANET_EUR,
+  'planet-turkey': PLANET_EUR, 'planet-germany': PLANET_EUR, 'planet-france': PLANET_EUR,
+  'planet-spain': PLANET_EUR, 'planet-japan': PLANET_EUR, bundle: BUNDLE_EUR_CENTS,
 };
 const liraPrices: Partial<Record<PolarItemId, number>> = {
   'planet-lava': 9900, 'planet-ice': 9900, 'planet-toxic': 9900,

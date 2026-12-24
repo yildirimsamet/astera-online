@@ -58,7 +58,7 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild,
         <GameButton tone="action" size="lg" wide heavy onPress={() => { onConfirm(); }} disabledReason={refusal} cost={priceLine(next.resource)}>{t('base2.card.upgrade')}</GameButton>
       )}>
       <div className="grid gap-3">
-        <UnitStage art={itemArt(type, next.level)} label={t(`base2.items.${type}`)} figure={<BuildingFigure type={type} level={next.level} />}><LevelBadge level={next.level} /></UnitStage>
+        <UnitStage art={itemArt(type)} label={t(`base2.items.${type}`)} figure={<BuildingFigure type={type} level={next.level} />}><LevelBadge level={next.level} /></UnitStage>
         {next.blockers && (
           <>
             {/* The Command Center rises only over a built base (owner 2026-12-15): what is missing, a tap to build it. */}
@@ -66,7 +66,7 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild,
             <div className="grid grid-cols-4 gap-2">
               {next.blockers.map((b) => (
                 <button key={b.type} type="button" className="v2-info__new" onClick={() => { onBuild?.(b.type); }}>
-                  <img src={itemArt(b.type, 1)} alt="" draggable={false} />
+                  <img src={itemArt(b.type)} alt="" draggable={false} />
                   <span className="gk-label">{t(`base2.items.${b.type}`)}</span><span className="gk-num">{`×${String(b.missing)}`}</span>
                 </button>
               ))}

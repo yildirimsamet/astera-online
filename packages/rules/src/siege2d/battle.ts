@@ -1,6 +1,5 @@
 import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
-import { CANNOT_FIGHT, shipMaxHp } from '../base2d/army.js';
-import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
+import { CAPSULE_TYPES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
 import { createField, fieldOutcome, focusField, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { MEYDAN, takesOrders } from './roles.js';
 import { siegeResult, type SiegeResult } from './result.js';
@@ -113,7 +112,12 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
 //       its ship strikes, looks the way it flies, and with no fighter left fights on instead of guarding a Repair ship.
 //       Ships sent at a group fire on the way there; an Assassin's cloak runs only over the base; the base takes no capsule
 //       while the fleets fight on the field; a Repair ship takes no order.
-export const BATTLE_ENGINE = 'v4.3';
+// v4.4: ships sent at a building that others close in on every side break through what stands in the way; they stood
+//       still for the whole siege (owner 2026-12-24). A Fortress Shield's 30 s run from the first hit on a building: counted
+//       from the battle's start, the field and the flight used them up. The base owner's Ship Guns and Hull Plate raise the
+//       home fleet as a raider's raise a raid (owner 2026-12-24). The free capsule heals by its thrower's research, 2 to 5 %
+//       a second within 3.5 tiles, not 2.5, and no research brings a lost ship back (owner 2026-12-24). The field takes no Shield Breaker.
+export const BATTLE_ENGINE = 'v4.4';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
@@ -175,11 +179,12 @@ export function queueBattleCapsules(state: BattleState, drops: readonly CapsuleD
 }
 
 /**
- * Whether a capsule may be thrown at (x, y) now: while the fleets fight on the field, only there (owner 2026-12-22). One
- * thrown at the base then was spent unseen and landed as the siege began, before any ship was near it.
+ * Whether this capsule may be thrown at (x, y) now: while the fleets fight on the field, only there (owner 2026-12-22). One
+ * thrown at the base then was spent unseen and landed as the siege began, before any ship was near it. A Shield Breaker
+ * strikes walls and buildings only: the field takes none (it was spent there for nothing, audit 2026-12-24).
  */
-export function takesCapsule(state: BattleState, x: number, y: number): boolean {
-  return onBattleGround(state.side, x, y) && (state.phase === 'SIEGE' || onField(worldToField(state.side, x, y)));
+export function takesCapsule(state: BattleState, capsule: CapsuleType, x: number, y: number): boolean {
+  return onBattleGround(state.side, x, y) && (state.phase === 'SIEGE' || (capsule !== 'BREAKER' && onField(worldToField(state.side, x, y))));
 }
 
 /**
@@ -190,7 +195,7 @@ function throwDue(state: BattleState): void {
   if (state.capsules.length === 0) return;
   state.capsules = state.capsules.filter((c) => {
     if (c.tick > state.tick) return true;
-    if (!takesCapsule(state, c.x, c.y)) return c.tick === state.tick;
+    if (!takesCapsule(state, c.capsule, c.x, c.y)) return c.tick === state.tick;
     const at = worldToField(state.side, c.x, c.y);
     if (state.phase === 'FIELD') throwCapsule(state.field, c.capsule, at.x, at.y);
     else state.siege.pendingCapsules.push(c);
@@ -244,6 +249,7 @@ function applyOrders(state: BattleState): void {
     for (const u of state.siege.units) {
       if (!u.alive || u.team !== 'ATTACK' || !takesOrders(u.ship) || !o.ships.includes(u.drop)) continue;
       u.order = b.idx;
+      u.inWay = -1;
       if (u.target?.kind === 'WALL') u.target = null;
     }
   }
@@ -284,19 +290,14 @@ export function battleResult(state: BattleState): SiegeResult {
 }
 
 /**
- * What each fleet ship comes home as: the wounded with their wounds, the lost not at all. FIELD_REPAIR (`repairPct`)
- * brings a share of the lost ones back, rounded half up, in fleet order, so wounded they cannot fight until repaired.
+ * What each fleet ship comes home as: the wounded with their wounds, the lost not at all (owner 2026-12-24: no
+ * research brings one back).
  */
-export function fleetAfterBattle(fleet: readonly FleetShip[], result: SiegeResult, repairPct = 0): FleetShip[] {
-  const lost = fleet.filter((_, k) => result.ships[k]?.alive === false).length;
-  let saved = Math.floor((lost * repairPct + 50) / 100);
+export function fleetAfterBattle(fleet: readonly FleetShip[], result: SiegeResult): FleetShip[] {
   return fleet.flatMap((f, k) => {
     const o = result.ships[k];
     if (!o) return [{ ...f }];
-    if (o.alive) return [{ ...f, hpLost: o.hpLost }];
-    if (saved <= 0) return [];
-    saved--;
-    return [{ ...f, hpLost: shipMaxHp(f.ship, f.level) * CANNOT_FIGHT }];
+    return o.alive ? [{ ...f, hpLost: o.hpLost }] : [];
   });
 }
 

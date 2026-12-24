@@ -1,6 +1,6 @@
 import {
-  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
-  kmPenaltyPercent, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
+  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, FREE_CAPSULE, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
+  capsuleHeal, kmPenaltyPercent, protectionAfterDefence, shieldAfterOwnAttack, starsOf, treeNodeSpec,
 } from '@astera/rules/base2d';
 import type { GlyphId } from '../game-ui/index.js';
 
@@ -40,6 +40,8 @@ export function rulesFacts() {
     neutralFull: NEUTRAL_HAULS.full, neutral1: NEUTRAL_HAULS.laterPct[0], neutral2: NEUTRAL_HAULS.laterPct[1], neutral3: NEUTRAL_HAULS.laterPct[2],
     starPct: firstPercent((p) => starsOf(p, false) > 0),
     pairLimit: PAIR_RAIDS.limit, pairHours: hours(PAIR_RAIDS.windowMs), reach: KM_REACH,
+    // The free capsule's rate, from none of its research to all of it.
+    rate: `${String(capsuleHeal(FREE_CAPSULE))}–${String(Math.max(...treeNodeSpec('FIELD_REPAIR').effect))}`,
     mendPct: AUTO_MEND * 100, rebuildPct: REBUILD_SHARE * 100,
     stopHours: hours(PRODUCTION_STOP_MS), silentDays: hours(SILENT_SPACE_AFTER_MS) / 24,
   };

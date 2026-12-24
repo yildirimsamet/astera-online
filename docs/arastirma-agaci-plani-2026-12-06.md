@@ -24,21 +24,27 @@ Gövde (herkes). Gövdede toplam 4 seviye olunca iki dal açılır. Dal içinde 
 | Saldırı | Silah | Gemi topları `SHIP_GUNS` | gemi hasarı | +4 / +7 / +9 / +10 % | yeni |
 | Saldırı | Silah | Gövde zırhı `HULL_PLATE` | gemi dayanıklılığı | +4 / +7 / +9 / +10 % | yeni |
 | Saldırı | Ganimet | Geniş ambar `WIDE_HOLD` | yağma | +5 / +8 / +10 % | WIDE_HOLD |
-| Saldırı | Ganimet | Saha tamiri `FIELD_REPAIR` | kaybedilen gemiden geri dönen | %15 / %25 / %35 | FIELD_REPAIR |
+| Saldırı | Ganimet | Saha Onarımı `FIELD_REPAIR` | ücretsiz kapsülün saniyede onardığı (araştırmasız %2) | %3 / %4 / %5 | FIELD_REPAIR |
 | Saldırı | UÇ | Kuşatma Ustası `SIEGE_MASTER` | +1 kapsül yuvası | tek seviye, Saldırı'da ≥15 sv | yeni |
 | Savunma | Zırh | Sağlam binalar `HARD_BUILDINGS` | bina dayanıklılığı (duvar hariç) | +4 / +7 / +9 / +10 % | ARMOURED_GUNS |
 | Savunma | Zırh | Bariyer gücü `BARRIER_POWER` | enerji duvarı dayanıklılığı | +8 / +14 / +18 / +20 % | HARD_WALLS |
 | Savunma | Taret | Taret ateşi `TURRET_FIRE` | taret hasarı | +4 / +7 / +9 / +10 % | yeni |
 | Savunma | Taret | Tuzak yükü `TRAP_CHARGE` | tuzak hasarı | +8 / +14 / +18 / +20 % | yeni |
-| Savunma | Radar | Erken uyarı `EARLY_WARNING` | saldırı uyarısı | +1 / +2 / +3 dk | EARLY_WARNING |
+| Savunma | Radar | Erken uyarı `EARLY_WARNING` | saldırı uyarısı (Radar İstasyonu gerekir) | +1 / +2 / +3 dk | EARLY_WARNING |
 | Savunma | Radar | Gömülü depo `BURIED_VAULTS` | yağmalanabilir pay | −5 / −10 / −15 % | BURIED_VAULTS |
-| Savunma | UÇ | Kale Kalkanı `FORTRESS_SHIELD` | savaşın ilk 30 sn'si binalar %20 az hasar alır | tek seviye, Savunma'da ≥15 sv | yeni |
+| Savunma | UÇ | Kale Kalkanı `FORTRESS_SHIELD` | bir binaya ilk vuruştan sonraki 30 sn binalar %20 az hasar alır (2026-12-24) | tek seviye, Savunma'da ≥15 sv | yeni |
 
 Zincir sırası: Motor `THRUSTERS → FUEL_CYCLE → FAST_PROBE`; Silah `SHIP_GUNS → HULL_PLATE`; Ganimet `WIDE_HOLD → FIELD_REPAIR`; Zırh `HARD_BUILDINGS → BARRIER_POWER`; Taret `TURRET_FIRE → TRAP_CHARGE`; Radar `EARLY_WARNING → BURIED_VAULTS`.
 
 Seviye toplamı: Gövde 12, Saldırı 25, Savunma 22, iki uç. Uç, o dalın seviyelerinden 15'ini ister.
 
 **2026-12-16 (owner):** Acil kalkış `SCRAMBLE` kaldırıldı: "Düğümü kaldır. Oyun daha çıkmadı." Yalnız kuşatmadaki garnizonu hızlandırıyordu; savunma filosu 2026-12-13'ten beri sahada savaşıyor, o yüzden etkisi kalmamıştı.
+
+**2026-12-24 (owner):** Gemi topları `SHIP_GUNS` ve gövde zırhı `HULL_PLATE`, sahibinin gemilerini her savaşta güçlendirir: saldırıya gönderdiği filoyu ve üssünü savunan filoyu, aynı hesapla. Önceden yalnız saldıran filo güçleniyordu. Bir filo karşı tarafın araştırmasından hiçbir şey almaz; tarafsız üslerin araştırması yoktur.
+
+**2026-12-24 (owner):** `FIELD_REPAIR` artık kaybedilen gemiyi geri getirmez; her akında bedava gelen Saha Onarımı kapsülünü güçlendirir ve onun adını taşır. Kapsülün süresi (6 sn) ve yarıçapı (2,5) aynıdır. Lab'da yapılan Onarım Alanı değişmez (%5/sn, 8 sn, yarıçap 3). Kaybedilen gemi artık hiçbir araştırmayla dönmez.
+
+**2026-12-24:** Kale Kalkanı'nın 30 saniyesi savaşın başından değil, bir binaya ilk vuruştan sayılır. Eski sayımla yavaş filolar üsse vardığında kalkan bitmiş oluyordu.
 
 Eski ağaçtan düşenler: `SERIAL_YARD` (eğitim −%15), `FOG`, `KEEN_EYE`. Gözcü dalı ileride üçüncü dal olarak dönebilir.
 

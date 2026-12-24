@@ -123,6 +123,18 @@ describe('v2 a resource’s whole story', () => {
     expect(resourceView(raised, machinesOf(raised, T0), 'ALLOY').perHour).toBeLessThan(v.perHour);
   });
 
+  it('while the comeback boost lasts, the rate is doubled and the stores fill sooner, by as much as the boost really makes (audit 2026-12-24, B3)', () => {
+    const d = base();
+    const plain = resourceView(d, machinesOf(d, T0), 'ALLOY');
+    const during = (left: number) => { const b = { ...d, econ: { ...d.econ, boostUntil: T0 + left } }; return resourceView(b, machinesOf(b, T0), 'ALLOY'); };
+    expect(during(6 * HOUR).perHour).toBe(2 * plain.perHour);
+    // the boost outlasts the filling: half the time; it ends first: the time it saved, off the plain time
+    expect(during(1_000 * HOUR).fullInMs).toBeCloseTo(plain.fullInMs! / 2, 3);
+    expect(plain.fullInMs!).toBeGreaterThan(HOUR);
+    expect(during(HOUR / 2).fullInMs).toBeCloseTo(plain.fullInMs! - HOUR / 2, 3);
+    expect(during(0)).toEqual(plain);
+  });
+
   it('one press brings in every collector of that resource with something worth bringing', () => {
     const d = withBuilding(base(), 'ref1', { stockUnits: max * HOUR });
     expect(collectableIds(machinesOf(d, T0), 'ALLOY')).toContain('ref1');

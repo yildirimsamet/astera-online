@@ -24,7 +24,7 @@ export function BattleLogSheet({ now, onWatch, onShowBase, onClose }: { now: num
   useEffect(() => { if (log.data !== undefined) markLogRead(log.data); }, [log.data]);
   return (
     <Sheet kit={{ tone: 'self', art: V2_ART.log }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
-      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body={t('base2.log.emptyHint')} /> : (
+      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION')} title={t('base2.log.empty')} body={t('base2.log.emptyHint')} /> : (
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => <li key={e.id}><RaidLogRow entry={e} now={now} onWatch={onWatch} onShowBase={onShowBase} /></li>)}
         </NewsList>

@@ -261,11 +261,14 @@ export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, s
 /**
  * One change to a base (plan §6.2): lock it, refuse while it is fought over (§4.3-6) — and a change of its layout while
  * an enemy waits in orbit — settle to now, run the rules `op`, write it back. Every gem that moved is a ledger line — the debris paid on settling (`OBSTACLE`), then
- * the change itself (`reason`).
+ * the change itself (`reason`). `before` writes what the change pays for outside the base, in the same transaction and ahead
+ * of the base's lock: a store's order takes the account first and the base after it, so this must too, or the two deadlock.
+ * A refusal of either leaves neither. `ref` names the order on the ledger line.
  */
-export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp, opts: { movesLayout?: boolean } = {}): Promise<BaseView> {
+export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp, opts: { movesLayout?: boolean; ref?: string; before?: (tx: Tx) => Promise<void> } = {}): Promise<BaseView> {
   await openBase(db, accountId, clock);
   return db.transaction(async (tx) => {
+    await opts.before?.(tx);
     const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new Error('v2 base vanished under lock');
     if (row.underAttackRaidId) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
@@ -275,7 +278,7 @@ export async function mutateBase(db: Db, accountId: string, clock: Clock, reason
     const r = op(settled, now.getTime());
     if (!r.ok) throw new GameError(r.code, `Refused: ${r.code}`, 409, r.params);
     const delta = r.doc.econ.gems - settled.econ.gems;
-    if (delta !== 0) await tx.insert(v2GemLedger).values({ accountId, delta, balance: r.doc.econ.gems, reason, at: now });
+    if (delta !== 0) await tx.insert(v2GemLedger).values({ accountId, delta, balance: r.doc.econ.gems, reason, ref: opts.ref ?? null, at: now });
     return baseView(await saveBase(tx, row, r.doc, now), now.getTime());
   });
 }

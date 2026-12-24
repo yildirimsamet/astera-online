@@ -1,4 +1,4 @@
-import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
+import { applyWideHold, destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
 import { SIEGE, mendFatigue, placed, shipProfile, siegeResult, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -329,12 +329,14 @@ export function gunAims(s: SiegeState): Map<string, number> {
   return out;
 }
 
-/** What the attacker has taken so far: the server's own sum on the siege as it stands. */
-export function liveLoot(s: SiegeState, table: LootTable, hold?: Readonly<Record<StoredResource, number>>): Record<StoredResource, number> {
-  const taken = lootTaken(table, siegeResult(s).destroyed).total;
-  // The cargo rocket carries what its pad holds (owner 2026-12-04, L10): the count stops there.
-  return hold ? { ALLOY: Math.min(taken.ALLOY, hold.ALLOY), CRYSTAL: Math.min(taken.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(taken.DEUTERIUM, hold.DEUTERIUM) } : taken;
+/** What the attacker has taken so far: the server's own sum on the siege as it stands; with their `tree`, what is paid at home. */
+export function liveLoot(s: SiegeState, table: LootTable, hold?: Readonly<Record<StoredResource, number>>, tree?: TreeLevels): Record<StoredResource, number> {
+  return hauled(lootTaken(table, siegeResult(s).destroyed).total, hold, tree);
 }
+
+/** What comes home of `taken`: the cargo rocket carries what its pad holds (owner 2026-12-04, L10), Wide Hold pays on top of that. */
+export const hauled = (taken: Readonly<Record<StoredResource, number>>, hold?: Readonly<Record<StoredResource, number>> | null, tree?: TreeLevels): Record<StoredResource, number> =>
+  applyWideHold(hold ? { ALLOY: Math.min(taken.ALLOY, hold.ALLOY), CRYSTAL: Math.min(taken.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(taken.DEUTERIUM, hold.DEUTERIUM) } : { ...taken }, tree);
 
 /** How full the haul's rocket is, 0–1 (owner 2026-12-17): what was taken over all the raid could carry off. */
 export function cargoFill(taken: Readonly<Record<StoredResource, number>>, most: Readonly<Record<StoredResource, number>>): number {

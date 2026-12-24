@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CAPSULES, COC_BUILDINGS, LAB_CAPSULES, SHIPS, SHIP_TYPES, isBaseItemType, levelsOf, limitAt, nodeCost, researchStep } from '@astera/rules/base2d';
+import {
+  CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
+} from '@astera/rules/base2d';
+import { SIEGE, createSiege, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
 
 /**
@@ -124,5 +127,38 @@ describe('v2 the card’s one line of what the next level brings (docs/v2-ux-kar
   it('none at the last level', () => {
     const last = levelsOf('ALLOY_REFINERY').length;
     expect(headlineOf('ALLOY_REFINERY', last)).toBeNull();
+  });
+});
+
+/** Audit 2026-12-24 (P2): the card shows what the building does in the owner's own base, their research counted. */
+describe('v2 building info with the commander\'s research', () => {
+  const tree = { HARD_BUILDINGS: 4, BARRIER_POWER: 4, TURRET_FIRE: 4, TRAP_CHARGE: 4, WIDE_HOLD: 3, SIEGE_MASTER: 1 } as const;
+  const T = { tree };
+  const LAYOUT = (type: SiegeLayoutItem['type'], level: number): SiegeLayoutItem => ({ id: 'x', kind: type === 'ENERGY_WALL' ? 'WALL' : 'BUILDING', type, level, x: 10, y: 10 } as SiegeLayoutItem);
+
+  it('hit points are the ones it fights with, on every building and on a wall', () => {
+    for (const type of ['BASTION', 'ALLOY_STORAGE', 'COMMAND_CENTER', 'LAUNCH_PAD'] as const) {
+      const inBattle = (level: number) => createSiege({ layout: [LAYOUT(type, level)], seed: 1, boosts: siegeBoosts(T) }).buildings[0]!.maxHp;
+      expect(stat(infoOf(type, 1, tree), 'hp'), type).toMatchObject({ now: inBattle(1), next: inBattle(2), max: inBattle(levelsOf(type).length) });
+      expect(stat(infoOf(type, 1), 'hp')?.now, type).toBeLessThan(inBattle(1));
+    }
+    expect(stat(infoOf('ENERGY_WALL', 1, tree), 'hp')?.now).toBe(createSiege({ layout: [LAYOUT('ENERGY_WALL', 1)], seed: 1, boosts: siegeBoosts(T) }).wallMaxHp[10 * SIEGE.size + 10]);
+  });
+
+  it('a turret\'s damage and a trap\'s blast are raised by what the tree says', () => {
+    const base = at('BASTION', 1).dps!, next = at('BASTION', 2).dps!;
+    expect(stat(infoOf('BASTION', 1, tree), 'dps')?.now).toBeCloseTo(base * 1.1, 9);
+    expect(stat(infoOf('BASTION', 1, tree), 'dps')?.next).toBeCloseTo(next * 1.1, 9);
+    const trap = Object.keys(COC_TRAPS).filter(isBaseItemType).filter(isTrap).find((x) => at(x, 1).trapDamage)!;
+    expect(stat(infoOf(trap, 1, tree), 'damage')?.now).toBeCloseTo(at(trap, 1).trapDamage! * 1.2, 9);
+  });
+
+  it('the Capsule Lab counts Siege Master\'s slot, the Launch Pad what Wide Hold brings home', () => {
+    const lab = capsuleCapacity([{ type: 'CAPSULE_LAB', level: 2 }], tree);
+    expect(stat(infoOf('CAPSULE_LAB', 2, tree), 'capsuleSlots')?.now).toBe(lab);
+    expect(stat(infoOf('CAPSULE_LAB', 2), 'capsuleSlots')?.now).toBe(lab - 1);
+    for (const r of ['ALLOY', 'DEUTERIUM'] as const) {
+      expect(stat(infoOf('LAUNCH_PAD', 3, tree), `cargo.${r}`)).toMatchObject({ now: applyWideHold(cargoHold(3), tree)[r], next: applyWideHold(cargoHold(4), tree)[r] });
+    }
   });
 });

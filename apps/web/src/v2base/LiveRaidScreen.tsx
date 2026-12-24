@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
+import type { CapsuleType, ShipType } from '@astera/rules/base2d';
 import { BATTLE_ENGINE, MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
@@ -21,7 +21,7 @@ import { BattleBanners, useSiegeOpening } from './battleMoments.js';
 import { useBattleShot, useLiftoffShot } from './battleShot.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
-import { roomOf } from './hudModel.js';
+import { roomOf, treeNow } from './hudModel.js';
 import {
   beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, openBattle, quitsEarly, scoutLeft,
   scoutSession, selectCapsule, takeOutbox, type LiveRaid,
@@ -39,7 +39,7 @@ import { OwnSkins } from './shipSkin.js';
 import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type ScreenToTile } from './formationDrag.js';
 import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
-import { ForceMeter, SiegeMotion, cargoFill, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
+import { ForceMeter, SiegeMotion, cargoFill, fieldItems, fieldKey, hauled, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 import { raidMusic, useBattleMusic } from '../lib/battleMusic.js';
 
@@ -318,10 +318,11 @@ export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: Rai
   const battle = s?.battle ?? null;
   const score = siege && s && scoreShown(s) ? liveScore(siege) : null;
   const force = battle ? meter.observe(battleForce(battle)) : null;
-  const carried = (amounts: Record<StoredResource, number>) => (hold ? { ALLOY: Math.min(amounts.ALLOY, hold.ALLOY), CRYSTAL: Math.min(amounts.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(amounts.DEUTERIUM, hold.DEUTERIUM) } : amounts);
-  const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
+  // In battle the count is what comes home, Wide Hold included; before it, what of the base's own fits in the rocket.
+  const tree = base && treeNow(base, serverNow());
+  const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined, tree) : s.offer && hauled(s.offer, hold);
   // The rocket beside the haul (owner 2026-12-17): empty while scouting, then what was taken of all it could carry off.
-  const most = s?.loot ? carried(s.loot.total) : s?.offer ? carried(s.offer) : null;
+  const most = s?.loot ? hauled(s.loot.total, hold, tree) : s?.offer ? hauled(s.offer, hold) : null;
   // Before the battle: how full what the base has would make it (owner 2026-12-22: the rocket's room decides the haul).
   const onBase = !battle && hold && s?.offer ? s.offer : undefined;
   const fill = loot && most ? (siege && battle && s?.loot ? cargoFill(loot, most) : onBase && hold ? cargoFill(loot, hold) : 0) : undefined;

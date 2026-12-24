@@ -290,7 +290,20 @@ describe('tree strings in every locale', () => {
       for (const k of ['TRUNK', 'ATTACK', 'DEFENCE'] as const) expect(b.tree.branches[k], `${lang} ${k}`).toBeTruthy();
       for (const k of ['branch', 'chain', 'tip'] as const) expect(b.tree.gate[k], `${lang} gate ${k}`).toContain('{{need}}');
       for (const k of ['BRANCH_LOCKED', 'CHAIN_LOCKED', 'TIP_LOCKED'] as const) expect(b.refuse[k], `${lang} ${k}`).toBeTruthy();
-      expect(Object.keys(b.tree.units).sort(), lang).toEqual(['min', 'pct', 'slot']);
+      expect(Object.keys(b.tree.units).sort(), lang).toEqual(['min', 'pct', 'pctSec', 'slot']);
+    }
+  });
+
+  it('the free capsule and its research are one thing by one name (owner 2026-12-24)', () => {
+    for (const [lang, b] of Object.entries(locales)) expect(b.tree.items.FIELD_REPAIR.name, lang).toBe(b.capsules.items.FIELD_MEND.name);
+  });
+
+  it('says what a node waits for: Early Warning a Radar Station, Fortress Shield the first hit on a building (audit 2026-12-24)', () => {
+    const firstHit = { en: 'first hit', tr: 'ilk vuruş', de: 'ersten Treffer', fr: 'premier coup', es: 'primer golpe', ja: '最初の命中' };
+    for (const [lang, b] of Object.entries(locales)) {
+      expect(b.tree.items.EARLY_WARNING.what, lang).toContain(b.items.RADAR_STATION);
+      expect(b.tree.items.FORTRESS_SHIELD.what, lang).toContain(firstHit[lang as keyof typeof firstHit]);
+      expect(b.tree.items.FORTRESS_SHIELD.what, lang).toContain('30');
     }
   });
 

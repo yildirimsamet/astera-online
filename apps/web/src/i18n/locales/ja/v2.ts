@@ -126,7 +126,7 @@ export const view = {
   telescope: "望遠鏡の範囲",
   telescopeDetail: "保有する惑星から艦隊の状態を確認できる範囲",
   radar: "レーダーの範囲",
-  radarDetail: "接近する艦隊をレーダーが警告する範囲",
+  radarDetail: "範囲を表示するだけです。オフでもレーダーは作動します。",
   buildRadar: "レーダーステーションを建てる",
   buildRadarDetail: "自分に向かう艦隊と到着時刻が見える",
   events: "銀河イベントの案内",

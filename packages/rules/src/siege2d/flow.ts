@@ -14,6 +14,9 @@ const STEPS: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1],
 
 export const wallCost = (hp: number): number => 10 + hp / 25;
 
+/** A tile under another standing building, on the way through a ring of them: dearer than any open way round. */
+const THROUGH = 1000;
+
 /** Tiles under a standing building other than `targetIdx`. */
 export function closedTiles(state: SiegeState, targetIdx: number): Uint8Array {
   const closed = new Uint8Array(N * N);
@@ -56,11 +59,11 @@ class Heap {
   }
 }
 
-function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Float64Array {
+function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean, through: boolean): Float64Array {
   const dist = new Float64Array(N * N).fill(Number.POSITIVE_INFINITY);
   const closed = closedTiles(state, targetIdx);
   const wall = (i: number): boolean => !ignoreWalls && state.walls[i]! > 0;
-  const enter = (i: number): number => wall(i) ? wallCost(state.walls[i]!) : 1;
+  const enter = (i: number): number => closed[i] === 1 ? THROUGH : wall(i) ? wallCost(state.walls[i]!) : 1;
   const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < N && y < N && closed[y * N + x] === 0;
   const heap = new Heap();
   const t = state.buildings[targetIdx]!;
@@ -71,7 +74,7 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Floa
     const x = i % N, y = (i - x) / N;
     for (const [dx, dy] of STEPS) {
       const nx = x + dx, ny = y + dy;
-      if (!open(nx, ny)) continue;
+      if (!open(nx, ny) && !(through && dx * dy === 0 && nx >= 0 && ny >= 0 && nx < N && ny < N)) continue;
       const n = ny * N + nx;
       let step = enter(n);
       if (dx !== 0 && dy !== 0) {
@@ -90,17 +93,18 @@ const REBUILDS_PER_TICK = 2;
 /**
  * The distance field toward building `targetIdx`. A missing one is always built; a stale one
  * (after a fall) is rebuilt while this tick's budget lasts, else the old one serves — it still
- * leads to the target, at worst round a wall that is gone.
+ * leads to the target, at worst round a wall that is gone. `through`: for a target other buildings close in on every
+ * side, the way that breaks through the fewest of them (owner 2026-12-24).
  */
-export function flowField(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Float64Array {
-  const key = `${String(targetIdx)}:${ignoreWalls ? 1 : 0}`;
+export function flowField(state: SiegeState, targetIdx: number, ignoreWalls: boolean, through = false): Float64Array {
+  const key = `${String(targetIdx)}:${ignoreWalls ? 1 : 0}${through ? ':through' : ''}`;
   let field = state.fields.get(key);
   if (field && state.stale.has(key) && state.rebuildsLeft > 0) {
     state.rebuildsLeft--;
     state.stale.delete(key);
     field = undefined;
   }
-  if (!field) { field = build(state, targetIdx, ignoreWalls); state.fields.set(key, field); }
+  if (!field) { field = build(state, targetIdx, ignoreWalls, through); state.fields.set(key, field); }
   return field;
 }
 
@@ -114,10 +118,10 @@ export function beginTick(state: SiegeState): void {
   state.rebuildsLeft = REBUILDS_PER_TICK;
 }
 
-/** The neighbouring tile that gets a ship at (x, y) closest by a step the field allows, or null once it is on 0 or boxed in. */
-export function nextStep(state: SiegeState, field: Float64Array, x: number, y: number, ignoreWalls = false): { x: number; y: number } | null {
+/** The neighbouring tile that gets a ship at (x, y) closest by a step the field allows, or null once it is on 0 or boxed in. `closed`: on a way through buildings, the tiles under them (no corner of one is cut). */
+export function nextStep(state: SiegeState, field: Float64Array, x: number, y: number, ignoreWalls = false, closed: Uint8Array | null = null): { x: number; y: number } | null {
   const tx = Math.floor(x), ty = Math.floor(y);
-  const barred = (i: number): boolean => field[i] === Number.POSITIVE_INFINITY || (!ignoreWalls && state.walls[i]! > 0);
+  const barred = (i: number): boolean => field[i] === Number.POSITIVE_INFINITY || closed?.[i] === 1 || (!ignoreWalls && state.walls[i]! > 0);
   let best = field[ty * N + tx] ?? Number.POSITIVE_INFINITY;
   if (best === 0) return null;
   let out: { x: number; y: number } | null = null;

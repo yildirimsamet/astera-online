@@ -1,4 +1,4 @@
-import { collectorPerHour, collectorResource, commandCenterLevel, idleBuilders, settleDoc, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import { commandCenterLevel, idleBuilders, madePerHour, settleDoc, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import type { BaseViewWire } from '../api/v2Schemas.js';
 
 /**
@@ -7,7 +7,7 @@ import type { BaseViewWire } from '../api/v2Schemas.js';
  * between answers; the next answer replaces the guess.
  */
 export interface V2Hud {
-  /** `perHour`: what the collectors that are working make an hour (one being upgraded makes nothing). */
+  /** `perHour`: what the collectors that are working make an hour (one being upgraded makes nothing), ×2 during the comeback boost. */
   resources: { id: StoredResource; amount: number; cap: number; perHour: number }[];
   gems: number;
   builders: { idle: number; total: number };
@@ -20,17 +20,13 @@ export interface V2Hud {
 
 const STORED: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
 
-const perHourOf = (doc: BaseDoc, id: StoredResource): number => doc.econ.buildings
-  .filter((b) => collectorResource(b.type) === id && b.upgradeEndsAt === undefined)
-  .reduce((sum, b) => sum + collectorPerHour(b.type, b.level, doc.econ.tech), 0);
-
 export function hudOf(view: BaseViewWire, now: number): V2Hud {
   const doc = settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt));
   const cap = storageCapacity(doc.econ);
   const shieldUntil = view.shieldUntil === null ? 0 : Date.parse(view.shieldUntil);
   return {
     // Deuterium has no place in the bar before its storage stands.
-    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id], perHour: perHourOf(doc, id) })).filter((r) => r.cap > 0 || r.amount > 0),
+    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id], perHour: madePerHour(doc.econ, id) })).filter((r) => r.cap > 0 || r.amount > 0),
     gems: doc.econ.gems,
     builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
     shieldLeftMs: Math.max(0, shieldUntil - now),
@@ -59,6 +55,9 @@ export function roomOf(view: BaseViewWire, now: number): Record<StoredResource, 
   const left = (r: StoredResource) => cap[r] - doc.econ.resources[r];
   return { ALLOY: left('ALLOY'), CRYSTAL: left('CRYSTAL'), DEUTERIUM: left('DEUTERIUM') };
 }
+
+/** The research done by now: one that ended since the last answer counts, as the server counts it when it pays. */
+export const treeNow = (view: BaseViewWire, now: number): BaseDoc['tree'] => settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt)).tree;
 
 /** The server's time for a phone time, anchored when an answer stamped `serverNow` arrived at `localAt`. */
 export function serverClock(serverNow: number, localAt: number): (local: number) => number {

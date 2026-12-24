@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BattleCommand, type FleetShip,
+  battleResult, fieldToWorld, formationPlaces, hashBattle, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BattleCommand, type FleetShip,
 } from '@astera/rules/siege2d';
 import { raidLogSchema, replaySchema, resumeSchema } from '../src/api/v2Schemas.js';
-import { advanceLive, takeOutbox } from '../src/v2base/liveRaid.js';
+import { advanceLive, takeOutbox, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { logOutcome, readLogSeen, unseenDefences, writeLogSeen } from '../src/v2base/battleLog.js';
 import { replaySession } from '../src/v2base/replay.js';
 
@@ -27,6 +27,34 @@ describe('v2 replay', () => {
     expect(s.side).toBe('E');
     for (let i = 0; i < 2000 && !s.battle!.finished; i++) advanceLive(s, 1000);
     expect(battleResult(s.battle!)).toEqual(battleResult(server));
+  });
+
+  it('parts and both commanders\' research come through the wire: live battle, return and replay are the server\'s own fight (audit 2026-12-24)', () => {
+    const worn = (ships: readonly FleetShip[]): FleetShip[] => ships.map((s) => ({ ...s, modules: [{ id: 'POWER_CORE', level: 3 }, { id: 'REINFORCED_HULL', level: 2 }] }));
+    const sent = worn(fleet), garrisons = sampleKm5Garrisons().map((g) => ({ ...g, ships: worn(g.ships) }));
+    const boosts = { shipDmg: 4, shipHp: 10, homeDmg: 9, homeHp: 7, buildingHp: 9, shieldPct: 20, fieldMend: 5 };
+    // The free capsule on the fleet once it is hurt: its research (fieldMend) is felt only there.
+    const thrown = runBattle({ layout, seed: 5, fleet: sent, held: garrisons, formation: 'PINCER', boosts }, commands, 300);
+    const hurt = thrown.field.ships.find((u) => u.team === 'ATTACK' && u.alive && u.hp < u.maxHp)!;
+    const at = fieldToWorld(thrown.side, hurt.x, hurt.y);
+    const played: BattleCommand[] = [commands[0]!, { tick: 300, capsule: 'FIELD_MEND', ...at }, commands[1]!];
+    const server = runBattle({ layout, seed: 5, fleet: sent, held: garrisons, formation: 'PINCER', boosts }, played, null);
+    const bare = runBattle({ layout, seed: 5, fleet, held: sampleKm5Garrisons(), formation: 'PINCER' }, played, null);
+    expect(hashBattle(bare), 'parts and research change this battle').not.toBe(hashBattle(server));
+    const { fieldMend: _, ...unlearned } = boosts;
+    expect(hashBattle(runBattle({ layout, seed: 5, fleet: sent, held: garrisons, formation: 'PINCER', boosts: unlearned }, played, null)), 'the capsule research changes this battle').not.toBe(hashBattle(server));
+    const wire = (body: unknown): unknown => JSON.parse(JSON.stringify(body));
+    const toEnd = (s: LiveRaid): string => { for (let i = 0; i < 2000 && !s.battle!.finished; i++) advanceLive(s, 1000); return hashBattle(s.battle!); };
+
+    const r = replaySchema.parse(wire({ engineVersion: 'v4.4', replayable: true, status: 'RESOLVED', result: null, seed: 5, layout, garrisons, formation: 'PINCER', fleet: sent, commands: played, boosts }));
+    expect(toEnd(replaySession({ raidId: 'r', seed: 5, layout, garrisons: r.garrisons!, formation: r.formation, fleet: r.fleet!, commands: r.commands!, boosts: r.boosts! })), 'replay').toBe(hashBattle(server));
+
+    const res = { ALLOY: 1, CRYSTAL: 0, DEUTERIUM: 0 };
+    const v = resumeSchema.parse(wire({ id: '00000000-0000-4000-8000-000000000001', missionId: '00000000-0000-4000-8000-000000000002', role: 'ATTACKER', planetId: '00000000-0000-4000-8000-000000000003',
+      opponent: 'Vega', arrivesAt: new Date(0).toISOString(), orbitExpiresAt: new Date(0).toISOString(), busy: false, aborted: null, result: null, status: 'ACTIVE', battleMs: 0, seed: 5, commands: played, fleet: sent,
+      base: { layout, garrisons, formation: 'PINCER', boosts, loot: { perBuilding: {}, total: res, cap: res } } }));
+    if (v.status !== 'ACTIVE') throw new Error('not a battle');
+    expect(toEnd(replaySession({ raidId: 'r', seed: v.seed, layout, garrisons: v.base.garrisons, formation: v.base.formation, fleet: v.fleet!, commands: v.commands, boosts: v.base.boosts! })), 'live').toBe(hashBattle(server));
   });
 
   it('a battle come back to after a reload runs on to where the server\'s clock is, nothing sent twice (A)', () => {

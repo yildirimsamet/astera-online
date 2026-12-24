@@ -1,12 +1,17 @@
+import type { TFunction } from 'i18next';
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, capsulesHeld, rebuildCost, rebuildDeuterium, repairQuote,
-  levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
-  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsuleHeal, capsulesCount, capsulesHeld, equipFleet, rebuildCost, rebuildDeuterium, repairQuote,
+  levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, siegeBoosts, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
+  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
+import type { ShipLift } from '@astera/rules/siege2d';
 
 /** What a capsule does: the Shield Breaker without the walls it mostly breaks while walls are hidden (owner 2026-12-17). */
 export const capsuleEffectKey = (capsule: CapsuleType) =>
   (!V2_WALLS_ENABLED && capsule === 'BREAKER' ? 'base2.capsules.items.BREAKER.effectNoWalls' as const : `base2.capsules.items.${capsule}.effect` as const);
+/** The same line with this commander's own numbers in it: their research raises what the free capsule heals. */
+export const capsuleEffect = (t: TFunction, capsule: CapsuleType, tree?: TreeLevels): string =>
+  t(capsuleEffectKey(capsule), { rate: capsuleHeal(capsule, siegeBoosts({ tree })) });
 
 /**
  * THE ARMY SCREEN'S NUMBERS (notebook §10.7, step 4.5). Shipyard, Lab and the Repair Yard
@@ -113,7 +118,14 @@ function workshopOf(doc: BaseDoc, now: number): WorkshopView {
   };
 }
 
+/** What the commander's own research and fitted parts add to a ship type (owner 2026-12-24: its cards show it). */
+export function shipLiftOf(doc: BaseDoc, ship: ShipType): ShipLift {
+  return { boosts: siegeBoosts(doc), worn: equipFleet(doc, [{ ship, level: 1, hpLost: 0 }])[0]?.modules };
+}
+
 export interface ArmyView {
+  /** What this commander's research and parts add to a ship type. */
+  lift: (ship: ShipType) => ShipLift;
   room: { used: number; cap: number };
   queue: QueueItem<{ ship: ShipType }>[];
   ships: ShipRow[];
@@ -193,6 +205,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     return { ship, level, next: step && { cost: step.cost, resource: step.resource, deuterium: step.deuterium, seconds: step.seconds, lab: step.lab }, refusal: refusalOf(doc, { kind: 'RESEARCH', ship }, now) };
   });
   return {
+    lift: (ship) => shipLiftOf(doc, ship),
     room: {
       used: housingOf(doc.army) + housingOf(doc.training) + housingOf(doc.repair?.ships ?? []) + housingOf(doc.rebuild ?? [])
         + SHIP_TYPES.reduce((n, ship) => n + (doc.away?.[ship] ?? 0) * SHIPS[ship].housing, 0),

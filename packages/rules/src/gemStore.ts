@@ -1,4 +1,4 @@
-import { COSMETICS, isRetiredCosmetic, type CosmeticId } from './cosmeticCatalog.js';
+import { COSMETICS, cosmeticById, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from './cosmeticCatalog.js';
 
 /**
  * GEM PACKS & GOOGLE PLAY / REVENUECAT STORE CATALOG (owner 2026-12-18).
@@ -74,6 +74,25 @@ export const PLAY_STORE_PRODUCTS: readonly PlayStoreProduct[] = [
 
 const BY_PLAY_SKU = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p) => [p.playSku, p]));
 const BY_ITEM_ID = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p) => [p.itemId, p]));
+
+/** What a look costs in money, in euro cents, for the Play tools and the gem price. Polar's own prices are configured; a test holds them to this table. */
+export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
+  PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299,
+};
+/** The four elemental looks together. */
+export const BUNDLE_EUR_CENTS = 849;
+
+const RATE = GEM_PACKS.find((p) => p.id === 'gems-1200')!;
+
+/** Money's worth in gems at the 1,200-gem pack's rate, to the nearest 5 (owner 2026-12-24: a price ends in 0 or 5; not the 500 pack's, at which the gems left after the tutorial bought a planet). */
+export const gemsForEurCents = (cents: number): number => Math.round((cents * RATE.gems) / RATE.eurCents / 5) * 5;
+
+/** What a look, or the four together, costs in gems; null for one that is not sold (free, retired or only won). */
+export function skinGemPrice(id: CosmeticId | 'bundle'): number | null {
+  if (id === 'bundle') return gemsForEurCents(BUNDLE_EUR_CENTS);
+  const item = cosmeticById(id);
+  return item && !item.free && !item.retired ? gemsForEurCents(COSMETIC_EUR_CENTS[item.category]) : null;
+}
 
 export const storeItemForPlaySku = (playSku: string): PlayStoreProduct | null => BY_PLAY_SKU.get(playSku) ?? null;
 export const playSkuForStoreItem = (itemId: string): string | null => BY_ITEM_ID.get(itemId)?.playSku ?? null;

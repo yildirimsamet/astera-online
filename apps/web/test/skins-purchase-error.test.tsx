@@ -19,6 +19,7 @@ vi.mock('../src/api/queries.js', () => ({
   usePurchasePolarSkin: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
   useShopierShop: () => ({ data: { enabled: false, prices: {} } }),
   useOpenShopierCheckout: () => ({ mutateAsync: vi.fn() }),
+  useBuySkinWithGems: () => ({ mutateAsync: vi.fn() }),
 }));
 
 beforeEach(async () => {

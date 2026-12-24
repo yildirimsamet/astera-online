@@ -1,4 +1,4 @@
-import { CAPSULES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
+import { CAPSULES, capsuleHeal, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
 import { SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
 import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
 import type { FleetShip } from './drops.js';
@@ -175,6 +175,8 @@ export interface FieldState {
   /** Each side's groups: ships that stood together at the start advance together until they meet the foe (§ Movement). */
   groups: FieldGroup[];
   zones: FieldZone[]; capsulesUsed: CapsuleCounts;
+  /** What the raiders' free capsule heals a second, when their research raises it (`capsuleHeal`). */
+  fieldMend?: number;
   events: FieldEvent[];
   finished: boolean; winner: SiegeTeam | null;
 }
@@ -334,7 +336,8 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 const RING: readonly (readonly [number, number])[] = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]];
 
 
-function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], boosts: SiegeBoosts = {}): void {
+/** A side's ships at their places; `dmgPct` and `hpPct` are its own commander's Ship Guns and Hull Plate. */
+function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], dmgPct: number | undefined, hpPct: number | undefined): void {
   let localId = 0;
   fleet.forEach((f, fleetIdx) => {
     const p = places[fleetIdx]!;
@@ -342,7 +345,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
     const mult = levelMult(f.level);
     const share = Math.min(1, Math.max(0, f.hpLost / shipLevelStats(f.ship, f.level).hp));
     const fx = moduleEffects(f.modules);
-    const maxHp = raisedHp(role.hp * mult, withPart(boosts.shipHp, fx.hpPct));
+    const maxHp = raisedHp(role.hp * mult, withPart(hpPct, fx.hpPct));
     const bodies = bodiesOf(f.ship);
     const toward = team === 'ATTACK' ? -1 : 1;
     const baseBarrier = (role.barrier ?? role.dome ?? 0) * mult;
@@ -351,7 +354,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
       const idx = state.ships.length;
       const lid = localId++;
       const attackTicks = attackTicksOf(f.ship);
-      const blow = raisedBy(role.blow * mult, withPart(role.blow > 0 ? boosts.shipDmg : undefined, fx.dmgPct));
+      const blow = raisedBy(role.blow * mult, withPart(role.blow > 0 ? dmgPct : undefined, fx.dmgPct));
       const x = snapBin(p.x + ox);
       const sy = team === 'ATTACK'
         ? snapBin((p.y - MID_Y) + oy)
@@ -389,10 +392,10 @@ export function createField(input: {
   const state: FieldState = {
     seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
     groups: [],
-    ...(input.trace ? { trace: [] } : {}),
+    ...(input.trace ? { trace: [] } : {}), ...(input.boosts?.fieldMend !== undefined ? { fieldMend: input.boosts.fieldMend } : {}),
   };
-  lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts);
-  lineUp(state, 'DEFENSE', input.defence.fleet, input.defence.places ?? formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
+  lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts?.shipDmg, input.boosts?.shipHp);
+  lineUp(state, 'DEFENSE', input.defence.fleet, input.defence.places ?? formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'), input.boosts?.homeDmg, input.boosts?.homeHp);
   settle(state);
   syncPublicY(state);
   formGroups(state, 'ATTACK');
@@ -1208,7 +1211,7 @@ function actZones(state: FieldState): void {
     const zsy = z.y - MID_Y;
     const inside = (u: FieldShip): boolean => u.alive && span(u.x - z.x, u.sy - zsy) <= z.radius;
     if (z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') {
-      const rate = (CAPSULES[z.capsule].healPctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
+      const rate = capsuleHeal(z.capsule, state) / 100 / MEYDAN.tickRate;
       for (const u of state.ships) if (u.team === 'ATTACK' && inside(u)) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate);
     } else if (z.capsule === 'BLIGHT') {
       const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 0) / 100 / MEYDAN.tickRate;

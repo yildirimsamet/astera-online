@@ -40,12 +40,15 @@ function StatIcon({ art, glyph }: { art?: string; glyph: GlyphId }) {
   );
 }
 
+/** One thing that raises a figure: its picture, its name and how much ("+14%"). */
+export interface StatFrom { art: string; label: string; value: string }
+
 /**
  * ONE FIGURE AS A BAR. The figure fills its share of the bar against what it reaches at the last level, so a sheet's
  * bars show growth; the next level is a brighter piece right after it; the words and numbers sit on the bar. A figure
  * at its top fills the bar and wears `maxed` instead of a gain. The numbers are text; the bar is decoration.
  */
-export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, maxed }: {
+export function StatBar({ hue, art, glyph, label, value, gain, now, base = now, from = [], next, max, maxed }: {
   hue: StatHue;
   art?: string;
   glyph?: GlyphId;
@@ -54,6 +57,10 @@ export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, m
   /** What the next level adds, as written ("+15"). */
   gain?: string;
   now: number;
+  /** The unit's own share of `now`; what is over it, research and parts, is lit apart on the bar (owner 2026-12-24). */
+  base?: number;
+  /** What the added share comes from, under the bar. */
+  from?: readonly StatFrom[];
   next: number | null;
   /** The figure at the last level: the bar's full length. */
   max: number;
@@ -63,17 +70,23 @@ export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, m
   const fill = share(now, max);
   const rawGrown = next === null ? fill : Math.max(fill, share(next, max));
   const grown = next !== null && next > now && fill < 1 ? Math.min(1, Math.max(rawGrown, fill + MIN_GAIN)) : rawGrown;
-  const style: CssVars = { '--fill': pct(fill), '--gain': pct(grown - fill) };
+  const added = fill - share(Math.min(base, now), max);
+  const style: CssVars = { '--fill': pct(fill), '--gain': pct(grown - fill), '--added': pct(added) };
   return (
     <div className="gk-statbar" data-hue={hue} style={style}>
       <StatIcon {...(art === undefined ? {} : { art })} glyph={glyph ?? HUE_GLYPH[hue]} />
       <div className="gk-statbar__body">
-        <span className="gk-statbar__track" aria-hidden="true"><span className="gk-statbar__fill" /><span className="gk-statbar__gain" /></span>
+        <span className="gk-statbar__track" aria-hidden="true"><span className="gk-statbar__fill" />{added > 0 && <span className="gk-statbar__added" />}<span className="gk-statbar__gain" /></span>
         <span className="gk-statbar__text gk-outlined">
           <span className="gk-statbar__label">{label}</span>
           <span className="gk-statbar__value gk-num">{value}</span>
           {gain !== undefined && next !== null && <span className="gk-statbar__plus gk-num">{gain}</span>}
         </span>
+        {from.length > 0 && (
+          <span className="gk-statbar__from">
+            {from.map((f) => <span key={f.label} className="gk-statbar__source"><img src={f.art} alt="" draggable={false} /><span>{f.label}</span><b className="gk-num">{f.value}</b></span>)}
+          </span>
+        )}
       </div>
       {maxed !== undefined && next === null && <span className="gk-statbar__max gk-label">{maxed}</span>}
     </div>

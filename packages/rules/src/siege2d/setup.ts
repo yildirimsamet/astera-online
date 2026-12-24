@@ -53,7 +53,7 @@ export function createSiege(input: {
       cooldown: 0, targetIdx: -1, stopped: null, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, shieldFrom: null, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

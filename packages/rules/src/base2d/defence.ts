@@ -15,6 +15,8 @@ export function defenders(doc: BaseDoc): Held[] {
   const hangars = built('FLEET_HANGAR');
   const fit = doc.army.filter(shipCanFight).sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
   const home = hangars.map((h, i): Held => ({ buildingId: h.id, ships: equipFleet(doc, fit.filter((_, k) => k % hangars.length === i)) }));
+  // Nothing fills the clan hangar in v2 yet. A guest fights at the level it came with; when clan mates can send ships,
+  // the sender's research must come with them too: the battle raises every home ship by the base owner's.
   const clan = built('CLAN_HANGAR').slice(0, 1).map((b): Held => ({ buildingId: b.id, ships: doc.clanHangar }));
   return [...home, ...clan].filter((h) => h.ships.length > 0);
 }

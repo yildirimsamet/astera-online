@@ -75,6 +75,7 @@ export const errors = {
   SKIN_NOT_OWNED: 'Bu görünüm envanterinde yok. Envanterindeki bir görünümü seç.',
   SKIN_SLOT_MISMATCH: 'Bu görünüm seçilen tür veya gemiye uymuyor. Uygun bir görünüm seç.',
   SKIN_ALREADY_OWNED: 'Bu üründeki görünümlerden en az birine zaten sahipsin. Envanterini kontrol et.',
+  SKIN_PRICE_CHANGED: 'Bu görünümün elmas fiyatı artık {{price}}. Elmasın harcanmadı. Satın almak için oyunu güncelle veya yeniden aç.',
   SKIN_SHOP_CLOSED: 'Bu ürün şu anda satın alınamıyor. Daha sonra tekrar kontrol et.',
   SKIN_CHECKOUT_IN_PROGRESS: 'Bu görünüm için başka bir ödeme işlemi açık. Mevcut ödeme işlemini tamamla veya süresinin dolmasını bekle.',
   SKIN_CHECKOUT_STARTING: 'Ödeme hazırlanıyor. Biraz sonra tekrar dene.',

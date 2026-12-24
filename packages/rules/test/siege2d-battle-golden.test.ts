@@ -125,6 +125,15 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'e149baf5@4386 ATTACK 100% 3★',
     homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
   },
+  // 2026-12-24: v4.4 — ships sent at a building closed in on every side break through to it. No pinned battle orders one, so
+  // no pin moves. Also in v4.4, and moving none, as no pinned battle has research or throws a capsule: a Fortress Shield counts
+  // from the first hit on a building, the base owner's Ship Guns and Hull Plate raise the home fleet, the free capsule heals
+  // by its thrower's research, and the field takes no Shield Breaker.
+  'v4.4': {
+    fieldAndSiege: 'c0275e9f@5203 ATTACK 100% 3★',
+    emptySky: 'e149baf5@4386 ATTACK 100% 3★',
+    homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

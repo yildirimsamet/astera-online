@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUNDLE_EUR_CENTS,
   COSMETICS,
+  COSMETIC_EUR_CENTS,
   GEM_PACKS,
   GEM_PACK_IDS,
   PLAY_STORE_PRODUCTS,
   gemPackById,
+  gemsForEurCents,
   isGemPackId,
   isRetiredCosmetic,
   playSkuForStoreItem,
+  skinGemPrice,
   storeItemForPlaySku,
 } from '../src/index.js';
+import { STARTING_GEMS, nextDockPrice } from '../src/base2d/index.js';
 
 describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
   it('defines the 6 Clash of Clans gem pack tiers and USD prices', () => {
@@ -67,5 +72,41 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
     expect(playSkuForStoreItem('ship-red-dragon')).toBe('astera_cosmetic_ship_red_dragon');
     expect(isRetiredCosmetic('bundle')).toBe(false);
     expect(isRetiredCosmetic('gems-80')).toBe(false);
+  });
+});
+
+/** Owner 2026-12-24: a look can be bought with gems, for about its money's worth at the 1,200-gem pack's rate, so the 250 gems
+ * a new commander keeps after the tutorial do not buy a planet look (300). */
+describe('what a look costs in gems', () => {
+  it('turns euro cents into gems at the 1,200-gem pack, ending in 0 or 5', () => {
+    expect([299, 199, 249, 399, 849].map(gemsForEurCents)).toEqual([300, 200, 250, 400, 850]);
+    // The owner's own two examples: 123 gems is 125, 91 gems is 90.
+    expect(gemsForEurCents((123 * 1199) / 1200)).toBe(125);
+    expect(gemsForEurCents((91 * 1199) / 1200)).toBe(90);
+  });
+
+  it('keeps every money price as it was', () => {
+    expect(COSMETIC_EUR_CENTS).toEqual({ PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299 });
+    expect(BUNDLE_EUR_CENTS).toBe(849);
+  });
+
+  it('prices everything the money shop sells, and nothing else', () => {
+    const sold = PLAY_STORE_PRODUCTS.flatMap((p) => p.kind === 'cosmetic' ? [p.itemId] : []);
+    for (const id of sold) expect(skinGemPrice(id), id).toBeGreaterThan(0);
+    for (const item of COSMETICS) expect(skinGemPrice(item.id) !== null, item.id).toBe(sold.includes(item.id));
+    expect(skinGemPrice('bundle')).toBe(850);
+    expect(skinGemPrice('planet-lava')).toBe(300);
+    expect(skinGemPrice('ship-red-dragon')).toBe(400);
+    // Free flags are everyone's; the won Envoy ring and the retired ships are sold for nothing.
+    for (const id of ['flag-vanguard', 'ring-envoy', 'ship-shark'] as const) expect(skinGemPrice(id), id).toBeNull();
+  });
+
+  it('the gems a new commander keeps after the second dock do not buy a planet look (owner 2026-12-24)', () => {
+    const left = STARTING_GEMS - (nextDockPrice(1) ?? 0);
+    for (const item of COSMETICS.filter((c) => c.category === 'PLANET')) expect(skinGemPrice(item.id) ?? Infinity, item.id).toBeGreaterThan(left);
+  });
+
+  it('asks less for the four together than for the four apart', () => {
+    expect(skinGemPrice('bundle')).toBeLessThan(4 * (skinGemPrice('planet-lava') ?? 0));
   });
 });

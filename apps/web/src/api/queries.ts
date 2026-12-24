@@ -372,6 +372,21 @@ export function useSeeGemPurchases() {
   return useMutation({ mutationFn: (ids: readonly number[]) => api.v2SeeGemPurchases(ids), retry: 2 });
 }
 
+/** A look for gems (owner 2026-12-24). It answers once the looks and the balance are read again, so the press ends on an owned look. */
+export function useBuySkinWithGems() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const reread = () => Promise.all([qc.invalidateQueries({ queryKey: keys.skins }), qc.invalidateQueries({ queryKey: keys.v2Base })]);
+  return useMutation({
+    mutationFn: ({ itemId, price }: { itemId: CosmeticId | 'bundle'; price: number }) => api.v2BuySkin(itemId, price),
+    // Without a network it fails now; the default would keep the order and spend the gems whenever the line came back.
+    networkMode: 'always',
+    onSuccess: reread,
+    // A lost answer may already have paid: the shelf must say what the server holds.
+    onError: () => { void reread(); },
+  });
+}
+
 export function useSyncRevenueCat() {
   const api = useApi();
   const qc = useQueryClient();

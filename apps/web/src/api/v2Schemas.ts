@@ -12,7 +12,8 @@ const nodeId = z.enum(TREE_NODE_IDS);
 const treeSchema = z.record(nodeId, z.number().int().positive());
 const boostsSchema = z.object({
   buildingHp: z.number().optional(), wallHp: z.number().optional(), turretDmg: z.number().optional(), trapDmg: z.number().optional(),
-  shieldPct: z.number().optional(), scrambleSecs: z.number().optional(), shipDmg: z.number().optional(), shipHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional(),
+  shieldPct: z.number().optional(), scrambleSecs: z.number().optional(), shipDmg: z.number().optional(), shipHp: z.number().optional(),
+  homeDmg: z.number().optional(), homeHp: z.number().optional(), fieldMend: z.number().optional(), takeoffTicks: z.number().int().positive().optional(),
 });
 const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
 const moduleId = z.enum(MODULE_IDS);
@@ -183,9 +184,9 @@ export const replaySchema = z.object({
   neutral: z.boolean().optional(),
   seed: z.number().optional(),
   layout: z.array(layoutItemSchema).optional(),
-  garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
+  garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(fightingShip) })).optional(),
   formation: formationSchema.default('STANDARD'),
-  fleet: z.array(armyShip).optional(),
+  fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),
   silenced: z.boolean().default(false),
   boosts: boostsSchema.optional(),

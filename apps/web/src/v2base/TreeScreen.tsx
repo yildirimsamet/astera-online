@@ -114,7 +114,7 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
     <div ref={root} className="v2-tree gk-skin gk-sheet" data-tree-screen="" data-native-back-layer="context">
       <div className="v2-tree__inner">
         <header className="gk-sheet__head" data-tone="self">
-          <img className="gk-sheet__art" src={itemArt('RESEARCH_LAB', 1)} alt="" draggable={false} />
+          <img className="gk-sheet__art" src={itemArt('RESEARCH_LAB')} alt="" draggable={false} />
           <div className="min-w-0">
             <div className="gk-sheet__line">
               <p className="gk-sheet__eyebrow">{`${t('base2.items.RESEARCH_LAB')} · ${t('base2.army.levelShort', { level: labLevelOf(doc) })}`}</p>
@@ -235,7 +235,7 @@ function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
       <div className="v2-tree-card" data-branch={spec.branch} data-tip={spec.tip ? '' : undefined}>
         <p className="v2-tree-card__what">{t(`base2.tree.items.${id}.what`)}</p>
         <div className="v2-tree-card__now">
-          <Fig label={t('base2.tree.now')} value={card.level === 0 ? '—' : effect(card.nowEffect)} />
+          <Fig label={t('base2.tree.now')} value={card.nowEffect === null ? '—' : effect(card.nowEffect)} />
           <Fig label={t('base2.tree.next')} value={card.nextEffect === null ? t('base2.tree.top') : effect(card.nextEffect)} hot={card.nextEffect !== null} />
         </div>
         {card.running && <RunningRow card={card} name={name} now={now} held={held} t={t} onFinish={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }} />}

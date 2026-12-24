@@ -448,7 +448,7 @@ export function selectCapsule(s: LiveRaid, capsule: CapsuleType): void {
   s.chosenType = null;
 }
 
-export type ThrowAnswer = { ok: true; capsule: CapsuleDrop } | { ok: false; code: 'NO_CAPSULE_CHOSEN' | 'NOT_COMMITTED' | 'BAD_POSITION' | 'FIELD_FIRST' | 'NO_CAPSULE_LEFT' | 'FINISHED' };
+export type ThrowAnswer = { ok: true; capsule: CapsuleDrop } | { ok: false; code: 'NO_CAPSULE_CHOSEN' | 'NOT_COMMITTED' | 'BAD_POSITION' | 'FIELD_FIRST' | 'SIEGE_ONLY' | 'NO_CAPSULE_LEFT' | 'FINISHED' };
 
 /** Throw the chosen capsule at base tiles (x, y), while any is left: on the chosen side's field, and from the siege on the base. */
 export function throwAt(s: LiveRaid, x: number, y: number): ThrowAnswer {
@@ -457,7 +457,7 @@ export function throwAt(s: LiveRaid, x: number, y: number): ThrowAnswer {
   if (s.phase === 'OVER' || b?.finished) return { ok: false, code: 'FINISHED' };
   if (s.phase !== 'LIVE' || !b) return { ok: false, code: 'NOT_COMMITTED' };
   if (!onBattleGround(s.side, x, y)) return { ok: false, code: 'BAD_POSITION' };
-  if (!takesCapsule(b, x, y)) return { ok: false, code: 'FIELD_FIRST' };
+  if (!takesCapsule(b, s.selectedCapsule, x, y)) return { ok: false, code: s.selectedCapsule === 'BREAKER' ? 'SIEGE_ONLY' : 'FIELD_FIRST' };
   if ((capsuleTrayOf(s).find((c) => c.capsule === s.selectedCapsule)?.left ?? 0) <= 0) return { ok: false, code: 'NO_CAPSULE_LEFT' };
   const capsule: CapsuleDrop = { tick: b.tick, capsule: s.selectedCapsule, x, y };
   s.commands.push(capsule);

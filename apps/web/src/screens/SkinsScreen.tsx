@@ -18,6 +18,7 @@ import type { z } from 'zod';
 import type { skinCollectionSchema } from '../api/schemas.js';
 import { useApi } from '../api/context.js';
 import {
+  useBuySkinWithGems,
   useOpenShopierCheckout,
   usePolarPricing,
   usePolarShop,
@@ -57,6 +58,7 @@ import { buyThenSync } from '../lib/storePurchase.js';
 import { nativeMeta } from '../platform/meta.js';
 import { useBaseHud } from '../v2base/useBaseHud.js';
 import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
+import { SkinGemBuy, type GemPurse } from './SkinGemBuy.js';
 import SkinInventoryScreen from './SkinInventoryScreen.js';
 
 type Collection = z.infer<typeof skinCollectionSchema>;
@@ -99,6 +101,8 @@ const STARS = [
  */
 export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] & {
   gems?: number;
+  /** Buys a look for gems at the price it showed (owner 2026-12-24). */
+  onGemPurchase?: GemPurse['buy'];
   showGemsTab?: boolean;
   /** The shelf it opens on: the HUD's gem counter opens the gems (owner 2026-12-18). */
   initialSection?: 'cosmetics' | 'gems';
@@ -116,19 +120,25 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
     ? t(props.pricingState === 'loading' ? 'skins.priceLoading' : 'skins.priceUnavailable')
     : t('skins.onSaleSoon');
   const checkout = useShopierCheckout(props.shopier);
-  const purchase = (id: CosmeticId) => {
+  const purse: GemPurse | undefined = props.gems !== undefined && props.onGemPurchase
+    ? { gems: props.gems, buy: props.onGemPurchase, onGems: () => { setSection('gems'); } } : undefined;
+  const purchase = (id: CosmeticId) => <div className="grid gap-2">
+    {paid(id)}
+    {purse && <SkinGemBuy key={id} itemId={id} purse={purse} />}
+  </div>;
+  const paid = (id: CosmeticId) => {
     const lira = props.countryCode === 'TR' ? props.shopier?.prices[id] : undefined;
     const quote = props.prices?.[id];
     const polar = props.enabled && pricingReady && props.onPurchase && quote ? <GameButton tone={lira === undefined ? 'action' : 'ghost'} wide heavy={lira === undefined}
       pending={props.pending} disabledReason={props.pending ? t('skins.checkoutStarting') : null} onPress={() => { void props.onPurchase?.(id); }}>
-      {t('skins.buy', { price: quote.formatted })}
+      {t(props.storePrices ? 'skins.buyInApp' : 'skins.buy', { price: quote.formatted })}
     </GameButton> : null;
     if (lira === undefined) return polar ?? <GameButton wide disabledReason={unavailable} onPress={() => undefined}>{unavailable}</GameButton>;
-    return <div className="grid gap-2">
+    return <>
       <ShopierPayButton amount={lira} state={checkout.of(id)} onPress={() => { void checkout.start(id); }} wide />
       <ShopierProgress state={checkout.of(id)} />
       {polar}
-    </div>;
+    </>;
   };
   const gemPrices: Partial<Record<GemPackId, GemPriceQuote>> = {};
   for (const id of GEM_PACK_IDS) {
@@ -161,7 +171,7 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
             title={t(pricingFailed ? 'skins.pricingError' : 'skins.priceLoading')}
             action={pricingFailed && props.onRetryPricing ? <GameButton size="sm" glyph="refresh" onPress={props.onRetryPricing}>{t('skins.retryPrices')}</GameButton> : undefined} />
         </div>}
-        {category === 'PLANET' ? <PlanetShopContent {...props} /> : <CosmeticCollection key={category}
+        {category === 'PLANET' ? <PlanetShopContent {...props} purse={purse} /> : <CosmeticCollection key={category}
           category={category} inventory={false} owned={owned} onTry={props.onTry} initialId={props.initialId} equipment={props.collection.equipment ?? {}} onOpenOther={props.onOpenInventory}
           prices={props.prices}
           purchaseError={props.purchaseError && !isGemPackId(props.purchaseError.itemId) ? { itemId: props.purchaseError.itemId, message: props.purchaseError.message } : undefined}
@@ -193,6 +203,7 @@ function PlanetShopContent({
   onPurchase = () => undefined,
   shopier,
   storePrices = false,
+  purse,
 }: {
   collection: Collection;
   commander: string;
@@ -216,6 +227,8 @@ function PlanetShopContent({
   onPurchase?: (itemId: ItemId) => void | Promise<void>;
   /** Shopier is open: its lira prices and the commander's own page. Offered only in Turkey. */
   shopier?: ShopierOffer;
+  /** Gems buy a look too; absent where the game has no gems. */
+  purse?: GemPurse;
 }) {
   const { t } = useTranslation();
   const owned = new Set(collection.ownedSkinIds);
@@ -312,11 +325,12 @@ function PlanetShopContent({
             <GameButton tone="self" wide glyph="check" onPress={onOpenInventory}>{t('skins.wearIt')}</GameButton>
           ) : lira !== undefined ? (
             <ShopierPayButton amount={lira} state={checkout.of(selected)} onPress={() => { void checkout.start(selected); }} wide />
-          ) : buyReady ? polarPress(selected, t('skins.buy', { price: money(selected, SKIN_PRICE) }), 'action') : closed}
+          ) : buyReady ? polarPress(selected, t(storePrices ? 'skins.buyInApp' : 'skins.buy', { price: money(selected, SKIN_PRICE) }), 'action') : closed}
           {purchaseError?.itemId === selected && <Banner tone="warn" role="alert" title={purchaseError.message} />}
           {/* After the Shopier press: the commander's own page. Polar stays below as the second way. */}
           {lira !== undefined && <ShopierProgress state={checkout.of(selected)} />}
-          {lira !== undefined && buyReady && polarPress(selected, t('skins.buy', { price: money(selected, SKIN_PRICE) }), 'ghost')}
+          {lira !== undefined && buyReady && polarPress(selected, t(storePrices ? 'skins.buyInApp' : 'skins.buy', { price: money(selected, SKIN_PRICE) }), 'ghost')}
+          {!mine && purse && <SkinGemBuy key={selected} itemId={selected} purse={purse} />}
         </section>
 
         <div className="gk-shop__name gk-shop__about">
@@ -378,9 +392,10 @@ function PlanetShopContent({
             {bundleLira !== undefined ? <>
               <ShopierPayButton amount={bundleLira} state={checkout.of('bundle')} onPress={() => { void checkout.start('bundle'); }} wide />
               <ShopierProgress state={checkout.of('bundle')} />
-              {bundleReady && polarPress('bundle', t('skins.bundleBuy', { price: money('bundle', BUNDLE_PRICE) }), 'ghost')}
-            </> : bundleReady ? polarPress('bundle', t('skins.bundleBuy', { price: money('bundle', BUNDLE_PRICE) }), 'action') : closed}
+              {bundleReady && polarPress('bundle', t(storePrices ? 'skins.bundleBuyInApp' : 'skins.bundleBuy', { price: money('bundle', BUNDLE_PRICE) }), 'ghost')}
+            </> : bundleReady ? polarPress('bundle', t(storePrices ? 'skins.bundleBuyInApp' : 'skins.bundleBuy', { price: money('bundle', BUNDLE_PRICE) }), 'action') : closed}
             {purchaseError?.itemId === 'bundle' && <Banner tone="warn" role="alert" title={purchaseError.message} />}
+            {purse && <SkinGemBuy itemId="bundle" purse={purse} />}
           </section>
         )}
         </div>
@@ -460,6 +475,7 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialS
   const purchase = usePurchasePolarSkin();
   const shopierShop = useShopierShop();
   const shopierCheckout = useOpenShopierCheckout();
+  const gemPurchase = useBuySkinWithGems();
   const [checkoutFailure, setCheckoutFailure] = useState<{ itemId: ItemId; reason: unknown } | null>(null);
   const onPurchase = async (itemId: ItemId): Promise<void> => {
     if (!shop.data?.enabled) return;
@@ -472,7 +488,7 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialS
   if (collection.isPending) return <Waiting>{t('skins.collection')}</Waiting>;
   if (!collection.data) return <div className="gk gk-shopfront__status"><Banner tone="warn" role="alert" title={t('skins.loadError')} /></div>;
   return <SkinShopContent collection={collection.data} commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection}
-    gems={baseHud?.gems}
+    gems={baseHud?.gems} onGemPurchase={(itemId, price) => gemPurchase.mutateAsync({ itemId, price })}
     prices={pricing.data?.prices} countryCode={pricing.data?.countryCode ?? 'ZZ'}
     enabled={Boolean(shop.data?.enabled)} pending={purchase.isPending}
     purchaseError={checkoutFailure ? { itemId: checkoutFailure.itemId,
@@ -488,6 +504,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initi
   const collection = useSkins();
   const baseHud = useBaseHud(true);
   const sync = useSyncRevenueCat();
+  const gemPurchase = useBuySkinWithGems();
   const [products, setProducts] = useState<Record<string, StoreProductQuote>>({});
   const [pricingState, setPricingState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [purchasing, setPurchasing] = useState(false);
@@ -566,6 +583,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initi
       initialId={initialId}
       initialSection={initialSection}
       gems={baseHud?.gems}
+      onGemPurchase={(itemId, price) => gemPurchase.mutateAsync({ itemId, price })}
       showGemsTab
       prices={prices}
       storePrices

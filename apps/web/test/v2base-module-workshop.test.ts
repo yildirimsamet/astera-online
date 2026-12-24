@@ -44,7 +44,7 @@ describe('the Module Workshop on the client', () => {
     expect(modelOf('MODULE_WORKSHOP', 1)?.url).toBe(modelOf('WEAPONS_WORKSHOP', 1)?.url);
     expect(modelOf('MODULE_WORKSHOP', 2)?.url).toMatch(/weapons_workshop_2\.glb$/);
     expect(modelOf('MODULE_WORKSHOP', 3)?.url).toMatch(/weapons_workshop_3\.glb$/);
-    expect(itemArt('MODULE_WORKSHOP', 1)).toBe(itemArt('WEAPONS_WORKSHOP', 1));
+    expect(itemArt('MODULE_WORKSHOP')).toBe('/assets/v2base/icons/model/MODULE_WORKSHOP.webp');
     expect(KIT_MODELS.MODULE_WORKSHOP).toEqual(KIT_MODELS.WEAPONS_WORKSHOP);
   });
 

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { COSMETIC_IDS } from '@astera/rules';
 import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/base2d';
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
 import { MAX_SEEN, newGemPurchases, seeGemPurchases } from '../../services/v2/gems.js';
@@ -7,6 +8,7 @@ import { settleMyRaids } from '../../services/v2/raids.js';
 import { noteInviteVisit } from '../../services/v2/referrals.js';
 import { readScout } from '../../services/v2/scout.js';
 import { markSeen } from '../../services/v2/silentSpace.js';
+import { buySkinWithGems } from '../../services/v2/skinGems.js';
 import { requireAuth } from '../auth.js';
 
 const tile = z.number().int().min(0).max(41);
@@ -27,6 +29,7 @@ const mark = z.literal(true).optional();
 const tutorialBody = z.object({ introDone: mark, collected: mark, practiced: mark, skipped: mark, welcomeDone: mark }).strict();
 const obstacleParams = z.object({ id });
 const seenBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_SEEN) });
+const skinBody = z.object({ itemId: z.enum([...COSMETIC_IDS, 'bundle']), price: z.number().int().positive() });
 const scoutParams = z.object({ planetId: z.string().uuid() });
 const scoutQuery = z.object({ mission: z.string().uuid().optional() });
 
@@ -49,6 +52,14 @@ export function registerV2BaseRoutes(app: FastifyInstance, invites: boolean): vo
   app.get('/api/v2/gems/purchases', { preHandler: requireAuth }, async (req) => ({ purchases: await newGemPurchases(app.db, req.accountId!) }));
   app.post('/api/v2/gems/purchases/seen', { preHandler: requireAuth }, async (req) => {
     await seeGemPurchases(app.db, req.accountId!, seenBody.parse(req.body).ids, app.clock.now());
+    return { ok: true };
+  });
+
+  // A look for gems (owner 2026-12-24): the buyer's `price` must be the server's own.
+  app.post('/api/v2/skins/buy', { preHandler: requireAuth }, async (req) => {
+    const { itemId, price } = skinBody.parse(req.body);
+    await settleMyRaids(app.db, req.accountId!, app.clock);
+    await buySkinWithGems(app.db, req.accountId!, app.clock, itemId, price);
     return { ok: true };
   });
 

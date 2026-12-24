@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COC_BUILDINGS, COC_TRAPS } from '../src/base2d/cocData.generated.js';
 import {
-  collect, commandCenterLevel, finishNow, levelsOf, settleBaseAt, startUpgrade, stockOf, storageCapacity,
+  collect, commandCenterLevel, finishNow, levelsOf, madePerHour, msToMake, settleBaseAt, startUpgrade, stockOf, storageCapacity,
   type BaseBuilding, type BaseState,
 } from '../src/base2d/settle.js';
 import { speedUpGems } from '../src/base2d/gems.js';
@@ -50,6 +50,16 @@ describe('base2d settle', () => {
     const s = settleBaseAt(base([], { boostUntil: T0 + H }), T0 + 2 * H);
     expect(stockOf(mine(s))).toBe(600);
     expect(stockOf(mine(settleBaseAt(base([], { boostUntil: T0 - 1 }), T0 + H)))).toBe(200);
+  });
+
+  it('the rate and the time to make an amount are what the base then really makes, the ×2 boost counted (audit 2026-12-24)', () => {
+    for (const boost of [0, H / 2, 6 * H]) {
+      const s = base([], { boostUntil: T0 + boost });
+      expect(madePerHour(s, 'ALLOY')).toBe(boost > 0 ? 400 : 200);
+      expect(stockOf(mine(settleBaseAt(s, T0 + msToMake(s, 'ALLOY', 700))))).toBe(700);
+    }
+    expect(madePerHour(base(), 'CRYSTAL')).toBe(0);
+    expect(msToMake(base(), 'CRYSTAL', 1)).toBe(Infinity);
   });
 
   it('never runs backwards when the clock reads earlier than the last settle', () => {

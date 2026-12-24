@@ -678,9 +678,9 @@ const isCapsule = (by: string | undefined): by is CapsuleType => by !== undefine
  * - RAGE. What happens: the canister splits and its overdrive charge vents: a hard shock runs along the deck and jagged
  *   red-violet tongues tear upward. Asset: `WAVE` (`whiteshockwave01`) on the ground, `SPIKES` (`t-impact`), `TONGUE`
  *   rising, `STREAK` ejecta (over `STAR` and `RING`, soft). Why: violent, upward and hot reads as "faster, harder" at once.
- * - MEND / FIELD MEND. What happens: the canister opens and a nanite cloud bursts across the deck; repair crosses lift off.
- *   Asset: `WAVE` green on the ground, `PLUS` crosses rising, `SPARK` (over `PETALS`, cute, and `GLINT`, a twinkle). Why: the
- *   cross is the one sign every player reads as repair. The free one is smaller and quicker.
+ * - MEND / FIELD MEND. What happens: the canister unlocks and throws out hull plates as its repair collar clamps onto the
+ *   deck (`mendMotes`). Asset: `CELL` plates, `SPARK` (over a green `WAVE`, a soft ring that said nothing of repair; owner
+ *   2026-12-24). Why: the same plates then fly onto the hulls. The free one is smaller.
  * - BLIGHT. What happens: the canister bursts and spills a heavy corrosive vapour that rolls low across the deck, staining
  *   it. Asset: `SMOKE` clumps (`dust`, glow 0) in acid green, `BURST`, `SCORCH` (over `TWIST` and `VORTEX`, which read as
  *   pull). Why: low, heavy, sickly matter says "poison over their hulls", never a buff.
@@ -726,9 +726,13 @@ function dropOf(m: SiegeMoment, from: At, end: At, capsule: CapsuleType): Mote[]
     case 'MEND': case 'FIELD_MEND': {
       const r = capsule === 'MEND' ? 1 : 0.8;
       return [canister,
-        ground('WAVE', [0.6, 6 * r], 0.42),
         spark([x, y, 0.5], '#d8ffe8', 1.4 * r, d, turn),
-        ...Array.from({ length: 5 }, (_, k) => rise('PLUS', k, 5, 1.4 * r, 2.2, 0.55 * r, 0.9)),
+        ...Array.from({ length: 8 }, (_, k) => {
+          const way = turn + k * 0.785;
+          return mote('CELL', [x, y, 0.4], {
+            to: [x + Math.cos(way) * 2.3 * r, y + Math.sin(way) * 2.3 * r, 0.15], lob: 0.9, color: '#7df5b4', glow: 0.35, delay: d, life: 0.4, size: [0.24, 0.42], turn: way, spin: 3, play: false, fade: [0, 0.3],
+          });
+        }),
       ];
     }
     case 'BLIGHT': return [canister,
@@ -1100,6 +1104,55 @@ export function wellMotes(wells: readonly { x: number; y: number; radius: number
 }
 /** The look of a well (fx-lab `show=well`). */
 export const WELL_ART: Mote['art'] = 'VORTEX';
+
+/** A repair field open now: `open` seconds since its canister landed, `left` to run, `rate` the percent it heals a second. */
+export interface MendField { id: number; x: number; y: number; radius: number; open: number; left: number; rate: number; hulls: { idx: number; ship: ShipType; x: number; y: number; h: number }[] }
+/** Hulls one field is drawn on at most: what a phone still reads, and a bound on its cost. */
+const MEND_HULLS = 40;
+const PLATE_S = 0.85;
+const CROSS_S = 0.95;
+/** How much of its picture the collar fills, from the middle. */
+const COUPLER_REACH = 0.67;
+
+/**
+ * A REPAIR FIELD (owner 2026-12-24: "vfx'ini de baştan seç"; VFX brief). What happens: the canister unlocks into a repair
+ * collar clamped on the deck, and hull plates leave it, fly to each of my damaged ships inside and lock on. Asset:
+ * `COUPLER` (`unique-scifi-pack` t-circle04v2), `CELL` (t-hexagon-1x2), `PLUS` (t-heal-01); picked in fx-lab `show=heal`
+ * over the `spiralwhite01` stream and the `fire-flarering` ring with light streaks, both soft glows. Why: plates landing
+ * on a hull say "it is being put back together", and there are as many of them as the percent it heals a second.
+ */
+export function mendMotes(fields: readonly MendField[], now: number): Held[] {
+  return fields.flatMap((f) => {
+    const snap = Math.min(1, 0.45 + (f.open / 0.18) * 0.55);
+    const wide = (f.radius * 2 * 0.94 * snap) / COUPLER_REACH;
+    const life = f.open + f.left;
+    const collar: Held = {
+      mote: mote('COUPLER', [f.x, f.y, 0.07], { ground: true, color: '#17804c', glow: 0.1, life, size: [wide, wide], turn: now * 0.3 + f.id, play: false, fade: [0, Math.min(1, 0.4 / life)] }),
+      age: f.open,
+    };
+    const onHulls = f.hulls.slice(0, MEND_HULLS).flatMap((u) => {
+      const own = (u.idx * 0.6180339887) % 1;
+      const loop = (length: number, k: number): number => ((now / length + own + k) % 1) * length;
+      const bulk = BULK[u.ship];
+      const plates = Array.from({ length: f.rate }, (_, k): Held => {
+        const way = (k / f.rate + own) * Math.PI * 2;
+        const far = 0.5 + bulk * 0.55, on = bulk * 0.22;
+        return {
+          mote: mote('CELL', [u.x + Math.cos(way) * far, u.y + Math.sin(way) * far, 0.25], {
+            to: [u.x + Math.cos(way) * on, u.y + Math.sin(way) * on, u.h + 0.1], lob: 0.45, color: '#7df5b4', glow: 0.35, life: PLATE_S, size: [0.2, 0.34], turn: way, spin: 1.2, play: false, fade: [0.15, 0.15],
+          }),
+          age: loop(PLATE_S, k / f.rate),
+        };
+      });
+      const cross: Held = {
+        mote: mote('PLUS', [u.x, u.y, u.h + 0.35], { to: [u.x, u.y, u.h + 1.35], color: HEAL, life: CROSS_S, size: [0.3, 0.5], play: false, fade: [0.15, 0.45] }),
+        age: loop(CROSS_S, 0),
+      };
+      return [...plates, cross];
+    });
+    return [collar, ...onHulls];
+  });
+}
 
 export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
   const out: Held[] = [];

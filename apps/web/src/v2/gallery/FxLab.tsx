@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
-import { SHIP_H, TEAR_ART, WELL_S, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
+import { SHIP_H, TEAR_ART, WELL_S, mendMotes, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
 import { LAB } from '../../v2base/labLook.js';
 
@@ -95,6 +95,12 @@ const TEARS: { label: string; art: Mote['art']; size: [number, number] }[] = [
   { label: 'SLASH thin', art: 'SLASH', size: [0.5, 1.8] }, { label: 'BLADE', art: 'BLADE', size: [0.5, 1.8] },
   { label: 'CRESCENT', art: 'CRESCENT', size: [0.6, 1.6] }, { label: 'TEAR', art: 'TEAR', size: [0.5, 1.8] },
 ];
+/** `?show=heal`: the repair field at each rate it heals, on three hulls. Picked over `spiralwhite01` and `fire-flarering`, both soft glows. */
+const HEALS = [2, 3, 5] as const;
+const heals = (now: number): Held[] => mendMotes(HEALS.map((rate, i) => {
+  const x = HALF + (i - 1) * 7;
+  return { id: i, x, y: HALF, radius: 2.5, open: now % 6, left: 6 - (now % 6), rate, hulls: [[-1.1, -0.6], [1.1, -0.2], [0, 1.3]].map(([dx = 0, dy = 0], idx) => ({ idx, ship: 'HUNTER' as const, x: x + dx, y: HALF + dy, h: SHIP_H })) };
+}), now);
 const params = new URLSearchParams(window.location.search);
 const show = params.get('show');
 const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.at }))
@@ -103,6 +109,7 @@ const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.
     ? motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined) : []) }))
   : show === 'tear' ? TEARS.map((t) => ({ label: t.label, spawn: (x: number): Mote[] => motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined)
     .map((m) => (m.art === TEAR_ART ? { ...m, art: t.art, size: t.size } : m)) }))
+  : show === 'heal' ? HEALS.map((rate) => ({ label: `${String(rate)} %/s`, spawn: (): Mote[] => [] }))
   : show === 'mend' ? PACKETS.map((c) => ({ label: c.label, spawn: (x: number) => mendOf(c.art, x) }))
   : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
   : show === 'breath' ? [false, true].map((fire) => ({ label: fire ? 'dragon fire' : 'rail', spawn: (x: number) => breathOf(fire, x) }))
@@ -121,7 +128,7 @@ function Loop() {
       SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
     const now = performance.now() / 1000;
-    fx.current?.step(s, show === 'ruin' ? ruins(now) : show === 'well' ? wells(now) : show === 'state' ? states(now) : undefined);
+    fx.current?.step(s, show === 'ruin' ? ruins(now) : show === 'well' ? wells(now) : show === 'state' ? states(now) : show === 'heal' ? heals(now) : undefined);
   });
   return <SiegeFx ref={fx} />;
 }

@@ -199,7 +199,7 @@ describe('nodeCard', () => {
     const top = nodeCard(base({ ORE_YIELD: 4 }), 'ORE_YIELD', T0);
     expect(top).toMatchObject({ nowEffect: 15, nextEffect: null, price: null, refusal: 'MAX_LEVEL' });
     expect(top.rows.every((r) => r.state === 'done')).toBe(true);
-    expect(nodeCard(base(), 'ORE_YIELD', T0)).toMatchObject({ nowEffect: 0, nextEffect: 6 });
+    expect(nodeCard(base(), 'ORE_YIELD', T0)).toMatchObject({ nowEffect: null, nextEffect: 6 });
   });
 
   it('a tip has one level', () => {
@@ -215,6 +215,11 @@ describe('nodeCard', () => {
     expect(nodeCard(running, 'WIDE_STORES', T0).running).toBeNull();
   });
 
+  it('the free capsule heals before its research too: the card starts from that rate (owner 2026-12-24)', () => {
+    expect(nodeCard(base(), 'FIELD_REPAIR', T0)).toMatchObject({ level: 0, nowEffect: 2, nextEffect: 3 });
+    expect(nodeCard(base(), 'ORE_YIELD', T0).nowEffect).toBeNull();
+  });
+
   it('says which branch the node is in and whether it is a tip', () => {
     expect(nodeCard(base(), 'SIEGE_MASTER', T0)).toMatchObject({ branch: 'ATTACK', tip: true });
     expect(nodeCard(base(), 'ORE_YIELD', T0)).toMatchObject({ branch: 'TRUNK', tip: false });
@@ -226,7 +231,7 @@ describe('effectParts and keepSignedPercent', () => {
     expect(effectParts('ORE_YIELD')).toEqual({ sign: '+', unit: 'pct' });
     expect(effectParts('BUILD_DRONES')).toEqual({ sign: '−', unit: 'pct' });
     expect(effectParts('THRUSTERS')).toEqual({ sign: '−', unit: 'pct' });
-    expect(effectParts('FIELD_REPAIR')).toEqual({ sign: '', unit: 'pct' });
+    expect(effectParts('FIELD_REPAIR')).toEqual({ sign: '', unit: 'pctSec' });
     expect(effectParts('EARLY_WARNING')).toEqual({ sign: '+', unit: 'min' });
     expect(effectParts('SIEGE_MASTER')).toEqual({ sign: '+', unit: 'slot' });
     expect(effectParts('FORTRESS_SHIELD')).toEqual({ sign: '−', unit: 'pct' });

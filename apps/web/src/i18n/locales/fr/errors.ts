@@ -76,6 +76,7 @@
   SKIN_NOT_OWNED: 'Cette apparence ne figure pas dans ton inventaire. Choisis-en une que tu possèdes.',
   SKIN_SLOT_MISMATCH: 'Cette apparence ne convient pas au type ou au vaisseau sélectionné. Choisis une apparence adaptée.',
   SKIN_ALREADY_OWNED: 'Tu possèdes déjà au moins une apparence de cette offre. Vérifie ton inventaire.',
+  SKIN_PRICE_CHANGED: 'Cette apparence coûte maintenant {{price}} gemmes. Aucune gemme n’a été dépensée. Mets le jeu à jour ou rouvre-le pour l’acheter.',
   SKIN_SHOP_CLOSED: 'Ce produit ne peut pas être acheté pour le moment. Réessaie plus tard.',
   SKIN_CHECKOUT_IN_PROGRESS: 'Un autre paiement est ouvert pour cette apparence. Termine-le ou attends son expiration.',
   SKIN_CHECKOUT_STARTING: 'Le paiement est en préparation. Réessaie dans un instant.',

@@ -1,4 +1,4 @@
-import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, COSMETICS, COSMETIC_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
 
 /**
  * Generates a Google Play Console bulk-import CSV for all 52 Astera Online IAP products
@@ -10,16 +10,6 @@ import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from
 
 const CSV_HEADER =
   'Product ID,Published State,Purchase Type,Auto Translate,Locale; Title; Description,Auto Fill Prices,Price,Pricing Template ID';
-
-export const COSMETIC_EUR_CENTS: Readonly<Record<string, number>> = {
-  PLANET: 299,
-  RING: 199,
-  ENGINE: 249,
-  FLAG: 199,
-  PROBE: 399,
-  SHIP: 399,
-  MINER: 299,
-};
 
 function escapeCsv(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -61,9 +51,9 @@ function priceMicrosFor(product: PlayStoreProduct): { currency: string; micros: 
     const pack = GEM_PACKS.find((p) => p.id === product.itemId)!;
     return { currency: 'USD', micros: pack.usdCents * 10_000 };
   }
-  if (product.itemId === 'bundle') return { currency: 'EUR', micros: 849 * 10_000 };
+  if (product.itemId === 'bundle') return { currency: 'EUR', micros: BUNDLE_EUR_CENTS * 10_000 };
   const def = COSMETICS.find((c) => c.id === product.itemId);
-  const eurCents = def ? (COSMETIC_EUR_CENTS[def.category] ?? 299) : 299;
+  const eurCents = COSMETIC_EUR_CENTS[def?.category ?? 'PLANET'];
   return { currency: 'EUR', micros: eurCents * 10_000 };
 }
 
