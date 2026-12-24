@@ -63,6 +63,8 @@ export interface PlanStep {
   disabled?: boolean;
   /** What starting the battle costs the commander's own shield: said over the key, and asked about (owner 2026-12-22). */
   shield?: ShieldCost | null;
+  /** Which of the week's attacks the press spends (C3): said over the key. */
+  spends?: { nth: number; max: number } | null;
 }
 
 /** "Attack from this field?" (owner 2026-12-07): a field touched is made sure of first. */
@@ -72,7 +74,7 @@ export interface SideAsk { ribbon: string; note: string; yes: string; no: string
  * The scout's HUD (owner 2026-12-07): no buttons for the field, the ground is touched; a field touched is asked about;
  * lining up, the cards hold the ships still to place and "attack" lands the rest. One place for both raid screens.
  */
-export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null; shield?: ShieldCost | null }): {
+export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null; shield?: ShieldCost | null; spends?: PlanStep['spends'] }): {
   pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[];
 } {
   if (s.step === 'SIDE') {
@@ -88,7 +90,7 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
   return {
     pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left })
       : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
-    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced, shield: on.shield ?? null }, ask: null, tray,
+    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced, shield: on.shield ?? null, spends: on.spends ?? null }, ask: null, tray,
   };
 }
 
@@ -168,6 +170,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
           </div>
         )}
         {plan?.shield && !ask && <p data-own-shield className="gk-inote v2-battle__shield" data-tone="warn"><Glyph id="shield" />{shieldLine(plan.shield, t)}</p>}
+        {plan?.spends && !ask && <p data-spends className="gk-inote v2-battle__shield"><Glyph id="attack" />{t('base2.mock.spends', plan.spends)}</p>}
         <div className="v2-battle__row" hidden={ask !== null}>
           {out && !ask && (
             <GameButton size="sm" tone="danger" glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>

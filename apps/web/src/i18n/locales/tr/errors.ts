@@ -166,6 +166,8 @@ export const errors = {
   FLEET_UPSET: "Filon, savaştan erken çekildiğin için sana kırgın. {{until}} sonrasında yeniden saldırabilirsin (yerel saatin).",
   TARGET_QUIT: "Bu komutandan erken çekildin. Ona {{until}} sonrasında yeniden saldırabilirsin (yerel saatin).",
   TARGET_RAID_LIMIT: "Bu komutanla {{hours}} saatte en çok {{count}} kez savaşabilirsin. Ona {{until}} sonrasında yeniden saldırabilirsin (yerel saatin).",
+  FRIENDLY_LIMIT: "Saatte 10 dost savaşı başlatabilirsin. Sıradaki {{until}} sonrasında açılır (yerel saatin).",
+  TARGET_FRIENDLY: "Bu üste dost savaşı yaptın, sırlarını biliyorsun. Ona {{until}} sonrasında saldırabilirsin (yerel saatin).",
   MAINTENANCE_LANDING: "Bu filo {{from}}–{{to}} bakımı sırasında inerdi (yerel saatin). Bakım bitince gönder.",
   MAINTENANCE_IN_FLIGHT: "Bu silah {{from}}–{{to}} bakımı sırasında havada olurdu (yerel saatin). Bakım bitince fırlat.",
   PERSONAL_RAID_PENDING: "Bu komutana doğru giden bir akının var. Sonuçlanmasını bekle veya geri çağır.",

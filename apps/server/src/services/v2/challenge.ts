@@ -66,6 +66,11 @@ async function places(q: Queryable, week: number, hidden: ReadonlySet<string>, w
 const lines = (rows: Awaited<ReturnType<typeof places>>, viewer: string, final: boolean): ChallengeLine[] =>
   rows.filter((r) => r.rank <= LISTED).map(({ accountId, battleId, ...line }) => ({ ...line, ...(final || accountId === viewer ? { battleId } : {}) }));
 
+const mineIn = (rows: Awaited<ReturnType<typeof places>>, accountId: string): ChallengeView['mine'] => {
+  const mine = rows.find((r) => r.accountId === accountId);
+  return mine ? { stars: mine.stars, percent: mine.percent, ticks: mine.ticks, rank: mine.rank } : null;
+};
+
 const rewardRef = (week: number, accountId: string): string => `${String(week)}:${accountId}`;
 /** This commander's places in those weeks that pay something, the newest first. */
 async function won(q: Queryable, accountId: string, from: number, to: number, hidden: ReadonlySet<string>): Promise<ChallengeReward[]> {
@@ -97,22 +102,22 @@ export async function challengeView(db: Db, accountId: string, hidden: ReadonlyS
     places(db, final, hidden, (r) => lte(r.rank, PODIUM)),
     unpaid(db, accountId, final, hidden),
   ]);
-  const mine = table.find((r) => r.accountId === accountId);
   return {
     week, startsAt: new Date(startsAt).toISOString(), endsAt: new Date(endsAt).toISOString(), setup: challengeOf(week),
     attacks: { used, max: CHALLENGE.attacks }, open: open?.id ?? null,
-    mine: mine ? { stars: mine.stars, percent: mine.percent, ticks: mine.ticks, rank: mine.rank } : null,
+    mine: mineIn(table, accountId),
     top: lines(table, accountId, false),
     champions: champions.map(({ rank, playerId, name }) => ({ rank, playerId, name })),
     rewards,
   };
 }
 
-/** The list of a week that is over. */
-export async function challengeTop(db: Db, accountId: string, week: number, hidden: ReadonlySet<string>, clock: Clock): Promise<{ week: number; top: ChallengeLine[] }> {
+/** The list of a week that is over, and the commander's own place in it. */
+export async function challengeTop(db: Db, accountId: string, week: number, hidden: ReadonlySet<string>, clock: Clock): Promise<{ week: number; top: ChallengeLine[]; mine: ChallengeView['mine'] }> {
   const now = clock.now();
   if (week >= challengeWeek(now.getTime())) throw new GameError('NOT_FOUND', 'That week has not been yet', 404);
-  return { week, top: lines(await places(db, week, hidden, (r) => lte(r.rank, LISTED)), accountId, week <= finalWeek(now)) };
+  const table = await places(db, week, hidden, (r) => or(lte(r.rank, LISTED), eq(r.accountId, accountId)));
+  return { week, top: lines(table, accountId, week <= finalWeek(now)), mine: mineIn(table, accountId) };
 }
 
 /** One of the week's three attacks: spent here, whatever becomes of it. Everything that can refuse it does so before that. */

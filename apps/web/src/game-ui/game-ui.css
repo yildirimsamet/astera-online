@@ -561,6 +561,7 @@
   right: -4px;
   pointer-events: none;
 }
+.gk-round__gift { display: block; width: 20px; height: 20px; object-fit: contain; }
 /* A state of its own is on: a small lamp at its foot in your colour, as a lit switch shows. */
 .gk-round[data-lit]::after {
   content: '';
@@ -20619,3 +20620,15 @@ html[data-hud-stage="2"] [data-dock] {
 
 /* G-20: a page as tall as the screen cut the chips and keys under the top bar in half: they wait while it is open. */
 .v2-shell:has([data-sheet-panel][data-detent='full'][data-placement='page']) :is([data-hud-badges], [data-galaxy-top-corners], .v2-base__chips) { visibility: hidden; }
+
+/* A ship to take into a shared room (`ShipPick`, the weekly challenge's fleet on loan): the ship card, low, with fewer and more under it. */
+.gk-shippick .gk-shipcard__go:active { transform: none; }
+.gk-shippick .gk-shipcard__bay { height: 58px; }
+.gk-shippick__room { position: absolute; bottom: 5px; left: 6px; display: inline-flex; align-items: center; gap: 2px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; color: var(--gk-stat-housing); }
+.gk-shippick__room .gk-glyph { width: 11px; height: 11px; }
+.gk-shippick__parts { position: absolute; right: 4px; bottom: 3px; z-index: 3; }
+.gk-shippick__steps { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); align-items: center; }
+.gk-shippick__steps .gk-round { width: 100%; }
+.gk-shippick__steps .gk-round:is(:disabled, [aria-disabled='true']) { opacity: 0.4; }
+.gk-shippick__count { font-size: var(--gk-t-lead); text-align: center; color: var(--gk-ink-3); }
+.gk-shippick[data-state='ready'] .gk-shippick__count { color: var(--gk-self-hi); }

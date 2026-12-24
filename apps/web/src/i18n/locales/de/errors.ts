@@ -170,6 +170,8 @@ export const errors = {
   FLEET_UPSET: "Deine Flotte ist verärgert, weil du einen Kampf früh abgebrochen hast. Du kannst nach {{until}} wieder angreifen (deine Ortszeit).",
   TARGET_QUIT: "Du hast gegen diesen Kommandanten früh abgebrochen. Du kannst ihn nach {{until}} wieder angreifen (deine Ortszeit).",
   TARGET_RAID_LIMIT: "Du kannst höchstens {{count}}-mal in {{hours}} Stunden gegen diesen Kommandanten kämpfen. Du kannst ihn nach {{until}} wieder angreifen (deine Ortszeit).",
+  FRIENDLY_LIMIT: "Du kannst 10 Freundschaftskämpfe pro Stunde starten. Der nächste ist nach {{until}} möglich (deine Ortszeit).",
+  TARGET_FRIENDLY: "Du hast auf dieser Basis einen Freundschaftskampf geführt und kennst ihre Geheimnisse. Du kannst sie nach {{until}} angreifen (deine Ortszeit).",
   MAINTENANCE_LANDING: "Diese Flotte würde während der Wartung landen, {{from}}–{{to}} (deine Ortszeit). Schick sie nach der Wartung.",
   MAINTENANCE_IN_FLIGHT: "Diese Waffe wäre während der Wartung noch unterwegs, {{from}}–{{to}} (deine Ortszeit). Starte sie nach der Wartung.",
   PERSONAL_RAID_PENDING: "Ein Überfall auf diesen Kommandanten ist bereits unterwegs. Warte oder rufe ihn zurück.",

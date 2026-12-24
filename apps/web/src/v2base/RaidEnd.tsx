@@ -7,6 +7,7 @@ import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
+import { tickClock } from './challengeModel.js';
 import { useShipArt } from './shipSkin.js';
 import type { Deeds, FieldStory } from './fieldStory.js';
 import { ShipReport } from './ShipReport.js';
@@ -16,8 +17,10 @@ const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIU
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, offer, onRefit, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, room, homeMs, full: filled = false, story, deeds, offer, onRefit, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
+  /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
+  mock?: boolean;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
   /** Each ship type's part on the field (owner 2026-12-17): its card opens its report. */
@@ -53,16 +56,14 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
       {...(filled || outcome.quit ? { aside: [filled ? t('base2.live.cargoLeft') : '', outcome.quit ? t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') : ''].filter(Boolean).join(' ') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
-      ships={{ title: t('base2.live.fleet'), back: t('base2.live.fleetBack', { back: sent - lost, sent }), ...(onRefit && lost > 0 ? { refit: { label: t('base2.live.refit'), onPress: onRefit } } : {}), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
+      ships={{ title: t('base2.live.fleet'), back: t(mock ? 'base2.mock.left' : 'base2.live.fleetBack', { back: sent - lost, sent }), ...(onRefit && lost > 0 ? { refit: { label: t('base2.live.refit'), onPress: onRefit } } : {}), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
-      offer={offer} action={{ label: t('base2.live.home'), onPress: onDone }} />
+      offer={offer} action={{ label: t(mock ? 'base2.mock.back' : 'base2.live.home'), onPress: onDone }} />
     {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
   </>);
 }
-
-const clock = (tick: number): string => { const sec = Math.floor(tick / 30); return `${String(Math.floor(sec / 60))}:${String(sec % 60).padStart(2, '0')}`; };
 
 /** The card's lines for `team`: who hurt most, what its Shields stopped, the moment that decided it. */
 export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFunction): string[] {
@@ -74,7 +75,7 @@ export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFu
   const m = story.moment;
   if (m) {
     const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');
-    out.push(t(`base2.live.${key}`, { time: clock(m.tick), count: m.lost, ship: m.ship ? t(`base2.ships.${m.ship}`) : t('base2.live.storyShips') }));
+    out.push(t(`base2.live.${key}`, { time: tickClock(m.tick), count: m.lost, ship: m.ship ? t(`base2.ships.${m.ship}`) : t('base2.live.storyShips') }));
   }
   return out;
 }

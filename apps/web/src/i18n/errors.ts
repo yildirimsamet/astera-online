@@ -58,6 +58,21 @@ function resolve(params: Record<string, string | number>): Record<string, string
   return out;
 }
 
+/** The early quit's bans (owner 2026-12-08) and the day's limits: each ends at a time, like the personal raid cooldown. */
+const TIMED = ['PERSONAL_RAID_COOLDOWN', 'FLEET_UPSET', 'TARGET_QUIT', 'TARGET_RAID_LIMIT', 'FRIENDLY_LIMIT', 'TARGET_FRIENDLY'] as const;
+const isTimed = (code: string): code is (typeof TIMED)[number] => TIMED.some((timed) => timed === code);
+
+/** A refusal that ends at a time, said with that time in the player's own clock; null for any other code and without one. */
+export function timedRefusal(code: string, params?: Record<string, string | number>): string | null {
+  const until = params?.until;
+  const at = typeof until === 'string' ? Date.parse(until) : NaN;
+  if (!isTimed(code) || !Number.isFinite(at)) return null;
+  return i18n.t(`errors.${code}`, {
+    ...(code === 'TARGET_RAID_LIMIT' ? { count: PAIR_RAIDS.limit, hours: PAIR_RAIDS.windowMs / 3_600_000 } : {}),
+    until: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' }).format(at),
+  });
+}
+
 /**
  * @param err anything a mutation or a query can reject with.
  * @returns one sentence, ready to put in a toast.
@@ -68,16 +83,7 @@ export function describeError(err: unknown): string {
     if (err.code === 'STREAM_FAILED') return i18n.t('errors.streamFailed');
     // OUT_OF_RANGE is shared with ships, probes and the Telescope: only the Gözcü's own refusal says Gözcü.
     if (isMoonError(err.code) && (err.code !== 'OUT_OF_RANGE' || err.params?.context === 'gozcu')) return moonT(`errors.${err.code}`);
-    // The early quit's bans (owner 2026-12-08) end at a time, like the personal raid cooldown.
-    if (err.code === 'PERSONAL_RAID_COOLDOWN' || err.code === 'FLEET_UPSET' || err.code === 'TARGET_QUIT' || err.code === 'TARGET_RAID_LIMIT') {
-      const until = err.params?.until;
-      const at = typeof until === 'string' ? Date.parse(until) : NaN;
-      if (!Number.isFinite(at)) return i18n.t('errors.unknown');
-      return i18n.t(`errors.${err.code}`, {
-        ...(err.code === 'TARGET_RAID_LIMIT' ? { count: PAIR_RAIDS.limit, hours: PAIR_RAIDS.windowMs / 3_600_000 } : {}),
-        until: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' }).format(at),
-      });
-    }
+    if (isTimed(err.code)) return timedRefusal(err.code, err.params) ?? i18n.t('errors.unknown');
     // F0.9: the window in the player's own clock, the day named on its start.
     if (err.code === 'MAINTENANCE_LANDING' || err.code === 'MAINTENANCE_IN_FLIGHT') {
       const from = typeof err.params?.startsAt === 'string' ? Date.parse(err.params.startsAt) : NaN;

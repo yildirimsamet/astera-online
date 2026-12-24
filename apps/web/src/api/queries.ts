@@ -372,6 +372,50 @@ export function useSeeGemPurchases() {
   return useMutation({ mutationFn: (ids: readonly number[]) => api.v2SeeGemPurchases(ids), retry: 2 });
 }
 
+/**
+ * The weekly challenge (C3): one read, shared by its button, its screen and the champions' marks, and asked for again as
+ * the week ends. Past its end the server may still be turning the week, so a stale answer is asked about again slowly.
+ */
+export function useChallenge(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.v2Challenge,
+    queryFn: () => api.v2Challenge(),
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: ({ state }) => {
+      if (!state.data) return false;
+      const left = Date.parse(state.data.endsAt) - serverNow();
+      return left > 0 ? left + 500 : NET_MS;
+    },
+  });
+}
+
+/** The place (1 to 3) a commander took in the last finished challenge week, or null. It rides on the shared read and asks for nothing itself again. */
+export function useChampionRank(playerId: string, enabled = true): number | null {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.v2Challenge,
+    queryFn: () => api.v2Challenge(),
+    enabled,
+    staleTime: Infinity,
+    retryOnMount: false,
+    select: (view) => view.champions.find((c) => c.playerId === playerId)?.rank ?? null,
+  }).data ?? null;
+}
+
+/** Take a finished week's gems. A lost answer may have paid: the balance and the list of rewards are read again either way. */
+export function useClaimChallenge() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (week: number) => api.v2ClaimChallenge(week),
+    networkMode: 'always',
+    // Not waited for: the gems are held back from the counter as they are announced, before the new balance is read.
+    onSettled: () => { for (const queryKey of [keys.v2Base, keys.v2Challenge]) void qc.invalidateQueries({ queryKey }); },
+  });
+}
+
 /** A look for gems (owner 2026-12-24). It answers once the looks and the balance are read again, so the press ends on an owned look. */
 export function useBuySkinWithGems() {
   const api = useApi();

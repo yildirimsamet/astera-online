@@ -1,3 +1,4 @@
+import type { FriendlyLogEntry, RaidLogEntry } from '../api/v2Schemas.js';
 import type { NewsOutcome } from '../game-ui/index.js';
 
 const SEEN_KEY = 'astera.v2.logSeenAt';
@@ -29,3 +30,10 @@ export function logOutcome(e: { role: 'ATTACKER' | 'DEFENDER'; result: { stars?:
   if (e.role === 'ATTACKER') return stars > 0 ? 'win' : 'loss';
   return stars === 0 ? 'win' : stars === 3 ? 'loss' : 'partial';
 }
+
+export type LogLine = { kind: 'RAID'; at: number; entry: RaidLogEntry } | { kind: 'FRIENDLY'; at: number; entry: FriendlyLogEntry };
+/** Raids and friendly battles in one list, newest first (C3). Only raids are ever news. */
+export const mergeLog = (raids: readonly RaidLogEntry[], friendly: readonly FriendlyLogEntry[]): LogLine[] => [
+  ...raids.map((entry): LogLine => ({ kind: 'RAID', at: Date.parse(entry.resolvedAt), entry })),
+  ...friendly.map((entry): LogLine => ({ kind: 'FRIENDLY', at: Date.parse(entry.at), entry })),
+].sort((a, b) => b.at - a.at);

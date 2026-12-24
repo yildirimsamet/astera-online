@@ -25,6 +25,10 @@ export const keys = {
   authCapabilities: ['auth', 'capabilities'],
   v2RaidLog: ['v2', 'raids', 'log'],
   v2RaidComeback: (id: string) => ['v2', 'raids', id, 'comeback'] as const,
+  /** The week's challenge: one read for its button, its screen and the champions' marks. */
+  v2Challenge: ['v2', 'challenge'],
+  v2ChallengeTop: (week: number) => ['v2', 'challenge-top', week] as const,
+  v2FriendlyLog: ['v2', 'friendly-log'],
   season: ['season'],
   planets: ['planets'],
   mainSky: ['main-sky'],

@@ -435,7 +435,8 @@ describe('the weekly challenge', () => {
       at(TURN);
       const r = await top(1);
       expect(r.statusCode, r.body).toBe(200);
-      expect(r.json()).toMatchObject({ week: 1, top: [{ rank: 1, name: 'Pilot', stars: 2, percent: 80, ticks: 3000 }] });
+      expect(r.json()).toMatchObject({ week: 1, top: [{ rank: 1, name: 'Pilot', stars: 2, percent: 80, ticks: 3000 }], mine: { rank: 1, stars: 2, percent: 80, ticks: 3000 } });
+      expect((await (await player('Late')).call('GET', '/api/v2/challenge/1/top')).json(), 'one who never attacked').toMatchObject({ mine: null });
       expect((await top(2)).statusCode).toBe(404);
       expect([(await top(0)).statusCode, (await top('x')).statusCode]).toEqual([400, 400]);
     });

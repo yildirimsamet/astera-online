@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
@@ -15,16 +14,18 @@ import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { ScoutScreen, type ScoutTarget } from './ScoutScreen.js';
+import { MockBattle } from './MockBattle.js';
 import { refusalKey } from './names.js';
+import { timedRefusal } from '../i18n/errors.js';
 import type { StoredResource } from '@astera/rules/base2d';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import { setBaseSeason } from '../i18n/names.js';
-import { BaseGameContext, BaseScreenContext, type BaseGame } from './baseGame.js';
+import { BaseGameContext, BaseScreenContext, type BaseGame, type ChallengePage, type MockFight } from './baseGame.js';
 import type { PushDestination } from '../platform/push.js';
 import { orbitCall } from './OrbitCall.js';
 import { nextRefresh, unfinishedRaid } from './raidModel.js';
-import type { Refusal } from './useBaseCommand.js';
+import { refusalOf, type Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
 import { GemPurchases } from './GemPurchases.js';
 import { useSkins } from '../api/queries.js';
@@ -72,7 +73,10 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const back = fighting ? null : unfinishedRaid(raids, closed.current);
   useEffect(() => { if (back) setFighting(back); }, [back]);
   const closeFight = (raid: RaidView) => { closed.current.add(raid.id); setFighting(null); };
-  const [watching, setWatching] = useState<string | null>(null);
+  const [watching, setWatching] = useState<{ id: string; mock?: { back: ChallengePage | null } } | null>(null);
+  /** A battle with nothing at stake (C3); one over the week's base ends on the challenge screen, asked open again. */
+  const [mock, setMock] = useState<MockFight | null>(null);
+  const [challengeAsk, setChallengeAsk] = useState<ChallengePage | null>(null);
   // An orbit ends on its own second: ask again then, for the raids and for what the fleet's going home changes.
   const now = serverNow();
   const next = nextRefresh(raids, now);
@@ -96,7 +100,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const onRefused = useCallback((r: Refusal) => {
     playSound('refuse');
     haptic('warn');
-    say(t(`base2.refuse.${refusalKey(r.code)}`, { km: r.params?.km ?? '' }), 'warn');
+    say(timedRefusal(r.code, r.params) ?? t(`base2.refuse.${refusalKey(r.code)}`, { km: r.params?.km ?? '' }), 'warn');
   }, [say, t]);
   const turning = useMutation({
     mutationFn: (raid: RaidView) => api.v2AbortRaid(raid.id),
@@ -106,14 +110,15 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
       void client.invalidateQueries({ queryKey: keys.pending });
     },
     onError: (error) => {
-      onRefused({ code: error instanceof ApiError ? error.code : 'NETWORK' });
+      onRefused(refusalOf(error));
       void client.invalidateQueries({ queryKey: keys.v2Raids });
     },
   });
   const { mutate: turn } = turning;
   const aborting = turning.isPending ? turning.variables.id : null;
   const attack = useCallback((raid: RaidView) => { setFighting(raid); }, []);
-  const watch = useCallback((id: string) => { setWatching(id); }, []);
+  const watch = useCallback((id: string) => { setWatching({ id }); }, []);
+  const watchMock = useCallback((id: string, back: ChallengePage | null = null) => { setWatching({ id, mock: { back } }); }, []);
   const abort = useCallback((raid: RaidView) => { turn(raid); }, [turn]);
   const closer = useRef(onClose);
   closer.current = onClose;
@@ -148,7 +153,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
   useEffect(() => { if (!open) setOrdersFor(null); }, [open]);
   const value = useMemo<BaseGame>(() => ({
-    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
+    raids, attack, abort, aborting, watch, fight: setMock, watchMock, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     showWorld: (planetId) => { shower.current?.(planetId); },
@@ -157,9 +162,9 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     openInvites: () => { inviter.current?.(); },
     scout,
-  }), [raids, attack, abort, aborting, watch, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
+  }), [raids, attack, abort, aborting, watch, watchMock, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted base holds a GPU context of its own, as a battle does.
-  const covered = fighting !== null || watching !== null || scouting !== null;
+  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null;
   const hidden = open || covered;
   // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.
   const [built, setBuilt] = useState(open);
@@ -172,7 +177,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} logAsk={logAsk} onLogAsk={setLogAsk} onHands={setHandsOn} onTaken={setBaseTaken} onTutorialLock={setTutorialLocked} />
+      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} logAsk={logAsk} onLogAsk={setLogAsk} challengeAsk={challengeAsk} onChallengeAsk={setChallengeAsk} onHands={setHandsOn} onTaken={setBaseTaken} onTutorialLock={setTutorialLocked} />
     </Suspense>
   );
   return (
@@ -187,7 +192,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
       {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
-        {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
+        {watching !== null && <ReplayScreen raidId={watching.id} mock={watching.mock !== undefined} onClose={() => { setWatching(null); setChallengeAsk(watching.mock?.back ?? null); }} />}
+        {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={() => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk('ATTACK'); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }}
           onRefit={tutorialLocked ? undefined : () => { closeFight(fighting); value.openArmy?.('SHIPYARD'); }} />}
       </Suspense>

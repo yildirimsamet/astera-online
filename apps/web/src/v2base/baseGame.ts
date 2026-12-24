@@ -1,10 +1,24 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { DEATH_STAR } from '@astera/rules';
-import { BASE_EMP_MINUTES, type StoredResource } from '@astera/rules/base2d';
-import type { RaidView } from '../api/v2Schemas.js';
+import { BASE_EMP_MINUTES, type CapsuleCounts, type StoredResource } from '@astera/rules/base2d';
+import type { ChallengePick } from '@astera/rules/siege2d';
+import type { ChallengeView, RaidView } from '../api/v2Schemas.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import type { ScoutTarget } from './ScoutScreen.js';
+
+/**
+ * A battle with nothing at stake (C3): an attack on the week's challenge base, practice over it (on the phone alone), a
+ * friendly battle over a clan mate's base, or the battle a dropped page comes back to.
+ */
+export type MockFight =
+  | { kind: 'CHALLENGE'; view: ChallengeView; pick: ChallengePick }
+  | { kind: 'PRACTICE'; view: ChallengeView; pick: ChallengePick }
+  | { kind: 'FRIENDLY'; playerId: string; name: string; capsules: CapsuleCounts }
+  | { kind: 'RESUME'; id: string };
+
+/** Where the challenge screen opens: its attack side, or this or last week's list. */
+export type ChallengePage = 'ATTACK' | 'THIS' | 'LAST';
 
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
 export interface BaseGame {
@@ -15,6 +29,10 @@ export interface BaseGame {
   abort: (raid: RaidView) => void;
   aborting: string | null;
   watch: (raidId: string) => void;
+  /** A battle with nothing at stake, over everything, and one of them watched again; test hosts may leave them out. */
+  fight?: (battle: MockFight) => void;
+  /** `back`: the page of the challenge screen it was chosen on, which it ends on. */
+  watchMock?: (id: string, back?: ChallengePage) => void;
   openBase: () => void;
   /** Leave the base, and any page over it, for the galaxy. */
   toGalaxy: () => void;

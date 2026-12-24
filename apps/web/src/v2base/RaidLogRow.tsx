@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { capsulesCount } from '@astera/rules/base2d';
-import type { RaidLogEntry } from '../api/v2Schemas.js';
+import type { FriendlyLogEntry, RaidLogEntry } from '../api/v2Schemas.js';
 import { CostLine, GameButton, NewsRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
@@ -35,6 +35,18 @@ export function RaidLogRow({ entry: e, now, onWatch, onShowBase }: { entry: Raid
       {...(raider ? { tool: <GameButton size="sm" glyph="target" spoken={t('base2.log.toBaseSpoken', { name: e.opponent })} onPress={() => { onShowBase?.(raider); }}>{t('base2.log.toBase')}</GameButton> } : {})}
       open={{ label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } }}>
       {t(e.role === 'ATTACKER' ? 'base2.log.attacked' : 'base2.log.defended', { name: e.opponent })}
+    </NewsRow>
+  );
+}
+
+/** A friendly battle (C3): how far it went and nothing more, for nothing was taken, lost or won in it. */
+export function FriendlyLogRow({ entry: e, now, onWatch }: { entry: FriendlyLogEntry; now: number; onWatch?: ((id: string) => void) | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone="steel" age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.at))) })}
+      detail={t('base2.log.outcomeNeutral', { stars: e.stars, percent: e.percent })}
+      {...(onWatch ? { open: { label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } } } : {})}>
+      {t(e.role === 'ATTACKER' ? 'base2.friendly.attacked' : 'base2.friendly.defended', { name: e.opponent })}
     </NewsRow>
   );
 }

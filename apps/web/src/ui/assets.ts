@@ -68,6 +68,7 @@ export const V2_ART = {
   army: house('cos-ship'), research: house('nav-research'), repair: ui('repair'), weapons: ui('weapons'), ramp: ui('ramp'),
   build: ui('build'), log: ui('log'), layout: ui('layout'),
   universe: ui('universe'),
+  challenge: ui('challenge'), champion1: ui('champion-1'), champion2: ui('champion-2'), champion3: ui('champion-3'),
   star: ui('star'), starEmpty: ui('star-empty'), victory: ui('victory'), defeat: ui('defeat'),
 } as const;
 

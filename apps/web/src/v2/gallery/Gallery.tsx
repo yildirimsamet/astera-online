@@ -53,6 +53,7 @@ import { GalleryMonument } from './GalleryMonument.js';
 import { GalleryAbandon } from './GalleryAbandon.js';
 import { GalleryReports } from './GalleryReports.js';
 import { GalleryBattleLog } from './GalleryBattleLog.js';
+import { GalleryChallenge, GalleryFriendly } from './GalleryChallenge.js';
 import { GalleryChat } from './GalleryChat.js';
 import { GalleryCommunity } from './GalleryCommunity.js';
 import { GalleryInvites } from './GalleryInvites.js';
@@ -1533,6 +1534,8 @@ function Views({ view }: { view: string }) {
   if (view.startsWith('monument-sheet')) return <GalleryMonument capsules={view === 'monument-sheet-capsules'} />;
   if (view === 'abandon-colony') return <GalleryAbandon />;
   if (view === 'battle-log') return <GalleryBattleLog />;
+  if (view === 'challenge') return <GalleryChallenge state={new URLSearchParams(window.location.search).get('state') ?? 'attack'} />;
+  if (view === 'friendly') return <GalleryFriendly state={new URLSearchParams(window.location.search).get('state') ?? 'sheet'} />;
   if (view.startsWith('replay-')) return <GalleryReplay view={view} />;
   if (view === 'chat' || view.startsWith('chat-')) return <GalleryChat view={view} />;
   if (view.startsWith('invites')) return <GalleryInvites view={view} />;

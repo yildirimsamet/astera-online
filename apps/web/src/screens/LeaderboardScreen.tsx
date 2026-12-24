@@ -2,7 +2,7 @@ import { ClanTag } from '../ui/ClanTag.js';
 import { honorRankRewards, type Resources } from '@astera/rules';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLeaderboard, useSeason } from '../api/queries.js';
+import { useChampionRank, useLeaderboard, useSeason } from '../api/queries.js';
 import { full } from '../lib/format.js';
 import { honorScore } from '../lib/honor.js';
 import { HonorSoloPolicy } from '../ui/HonorSoloNotice.js';
@@ -22,6 +22,8 @@ import { Flag } from '../v2/identity/Flag.js';
 import { artIconSrc } from '../game-ui/art.js';
 import { Choices, GameTabs } from '../game-ui/controls.js';
 import { EmptyState, Fold, SectionTag } from '../game-ui/surfaces.js';
+import { useBaseGame } from '../v2base/baseGame.js';
+import { ChampionMark } from '../v2base/ChampionMark.js';
 
 /** The current season's Honor race, with the independent Dominion ladder alongside. */
 export function LeaderboardScreen({ onFocusPlanet }: {
@@ -239,6 +241,9 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
 }) {
   const { t, i18n } = useTranslation();
   const planetId = row.planetId;
+  const champion = useChampionRank(row.playerId, useBaseGame() !== null && trophies);
+  // The door's own name stands over what is drawn in it, so the mark is said there too.
+  const spoken = [commanderLabel(row.username, row.clan?.tag), ...(champion === null ? [] : [t('base2.challenge.champion', { rank: champion })])].join(', ');
   const go = useOwnPress(() => {
     if (planetId === undefined) return;
     playSound('tap');
@@ -257,7 +262,7 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
           ? <span data-leaderboard-meta="" className="gk-lb__world">{t('base2.km', { level: row.km })}</span>
           : row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
       </span>
-      <span className="gk-lb__name">{identity}</span>
+      <span className="gk-lb__name">{identity}{trophies && <> <ChampionMark playerId={row.playerId} /></>}</span>
     </span>
   );
   return (
@@ -268,12 +273,12 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
         : <span className="gk-lb__rank gk-num">{row.rank}</span>}
       <PlanetSigil seed={row.planetId ?? row.playerId} skinId={row.skinId} size={32} />
       {self || planetId === undefined ? (
-        <span className="gk-lb__who" aria-label={commanderLabel(row.username, row.clan?.tag)}>
+        <span className="gk-lb__who" aria-label={spoken}>
           {who}
           {self ? <span className="gk-lb__you">{t('leaderboard.you')}</span> : null}
         </span>
       ) : (
-        <button type="button" {...OWN_SOUND} className="gk-lb__who gk-lb__door" aria-label={commanderLabel(row.username, row.clan?.tag)}
+        <button type="button" {...OWN_SOUND} className="gk-lb__who gk-lb__door" aria-label={spoken}
           onPointerDown={go.onPointerDown} onClick={go.onClick}>
           {who}
         </button>

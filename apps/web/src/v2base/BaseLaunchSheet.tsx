@@ -3,13 +3,13 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
 import {
-  CAPSULE_TYPES, NEUTRAL_HAULS, RAID_CAPSULE_KINDS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts, type CapsuleType,
+  NEUTRAL_HAULS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts,
 } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
-import { EmptyState, GameHold, Glyph, SectionTag, SkillPick, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, Glyph, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { useV2Base } from './baseQuery.js';
 import { compact, decimal } from '../lib/format.js';
@@ -21,13 +21,14 @@ import { SpendBar } from '../ui/SpendBar.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { Figure, Figures } from '../v2/kit/Figure.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { CAPSULE_ART, itemArt } from './art.js';
+import { itemArt } from './art.js';
+import { CapsulePicks, capsulesGoing } from './CapsulePicks.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { shieldCost, shieldLine } from './ownShield.js';
 import { neutralDay } from './raidModel.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
-import { capsuleEffect, shipLiftOf } from './armyModel.js';
+import { shipLiftOf } from './armyModel.js';
 import { shipStats } from './shipInfo.js';
 
 /**
@@ -52,12 +53,9 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const settled = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)) : undefined;
   const tree = settled?.tree;
   const readyCapsules = settled?.capsules ?? {};
-  const capsuleTypes = CAPSULE_TYPES.filter((c) => (readyCapsules[c] ?? 0) > 0);
   const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
-  const going = (c: CapsuleType) => (chosenCapsules[c] ?? 0) > 0;
-  const kindsGoing = capsuleTypes.filter(going).length;
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
@@ -82,11 +80,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const day = neutral ? neutralDay(log ?? [], serverNow() + plan.minutes * 60_000) : null;
   const at = (minutes: number) => clockTime(new Date(serverNow() + minutes * 60_000));
   const commit = () => {
-    const caps: CapsuleCounts = {};
-    for (const c of capsuleTypes) {
-      const n = Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0);
-      if (n > 0) caps[c] = n;
-    }
+    const caps = capsulesGoing(readyCapsules, chosenCapsules);
     launch.mutate({
       targetPlanetId: target.id, fleet: sending, pace: plan.pace,
       ...(capsulesCount(caps) > 0 ? { capsules: caps } : {}),
@@ -133,22 +127,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
             })}
           </div>
         )}
-        {capsuleTypes.length > 0 && (
-          <div className="grid gap-2">
-            <SectionTag {...(capsuleTypes.length > RAID_CAPSULE_KINDS ? { aside: <span className="gk-num">{`${String(kindsGoing)}/${String(RAID_CAPSULE_KINDS)}`}</span> } : {})}>{t('base2.army.tabs.CAPSULES')}</SectionTag>
-            {/* Said only to who has more kinds than may go, and from the start: the rows never move under the finger. */}
-            {capsuleTypes.length > RAID_CAPSULE_KINDS && <p className="gk-sub">{t('base2.launch.capsuleKinds', { max: RAID_CAPSULE_KINDS })}</p>}
-            {/* A capsule is a power to throw in the battle, not a ship (owner 2026-12-18): its orb, what it does, how many. */}
-            <div className="grid gap-1.5">
-              {capsuleTypes.map((c) => (
-                <SkillPick key={c} data-capsule={c} name={t(`base2.capsules.items.${c}.name`)} effect={capsuleEffect(t, c, tree)}
-                  art={CAPSULE_ART[c].art} accent={CAPSULE_ART[c].color}
-                  have={readyCapsules[c] ?? 0} most={kindsGoing >= RAID_CAPSULE_KINDS && !going(c) ? 0 : readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
-                  onChange={(n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
-              ))}
-            </div>
-          </div>
-        )}
+        <CapsulePicks ready={readyCapsules} chosen={chosenCapsules} tree={tree} onChange={(c, n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
         {/* At full speed the fuel is in the footer and the time just below: the row speaks only of what another speed changes. */}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
           {...(flying && plan.pace !== 1 ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />

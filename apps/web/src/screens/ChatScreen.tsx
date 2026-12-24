@@ -60,6 +60,7 @@ import { HeartIcon, HonorIcon } from '../ui/icons/index.js';
 import { Unreachable, Waiting } from '../ui/kit/index.js';
 import { EmptyState } from '../v2/kit/Surface.js';
 import { Trophy, type Place } from '../ui/Medal.js';
+import { ChampionMark } from '../v2base/ChampionMark.js';
 import { useAdminChatScopes, useAdminClanChat, useAdminPostClanChat } from '../api/adminQueries.js';
 
 /** A podium place's metal: the kit paints a bubble's edge, its cup and its explanation in it. */
@@ -978,6 +979,7 @@ function ChannelPanel({
                       ) : (
                         <span data-chat-author className="gk-bubble__who"><TaggedName name={message.username} clanTag={message.clanTag} clanTier={message.clanTier} /></span>
                       )}
+                      <ChampionMark playerId={message.authorPlayerId} />
                       {message.supporter === true && (
                         <button type="button" data-chat-supporter-icon aria-label={t('chat.supporterBadge')}
                           aria-describedby={recognitionHint?.key === `${message.id}:supporter` ? recognitionHintId : undefined}

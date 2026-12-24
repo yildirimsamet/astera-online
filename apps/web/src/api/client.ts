@@ -49,10 +49,10 @@ import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
 import { inviteClaimSchema, inviteFromSchema, referralsSchema } from './referralSchemas.js';
-import { baseViewSchema, battleViewSchema, comebackQuoteSchema, gemPurchasesSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
-import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
+import type { BattleCommand, ChallengePick, PlanCommand } from '@astera/rules/siege2d';
 
 /** One recorded pre-register v2 sandbox command sent on onboarding claim for server replay. */
 export interface V2SandboxStep {
@@ -739,6 +739,27 @@ export class Api {
     this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
   v2RaidComeback = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/comeback`, comebackQuoteSchema);
+
+  /** The weekly challenge and the friendly battle (C2): a raid's battle with nothing at stake. */
+  v2Challenge = () => this.send('/api/v2/challenge', challengeViewSchema);
+  v2ChallengeTop = (week: number) => this.send(`/api/v2/challenge/${String(week)}/top`, challengeTopSchema);
+  /** One of the week's three attacks: spent as the server takes it. */
+  v2StartChallenge = (attack: { week: number; pick: ChallengePick; plan: PlanCommand }, engine: string) =>
+    this.send('/api/v2/challenge/start', mockBattleSchema, { method: 'POST', body: attack, headers: { 'x-astera-engine': engine } });
+  v2ClaimChallenge = (week: number) => this.send('/api/v2/challenge/rewards', challengeClaimSchema, { method: 'POST', body: { week } });
+  v2OpenFriendly = (host: { playerId: string; capsules?: CapsuleCounts }, engine: string) =>
+    this.send('/api/v2/friendly', mockScoutSchema, { method: 'POST', body: host, headers: { 'x-astera-engine': engine } });
+  v2FriendlyLog = () => this.send('/api/v2/friendly/log', friendlyLogSchema);
+  v2StartMock = (id: string, plan: PlanCommand, engine: string) =>
+    this.send(`/api/v2/mock/${encodeURIComponent(id)}/start`, mockBattleSchema, { method: 'POST', body: { plan }, headers: { 'x-astera-engine': engine } });
+  v2CheckpointMock = (id: string, commands: BattleCommand[]) =>
+    this.send(`/api/v2/mock/${encodeURIComponent(id)}/checkpoint`, mockViewSchema, { method: 'POST', body: { commands } });
+  v2FinishMock = (id: string, end: { commands: BattleCommand[]; endTick?: number }) =>
+    this.send(`/api/v2/mock/${encodeURIComponent(id)}/finish`, mockViewSchema, { method: 'POST', body: end });
+  v2ResumeMock = (id: string, engine: string) =>
+    this.send(`/api/v2/mock/${encodeURIComponent(id)}/resume`, mockResumeSchema, { method: 'POST', body: {}, headers: { 'x-astera-engine': engine } });
+  v2MockReplay = (id: string) => this.send(`/api/v2/mock/${encodeURIComponent(id)}/replay`, replaySchema);
+
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
   v2GemPurchases = () => this.send('/api/v2/gems/purchases', gemPurchasesSchema);
   v2SeeGemPurchases = (ids: readonly number[]) => this.send('/api/v2/gems/purchases/seen', okSchema, { method: 'POST', body: { ids } });

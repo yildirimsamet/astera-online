@@ -347,7 +347,7 @@ const ROOM_PARTS: readonly RoomPart[] = ['home', 'away', 'queued', 'incoming'];
  * striped and lit for the order being decided — and the legend names each part beside
  * the swatch it wears. An empty part is neither drawn nor named.
  */
-export function RoomGauge({ label, total, home, away, queued, incoming = 0, children }: {
+export function RoomGauge({ label, total, home, away, queued, incoming = 0, legend = true, children }: {
   label: string;
   total: number;
   home: number;
@@ -355,6 +355,8 @@ export function RoomGauge({ label, total, home, away, queued, incoming = 0, chil
   queued: number;
   /** The order on the sheet; zero where nothing is being ordered. */
   incoming?: number;
+  /** Off where the room holds one thing only: a legend of one part names nothing. */
+  legend?: boolean;
   /** What the section adds inside the well, under the legend (the ground's guns). */
   children?: ReactNode;
 }) {
@@ -381,7 +383,7 @@ export function RoomGauge({ label, total, home, away, queued, incoming = 0, chil
         ))}
       </span>
       {/* An empty room says "0 / 30" once; a "free 30" under it would say it twice (owner 2026-11-17). */}
-      {taken + incoming > 0 && <p data-room-legend="" className="gk-room__legend">
+      {legend && taken + incoming > 0 && <p data-room-legend="" className="gk-room__legend">
         {shown.map((part) => (
           <span key={part} className="gk-room__key" {...(part === 'incoming' ? { 'data-order': '' } : {})}>
             <span aria-hidden="true" data-part={part} className="gk-room__swatch" />

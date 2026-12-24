@@ -166,6 +166,8 @@
   FLEET_UPSET: "Ta flotte t'en veut d'avoir quitté un combat trop tôt. Tu peux attaquer à nouveau après {{until}} (ton heure locale).",
   TARGET_QUIT: "Tu as quitté trop tôt le combat contre ce commandant. Tu peux l'attaquer à nouveau après {{until}} (ton heure locale).",
   TARGET_RAID_LIMIT: "Tu peux combattre ce commandant {{count}} fois au plus en {{hours}} heures. Tu peux l'attaquer à nouveau après {{until}} (ton heure locale).",
+  FRIENDLY_LIMIT: "Tu peux lancer 10 combats amicaux par heure. Le prochain s'ouvre après {{until}} (ton heure locale).",
+  TARGET_FRIENDLY: "Tu as livré un combat amical sur cette base et tu connais ses secrets. Tu peux l'attaquer après {{until}} (ton heure locale).",
   MAINTENANCE_LANDING: "Cette flotte arriverait pendant la maintenance, {{from}}–{{to}} (ton heure locale). Envoie-la après la maintenance.",
   MAINTENANCE_IN_FLIGHT: "Cette arme serait encore en vol pendant la maintenance, {{from}}–{{to}} (ton heure locale). Lance-la après la maintenance.",
   PERSONAL_RAID_PENDING: "Un de tes raids se dirige déjà vers ce commandant. Attends ou rappelle-le.",

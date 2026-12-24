@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
-import { usePending, useWelcome } from '../api/queries.js';
+import { useChallenge, usePending, useWelcome } from '../api/queries.js';
 import { keys } from '../api/keys.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
 import { ActionRow, ActionTile, Banner, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
@@ -38,13 +38,14 @@ import { PushAsk } from './PushAsk.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
+import { ChallengeDoor, ChallengeSheet } from './ChallengeSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { V2TutorialCoach, nudgeV2Coach } from './V2TutorialCoach.js';
 import {
   consumeResumePractice, knownFlags, readFlags, unsyncedMarks, tutorialBuildTarget, tutorialBuildingId, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
   type TutorialFlags, type TutorialStep,
 } from './tutorial.js';
-import { OpenChatContext, useBaseGame } from './baseGame.js';
+import { OpenChatContext, useBaseGame, type ChallengePage } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shelfOf, shopNews, type ShopTab } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
@@ -128,7 +129,7 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => V2_STRATEGIC_WEAPONS_ENABLED && Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, logAsk = false, onLogAsk, onHands, onTaken, onTutorialLock, sandbox }: {
+export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, logAsk = false, onLogAsk, challengeAsk = null, onChallengeAsk, onHands, onTaken, onTutorialLock, sandbox }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
@@ -143,6 +144,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   /** The battle log asked open from outside the base: a tapped "your base was attacked" (owner 2026-12-24). */
   logAsk?: boolean;
   onLogAsk?: (open: boolean) => void;
+  /** The weekly challenge asked open, on this page: a battle or a replay chosen there has ended (C3). */
+  challengeAsk?: ChallengePage | null;
+  onChallengeAsk?: (page: ChallengePage | null) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
   /** The screen is taken: the scene is not up yet, something is in hand, or the practice raid is on. */
@@ -225,6 +229,13 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     setLogOpen(true);
     onLogAsk?.(false);
   }, [logAsk, shown, onLogAsk]);
+  /** The page of the weekly challenge that is open. */
+  const [challengePage, setChallengePage] = useState<ChallengePage | null>(null);
+  useEffect(() => {
+    if (challengeAsk === null || !shown) return;
+    setChallengePage(challengeAsk);
+    onChallengeAsk?.(null);
+  }, [challengeAsk, shown, onChallengeAsk]);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
   const [practicing, setPracticing] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
@@ -284,7 +295,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     carried.current = null;
     wallDragRef.current = null;
     setTreeOpen(false);
-    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, onShopShelf, setFocus, setInfo, setRefusal]) clear(null);
+    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, onShopShelf, setFocus, setInfo, setRefusal, setChallengePage]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning, setWelcomeOpen]) close(false);
   }, [shown, sandbox, refetch, readWorld, onStory, onShopShelf]);
   useEffect(() => {
@@ -308,6 +319,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     ? tutorialStep(settled, known, welcomeDoneOnServer ? 1 : (welcome?.opened ?? 0))
     : null;
   const guided = lesson !== null && !alarm && !stopped;
+  /** Asked for once the first lessons are over (C3); without an answer there is no button. */
+  const challenge = useChallenge(!sandbox && settled !== null && lesson === null).data;
   // The base keeps every lesson this device passed, so another device never replays it.
   const unsynced = !sandbox && data ? unsyncedMarks(flags, data.doc) : null;
   const unsyncedKey = unsynced ? JSON.stringify(unsynced) : null;
@@ -349,7 +362,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       setFinishing((cur) => (cur === null ? cur : null));
     }
   }, [shown, warm, guided, autoTargetId, placing, shopOpen, shopShelf, armyTab, finishing]);
-  const canAutoOpenWelcome = !sandbox && shown && warm && !draft && !placing && !carry && !wallDrag && !selection && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !(game?.ordersFor) && !logOpen && !buildersOpen && !story && !welcomeOpen && !alarm && !stopped;
+  const canAutoOpenWelcome = !sandbox && shown && warm && !draft && !placing && !carry && !wallDrag && !selection && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !(game?.ordersFor) && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen && !alarm && !stopped;
   useEffect(() => {
     if (!canAutoOpenWelcome || lesson !== 'WELCOME' || welcomeAutoShown.current) return;
     if (welcome?.box == null) return;
@@ -744,7 +757,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     });
     window.setTimeout(releaseHaul, FLY_MS);
   };
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story && !welcomeOpen;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   // The phone's permission is asked for here once the lessons are over and nothing else speaks (`lib/pushAsk.ts`).
   const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm ? baseMoment({
@@ -849,6 +862,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {calm && (
         <div className="v2-base__left">
+          {challenge && lesson === null && <ChallengeDoor view={challenge} onOpen={() => { setChallengePage('ATTACK'); }} />}
           <div className={guided ? 'v2-tutorial-dim' : undefined}>
             <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={() => { if (!guided) openLog(); }} />
           </div>
@@ -858,8 +872,10 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           </div>
         </div>
       )}
-      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }}
+      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onWatchMock={(id) => { setLogOpen(false); game?.watchMock?.(id); }}
         onShowBase={(planetId) => { setLogOpen(false); game?.showWorld?.(planetId); }} onClose={() => { setLogOpen(false); }} />}
+      {challengePage && <ChallengeSheet now={now} page={challengePage} onPage={setChallengePage} onFight={(battle) => { setChallengePage(null); game?.fight?.(battle); }}
+        onWatch={(id, back) => { setChallengePage(null); game?.watchMock?.(id, back); }} onClose={() => { setChallengePage(null); }} />}
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have}

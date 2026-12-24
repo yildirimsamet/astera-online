@@ -31,22 +31,28 @@ type Speed = (typeof SPEEDS)[number];
 /** The speed key's next step, round again after the last. */
 export const nextSpeed = (speed: Speed): Speed => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? '1';
 
-export function ReplayScreen({ raidId, onClose }: { raidId: string; onClose: () => void }) {
+export function ReplayScreen({ raidId, mock = false, onClose }: {
+  raidId: string;
+  /** A battle with nothing at stake (C3): stored apart, the same picture. */
+  mock?: boolean;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const api = useApi();
-  const replay = useQuery({ queryKey: ['v2', 'replay', raidId], queryFn: () => api.v2Replay(raidId), staleTime: Infinity });
+  const replay = useQuery({ queryKey: ['v2', mock ? 'mock-replay' : 'replay', raidId], queryFn: () => (mock ? api.v2MockReplay(raidId) : api.v2Replay(raidId)), staleTime: Infinity });
+  const home = t(mock ? 'base2.mock.back' : 'base2.live.home');
   if (!replay.data) {
     if (!replay.isError) return <LoadingScreen caption={t('base2.log.replay')} />;
     return (
       <div className="v2-base v2-base--message">
-        <GameButton tone="action" glyph="back" onPress={onClose}>{t('base2.live.home')}</GameButton>
+        <GameButton tone="action" glyph="back" onPress={onClose}>{home}</GameButton>
       </div>
     );
   }
-  return <Playback raidId={raidId} replay={replay.data} onClose={onClose} />;
+  return <Playback raidId={raidId} replay={replay.data} home={home} onClose={onClose} />;
 }
 
-function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayView; onClose: () => void }) {
+function Playback({ raidId, replay, home, onClose }: { raidId: string; replay: ReplayView; home: string; onClose: () => void }) {
   const { t } = useTranslation();
   const [speed, setSpeed] = useState<Speed>('1');
   const [, setFrame] = useState(0);
@@ -112,7 +118,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
           stars={stars} starsLabel={t('base2.live.starsOf', { stars })}
           detail={[replay.targetName, t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })].filter(Boolean).join(' · ')} rows={[]}
           {...(live ? {} : { note: t('base2.log.oldEngine') })}
-          action={{ label: t('base2.live.home'), onPress: onClose }} />
+          action={{ label: home, onPress: onClose }} />
       )}
     </div>
   );

@@ -18,6 +18,7 @@ export {
 } from './readouts.js';
 export { ShipCard, type ShipCardFamily, type ShipCardProps, type ShipCardState } from './ShipCard.js';
 export { PartSlots, type PartSlotView } from './PartSlots.js';
+export { ShipPick, type ShipPickProps } from './ShipPick.js';
 export { Banner, CoachMark, ContextCard, ContextStrip, CutPlate, Dialog, EmptyState, Fold, Plate, SectionTag, SheetFrame, StrikeFold, Well, longTitle } from './surfaces.js';
 export { DropGroup, DropPanel, PickRow, Tally, type TallyPaint } from './finder.js';
 export { NewsList, NewsRow, type NewsOutcome, type NewsTone } from './news.js';
