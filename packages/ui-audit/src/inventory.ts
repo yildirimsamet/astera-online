@@ -153,7 +153,7 @@ export const SURFACES: GameSurface[] = [
 
   // Menu, commander and meta.
   { id: 'menu', what: 'Menü (Komutan sayfası), ayarlar, mağaza vitrini', files: ['shell/MenuPanel.tsx'], reach: ['gallery:menu', 'gallery:menu-settings', 'gallery:menu-academy', 'gallery:menu-community', 'gallery:menu-ended', 'client:menu'], group: 'G1' },
-  { id: 'notifications', what: 'Bildirim Merkezi', files: ['screens/NotificationCenterSheet.tsx'], reach: ['gallery:notification-center', 'gallery:notification-center-new', 'gallery:notification-center-late'], group: 'G8' },
+  { id: 'notifications', what: 'Bildirim Merkezi', files: ['screens/NotificationCenterSheet.tsx'], reach: ['gallery:notification-center', 'gallery:notification-center-new', 'gallery:notification-center-late', 'gallery:notification-center-v2', 'gallery:push-ask-welcome', 'gallery:push-ask-job', 'gallery:push-ask-fleet', 'gallery:push-ask-raided'], group: 'G8' },
   { id: 'leaderboard', what: 'Sıralama ve sezon arşivi', files: ['screens/LeaderboardScreen.tsx', 'screens/SeasonArchiveScreen.tsx'], reach: ['gallery:leaderboard', 'gallery:leaderboard-honor', 'gallery:leaderboard-archive', 'gallery:leaderboard-archive-profile', 'gallery:leaderboard-archive-career'], group: 'G9' },
   { id: 'rewards', what: 'Ödüller', files: ['screens/RewardsScreen.tsx'], reach: ['gallery:rewards', 'gallery:rewards-ready', 'gallery:rewards-complete', 'gallery:rewards-empty', 'gallery:invites', 'gallery:invites-empty', 'gallery:invites-friend', 'gallery:invites-full', 'client:rewards'], group: 'G6' },
   { id: 'announcements', what: 'Duyurular', files: ['screens/AnnouncementsScreen.tsx'], reach: ['gallery:announcements', 'gallery:announcements-empty', 'client:announcements'], group: 'G8' },
@@ -162,8 +162,8 @@ export const SURFACES: GameSurface[] = [
   {
     id: 'shop',
     what: 'Mağaza: kaplamalar, elmas paketleri, önizleme, koleksiyon, ödeme ve ödüllü reklam',
-    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx', 'screens/FreeGems.tsx', 'screens/SkinStage.tsx', 'screens/SkinReveal.tsx'],
-    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:shopier-checkout', 'gallery:gem-shop', 'gallery:gem-shop-tr'],
+    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx', 'screens/FreeGems.tsx', 'screens/SkinStage.tsx', 'screens/SkinReveal.tsx', 'screens/SkinGemBuy.tsx'],
+    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:skin-shop-short', 'gallery:skin-shop-app', 'gallery:skin-shop-app-short', 'gallery:shopier-checkout', 'gallery:gem-shop', 'gallery:gem-shop-tr'],
     group: 'G6',
   },
   { id: 'inventory', what: 'Envanter: sahip olunan kaplamalar', files: ['screens/SkinInventoryScreen.tsx'], reach: ['gallery:skin-inventory', 'gallery:skin-inventory-empty', 'gallery:ship-skin-inventory'], group: 'G6' },
