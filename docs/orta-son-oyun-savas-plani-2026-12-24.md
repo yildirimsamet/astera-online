@@ -95,7 +95,7 @@ Bu dosya planın ve uygulamanın defteridir. Her adımdan önce ve her bağlam �
 
 Oyundaki adlar: Kanca = **Çengel**, Sektirici = **Sekme Namlusu**, Tepkili Zırh = **Reaktif Plaka**, Hız Koçu = **Hız Bobini**, Hasar Bağı = **Yük Bağı**, İntikam = **İntikam Çekirdeği**.
 
-- Modeller oyunda hazır duran üç gövde: Cataclysm (Çengel), Praetorian (Ayna), Leviathan (Kolos). Telefonda Avcı, Kalkan ve Tamirci ile karışıyorlardı; dokuları yeniden boyandı (`tools/v2-hull-paint.py`): siyah üstüne asit yeşili, parlak çelik, grafit üstüne altın.
+- Modeller (2026-12-24, owner'ın kendi modelleri): Çengel (`cataclysm`), Ayna (`praetorian`), Kolos (`leviathan`). Grafit üstüne asit yeşili, buz mavisi cam, grafit üstüne altın. Üçgenleri korunur (9.986, 7.090, 10.462; owner: "poligon sayıları iyi, düşürme"), dokuları öteki gemiler gibi 512 px, uzak sürümleri en çok 4.000 üçgen. Ayna'nın gövdesi kalkanının ortasına indirildi.
 - Parça ikonları Blender'da çizildi (`tools/v2-part-icons.py`). `agy` görsel aracı izin vermediği için kullanılmadı.
 - Atölye yükseltmesi artık açtığı parçaları ve gemi başına yuva sayısını ödemeden önce gösteriyor.
 - Wiki (tr, en): on altı gemi, on parça, "Sık mı, açık mı dizmeli?" bölümü.

@@ -29,10 +29,11 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   // 2026-12-16 (owner): Girdap's and EMP's own new hulls.
   VORTEX: { side: [-0.15, 0.15], back: 0.44, wide: 0.12 },
   EMP: { side: [-0.055, 0.055], back: 0.44, wide: 0.1 },
-  // 2026-12-24: the Hook's one round drive, the Mirror's two rear pods, the Colossus's two barrels.
-  HOOK: { side: [0], back: 0.39, wide: 0.15 },
-  MIRROR: { side: [-0.12, 0.12], back: 0.42, wide: 0.08 },
-  COLOSSUS: { side: [-0.113, 0.113], back: 0.47, wide: 0.11 },
+  // 2026-12-24 (owner's hulls): the Hook's two pairs, one over the other and one flame from above; the Mirror's two; the
+  // Colossus's row of four.
+  HOOK: { side: [-0.091, 0.091], back: 0.465, wide: 0.12 },
+  MIRROR: { side: [-0.085, 0.085], back: 0.297, wide: 0.1 },
+  COLOSSUS: { side: [-0.155, -0.052, 0.052, 0.155], back: 0.44, wide: 0.09 },
 };
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 4;

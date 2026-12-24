@@ -164,6 +164,9 @@ describe('Fleet V2 canonical assets', () => {
     }
   });
 
+  /** Hulls the owner gave whole and asked to keep so (2026-12-24: "poligon sayıları iyi, düşürme"); the far tier is still cut. */
+  const KEPT_WHOLE: Readonly<Partial<Record<string, number>>> = { CATACLYSM: 9_986, PRAETORIAN: 7_090, LEVIATHAN: 10_462 };
+
   it('enforces full and low triangle ceilings for every formation hull', () => {
     for (const [id, asset] of Object.entries(manifest ?? {})) {
       const fullPath = served(asset.model);
@@ -175,8 +178,11 @@ describe('Fleet V2 canonical assets', () => {
       const low = glbJson(lowPath);
       const fullTriangles = triangleCount(full);
       const lowTriangles = triangleCount(low);
-      expect(fullTriangles, `${id} full triangle ceiling`).toBeLessThanOrEqual(5_000);
-      expect(lowTriangles, `${id} low triangle ceiling`).toBeLessThanOrEqual(3_000);
+      const whole = KEPT_WHOLE[id];
+      if (whole === undefined) expect(fullTriangles, `${id} full triangle ceiling`).toBeLessThanOrEqual(5_000);
+      else expect(fullTriangles, `${id} keeps its triangles`).toBe(whole);
+      // A hull kept whole is full of texture seams, which the cut never closes: the Hook stops at 3.9k.
+      expect(lowTriangles, `${id} low triangle ceiling`).toBeLessThanOrEqual(whole === undefined ? 3_000 : 4_000);
       expect(lowTriangles, `${id} LOD must be cheaper`).toBeLessThan(fullTriangles);
       expect(low.extensionsRequired, `${id} LOD mesh transport`)
         .toContain('EXT_meshopt_compression');
@@ -224,7 +230,7 @@ describe('Fleet V2 canonical assets', () => {
       ATLAS: { rotation: [-15, 0, 0], height: 0.12 },
       NULLIFIER: { rotation: [0, 0, 0], height: 0 },
       GARBAGE_COLLECTOR: { rotation: [0, 0, 0], height: 0.12 },
-      CATACLYSM: { rotation: [11.5, 0, 90], height: 0.13 },
+      CATACLYSM: { rotation: [0, 0, 0], height: 0.13 },
       CORSAIR: { rotation: [0, 0, 0], height: 0.14 },
       CITADEL: { rotation: [0, 0, 0], height: 0.21 },
       PALADIN: { rotation: [0, 0, 0], height: 0.13 },
@@ -233,13 +239,14 @@ describe('Fleet V2 canonical assets', () => {
   });
 
   it('pins the nose axes measured in the six-side viewer', () => {
-    // The eleven hulls renewed on 2026-12-15, and the Girdap (WARDEN) and EMP (SENTINEL) hulls renewed 2026-12-16, were
+    // The eleven hulls renewed on 2026-12-15, and the Girdap (WARDEN) and EMP (SENTINEL) hulls renewed 2026-12-16 and
+    // the Hook (CATACLYSM), Mirror (PRAETORIAN) and Colossus (LEVIATHAN) hulls of 2026-12-24, were
     // posed nose to -z by tools/polish_ship.py (ShipLab-checked).
     const measured = {
       DART: '-z', PIKE: '-z', RAMPART: '+x', WARDEN: '-z', COURIER: '+x',
       VIPER: '-z', TALON: '-z', STRONGHOLD: '-z', SENTINEL: '-z', WAYFARER: '+x',
-      TEMPEST: '+x', BALLISTA: '-z', LEVIATHAN: '+x', PRAETORIAN: '+z', ATLAS: '+z',
-      NULLIFIER: '-z', GARBAGE_COLLECTOR: '-z', CATACLYSM: '-x', CORSAIR: '-z',
+      TEMPEST: '+x', BALLISTA: '-z', LEVIATHAN: '-z', PRAETORIAN: '-z', ATLAS: '+z',
+      NULLIFIER: '-z', GARBAGE_COLLECTOR: '-z', CATACLYSM: '-z', CORSAIR: '-z',
       CITADEL: '-z', PALADIN: '-z', ARGOSY: '-x',
     } as const;
     expect(Object.fromEntries(

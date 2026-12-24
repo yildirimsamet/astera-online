@@ -146,13 +146,13 @@ export const HULL_COLOR = {
   // 2026-12-15 hulls: measured off their renders (white Swarm, steel Bulwark, sage Sniper, teal Shield, …).
   SWARM: '#aeb6bf', BULWARK: '#5d7f9e', SNIPER: '#7d9475', SHIELD: '#2f8fa0', REPAIR: '#c9a043', SHREDDER: '#3d8088',
   BOMBER: '#c76a35', HUNTER: '#b8393a', GUARDIAN: '#b8b2a6', ASSASSIN: '#9c2f2d', LANCER: '#b0444c', VORTEX: '#a07a48', EMP: '#8a5cd6',
-  // 2026-12-24 (`tools/v2-hull-paint.py`): acid green on black, polished steel, gold on graphite; no other hull wears them.
-  HOOK: '#7fae2c', MIRROR: '#b9c4cf', COLOSSUS: '#ffc21a',
+  // 2026-12-24 (the owner's hulls): acid lime on graphite, ice-blue glass, gold on graphite; no other hull wears them.
+  HOOK: '#b9d13c', MIRROR: '#7dbbe8', COLOSSUS: '#ffc21a',
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
 export const OUTLINE_PX = 0.7;
 /** The white hulls, bordered in black (owner 2026-12-15: "Beyaz gemilerin outline rengi siyah olmalı"). */
-const WHITE_HULLS: ReadonlySet<ShipType> = new Set(['SWARM', 'GUARDIAN', 'MIRROR']);
+const WHITE_HULLS: ReadonlySet<ShipType> = new Set(['SWARM', 'GUARDIAN']);
 const BLACK_RIM = '#0c0f13';
 /** The border round a ship: its own colour a tone lighter, black round a white hull; either side (whose it is, the mark says). */
 export function outlineOf(ship: ShipType): THREE.Color {
