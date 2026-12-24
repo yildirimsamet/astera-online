@@ -2,6 +2,7 @@ import {
   planetSkinAppearance,
   planetSkinById,
   type PlanetBaseModelId,
+  type LegendWorldId,
   type PlanetPaletteId,
   type PlanetSkinStatus,
   type SkinAttachment,
@@ -10,6 +11,11 @@ import { PLANET_SKIN_CATALOG } from './skinCatalog.js';
 import { skinAsset } from './skinAssets.js';
 
 type Rgb = readonly [number, number, number];
+
+type LegendBaseId = `legend-${LegendWorldId}`;
+type ModelledBaseId = Exclude<PlanetBaseModelId, LegendBaseId>;
+const isLegend = (id: PlanetBaseModelId): id is LegendBaseId => id.startsWith('legend-');
+const worldOf = (id: LegendBaseId): LegendWorldId => id.slice('legend-'.length) as LegendWorldId;
 
 /** Numeric colours are linear RGB, matching the palette shader in the POC. */
 export interface PlanetPalette {
@@ -35,7 +41,7 @@ export interface PlanetModelTuning {
   readonly rimStrength: number;
 }
 
-const MODEL_URLS: Record<PlanetBaseModelId, string> = {
+const MODEL_URLS: Record<ModelledBaseId, string> = {
   'intact-planet': '/assets/models/test_planet_modal.glb',
   'fractured-planet': '/assets/models/patlamis_gezegen_2.glb',
   'country-turkey': skinAsset('models/planets/country/planet_turkey.glb'),
@@ -45,7 +51,7 @@ const MODEL_URLS: Record<PlanetBaseModelId, string> = {
   'country-japan': skinAsset('models/planets/country/planet_japan.glb'),
 };
 
-const LOW_MODEL_URLS: Record<PlanetBaseModelId, string> = {
+const LOW_MODEL_URLS: Record<ModelledBaseId, string> = {
   'intact-planet': '/assets/models/test_planet_modal_lod.glb',
   'fractured-planet': '/assets/models/patlamis_gezegen_2_lod.glb',
   'country-turkey': skinAsset('models/planets/country/planet_turkey-lod.glb'),
@@ -97,7 +103,7 @@ const PALETTES: Record<PlanetPaletteId, PlanetPalette> = {
   },
 };
 
-export interface PlanetSkinVisual {
+interface ModelledSkinVisual {
   readonly modelUrl: string;
   readonly lowModelUrl: string;
   readonly billboardUrl: string;
@@ -106,6 +112,15 @@ export interface PlanetSkinVisual {
     | { readonly kind: 'PALETTE'; readonly palette: PlanetPalette; readonly tuning: PlanetModelTuning };
   readonly includedAttachments: readonly SkinAttachment[];
 }
+/** A legendary world has no model file: its shapes and shaders are the client's own (`galaxy/legend`). */
+interface LivingSkinVisual {
+  readonly modelUrl: null;
+  readonly lowModelUrl: null;
+  readonly billboardUrl: string;
+  readonly finish: { readonly kind: 'LIVING'; readonly world: LegendWorldId; readonly damaged: boolean };
+  readonly includedAttachments: readonly [];
+}
+export type PlanetSkinVisual = ModelledSkinVisual | LivingSkinVisual;
 
 /** Null leaves the existing planet PNG as the safe fallback. */
 export function planetSkinVisual(id: string, status: PlanetSkinStatus = 'NORMAL'): PlanetSkinVisual | null {
@@ -113,14 +128,19 @@ export function planetSkinVisual(id: string, status: PlanetSkinStatus = 'NORMAL'
   if (!skin) return null;
   const recipe = planetSkinAppearance(id, status);
   if (!recipe) return null;
+  const billboardUrl = PLANET_SKIN_CATALOG[skin.id].image;
+  const damaged = status === 'RECOVERY_SHIELD';
+  if (isLegend(recipe.baseModelId)) {
+    return { modelUrl: null, lowModelUrl: null, billboardUrl, finish: { kind: 'LIVING', world: worldOf(recipe.baseModelId), damaged }, includedAttachments: [] };
+  }
   const tuned = recipe.baseModelId === 'fractured-planet'
     ? MODEL_TUNING['fractured-planet'] : MODEL_TUNING['intact-planet'];
   return {
     modelUrl: MODEL_URLS[recipe.baseModelId],
     lowModelUrl: LOW_MODEL_URLS[recipe.baseModelId],
-    billboardUrl: PLANET_SKIN_CATALOG[skin.id].image,
-    finish: recipe.finish.kind === 'AUTHORED'
-      ? { kind: 'AUTHORED', damaged: status === 'RECOVERY_SHIELD' }
+    billboardUrl,
+    finish: recipe.finish.kind !== 'PALETTE'
+      ? { kind: 'AUTHORED', damaged }
       : {
           kind: 'PALETTE',
           palette: PALETTES[recipe.finish.paletteId],

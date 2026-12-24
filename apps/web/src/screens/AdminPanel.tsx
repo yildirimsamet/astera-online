@@ -537,6 +537,9 @@ function SkinGrantForm() {
           <optgroup label={t(SKIN_COLLECTIONS.country.nameKey)}>
             {SKIN_COLLECTIONS.country.ids.map((id) => <option key={id} value={id}>{t(PLANET_SKIN_CATALOG[id].nameKey)}</option>)}
           </optgroup>
+          <optgroup label={t(SKIN_COLLECTIONS.legendary.nameKey)}>
+            {SKIN_COLLECTIONS.legendary.ids.map((id) => <option key={id} value={id}>{t(PLANET_SKIN_CATALOG[id].nameKey)}</option>)}
+          </optgroup>
         </select>
       </div>
       <div className="flex flex-col gap-1.5">

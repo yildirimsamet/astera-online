@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isPlanetCosmetic, skinGemPrice, type CosmeticId, type StoreItemId } from '@astera/rules';
 import { Banner, GameButton } from '../game-ui/index.js';
-import { BUNDLE_PRICE, SKIN_PRICE, bundleSaving, priceText, type Currency } from '../lib/skinStore.js';
+import { BUNDLE_PRICE, SKIN_PRICE, bundleSaving, priceText, skinPrice, type Currency } from '../lib/skinStore.js';
 import { SKIN_COLLECTIONS } from '../ui/skinCatalog.js';
 import { ShopierPayButton, ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 import { SkinGemBuy, type GemPurse } from './SkinGemBuy.js';
@@ -71,7 +71,7 @@ export function useShopTill({ prices = {}, countryCode, enabled = false, storePr
     // Only the planets and their set have a list price of their own to fall back on, and the app store has none of ours.
     if (storePrices || (item !== 'bundle' && !isPlanetCosmetic(item)) || (enabled && pricingState !== 'ready')) return undefined;
     const paid = EUR_ONLY.has(item) ? 'EUR' : currency;
-    return priceText((item === 'bundle' ? BUNDLE_PRICE : SKIN_PRICE)[paid], paid, locale);
+    return priceText((item === 'bundle' ? BUNDLE_PRICE : skinPrice(item))[paid], paid, locale);
   };
   /** The price `money` says, as a number. */
   const worth = (item: 'planet-lava' | 'bundle'): { amount: number; code: string } | undefined => {

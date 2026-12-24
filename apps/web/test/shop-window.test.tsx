@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { COSMETICS, COSMETIC_IDS, PLANET_SKIN_IDS, cosmeticsInCategory, type CosmeticId } from '@astera/rules';
+import { COSMETICS, COSMETIC_IDS, LEGEND_SKIN_IDS, PLANET_SKIN_IDS, cosmeticsInCategory, isLegendSkin, type CosmeticId } from '@astera/rules';
 import i18n from '../src/i18n/index.js';
 import { SkinShopContent } from '../src/screens/SkinsScreen.js';
 import { lookCutout } from '../src/ui/lookArt.js';
@@ -43,7 +43,7 @@ describe('the shop window', () => {
   it('opens a headline the same way, and the window again from the rail', () => {
     render(front());
     fireEvent.click(within(headline()!).getAllByRole('button')[1]!);
-    expect(screen.getByTestId('live')).toHaveTextContent('planet-lava');
+    expect(screen.getByTestId('live')).toHaveTextContent(headliners([])[1]!);
     fireEvent.click(place(i18n.t('skins.showcase')));
     expect(headline()).not.toBeNull();
     expect(screen.queryByTestId('live')).toBeNull();
@@ -112,6 +112,22 @@ describe('what stands in the window', () => {
     expect(headliners(['ship-red-dragon'])).toHaveLength(5);
     render(front({ collection: owning(...COSMETIC_IDS) }));
     expect(headline()).toBeNull();
+  });
+
+  it('leads with a legendary world and fills the planets\' shelf with looks the headlines do not show (owner 2026-12-24)', () => {
+    const heads = headliners([]);
+    expect(isLegendSkin(heads[0]!)).toBe(true);
+    const planets = shopWindow([])[0]!.tiles.map((tile) => tile.id);
+    expect(planets.filter((id) => isLegendSkin(id))).toHaveLength(LEGEND_SKIN_IDS.length - heads.filter((id) => isLegendSkin(id)).length);
+    expect(isLegendSkin(planets[0]!)).toBe(true);
+    expect(planets.filter((id) => heads.includes(id))).toEqual([]);
+  });
+
+  it('names a legendary world\'s own price before its store product answers', () => {
+    render(front({ initialId: 'planet-horizon', prices: { 'planet-lava': { formatted: '€2.99', currencyCode: 'EUR' } } }));
+    expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('€3.49');
+    expect(screen.getByRole('button', { name: /^Lava/ })).toHaveTextContent('€2.99');
+    expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('350');
   });
 
   it('never repeats a look on a shelf, offers nothing off sale, and keeps what is owned for last', () => {

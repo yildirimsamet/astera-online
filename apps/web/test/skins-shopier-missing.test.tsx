@@ -15,7 +15,10 @@ const prices = { 'planet-desert': { formatted: '€2.99', currencyCode: 'EUR' as
  * Polar alone while it is open, and "on sale soon" while it is closed.
  */
 describe('a look without a Shopier product', () => {
-  const pick = () => { fireEvent.click(screen.getByRole('button', { name: /desert/i })); };
+  const pick = () => {
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('skins.categoryPLANET') }));
+    fireEvent.click(screen.getByRole('button', { name: /^desert/i }));
+  };
 
   it('is sold through Polar alone, even in Turkey', () => {
     render(<SkinShopContent collection={collection} commander="Samet" onOpenInventory={vi.fn()} prices={prices} enabled onPurchase={vi.fn()}

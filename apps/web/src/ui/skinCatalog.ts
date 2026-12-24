@@ -1,4 +1,4 @@
-import type { PlanetSkinId } from '@astera/rules';
+import { LEGEND_SKIN_IDS, type PlanetSkinId } from '@astera/rules';
 import { skinAsset } from './skinAssets.js';
 
 /** Merchandising stays separate from ownership and the visual recipe. */
@@ -13,13 +13,18 @@ export const SKIN_COLLECTIONS = {
     nameKey: 'skins.countryWorlds',
     descriptionKey: 'skins.countryDescription',
   },
+  legendary: {
+    ids: LEGEND_SKIN_IDS,
+    nameKey: 'skins.legendaryWorlds',
+    descriptionKey: 'skins.legendaryDescription',
+  },
 } as const;
 
 /** A country's flag stays whole under the recovery shield; only the elemental worlds crack and have a second look to show. */
 export const hasRecoveryLook = (id: string): boolean => SKIN_COLLECTIONS.elemental.ids.some((world) => world === id);
 
 export type SkinCollectionId = keyof typeof SKIN_COLLECTIONS;
-export const SKIN_COLLECTION_IDS = ['elemental', 'country'] as const satisfies readonly SkinCollectionId[];
+export const SKIN_COLLECTION_IDS = ['legendary', 'elemental', 'country'] as const satisfies readonly SkinCollectionId[];
 
 export const PLANET_SKIN_CATALOG = {
   'planet-lava': {
@@ -93,6 +98,54 @@ export const PLANET_SKIN_CATALOG = {
     accent: '#f3a9a9',
     glow: 'rgba(231, 73, 86, 0.29)',
     edition: '05',
+  },
+  'planet-horizon': {
+    image: '/assets/images/skins/planet-horizon.png',
+    nameKey: 'skins.horizon',
+    storyKey: 'skins.horizonStory',
+    accent: '#ffb163',
+    glow: 'rgba(255, 140, 60, 0.30)',
+    edition: '01',
+  },
+  'planet-helios': {
+    image: '/assets/images/skins/planet-helios.png',
+    nameKey: 'skins.helios',
+    storyKey: 'skins.heliosStory',
+    accent: '#ffc14d',
+    glow: 'rgba(255, 168, 40, 0.34)',
+    edition: '02',
+  },
+  'planet-voideye': {
+    image: '/assets/images/skins/planet-voideye.png',
+    nameKey: 'skins.voideye',
+    storyKey: 'skins.voideyeStory',
+    accent: '#d873ff',
+    glow: 'rgba(178, 60, 235, 0.32)',
+    edition: '03',
+  },
+  'planet-prism': {
+    image: '/assets/images/skins/planet-prism.png',
+    nameKey: 'skins.prism',
+    storyKey: 'skins.prismStory',
+    accent: '#ff9fd2',
+    glow: 'rgba(255, 110, 185, 0.28)',
+    edition: '04',
+  },
+  'planet-tempest': {
+    image: '/assets/images/skins/planet-tempest.png',
+    nameKey: 'skins.tempest',
+    storyKey: 'skins.tempestStory',
+    accent: '#7fb4ff',
+    glow: 'rgba(80, 140, 255, 0.30)',
+    edition: '05',
+  },
+  'planet-sovereign': {
+    image: '/assets/images/skins/planet-sovereign.png',
+    nameKey: 'skins.sovereign',
+    storyKey: 'skins.sovereignStory',
+    accent: '#ffd374',
+    glow: 'rgba(240, 180, 70, 0.32)',
+    edition: '06',
   },
 } as const satisfies Record<PlanetSkinId, {
   image: string;

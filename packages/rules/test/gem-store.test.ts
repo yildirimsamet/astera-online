@@ -3,6 +3,8 @@ import {
   BUNDLE_EUR_CENTS,
   COSMETICS,
   COSMETIC_EUR_CENTS,
+  cosmeticEurCents,
+  LEGEND_SKIN_IDS,
   GEM_PACKS,
   GEM_PACK_IDS,
   PLAY_STORE_PRODUCTS,
@@ -45,9 +47,9 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 50 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 46 + 1 bundle + 6 gem packs = 53 Play SKUs.
-    expect(paidCosmetics.length).toBe(50);
-    expect(PLAY_STORE_PRODUCTS.length).toBe(53);
+    // 56 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 52 + 1 bundle + 6 gem packs = 59 Play SKUs.
+    expect(paidCosmetics.length).toBe(56);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(59);
 
     const skus = new Set<string>();
     for (const product of PLAY_STORE_PRODUCTS) {
@@ -88,6 +90,14 @@ describe('what a look costs in gems', () => {
   it('keeps every money price as it was', () => {
     expect(COSMETIC_EUR_CENTS).toEqual({ PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299 });
     expect(BUNDLE_EUR_CENTS).toBe(849);
+  });
+
+  it('asks 3.49 € or 350 gems for a legendary world, and the category price for everything else (owner 2026-12-24)', () => {
+    for (const id of LEGEND_SKIN_IDS) {
+      expect(cosmeticEurCents(id), id).toBe(349);
+      expect(skinGemPrice(id), id).toBe(350);
+    }
+    for (const item of COSMETICS.filter((c) => !LEGEND_SKIN_IDS.some((id) => id === c.id))) expect(cosmeticEurCents(item.id), item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
   });
 
   it('prices everything the money shop sells, and nothing else', () => {

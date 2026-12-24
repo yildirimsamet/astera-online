@@ -45,6 +45,13 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
       .toEqual({ currencyCode: 'TRY', units: '279', nanos: 0 });
   });
 
+  it('sells a legendary world at 3.49 €, 119 lira in Turkey (owner 2026-12-24)', () => {
+    expect(playBasePrice(product('astera_cosmetic_planet_horizon'))).toEqual({ currencyCode: 'EUR', units: '3', nanos: 490000000 });
+    const legend = playOneTimeProduct(product('astera_cosmetic_planet_horizon'), converted);
+    expect(legend.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price)
+      .toEqual({ currencyCode: 'TRY', units: '119', nanos: 0 });
+  });
+
   it('uses one legacy-compatible buy option so RevenueCat and Billing see a plain in-app product', () => {
     const body = playOneTimeProduct(product('astera_gems_500'), converted);
     expect(body.productId).toBe('astera_gems_500');

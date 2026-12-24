@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { BUNDLE_EUR_CENTS, COSMETICS, COSMETIC_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, LEGEND_PRICE, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
 import { titleAndDescription } from './play-iap-csv.js';
 
 /**
@@ -77,7 +77,7 @@ export function playBasePrice(product: PlayStoreProduct): Money {
     return fromCents('USD', pack.usdCents);
   }
   if (product.itemId === 'bundle') return fromCents('EUR', BUNDLE_EUR_CENTS);
-  return fromCents('EUR', COSMETIC_EUR_CENTS[cosmeticCategory(product)]);
+  return fromCents('EUR', cosmeticEurCents(product.itemId));
 }
 
 function turkeyPrice(product: PlayStoreProduct): Money {
@@ -86,6 +86,7 @@ function turkeyPrice(product: PlayStoreProduct): Money {
     if (!pack) throw new Error(`unknown gem pack ${product.itemId}`);
     return fromCents('TRY', pack.tryKurus);
   }
+  if (isLegendSkin(product.itemId)) return fromCents('TRY', LEGEND_PRICE.tryKurus);
   const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
   return fromCents('TRY', lira * 100);
 }

@@ -1,11 +1,13 @@
-import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, isGemPackId, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
+import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, isGemPackId, type CosmeticId, type GemPackId, type LegendSkinId, type PlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { GameError } from './planet.js';
 import { gemsSold } from './v2/gems.js';
 
-const POLAR_DYNAMIC_IDS = [...EXTRA_COSMETIC_IDS, ...GEM_PACK_IDS] as const;
+/** Sold once `POLAR_COSMETIC_PRODUCTS` names their product; the planets listed by name below must all have one or the shop stays shut. */
+const POLAR_DYNAMIC_IDS = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS, ...GEM_PACK_IDS] as const;
+type FixedItemId = Exclude<PlanetSkinId, LegendSkinId> | 'bundle';
 
 export function productIdsFor(env: Env): Partial<Record<PolarItemId, string>> {
   return {
@@ -33,7 +35,7 @@ export function polarReady(env: Env): boolean {
 export type PolarItemId = CosmeticId | 'bundle' | GemPackId;
 
 const PLANET_EUR = COSMETIC_EUR_CENTS.PLANET;
-const euroPrices: Record<PlanetSkinId | 'bundle', number> = {
+const euroPrices: Record<FixedItemId, number> = {
   'planet-lava': PLANET_EUR, 'planet-ice': PLANET_EUR, 'planet-toxic': PLANET_EUR, 'planet-desert': PLANET_EUR,
   'planet-turkey': PLANET_EUR, 'planet-germany': PLANET_EUR, 'planet-france': PLANET_EUR,
   'planet-spain': PLANET_EUR, 'planet-japan': PLANET_EUR, bundle: BUNDLE_EUR_CENTS,
@@ -65,7 +67,7 @@ export async function polarPricingForIp(ip: string, env?: Env) {
     }
   }
   const prices: Partial<Record<PolarItemId, { currencyCode: 'EUR' | 'TRY'; formatted: string; amount: number }>> = {};
-  for (const itemId of Object.keys(euroPrices) as (PlanetSkinId | 'bundle')[]) {
+  for (const itemId of Object.keys(euroPrices) as FixedItemId[]) {
     const lira = countryCode === 'TR' ? liraPrices[itemId] : undefined;
     prices[itemId] = lira === undefined
       ? { currencyCode: 'EUR', formatted: `€${(euroPrices[itemId] / 100).toFixed(2)}`, amount: euroPrices[itemId] }

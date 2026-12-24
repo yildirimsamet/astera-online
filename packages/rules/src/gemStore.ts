@@ -1,4 +1,5 @@
 import { COSMETICS, cosmeticById, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from './cosmeticCatalog.js';
+import { LEGEND_SKIN_IDS } from './cosmetics.js';
 
 /**
  * GEM PACKS & GOOGLE PLAY / REVENUECAT STORE CATALOG (owner 2026-12-18).
@@ -75,10 +76,16 @@ export const PLAY_STORE_PRODUCTS: readonly PlayStoreProduct[] = [
 const BY_PLAY_SKU = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p) => [p.playSku, p]));
 const BY_ITEM_ID = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p) => [p.itemId, p]));
 
-/** What a look costs in money, in euro cents, for the Play tools and the gem price. Polar's own prices are configured; a test holds them to this table. */
+/** What a look of each category costs in money, in euro cents, for the Play tools and the gem price. Polar's own prices are configured; a test holds them to this table. */
 export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
   PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299,
 };
+/** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24). */
+export const LEGEND_PRICE = { eurCents: 349, tryKurus: 11900 } as const;
+export const isLegendSkin = (id: string): boolean => LEGEND_SKIN_IDS.some((legend) => legend === id);
+/** What one look costs in money, in euro cents. */
+export const cosmeticEurCents = (id: CosmeticId): number =>
+  isLegendSkin(id) ? LEGEND_PRICE.eurCents : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
 /** The four elemental looks together. */
 export const BUNDLE_EUR_CENTS = 849;
 
@@ -91,7 +98,7 @@ export const gemsForEurCents = (cents: number): number => Math.round((cents * RA
 export function skinGemPrice(id: CosmeticId | 'bundle'): number | null {
   if (id === 'bundle') return gemsForEurCents(BUNDLE_EUR_CENTS);
   const item = cosmeticById(id);
-  return item && !item.free && !item.retired ? gemsForEurCents(COSMETIC_EUR_CENTS[item.category]) : null;
+  return item && !item.free && !item.retired ? gemsForEurCents(cosmeticEurCents(item.id)) : null;
 }
 
 export const storeItemForPlaySku = (playSku: string): PlayStoreProduct | null => BY_PLAY_SKU.get(playSku) ?? null;

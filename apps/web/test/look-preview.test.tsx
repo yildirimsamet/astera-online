@@ -7,7 +7,8 @@ import { SkinPreview } from '../src/screens/SkinPreview.js';
 
 /** What the live stage asks of its canvas, its thumb controls and its flag. */
 const asked = vi.hoisted(() => ({ canvas: [] as Record<string, unknown>[], controls: [] as Record<string, unknown>[] }));
-vi.mock('@react-three/fiber', () => ({ Canvas: ({ children, ...props }: { children: ReactNode }) => { asked.canvas.push(props); return <div>{children}</div>; }, useFrame: vi.fn() }));
+vi.mock('@react-three/fiber', () => ({ Canvas: ({ children, ...props }: { children: ReactNode }) => { asked.canvas.push(props); return <div>{children}</div>; }, useFrame: vi.fn(),
+  useThree: (pick: (state: unknown) => unknown) => pick({ camera: { position: { setLength: vi.fn() } } }) }));
 vi.mock('@react-three/drei', () => ({ Bounds: ({ children }: { children: ReactNode }) => <div>{children}</div>, Html: () => null, useGLTF: vi.fn(),
   OrbitControls: (props: Record<string, unknown>) => { asked.controls.push(props); return null; } }));
 vi.mock('../src/galaxy/CosmeticEffects.jsx', () => ({ CosmeticEngine: () => null, CosmeticRing: () => null,

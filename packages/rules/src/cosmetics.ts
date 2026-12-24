@@ -1,3 +1,10 @@
+/** Worlds that live: a black hole, a caged star, an eye. Drawn by the client's own shaders instead of a model file. */
+export const LEGEND_SKIN_IDS = [
+  'planet-horizon', 'planet-helios', 'planet-voideye', 'planet-prism', 'planet-tempest', 'planet-sovereign',
+] as const;
+export type LegendSkinId = (typeof LEGEND_SKIN_IDS)[number];
+export type LegendWorldId = LegendSkinId extends `planet-${infer World}` ? World : never;
+
 /**
  * Stable product identities. Account ownership will point at these ids; a recipe
  * may be revised without changing what a commander owns.
@@ -16,12 +23,14 @@ export const PLANET_SKIN_IDS = [
   'planet-france',
   'planet-spain',
   'planet-japan',
+  ...LEGEND_SKIN_IDS,
 ] as const;
 
 export type PlanetSkinId = (typeof PLANET_SKIN_IDS)[number];
 export type PlanetBaseModelId =
   | 'intact-planet' | 'fractured-planet'
-  | 'country-turkey' | 'country-germany' | 'country-france' | 'country-spain' | 'country-japan';
+  | 'country-turkey' | 'country-germany' | 'country-france' | 'country-spain' | 'country-japan'
+  | `legend-${LegendWorldId}`;
 export type PlanetPaletteId = 'lava' | 'ice' | 'toxic' | 'desert';
 export type PlanetSkinStatus = 'NORMAL' | 'RECOVERY_SHIELD';
 
@@ -37,6 +46,7 @@ export interface SkinAttachment {
 
 export type PlanetSkinFinish =
   | { readonly kind: 'AUTHORED' }
+  | { readonly kind: 'LIVING' }
   | { readonly kind: 'PALETTE'; readonly paletteId: PlanetPaletteId };
 
 export interface PlanetSkinAppearance {
@@ -67,6 +77,11 @@ const placements = (assetIds: readonly string[]): readonly SkinAttachment[] =>
       'surface-quaternary',
     ][index] ?? 'surface-quaternary',
   }));
+
+const legend = <World extends LegendWorldId>(world: World) => ({
+  id: `planet-${world}`, target: 'PLANET', recipeVersion: 1,
+  recipe: { baseModelId: `legend-${world}`, finish: { kind: 'LIVING' }, includedAttachments: [], statusVariants: {} },
+} as const);
 
 export const PLANET_SKINS = {
   'planet-lava': {
@@ -152,6 +167,12 @@ export const PLANET_SKINS = {
       statusVariants: {},
     },
   },
+  'planet-horizon': legend('horizon'),
+  'planet-helios': legend('helios'),
+  'planet-voideye': legend('voideye'),
+  'planet-prism': legend('prism'),
+  'planet-tempest': legend('tempest'),
+  'planet-sovereign': legend('sovereign'),
 } as const satisfies Record<PlanetSkinId, PlanetSkinDefinition>;
 
 const SKINS_BY_ID = new Map<string, PlanetSkinDefinition>(

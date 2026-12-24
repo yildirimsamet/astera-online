@@ -1,4 +1,4 @@
-import { BUNDLE_EUR_CENTS, COSMETICS, COSMETIC_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, type PlayStoreProduct } from '../packages/rules/src/index.js';
 
 /**
  * Generates a Google Play Console bulk-import CSV for all 52 Astera Online IAP products
@@ -52,9 +52,7 @@ function priceMicrosFor(product: PlayStoreProduct): { currency: string; micros: 
     return { currency: 'USD', micros: pack.usdCents * 10_000 };
   }
   if (product.itemId === 'bundle') return { currency: 'EUR', micros: BUNDLE_EUR_CENTS * 10_000 };
-  const def = COSMETICS.find((c) => c.id === product.itemId);
-  const eurCents = COSMETIC_EUR_CENTS[def?.category ?? 'PLANET'];
-  return { currency: 'EUR', micros: eurCents * 10_000 };
+  return { currency: 'EUR', micros: cosmeticEurCents(product.itemId) * 10_000 };
 }
 
 export function buildPlayIapCsv(): string {

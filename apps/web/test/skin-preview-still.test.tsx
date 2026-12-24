@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { SkinPreview } from '../src/screens/SkinPreview.js';
 
 let markRendered: (() => void) | undefined;
+const stage3d = vi.hoisted(() => ({ camera: { position: { setLength: vi.fn() } } }));
 
 vi.mock('@react-three/fiber', () => ({
+  useThree: (pick: (state: typeof stage3d) => unknown) => pick(stage3d),
   Canvas: ({ children }: { children: ReactNode }) =>
     <div>{Children.toArray(children).filter((child) => isValidElement(child) && typeof child.type !== 'string')}</div>,
 }));
@@ -41,5 +43,16 @@ describe('skin card preview', () => {
     expect(screen.getByTestId('planet-model')).toHaveAttribute('data-frozen', 'false');
     expect(screen.getByTestId('orbit-controls')).toHaveAttribute('data-auto-rotate', 'true');
     expect(document.querySelector('[data-skin-stage]')).not.toHaveAttribute('data-skin-ready');
+  });
+
+  it('moves its one camera back for a world with a crown and in again for a plain one', () => {
+    const { container, rerender } = render(<SkinPreview skinId="planet-lava" status="NORMAL" />);
+    const stage = container.firstElementChild?.firstElementChild;
+    expect(stage3d.camera.position.setLength).toHaveBeenLastCalledWith(5.4);
+    rerender(<SkinPreview skinId="planet-sovereign" status="NORMAL" />);
+    expect(stage3d.camera.position.setLength).toHaveBeenLastCalledWith(6.6);
+    expect(container.firstElementChild?.firstElementChild).toBe(stage);
+    rerender(<SkinPreview skinId="planet-lava" status="NORMAL" />);
+    expect(stage3d.camera.position.setLength).toHaveBeenLastCalledWith(5.4);
   });
 });

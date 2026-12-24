@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { COSMETIC_IDS, ENGINE_MODES, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
+import { COSMETIC_IDS, ENGINE_MODES, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
 import { ARENA_MAX_SEATS } from '@astera/rules/arena';
 import { BOTS } from './services/bots/personas.js';
 import { parseServiceAccount, type ServiceAccount } from './services/fcm.js';
@@ -87,7 +87,7 @@ const schema = z.object({
   POLAR_COSMETIC_PRODUCTS: z.string().default('{}').transform((value, ctx): unknown => {
     try { return JSON.parse(value.trim() || '{}') as unknown; }
     catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid cosmetic product JSON' }); return z.NEVER; }
-  }).pipe(z.record(z.enum([...EXTRA_COSMETIC_IDS, ...GEM_PACK_IDS]), z.object({
+  }).pipe(z.record(z.enum([...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS, ...GEM_PACK_IDS]), z.object({
     productId: z.string().uuid(), eurAmount: z.number().int().positive(), tryAmount: z.number().int().positive().optional(),
   }).strict()).refine(items => Object.keys(items).every(id => !cosmeticById(id)?.free), 'Free cosmetics cannot have a price')),
   POLAR_RETURN_URL: z.string().url().default('http://localhost:5173/'),

@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useCallback, useLayoutEffect, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { useTranslation } from 'react-i18next';
 import type { PlanetSkinStatus } from '@astera/rules';
@@ -13,6 +13,21 @@ const START_ANGLES: Readonly<Record<string, number>> = {
   'planet-spain': 2.5,
   'planet-japan': -0.7,
 };
+const START_DISTANCE = 5.4;
+/** Worlds with a disc, a crown, horns or shafts stand further back, so nothing is cut by the stage. */
+const START_DISTANCES: Readonly<Record<string, number>> = {
+  'planet-horizon': 7,
+  'planet-helios': 6.4,
+  'planet-voideye': 6.2,
+  'planet-sovereign': 6.6,
+};
+
+/** Moves the one camera when another look is chosen, along the line the player turned it to. */
+function StandBack({ distance }: { distance: number }) {
+  const camera = useThree(state => state.camera);
+  useLayoutEffect(() => { camera.position.setLength(distance); }, [camera, distance]);
+  return null;
+}
 
 /**
  * THE LOOK ITSELF: the exact game asset and palette, turning slowly on its own and turned by
@@ -53,7 +68,8 @@ export function SkinPreview({
         dark card over the store's nebula and aura (seen on the page). The glow is the page's.
         Set back a little, so the orbit and the aura read round the world, not behind it.
       */}
-      <Canvas className="relative z-10" camera={{ position: [0, 0, 5.4], fov: 42 }} dpr={[1, 1.5]} resize={{ offsetSize: true, scroll: false }} gl={{ antialias: true, alpha: true }}>
+      <Canvas className="relative z-10" camera={{ position: [0, 0, START_DISTANCE], fov: 42 }} dpr={[1, 1.5]} resize={{ offsetSize: true, scroll: false }} gl={{ antialias: true, alpha: true }}>
+        <StandBack distance={START_DISTANCES[skinId] ?? START_DISTANCE} />
         <ambientLight intensity={1.3} />
         <directionalLight position={[3, 4, 5]} intensity={3.2} color="#ffffff" />
         <directionalLight position={[-4, -2, -4]} intensity={1.2} color="#7caaff" />
