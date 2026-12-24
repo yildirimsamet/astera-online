@@ -133,13 +133,14 @@
   from { transform: translate3d(38%, 0, 0) scale(0.9); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
-.gk-lookstage__name { position: absolute; inset: 9px 60px auto var(--gk-gutter); display: grid; gap: 1px; pointer-events: none; }
+.gk-lookstage__name { position: absolute; inset: 9px var(--gk-gutter) auto; display: grid; gap: 1px; pointer-events: none; }
 .gk-lookstage__name .gk-label,
 .gk-headline__words .gk-label { color: color-mix(in srgb, var(--look) 45%, var(--gk-ink)); text-shadow: 0 1px 2px var(--gk-outline); }
 .gk-lookstage__name h2 { margin: 0; font-size: var(--gk-t-hero); line-height: 1.02; text-transform: uppercase; color: var(--gk-ink); }
 .gk-lookstage__drag { position: absolute; left: var(--gk-gutter); bottom: 6px; display: flex; align-items: center; gap: 4px; pointer-events: none; }
 .gk-lookstage__drag .gk-glyph { width: 11px; height: 11px; }
-.gk-lookstage__tools { position: absolute; top: 6px; right: 6px; display: grid; gap: 4px; }
+.gk-lookstage__tools { position: absolute; right: 8px; bottom: 6px; }
+.gk-lookstage__tools .gk-btn { min-height: 34px; }
 /* It is yours: the seal is stamped over the deck, and the stage takes the blow. */
 .gk-lookstage__seal {
   position: absolute;

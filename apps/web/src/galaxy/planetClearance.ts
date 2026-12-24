@@ -1,6 +1,8 @@
 import { surfaceStandoff } from '@astera/rules';
 import type { Contact, PendingThread } from '../api/schemas.js';
 import { CARGO_ROCKET_LENGTH } from './cargoRocket.js';
+import { planetSkinVisual } from '../ui/planetSkins.js';
+import { LEGEND_LOOKS } from './legend/legendLooks.js';
 import { ESCORT_LENGTH, escortSlot, hullVisualScale, type FormationLayout } from './flightVisual.js';
 import { targetNodeOf, toWorld, type PlanetNode, type Vec3Tuple } from './scene.js';
 import type { Marker } from './Squadrons.js';
@@ -19,11 +21,12 @@ import type { TowedHull } from './towing.js';
 
 /** One part of the craft in its own frame (+Z is the way it flies), as the ball that holds it. */
 export interface CraftBall { at: Vec3Tuple; radius: number }
-interface World { at: Vec3Tuple; radius: number }
+/** `reach` is how far the world's look stands out from its middle, in its own radii: a black hole's disc, a crown, a cage. */
+interface World { at: Vec3Tuple; radius: number; reach: number }
 /** The worlds a leg runs between, the way it runs, and how far apart they are. */
 export interface LegWorlds { ahead: World | null; behind: World | null; along: Vec3Tuple; length: number }
 
-/** The empty space kept between a world's surface and the nearest ship, in the world's own radii. */
+/** The empty space kept between all a world draws and the nearest ship, in the world's own radii. */
 const GAP = 0.35;
 /** The shift may never cost more than this share of the craft's own way. */
 const EASE = 3;
@@ -34,7 +37,11 @@ const ON_LINE = 0.02;
 const NONE: LegWorlds = { ahead: null, behind: null, along: [0, 0, 1], length: 0 };
 const minus = (a: Vec3Tuple, b: Vec3Tuple): Vec3Tuple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3Tuple, b: Vec3Tuple): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const worldOf = (node: PlanetNode | undefined): World | null => (node ? { at: node.position, radius: node.radius } : null);
+const worldOf = (node: PlanetNode | undefined): World | null => {
+  if (!node) return null;
+  const finish = node.skin && planetSkinVisual(node.skin.id, node.skin.status)?.finish;
+  return { at: node.position, radius: node.radius, reach: finish?.kind === 'LIVING' ? LEGEND_LOOKS[finish.world].reach : 1 };
+};
 
 export function craftBalls({ formation, base, escort, rocketAt }: {
   formation: FormationLayout & { markers: readonly Marker[]; tows: readonly TowedHull[] };
@@ -78,10 +85,10 @@ export function contactWorlds(contact: Contact, nodes: readonly PlanetNode[]): L
 }
 
 /** How far from a world's centre the craft's middle must be for all of it to be clear; `nose` is 1 flying at the world, -1 away from it. */
-function clearDistance(balls: readonly CraftBall[], radius: number, nose: 1 | -1): number {
+function clearDistance(balls: readonly CraftBall[], { radius, reach: standsOut }: World, nose: 1 | -1): number {
   let clear = 0;
   for (const { at, radius: size } of balls) {
-    const reach = radius * (1 + GAP) + size;
+    const reach = radius * (standsOut + GAP) + size;
     const aside = Math.hypot(at[0], at[1]);
     if (aside < reach) clear = Math.max(clear, nose * at[2] + Math.sqrt(reach * reach - aside * aside));
   }
@@ -95,7 +102,7 @@ export function clearanceOf({ ahead, behind, along, length }: LegWorlds, balls: 
     const hold = surfaceStandoff(world.radius);
     // Each world works on its own half of the leg, so the two never pull on one point.
     const room = Math.max(0, length / 2 - hold);
-    const need = Math.min(clearDistance(balls, world.radius, nose) - hold, room / EASE_FLOOR);
+    const need = Math.min(clearDistance(balls, world, nose) - hold, room / EASE_FLOOR);
     if (!(need > 0)) return null;
     const span = Math.min(need * EASE, room);
     return (at: Vec3Tuple): number => {

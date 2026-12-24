@@ -127,7 +127,7 @@ export const skins = {
   intro:
     "Habille n’importe quel monde d’un skin, change-le à volonté.",
   inspect: "Examiner le modèle",
-  dragHint: "Fais glisser pour faire pivoter",
+  dragHint: "Glisse pour tourner",
   modelUnavailable: "Impossible de charger le modèle",
   normal: "Intacte",
   recovery: "Bouclier de récupération (Endommagée)",

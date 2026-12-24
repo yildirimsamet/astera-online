@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cosmeticById, isPlanetCosmetic, type CosmeticCategory, type CosmeticEquipment, type CosmeticId, type PlanetSkinStatus } from '@astera/rules';
-import { Choices, GameButton, Glyph, RoundButton, SectionTag, type GlyphId } from '../game-ui/index.js';
+import { Choices, GameButton, Glyph, SectionTag, type GlyphId } from '../game-ui/index.js';
 import { COSMETIC_SCOPE, cosmeticCopy } from '../ui/cosmeticCopy.js';
 import { roomTile, shopShelf } from '../ui/shopWindow.js';
 import { SKIN_COLLECTIONS, SKIN_COLLECTION_IDS, hasRecoveryLook } from '../ui/skinCatalog.js';
@@ -69,7 +69,7 @@ export function ShopRoom({ category, selected, owned, equipment, till, commander
   return (
     <div className="gk-shop">
       <LookStage id={selected} status={recovers ? status : 'NORMAL'} won={won}>
-        {onTry && (planet || category === 'RING') && <RoundButton glyph="eye" label={t('skins.tryOnWorld')} onPress={() => { onTry(selected); }} />}
+        {onTry && (planet || category === 'RING') && <GameButton tone="self" size="compact" glyph="eye" onPress={() => { onTry(selected); }}>{t('skins.tryOnWorld')}</GameButton>}
       </LookStage>
       <div className="gk-shop__body">
         <section aria-label={t('skins.priceTitle')} className="gk-cut gk-shop__price">

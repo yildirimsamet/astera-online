@@ -10,6 +10,8 @@ it('tries the selected planet or ring without purchasing and offers no trial for
   render(<SkinShopContent commander="Orion" collection={{ ownedSkinIds: [], planets: [] }} onOpenInventory={vi.fn()} onTry={onTry} onPurchase={onPurchase} />);
   const rail = within(screen.getByRole('navigation', { name: i18n.t('skins.categories') }));
   fireEvent.click(rail.getByRole('button', { name: 'Planets' }));
+  // An eye alone went unseen (owner 2026-12-25): the button says what it does.
+  expect(screen.getByRole('button', { name: 'Try on my world' })).toHaveTextContent('Try on my world');
   fireEvent.click(screen.getByRole('button', { name: 'Try on my world' }));
   expect(onTry).toHaveBeenLastCalledWith('planet-lava');
   fireEvent.click(rail.getByRole('button', { name: 'Planet rings' }));

@@ -1713,7 +1713,7 @@ function Views({ view }: { view: string }) {
     const euroCountries = new Set<PlanetSkinId>(SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'));
     return (
       <Sheet detents={['full']} bleed kit={{ art: artIconSrc('menu-shop'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsShopLabel')} onClose={noop}>
-        <DeliveringShop commander="Samet" onOpenInventory={noop} enabled
+        <DeliveringShop commander="Samet" onOpenInventory={noop} onTry={noop} enabled
           {...(view === 'skin-shop-tr' ? { shopier: { prices: Object.fromEntries([...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS, 'bundle'].map((id) => [id, id === 'bundle' ? 27_900 : 9_900])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } } : {})}
           onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} storePrices={inApp} showGemsTab
           prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, isLegendSkin(id) ? legendQuote : euroCountries.has(id) ? euroQuote : liraQuote])),

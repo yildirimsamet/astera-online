@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { orbitStandoff, surfaceStandoff, toGame, worldRadius } from '@astera/rules';
 import type { Contact, PendingThread } from '../src/api/schemas.js';
 import { clearanceOf, contactWorlds, craftBalls, pathWorlds, type CraftBall } from '../src/galaxy/planetClearance.js';
+import { LEGEND_LOOKS, LEGEND_WORLD_IDS } from '../src/galaxy/legend/legendLooks.js';
 import { contactPosition, threadPosition, legStandoff, type PlanetNode, type Vec3Tuple } from '../src/galaxy/scene.js';
 import { towingFormation } from '../src/galaxy/towing.js';
 
@@ -45,6 +46,14 @@ describe('a craft beside a world', () => {
     const craft = balls(fleet);
     const at = flown(thread(), craft, 100_000);
     expect(outside(at, [1, 0, 0], craft, TARGET)).toBeGreaterThan(TARGET.radius * 0.2);
+  });
+
+  // Owner 2026-12-25: a look that stands out past its world (a disc, a crown, a cage) takes up that room for the ships too.
+  it.each(LEGEND_WORLD_IDS)('holds the ships outside everything the %s look draws', (world) => {
+    const craft = balls({ DART: 10, CITADEL: 4 });
+    const dressed: PlanetNode = { ...TARGET, skin: { id: `planet-${world}`, status: 'NORMAL' } };
+    const at = clearanceOf(pathWorlds(thread().path!, [HOME, dressed]), craft)(threadPosition(thread().path!, 100_000, legStandoff(thread(), nodes)));
+    expect(outside(at, [1, 0, 0], craft, dressed)).toBeGreaterThan(TARGET.radius * (LEGEND_LOOKS[world].reach - 1 + 0.2));
   });
 
   it('sets off for home with the cargo rocket at its tail outside the world it leaves', () => {
