@@ -5,6 +5,7 @@ import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import { GameButton, Glyph } from '../game-ui/index.js';
 import { describeError } from '../i18n/errors.js';
 import { ClaimDialog } from '../onboarding/ClaimDialog.js';
+import { PasswordResetSheet } from '../screens/PasswordResetSheet.js';
 import { InviteNote } from './invites/InviteNote.js';
 
 export type SandboxAuthMode = 'register' | 'login';
@@ -34,6 +35,7 @@ export function V2AuthGateModal({
   const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const userId = useId();
   const passId = useId();
 
@@ -63,6 +65,9 @@ export function V2AuthGateModal({
       </div>
     );
   }
+
+  // In place of the dialog, not over it: a sheet stands below this dialog's layer. What was typed stays here.
+  if (resetOpen) return <PasswordResetSheet onClose={() => { setResetOpen(false); }} />;
 
   // An account may sign in with its email, and must once that is verified: the server judges it, not the rule for new names.
   const canLogin = loginUser.trim().length > 0 && loginPass.length > 0;
@@ -140,6 +145,14 @@ export function V2AuthGateModal({
               className="v2-auth-input"
               disabled={busy}
             />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setLoginError(undefined); setResetOpen(true); }}
+              className="v2-auth-link justify-self-end"
+            >
+              {t('accountSecurity.forgot')}
+            </button>
           </div>
 
           {loginError && (
