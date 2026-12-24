@@ -44,6 +44,7 @@ const EFFECT_COPY = {
   'ship-red-dragon': { nameKey: 'skins.productship-red-dragon', storyKey: 'skins.storyRedDragonSHIP' },
   'ship-scorpion': { nameKey: 'skins.productship-scorpion', storyKey: 'skins.storyScorpionSHIP' },
   'ship-shark': { nameKey: 'skins.productship-shark', storyKey: 'skins.storySharkSHIP' },
+  'ship-skull': { nameKey: 'skins.productship-skull', storyKey: 'skins.storySkullSHIP' },
   'ship-stingray': { nameKey: 'skins.productship-stingray', storyKey: 'skins.storyStingraySHIP' },
 } as const;
 const COPY = { ...PLANET_SKIN_CATALOG, ...EFFECT_COPY };

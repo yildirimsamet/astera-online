@@ -84,6 +84,11 @@
     "eurAmount": 399,
     "tryAmount": 9900
   },
+  "ship-skull": {
+    "productId": "f74fb064-8038-4c05-af05-4396d17be22a",
+    "eurAmount": 399,
+    "tryAmount": 9900
+  },
   "ship-scorpion": {
     "productId": "ed9d94c5-709d-4b1c-9092-90a906bedc15",
     "eurAmount": 399,

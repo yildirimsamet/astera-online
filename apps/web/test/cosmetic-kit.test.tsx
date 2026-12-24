@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n/index.js';
-import { CosmeticCategories, CosmeticCollection } from '../src/screens/CosmeticCollection.js';
+import { CosmeticCategories } from '../src/screens/CosmeticCategories.js';
+import { CosmeticCollection } from '../src/screens/CosmeticCollection.js';
+import { SkinShopContent } from '../src/screens/SkinsScreen.js';
 import { CosmeticNavigation } from '../src/screens/CosmeticNavigation.js';
 import { skins as tr } from '../src/i18n/locales/tr/skins.js';
 import { skins as en } from '../src/i18n/locales/en/skins.js';
@@ -23,9 +25,13 @@ const oldPaint = (root: Element): string[] =>
 
 const wardrobe = (over: Partial<Parameters<typeof CosmeticCollection>[0]> = {}) => {
   const onEquip = vi.fn();
-  const onOpenOther = vi.fn();
-  const view = render(<CosmeticCollection category="RING" inventory owned={['ring-aurora']} equipment={{}} onOpenOther={onOpenOther} onEquip={onEquip} {...over} />);
-  return { onEquip, onOpenOther, view };
+  const view = render(<CosmeticCollection category="RING" owned={['ring-aurora']} equipment={{}} onOpenShop={vi.fn()} onEquip={onEquip} {...over} />);
+  return { onEquip, view };
+};
+const shop = (over: Partial<Parameters<typeof SkinShopContent>[0]> = {}) => {
+  const onOpenInventory = vi.fn();
+  const view = render(<SkinShopContent collection={{ ownedSkinIds: [], ownedCosmeticIds: [], planets: [] }} commander="Samet" onOpenInventory={onOpenInventory} initialId="ring-aurora" {...over} />);
+  return { onOpenInventory, view };
 };
 
 /**
@@ -55,38 +61,35 @@ describe('the cosmetic shelves on the kit', () => {
     expect(heard).toHaveBeenCalledWith('tab');
   });
 
-  it('draws each category as a plate with its painting and count that answers the thumb', () => {
+  /** Owner 2026-12-24: the strip of chips ran off the phone's edge; every kind stands in one rail now. */
+  it('draws each category as a painting with its name that answers the thumb', () => {
     const onChange = vi.fn();
-    render(<CosmeticCategories active="PLANET" onChange={onChange} owned={[]} inventory={false} />);
+    render(<CosmeticCategories active="PLANET" onChange={onChange} />);
     const nav = screen.getByRole('navigation', { name: i18n.t('skins.categories') });
     expect(oldPaint(nav)).toEqual([]);
-    const rings = within(nav).getByRole('button', { name: /^planet rings/i });
-    expect(rings).toHaveClass('gk-cosmo__cat');
+    const rings = within(nav).getByRole('button', { name: i18n.t('skins.categoryRING') });
+    expect(rings).toHaveTextContent(i18n.t('skins.shortRING'));
     expect(rings.querySelector('img')).toHaveAttribute('src', expect.stringContaining('cos-ring'));
     fireEvent.pointerDown(rings);
     fireEvent.click(rings);
     expect(onChange).toHaveBeenCalledWith('RING');
     expect(heard).toHaveBeenCalledWith('tab');
-    expect(within(nav).getByRole('button', { name: /^planets/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(nav).getByRole('button', { name: i18n.t('skins.categoryPLANET') })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  /** Owner 2026-11-17 (ek-15): the shelves are one swipeable strip; the one open stands in view. */
-  it('brings the open shelf into the view of the strip', () => {
-    const into = vi.fn();
-    Element.prototype.scrollIntoView = into;
-    render(<CosmeticCategories active="FLAG" onChange={vi.fn()} owned={[]} inventory={false} />);
-    expect(into).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-    expect(into.mock.contexts[0]).toHaveAttribute('aria-pressed', 'true');
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  it('has no shop window among the inventory\'s kinds', () => {
+    render(<CosmeticCategories active="RING" onChange={vi.fn()} owned={['ring-aurora']} />);
+    expect(screen.queryByRole('button', { name: i18n.t('skins.showcase') })).toBeNull();
+    expect(screen.getByRole('button', { name: i18n.t('skins.categoryRING') })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows a product on a lit stage with kit cards and no old paint', () => {
-    const { view } = wardrobe({ inventory: false, owned: [], prices: { 'ring-aurora': { formatted: '€1.49' } } });
-    const shelf = view.container.querySelector('.gk-cosmo');
+    const { view } = shop();
+    const shelf = view.container.querySelector('.gk-shop');
     if (!shelf) throw new Error('the shelf is not on the kit');
     expect(shelf.closest('.gk')).not.toBeNull();
     expect(oldPaint(shelf)).toEqual([]);
-    expect(shelf.querySelector('.gk-cosmo__stage')).not.toBeNull();
+    expect(shelf.querySelector('.gk-lookstage')).not.toBeNull();
     const helios = screen.getByRole('button', { name: /^helios/i });
     expect(helios).toHaveClass('gk-shop__card');
     fireEvent.pointerDown(helios);
@@ -108,7 +111,7 @@ describe('the cosmetic shelves on the kit', () => {
   it('is heard and felt when the look lands on the one being looked at', () => {
     const { view } = wardrobe();
     expect(heard).not.toHaveBeenCalledWith('confirm');
-    view.rerender(<CosmeticCollection category="RING" inventory owned={['ring-aurora']} equipment={{ RING: 'ring-aurora' }} onOpenOther={vi.fn()} onEquip={vi.fn()} />);
+    view.rerender(<CosmeticCollection category="RING" owned={['ring-aurora']} equipment={{ RING: 'ring-aurora' }} onOpenShop={vi.fn()} onEquip={vi.fn()} />);
     expect(heard).toHaveBeenCalledWith('confirm');
     expect(buzz).toHaveBeenCalledWith('commit');
   });
@@ -130,11 +133,11 @@ describe('the cosmetic shelves on the kit', () => {
   });
 
   it('sends an owned product in the store to the inventory on a kit press', () => {
-    const { onOpenOther } = wardrobe({ inventory: false, owned: ['ring-aurora'] });
+    const { onOpenInventory } = shop({ collection: { ownedSkinIds: [], ownedCosmeticIds: ['ring-aurora'], planets: [] } });
     const go = screen.getByRole('button', { name: i18n.t('menu.skinsInventoryLabel') });
     expect(go).toHaveClass('gk-btn--self');
     fireEvent.click(go);
-    expect(onOpenOther).toHaveBeenCalledTimes(1);
+    expect(onOpenInventory).toHaveBeenCalledTimes(1);
   });
 
   it('keeps every word of the try-on strip\'s compare press short enough for its half of a phone (G6 close, 2026-11-16)', () => {
@@ -147,24 +150,19 @@ describe('the cosmetic shelves on the kit', () => {
 
 /** Owner 2026-12-19: the Scorpion, Whale and Stingray are off sale; the Dragon stays. Owners keep theirs. */
 describe('retired ship looks in the store', () => {
-  const shelf = () => [...document.querySelectorAll('.gk-shop__card')].map((card) => card.textContent);
-  it('shows only the Dragon on the store shelf to a commander who owns none', () => {
-    render(<CosmeticCollection category="SHIP" inventory={false} owned={[]} equipment={{}} onOpenOther={vi.fn()} />);
-    const names = shelf().join('|');
+  const ships = (...owned: ('ship-shark')[]) => {
+    shop({ initialId: 'ship-red-dragon', collection: { ownedSkinIds: [], ownedCosmeticIds: owned, planets: [] } });
+    return document.querySelector('.gk-shop')?.textContent ?? '';
+  };
+  it('shows only the Dragon in the ship room to a commander who owns none', () => {
+    const names = ships();
     expect(names).toContain('Dragon');
     for (const gone of ['Scorpion', 'Whale', 'Stingray']) expect(names).not.toContain(gone);
   });
 
   it('still shows a retired look its owner bought', () => {
-    render(<CosmeticCollection category="SHIP" inventory={false} owned={['ship-shark']} equipment={{}} onOpenOther={vi.fn()} />);
-    const names = shelf().join('|');
+    const names = ships('ship-shark');
     expect(names).toContain('Whale');
     expect(names).not.toContain('Scorpion');
-  });
-
-  it('counts the store ship shelf without the retired looks', () => {
-    render(<CosmeticCategories active="SHIP" onChange={vi.fn()} owned={[]} inventory={false} />);
-    const ships = screen.getByRole('button', { name: /^ships/i });
-    expect(ships.querySelector('.gk-cosmo__catcount')).toHaveTextContent('01');
   });
 });

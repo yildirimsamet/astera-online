@@ -42,13 +42,13 @@ export async function verifyCosmeticCollections(output) {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${web}/v2-gallery.html?view=skin-shop&lng=tr`);
       for (const label of ['Gezegen halkası', 'Motor alevi', 'Klan bayrağı', 'Probe', 'Gemi']) {
-        await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+        await page.locator('.gk-shoprail').getByRole('button', { name: label, exact: true }).click();
         await page.locator('[data-cosmetic-ready="true"]').waitFor({ timeout: 60000 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}: ${label}`);
         await page.screenshot({ path: `${output}/${width}-${label.replaceAll(' ', '-')}.png`, fullPage: true });
       }
       await page.goto(`${web}/v2-gallery.html?view=skin-inventory&lng=tr`);
-      await page.getByRole('button', { name: /^Klan bayrağı/ }).click();
+      await page.locator('.gk-shoprail').getByRole('button', { name: 'Klan bayrağı', exact: true }).click();
       await page.locator('[data-cosmetic-ready="true"]').waitFor({ timeout: 60000 });
       assert.equal(await page.getByRole('button', { name: 'Görünümü kuşan', exact: true }).isDisabled(), true);
       await page.screenshot({ path: `${output}/${width}-inventory.png`, fullPage: true });

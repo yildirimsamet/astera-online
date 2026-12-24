@@ -120,7 +120,10 @@ import {
   type ShipLod,
 } from './formationHullInstances.js';
 
-import { rocketPlace, rocketSlot } from './cargoRocket.js';
+import { contactRocketPlace, rocketPlace, rocketSlot } from './cargoRocket.js';
+import { contactStatus, flightStatus } from './flightStatus.js';
+import { FlightStatusBadge } from './FlightStatusBadge.js';
+import { clearanceOf, contactWorlds, craftBalls, pathWorlds, type CraftBall } from './planetClearance.js';
 
 export { threadKey } from './threadKey.js';
 
@@ -145,6 +148,8 @@ const CargoRocketModel = lazy(() => import('./CargoRocket.js'));
  *     It appears as a threat on your own world, which is all radar sold you.
  */
 
+const NO_BATTLES: ReadonlySet<string> = new Set();
+
 export function OwnFleets({
   appearance,
   pending,
@@ -152,10 +157,13 @@ export function OwnFleets({
   focusedKey,
   onSelect,
   cargoRocket = false,
+  fighting = NO_BATTLES,
 }: {
   appearance?: Contact['appearance'];
   /** A v2 (base) season: its raids carry the cargo rocket, drawn behind the ships. */
   cargoRocket?: boolean;
+  /** The missions whose battle is on right now, over a base. */
+  fighting?: ReadonlySet<string>;
   pending: readonly PendingThread[];
   /**
    * The worlds, so a leg can find the one it ends at.
@@ -184,6 +192,7 @@ export function OwnFleets({
             appearance={thread.kind === 'incoming' ? undefined : appearance}
             nodes={nodes}
             cargoRocket={cargoRocket}
+            fighting={thread.id !== undefined && fighting.has(thread.id)}
             focused={key === focusedKey}
             onSelect={() => {
               onSelect(key);
@@ -326,6 +335,34 @@ export function ownFlightFocusRadius(thread: PendingThread): number {
   const formation = towingFormation(thread.fleet ?? {}, thread.leg === 'return' ? thread.towing : undefined, base);
   const radius = formationFocusRadius(formation, formation.markers, base);
   return thread.admiral ? Math.max(radius, Math.hypot(...escortSlot(formation, base)) + ESCORT_LENGTH * base * MODEL_FOCUS_RADIUS) : radius;
+}
+
+/** Every part of your flight, for the room it needs beside a world: the ships, the commander ship and the cargo rocket. */
+export function flightBalls(thread: PendingThread, cargoRocket: boolean, base: number): CraftBall[] {
+  if (thread.kind === 'probe' || thread.kind === 'death_star' || thread.kind === 'radiation_bomb') return [];
+  const formation = towingFormation(thread.fleet ?? {}, thread.leg === 'return' ? thread.towing : undefined, base);
+  const escort = thread.admiral !== undefined;
+  const place = rocketPlace(thread, cargoRocket);
+  return craftBalls({ formation, base, escort, rocketAt: place ? rocketSlot(place, formation, base, escort) : null });
+}
+
+/** The same for a fleet somebody else flies, of what sight has identified. */
+export function contactBalls(contact: Contact, base: number): CraftBall[] {
+  if (contact.kind !== 'fleet' || !contact.fleet) return [];
+  const formation = towingFormation(contact.fleet, contact.towing, base);
+  const escort = contact.admiral !== undefined;
+  const place = contactRocketPlace(contact);
+  return craftBalls({ formation, base, escort, rocketAt: place ? rocketSlot(place, formation, base, escort) : null });
+}
+
+/** One flight's place on the disc, held clear of the worlds at its ends; `scale` is the galaxy's model scale. */
+export function ownFlightClearance(thread: PendingThread, nodes: readonly PlanetNode[], cargoRocket: boolean, scale: number): (at: Vec3Tuple) => Vec3Tuple {
+  return thread.path ? clearanceOf(pathWorlds(thread.path, nodes), flightBalls(thread, cargoRocket, ROUTE.fleet.scale * scale)) : (at) => at;
+}
+
+export function contactClearance(contact: Contact, nodes: readonly PlanetNode[], scale: number): (at: Vec3Tuple) => Vec3Tuple {
+  const balls = contactBalls(contact, CONTACT_STYLE[contact.kind].scale * scale);
+  return balls.length > 0 ? clearanceOf(contactWorlds(contact, nodes), balls) : (at) => at;
 }
 
 /**
@@ -794,6 +831,8 @@ function FormationHullPartMesh({
  */
 /** Last in the transparent queue, still depth-tested against the worlds. */
 const SHIP_ORDER = 999;
+/** The cargo rocket flying alone: no hull is there to be tapped. */
+const LONE_ROCKET_BOUNDS = new THREE.Box3(new THREE.Vector3(-.2, -.2, -.6), new THREE.Vector3(.2, .2, .6));
 const UNKNOWN_PICK_BOUNDS = new THREE.Box3(new THREE.Vector3(-.15, -.15, -.15), new THREE.Vector3(.15, .15, .15));
 
 /**
@@ -891,9 +930,11 @@ function Flight({
   focused,
   onSelect,
   cargoRocket,
+  fighting,
 }: {
   appearance?: Contact['appearance'];
   cargoRocket: boolean;
+  fighting: boolean;
   /** The same key focus uses. Stable across refetches, so a volley does not re-roll. */
   id: string;
   thread: PendingThread;
@@ -944,9 +985,10 @@ function Flight({
    * anything. Keeping a second copy of it here was what forced the geometry to be
    * rebuilt whenever the standoff memo produced a new object.
    */
+  const clear = useMemo(() => ownFlightClearance(thread, nodes, cargoRocket, modelScale), [thread, nodes, cargoRocket, modelScale]);
   const stop = useMemo(
-    () => (path ? legEnd(path, standoff.end) : ([0, 0, 0] as Vec3Tuple)),
-    [path, standoff],
+    () => (path ? clear(legEnd(path, standoff.end)) : ([0, 0, 0] as Vec3Tuple)),
+    [path, standoff, clear],
   );
   const convoyTargetStart = useMemo(
     () => path && convoyEngagementPath ? toWorld(path.to) : null,
@@ -1040,7 +1082,7 @@ function Flight({
     // The same helper the camera reads, so a focused squadron stays centred.
     const at = convoyPhase
       ? threadPosition(convoyEngagementPath, now, { start: 0, end: 0 })
-      : threadPosition(path, now, standoff);
+      : clear(threadPosition(path, now, standoff));
     const targetAt = convoyPhase
       ? (() => {
           const span = convoyEngagementPath.arriveAt.getTime()
@@ -1152,6 +1194,8 @@ function Flight({
         </Suspense>}
 
         {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
+        {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickFleet} hitboxKind="fleet" />}
+        {markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => flightStatus(thread, fighting, engaging, now)} />}
 
         <Suspense fallback={null}>
           {markers ? (
@@ -2786,9 +2830,10 @@ function Foreign({
     figure depends on it, so a world raid and a pirate rendezvous are unchanged.
   */
   const volleyAt = contact.startAt.getTime();
+  const clear = useMemo(() => contactClearance(contact, nodes, modelScale), [contact, nodes, modelScale]);
   const hold = useMemo(
-    () => (fight ? engagementPosition(contact, fight.target, nodes, volleyAt) : null),
-    [fight, contact, nodes, volleyAt],
+    () => (fight ? clear(engagementPosition(contact, fight.target, nodes, volleyAt)) : null),
+    [fight, contact, nodes, volleyAt, clear],
   );
   const volleyAnchor = useMemo(
     () => (fight ? engagementTargetPosition(fight, volleyAt) : null),
@@ -2802,7 +2847,8 @@ function Foreign({
     [contact.kind, contact.fleet, towing, markers, style.scale]);
   const slots = formation.slots;
   const formationScale = formation.scale;
-
+  const place = contactRocketPlace(contact);
+  const rocketAt = place ? rocketSlot(place, formation, style.scale, contact.admiral !== undefined && markers !== null) : null;
 
   useFrame((_, delta) => {
     const node = group.current;
@@ -2812,7 +2858,7 @@ function Foreign({
      * published window is already on the shared visual leg; the only node-based
      * adjustment left is the explicit hold during a landed engagement.
      */
-    const at = contactPosition(contact, serverNow(), nodes);
+    const at = [...clear(contactPosition(contact, serverNow(), nodes))] as Vec3Tuple;
     /*
       COMING OUT OF A FIGHT, SLIDE BACK ONTO THE ORBIT. See `releasedFrom`.
 
@@ -2891,6 +2937,10 @@ function Foreign({
         */}
         {contact.kind === 'unknown' && <CraftHitTargets bounds={UNKNOWN_PICK_BOUNDS}
           onPointerUp={pickContact} hitboxKind="contact" />}
+
+        {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
+        {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickContact} hitboxKind="contact" />}
+        {(contact.engagement ?? contact.orbiting) && markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => contactStatus(contact, now)} />}
 
         {contact.kind === 'fleet' && contact.admiral && markers && <Suspense fallback={null}>
           <EscortShipModel escort={contact.admiral} own={false} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickContact} />

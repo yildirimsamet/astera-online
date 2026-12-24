@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
+import type { ShipCosmeticEquipment } from '@astera/rules';
 import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
 import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
@@ -61,13 +62,13 @@ export function V2BaseLab() {
   }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
-  // `&skin=dragon`: the attackers' Snipers in the dragon skin (owner 2026-12-16), to judge its look and its fire.
-  if (practice === 'km5') return <OwnSkins.Provider value={params.get('skin') === 'dragon' ? LAB_DRAGON : {}}><PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} /></OwnSkins.Provider>;
+  // `&skin=dragon|skull`: the attackers' Snipers or Bombers in their skin (owner 2026-12-16, 2026-12-24), to judge its look and its fire.
+  if (practice === 'km5') return <OwnSkins.Provider value={LAB_SKINS[params.get('skin') ?? ''] ?? {}}><PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} /></OwnSkins.Provider>;
   if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
 }
 
-const LAB_DRAGON = { SNIPER: 'ship-red-dragon' } as const;
+const LAB_SKINS: Readonly<Record<string, ShipCosmeticEquipment>> = { dragon: { SNIPER: 'ship-red-dragon' }, skull: { BOMBER: 'ship-skull' } };
 const ARMY_LAB_T0 = Date.UTC(2026, 11, 14);
 
 /** The army sheet on a sample doc: every army building at level 1, two of each Early ship, one part in work. */

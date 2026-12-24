@@ -12,6 +12,10 @@ interface Drive {
 export const SHIP_SKIN_DRIVES: Record<ShipSkinId, Drive> = {
   // 2026-12-16: the renewed dragon's one big tail nozzle, its lip read by rays from behind.
   'ship-red-dragon': { slots: [{ position: [0, -.01, -.44], yaw: 0 }], width: .2, length: .24 },
+  // 2026-12-24 (owner): the skull's two tail engines, their mouths read by rays from behind.
+  'ship-skull': { slots: [
+    { position: [-.061, -.022, -.498], yaw: 0 }, { position: [.061, -.022, -.498], yaw: 0 },
+  ], width: .12, length: .22 },
   'ship-scorpion': { slots: [
     { position: [-.06, -.10, -.310], yaw: 0 }, { position: [.06, -.10, -.310], yaw: 0 },
   ], width: .17, length: .20 },

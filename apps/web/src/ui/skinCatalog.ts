@@ -15,6 +15,9 @@ export const SKIN_COLLECTIONS = {
   },
 } as const;
 
+/** A country's flag stays whole under the recovery shield; only the elemental worlds crack and have a second look to show. */
+export const hasRecoveryLook = (id: string): boolean => SKIN_COLLECTIONS.elemental.ids.some((world) => world === id);
+
 export type SkinCollectionId = keyof typeof SKIN_COLLECTIONS;
 export const SKIN_COLLECTION_IDS = ['elemental', 'country'] as const satisfies readonly SkinCollectionId[];
 

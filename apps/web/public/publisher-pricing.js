@@ -3,7 +3,7 @@ const PRICE_KEYS = new Set([
   'planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert',
   'planet-turkey', 'planet-germany', 'planet-france', 'planet-spain', 'planet-japan', 'bundle',
   'gems-80', 'gems-500', 'gems-1200', 'gems-2500', 'gems-6500', 'gems-14000',
-  'ship-red-dragon', 'probe-ufo',
+  'ship-red-dragon', 'ship-skull', 'probe-ufo',
   'ring-aurora', 'ring-helios', 'ring-singularity',
   'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula',
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan',

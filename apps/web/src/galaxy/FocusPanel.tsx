@@ -3596,12 +3596,17 @@ export function ContactFocus({
    * picture above it, or the interface is calmly narrating something else.
    */
   const battle = contact.engagement !== undefined;
+  /** A base season (owner 2026-12-24): it waits over the base it came to attack, or it is a raid's cargo rocket flying home alone. */
+  const orbiting = contact.orbiting === true && !battle;
+  const loneRocket = contact.capsule === true && exactCount === 0;
 
   return (
     <Shell
       eyebrow={t(
         battle
           ? 'focus.contact.eyebrowBattle'
+          : orbiting
+            ? 'focus.contact.eyebrowOrbit'
           : contact.inbound === true
             ? 'focus.contact.eyebrowInbound'
           : salvage
@@ -3618,7 +3623,7 @@ export function ContactFocus({
       )}
       title={contact.scout ? t('starter.contact.scout') : contact.kind === 'fleet' && exactFleet && contact.clanFleet
         ? contact.clanFleet.label
-        : t(battle ? 'focus.contact.titleBattle' : CONTACT_TITLE[contact.kind])}
+        : t(battle ? 'focus.contact.titleBattle' : loneRocket ? 'focus.contact.titleRocket' : CONTACT_TITLE[contact.kind])}
       open={open}
       onToggle={onToggle}
       onClose={onClose}
@@ -3663,13 +3668,13 @@ export function ContactFocus({
             <span className={massLabel || exactCount !== null ? '' : 'gk-focus__quiet'}>
               {exactCount === null
                 ? massLabel ?? t('focus.contact.unattributed')
-                : t('focus.contact.craftCount', { count: exactCount })}
+                : loneRocket ? t('focus.contact.rocketAlone') : t('focus.contact.craftCount', { count: exactCount })}
             </span>
-            <span className="gk-focus__quiet">
+            {!orbiting && <span className="gk-focus__quiet">
               {t(contact.inbound === true
                 ? 'focus.contact.inboundNoClock'
                 : 'focus.contact.arrivalUnknown')}
-            </span>
+            </span>}
           </>
         )
       }
@@ -3692,10 +3697,12 @@ export function ContactFocus({
           }
         />
         <Figure
-          label={t(battle ? 'focus.contact.statusLabel' : 'focus.contact.arrivesIn')}
+          label={t(battle || orbiting ? 'focus.contact.statusLabel' : 'focus.contact.arrivesIn')}
           value={
             battle
               ? t('focus.contact.statusLanded')
+              : orbiting
+                ? t('focus.contact.statusOrbit')
               : mining
                 ? contact.minutesRemaining === undefined
                   ? t('focus.contact.craftUnknown')

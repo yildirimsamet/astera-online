@@ -3,7 +3,7 @@ import type { HullId, MobileHullId } from './types.js';
 
 export const COSMETIC_CATEGORIES = ['PLANET', 'RING', 'SHIP', 'PROBE', 'MINER', 'ENGINE', 'FLAG'] as const;
 export type CosmeticCategory = typeof COSMETIC_CATEGORIES[number];
-export const SHIP_SKIN_IDS = ['ship-red-dragon', 'ship-scorpion', 'ship-shark', 'ship-stingray'] as const;
+export const SHIP_SKIN_IDS = ['ship-red-dragon', 'ship-scorpion', 'ship-shark', 'ship-stingray', 'ship-skull'] as const;
 export type ShipSkinId = typeof SHIP_SKIN_IDS[number];
 export type ShipCosmeticEquipment = Partial<Record<MobileHullId, ShipSkinId>>;
 export type CosmeticEquipment = Partial<Record<Exclude<CosmeticCategory, 'SHIP'>, CosmeticId>> & { SHIP?: ShipCosmeticEquipment };
@@ -92,6 +92,8 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   { ...effect('probe-ufo', 'PROBE', 'ufo', '#84e7ff'), model: '/assets/models/probes/probe_ufo.glb', previewModel: '/assets/models/probes/probe_ufo_preview.glb' },
   // 2026-12-16 (owner): the Korsan is retired; the renewed dragon (white neon eyes) is now the Nişancı's look.
   ship('ship-red-dragon', 'red-dragon', 'SNIPER', '#ff675d', 'f7242a2c21'),
+  // 2026-12-24 (owner): the skull ship, the Bombacı's look.
+  ship('ship-skull', 'skull', 'BOMBER', '#e8dcc2', '3abc635551'),
   // 2026-12-19 (owner): only the dragon stays on sale; the other three ship looks are retired.
   { ...ship('ship-scorpion', 'scorpion', 'VIPER', '#e6b55b'), retired: true },
   { ...ship('ship-shark', 'shark', 'CITADEL', '#6ae2ff'), retired: true },

@@ -28,6 +28,16 @@ describe('a v2 ship dressed in its commander\'s skin', () => {
     }
   });
 
+  it('a Bombacı wearing the skull flies the skull, and its cards show it (owner 2026-12-24)', () => {
+    const dress = shipDress('BOMBER', { BOMBER: 'ship-skull' });
+    expect(dress).toMatchObject({ model: cosmeticById('ship-skull')!.model, facing: '-z', skin: 'ship-skull' });
+    for (const url of [dress.card, dress.icon]) {
+      expect(url).toMatch(/^\/assets\/images\/ships\/(icons\/)?skins\/skull\.webp\?v=[a-f0-9]{10}$/);
+      expect(existsSync(resolve('public', url.split('?')[0]!.slice(1))), url).toBe(true);
+    }
+    expect(breathesFire('BOMBER', { BOMBER: 'ship-skull' })).toBe(false);
+  });
+
   it('only the dragon-skinned Sniper breathes fire (owner 2026-12-16: "ışın değil alev")', () => {
     expect(breathesFire('SNIPER', { SNIPER: 'ship-red-dragon' })).toBe(true);
     expect(breathesFire('SNIPER')).toBe(false);

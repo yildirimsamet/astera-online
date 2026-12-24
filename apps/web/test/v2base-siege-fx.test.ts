@@ -195,6 +195,17 @@ describe('v2 battle effects', () => {
     expect(motes.some((m) => m.from[0] === 20 && m.from[1] === 21)).toBe(true);
   });
 
+  /** Owner 2026-12-24: a look has its own engines; its flames leave them, not where the plain hull's were. */
+  it('burns at the engines of the look a ship wears', () => {
+    const at = (ship: 'BOMBER' | 'SNIPER', skin?: 'ship-skull' | 'ship-red-dragon') => jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 0, 0, skin);
+    expect(at('BOMBER')).toHaveLength(3);
+    const skull = at('BOMBER', 'ship-skull');
+    expect(skull).toHaveLength(2);
+    expect(skull[0]!.x).toBeCloseTo(-skull[1]!.x);
+    expect(skull[0]!.y).toBeLessThan(0);
+    expect(at('SNIPER', 'ship-red-dragon').map((j) => Math.abs(j.x))).toEqual([0]);
+  });
+
   /** Owner 2026-12-16: the dragon-skinned Sniper's shot is "ışın değil alev": a stream of fire, not the rail. */
   it('a Sniper in the dragon skin breathes a stream of fire from its mouth to the target instead of the rail', () => {
     const place = (fire: boolean) => (idx: number): Place | undefined =>

@@ -351,7 +351,7 @@ export const MODEL_FACING: Record<string, Facing> = {
   [MODEL.radiationBombL3]: '+z',
   [MODEL.probeUfo]: '+z',
   // Keyed by the catalogue's own URLs (a renewed one carries its `?v=`); the 2026-12-16 dragon is polished nose on -z.
-  ...Object.fromEntries(Object.entries({ 'ship-red-dragon': '-z', 'ship-scorpion': '+z', 'ship-shark': '-x', 'ship-stingray': '+z' } as const)
+  ...Object.fromEntries(Object.entries({ 'ship-red-dragon': '-z', 'ship-scorpion': '+z', 'ship-shark': '-x', 'ship-stingray': '+z', 'ship-skull': '-z' } as const)
     .flatMap(([id, facing]) => { const item = cosmeticById(id); return [item?.model, item?.lodModel, item?.previewModel].flatMap(url => (url ? [[url, facing]] : [])); })),
   ...Object.fromEntries(
     Object.values(FLEET_V2_ASSET_MANIFEST).map(({ model, facing }) => [model, facing]),

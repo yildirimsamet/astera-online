@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cosmeticCategoriesFor, type CosmeticCategory, type CosmeticId, type MobileHullId } from '@astera/rules';
-import { CosmeticCategories, CosmeticCollection } from './CosmeticCollection.jsx';
+import { CosmeticCategories } from './CosmeticCategories.js';
+import { CosmeticCollection } from './CosmeticCollection.js';
 import { useEquipCosmetic } from '../api/queries.js';
 import { useTranslation } from 'react-i18next';
 import { PLANET_SKIN_IDS, type PlanetSkinId } from '@astera/rules';
@@ -11,12 +12,14 @@ import { describeError } from '../i18n/errors.js';
 import { planetArt } from '../ui/assets.js';
 import { Waiting } from '../ui/kit/index.js';
 import { PLANET_SKIN_CATALOG } from '../ui/skinCatalog.js';
+import { lookAccent, lookCutout } from '../ui/lookArt.js';
 import { Banner, EmptyState, GameButton, Glyph, SectionTag, artIconSrc } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { CosmeticNavigation } from './CosmeticNavigation.js';
 import { capabilities } from '../platform/runtime.js';
+import './shopfront.css';
 
 type Collection = z.infer<typeof skinCollectionSchema>;
 
@@ -41,10 +44,10 @@ export function SkinInventoryContent(props: Parameters<typeof PlanetInventoryCon
   const category = categories.includes(chosenCategory) ? chosenCategory : categories[0] ?? 'PLANET';
   return <div className="gk gk-shopfront">
     <CosmeticNavigation active="inventory" onShop={props.onOpenShop} onGems={props.onOpenGems} onInventory={() => undefined} />
-    <CosmeticCategories active={category} onChange={setCategory} owned={owned} inventory />
+    <CosmeticCategories active={category} onChange={(place) => { if (place !== 'WINDOW') setCategory(place); }} owned={owned} />
     {category === 'PLANET' ? <PlanetInventoryContent {...props} /> : <CosmeticCollection key={category}
-      category={category} inventory owned={owned} equipment={props.collection.equipment ?? {}}
-      canEquipFlag={props.collection.canEquipFlag ?? false} onOpenOther={props.onOpenShop} onEquip={props.onEquipCosmetic} busy={props.cosmeticPending} error={props.cosmeticError} />}
+      category={category} owned={owned} equipment={props.collection.equipment ?? {}}
+      canEquipFlag={props.collection.canEquipFlag ?? false} onOpenShop={props.onOpenShop} onEquip={props.onEquipCosmetic} busy={props.cosmeticPending} error={props.cosmeticError} />}
   </div>;
 }
 
@@ -69,8 +72,6 @@ function PlanetInventoryContent({
 
   return (
     <div className="gk-closet">
-      <p className="gk-copy">{t('skins.intro')}</p>
-
       {owned.length === 0 ? (
         <EmptyState
           art={artIconSrc('cos-planet')}
@@ -84,7 +85,7 @@ function PlanetInventoryContent({
           <section aria-label={t('skins.ownedSkins')} className="gk-well gk-closet__owned">
             <span aria-hidden className="gk-closet__stack">
               {owned.map((id) => (
-                <img key={id} src={PLANET_SKIN_CATALOG[id].image} alt="" width={28} height={28} loading="lazy" decoding="async" />
+                <img key={id} src={lookCutout(id)} alt="" width={28} height={28} loading="lazy" decoding="async" />
               ))}
             </span>
             <span className="gk-closet__ownedname">{t('skins.ownedSkins')}</span>
@@ -127,10 +128,10 @@ function WorldPlate({ planet, owned, pending, failure, onEquip }: {
     haptic('commit');
   }, [planet.skinId]);
   return (
-    <article aria-label={planet.name} className="gk-cut gk-closet__world">
+    <article aria-label={planet.name} className="gk-cut gk-closet__world" style={planet.skinId ? { '--look': lookAccent(planet.skinId) } as CSSProperties : undefined}>
       <div className="gk-closet__head">
-        <img key={planet.skinId ?? 'default'} src={planet.skinId ? PLANET_SKIN_CATALOG[planet.skinId].image : planetArt(planet.id)} alt="" width={44} height={44}
-          className="gk-closet__globe" />
+        <img key={planet.skinId ?? 'default'} src={planet.skinId ? lookCutout(planet.skinId) : planetArt(planet.id)} alt="" width={84} height={84}
+          className="gk-closet__globe" {...(planet.skinId ? {} : { 'data-default': '' })} />
         <div className="min-w-0">
           <p className="gk-closet__name">{planet.name}</p>
           <p className="gk-sub">{t('skins.current', { name: planet.skinId ? name(planet.skinId) : t('skins.default') })}</p>
@@ -151,7 +152,7 @@ function WorldPlate({ planet, owned, pending, failure, onEquip }: {
             key={id}
             label={t('skins.wear', { look: name(id), world: planet.name })}
             text={name(id)}
-            art={PLANET_SKIN_CATALOG[id].image}
+            art={lookCutout(id)}
             worn={planet.skinId === id}
             busy={pending?.planetId === planet.id && pending.skinId === id}
             waiting={pending !== null}
@@ -191,7 +192,7 @@ function LookChip({ label, text, art, worn, busy, waiting, onPick }: {
       onPointerDown={own.onPointerDown}
       onClick={own.onClick}
     >
-      <img src={art} alt="" width={28} height={28} loading="lazy" decoding="async" />
+      <img src={art} alt="" width={42} height={42} loading="lazy" decoding="async" />
       <span>{text}</span>
       {worn && <Glyph id="check" />}
     </button>

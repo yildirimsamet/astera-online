@@ -30,6 +30,8 @@ function shop(over: Partial<Parameters<typeof SkinShopContent>[0]> = {}) {
   const onPurchase = vi.fn();
   const onOpenInventory = vi.fn();
   const view = render(<SkinShopContent collection={none} commander="Samet" onOpenInventory={onOpenInventory} prices={prices} enabled onPurchase={onPurchase} {...over} />);
+  // The shop opens on its window (shop-window.test.tsx); this file is about a room.
+  if (over.initialId === undefined) fireEvent.click(within(screen.getByRole('navigation', { name: i18n.t('skins.categories') })).getByRole('button', { name: i18n.t('skins.categoryPLANET') }));
   const planets = (): HTMLElement => {
     const found = view.container.querySelector<HTMLElement>('.gk-shop');
     if (!found) throw new Error('the planet store is not on the kit');
@@ -117,7 +119,7 @@ describe('the store on the kit', () => {
     const onRetryPricing = vi.fn();
     shop({ purchaseError: { itemId: 'planet-lava', message: 'No checkout' } });
     expect(screen.getByRole('alert')).toHaveClass('gk-banner', 'gk-banner--warn');
-    render(<SkinShopContent collection={none} commander="Samet" onOpenInventory={vi.fn()} enabled pricingState="error" onRetryPricing={onRetryPricing} />);
+    render(<SkinShopContent initialId="planet-lava" collection={none} commander="Samet" onOpenInventory={vi.fn()} enabled pricingState="error" onRetryPricing={onRetryPricing} />);
     const failed = screen.getAllByRole('alert').find((node) => node.textContent.includes(i18n.t('skins.pricingError')));
     expect(failed).toHaveClass('gk-banner--warn');
     if (!failed) throw new Error('no pricing banner');

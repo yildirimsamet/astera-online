@@ -162,8 +162,8 @@ export const SURFACES: GameSurface[] = [
   {
     id: 'shop',
     what: 'Mağaza: kaplamalar, elmas paketleri, önizleme, koleksiyon, ödeme ve ödüllü reklam',
-    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx', 'screens/FreeGems.tsx', 'screens/SkinStage.tsx', 'screens/SkinReveal.tsx', 'screens/SkinGemBuy.tsx'],
-    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:skin-shop-short', 'gallery:skin-shop-app', 'gallery:skin-shop-app-short', 'gallery:shopier-checkout', 'gallery:gem-shop', 'gallery:gem-shop-tr'],
+    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx', 'screens/FreeGems.tsx', 'screens/SkinStage.tsx', 'screens/SkinReveal.tsx', 'screens/SkinGemBuy.tsx', 'screens/ShopWindow.tsx', 'screens/ShopRoom.tsx', 'screens/SetOffer.tsx', 'screens/LookStage.tsx', 'screens/LookTile.tsx', 'screens/CosmeticCategories.tsx', 'screens/shopTill.tsx'],
+    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:skin-shop-tr', 'gallery:skin-shop-short', 'gallery:skin-shop-app', 'gallery:skin-shop-app-short', 'gallery:shopier-checkout', 'gallery:gem-shop', 'gallery:gem-shop-tr'],
     group: 'G6',
   },
   { id: 'inventory', what: 'Envanter: sahip olunan kaplamalar', files: ['screens/SkinInventoryScreen.tsx'], reach: ['gallery:skin-inventory', 'gallery:skin-inventory-empty', 'gallery:ship-skin-inventory'], group: 'G6' },
@@ -269,6 +269,7 @@ export const GALLERY_OUT_OF_SCOPE: Record<string, string> = {
   'ship-skin-fleet': '3D ship skin review, no player UI',
   'commander-presence': '3D commander-ship presence review, no player UI',
   'fleet-towing': '3D fleet towing review, no player UI',
+  'fleet-status': '3D orbit, attack and cargo rocket signs over worlds, no player UI',
   'planet-selection': '3D planet selection review, no player UI',
   'premium-space': '3D art review of the galaxy canvas, no player UI',
   'planet-card': 'asset render for tools/planet-cards.mjs on a transparent page, no player UI',

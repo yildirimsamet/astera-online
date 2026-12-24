@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARGO_ROCKET_LENGTH, rocketPlace, rocketSlot } from '../src/galaxy/cargoRocket.js';
+import { CARGO_ROCKET_LENGTH, contactRocketPlace, rocketPlace, rocketSlot } from '../src/galaxy/cargoRocket.js';
 import { ESCORT_LENGTH, escortSlot, formationLayout } from '../src/galaxy/flightVisual.js';
 import { markersFor } from '../src/galaxy/Squadrons.js';
 import type { PendingThread } from '../src/api/schemas.js';
@@ -40,6 +40,19 @@ describe('which craft carry the rocket, and where', () => {
   });
   it('no rocket on a clan support wave, which is a friendly flight and never a raid', () => {
     expect(rocketPlace(thread({ clanSupport: true, fleet: { SWARM: 2 } }), true)).toBeNull();
+  });
+});
+
+/** Owner 2026-12-24: the other commanders' rockets were never drawn, with their fleets or alone. */
+describe('another commander’s rocket', () => {
+  it('flies where the server says there is one: behind the ships, or alone', () => {
+    expect(contactRocketPlace({ kind: 'fleet', capsule: true, fleet: { SWARM: 2 } })).toBe('rear');
+    expect(contactRocketPlace({ kind: 'fleet', capsule: true, fleet: {} })).toBe('centre');
+    expect(contactRocketPlace({ kind: 'fleet', capsule: true, fleet: { SWARM: 0 } })).toBe('centre');
+  });
+  it('is not drawn where the server says nothing, or for a craft that was not identified', () => {
+    expect(contactRocketPlace({ kind: 'fleet', fleet: { SWARM: 2 } })).toBeNull();
+    expect(contactRocketPlace({ kind: 'unknown', capsule: true })).toBeNull();
   });
 });
 

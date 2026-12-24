@@ -53,7 +53,7 @@ export function SkinPreview({
         dark card over the store's nebula and aura (seen on the page). The glow is the page's.
         Set back a little, so the orbit and the aura read round the world, not behind it.
       */}
-      <Canvas className="relative z-10" camera={{ position: [0, 0, 5.4], fov: 42 }} dpr={[1, 1.5]} gl={{ antialias: true, alpha: true }}>
+      <Canvas className="relative z-10" camera={{ position: [0, 0, 5.4], fov: 42 }} dpr={[1, 1.5]} resize={{ offsetSize: true, scroll: false }} gl={{ antialias: true, alpha: true }}>
         <ambientLight intensity={1.3} />
         <directionalLight position={[3, 4, 5]} intensity={3.2} color="#ffffff" />
         <directionalLight position={[-4, -2, -4]} intensity={1.2} color="#7caaff" />

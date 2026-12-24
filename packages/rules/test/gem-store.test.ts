@@ -45,9 +45,9 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 49 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 45 + 1 bundle + 6 gem packs = 52 Play SKUs.
-    expect(paidCosmetics.length).toBe(49);
-    expect(PLAY_STORE_PRODUCTS.length).toBe(52);
+    // 50 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 46 + 1 bundle + 6 gem packs = 53 Play SKUs.
+    expect(paidCosmetics.length).toBe(50);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(53);
 
     const skus = new Set<string>();
     for (const product of PLAY_STORE_PRODUCTS) {

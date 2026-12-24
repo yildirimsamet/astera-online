@@ -69,13 +69,15 @@ it('keeps keyboard focus on the selected tab when moving between the two screens
   await waitFor(() => { expect(screen.getByRole('tab', { name: /^Inventory/ })).toHaveFocus(); });
 });
 
-it('keeps collection counts in their categories rather than showing a conflicting purchased-only total', async () => {
+it('shows each kind the commander has something of, and no conflicting purchased-only total', async () => {
   show();
   expect(await screen.findByRole('tab', { name: 'Inventory' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('button', { name: 'Planets 02' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Planet rings 01' })).toBeInTheDocument();
-  const standards = screen.getByRole('button', { name: 'Clan standards 04' });
+  expect(screen.getByRole('button', { name: 'Planets' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Planet rings' })).toBeInTheDocument();
+  const standards = screen.getByRole('button', { name: 'Clan standards' });
   fireEvent.click(standards);
+  // The four standards that come with the game are all there to wear.
+  expect(document.querySelectorAll('.gk-shop__card')).toHaveLength(4);
   expect(screen.getByRole('button', { name: /^Bastion/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Meridian/ })).toBeInTheDocument();
 });

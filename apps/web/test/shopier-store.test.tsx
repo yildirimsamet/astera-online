@@ -29,9 +29,12 @@ function shop(over: Partial<Parameters<typeof SkinShopContent>[0]> = {},
   const onPurchase = vi.fn();
   render(<SkinShopContent collection={collection} commander="Samet" onOpenInventory={vi.fn()} prices={turkishPrices}
     countryCode="TR" enabled onPurchase={onPurchase} shopier={{ prices: shopierPrices, requestCheckout }} {...over} />);
+  openPlanets();
   return { onPurchase, requestCheckout };
 }
 const card = (name: RegExp) => screen.getByRole('button', { name });
+/** The shop opens on its window; these purchases start in the planets' room. */
+function openPlanets() { fireEvent.click(screen.getByRole('button', { name: i18n.t('skins.categoryPLANET') })); }
 const shopierPress = (price = '₺99') => screen.getByRole('button', { name: i18n.t('skins.shopierBuy', { price }) });
 
 /**
@@ -104,6 +107,7 @@ describe('paying on Shopier through the commander\'s own page', () => {
     const { unmount } = render(<SkinShopContent collection={collection} commander="Samet" onOpenInventory={vi.fn()} enabled
       prices={{ ...turkishPrices, 'planet-toxic': { formatted: '€2.99', currencyCode: 'EUR' } }} countryCode="DE"
       shopier={{ prices: shopierPrices, requestCheckout: vi.fn() }} />);
+    openPlanets();
     fireEvent.click(card(/toxic/i));
     expect(screen.queryByRole('button', { name: /shopier/i })).toBeNull();
     unmount();
@@ -116,6 +120,7 @@ describe('paying on Shopier through the commander\'s own page', () => {
   it('keeps Polar first in Turkey when Shopier is not open', () => {
     render(<SkinShopContent collection={collection} commander="Samet" onOpenInventory={vi.fn()} enabled
       prices={turkishPrices} countryCode="TR" />);
+    openPlanets();
     fireEvent.click(card(/toxic/i));
     expect(screen.queryByRole('button', { name: /shopier/i })).toBeNull();
   });

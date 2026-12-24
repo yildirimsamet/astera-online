@@ -34,6 +34,8 @@ it('organizes ship masters without changing their supplied contents and delivers
     // 2026-12-16 (owner): the renewed dragon, polished, white neon eyes (its own authored light).
     ['red-dragon', 'eabf6c17d06c'], ['scorpion', 'f044d82b0845'],
     ['shark', '50a708c8edb0'], ['stingray', 'ee7046b0c639'],
+    // 2026-12-24 (owner): the skull, polished, its belly given volume, eyes and vents burning on their own.
+    ['skull', '46d465e48270'],
   ];
   const schema = z.object({
     meshes: z.array(z.object({ primitives: z.array(z.object({ indices: z.number() })) })),
@@ -68,4 +70,5 @@ it('stamps a renewed skin\'s URLs with its built model\'s content, so a rebuild 
     expect(item.previewModel?.endsWith(`?v=${version}`), item.id).toBe(true);
   }
   expect(cosmeticById('ship-red-dragon')?.model).toContain('?v=');
+  expect(cosmeticById('ship-skull')?.model).toContain('?v=');
 });
