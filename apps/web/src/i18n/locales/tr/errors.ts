@@ -384,5 +384,11 @@ export const errors = {
   INVITE_NOT_READY: "Bu davetin henüz alınacak ödülü yok.",
   INVITE_CLAIMED: "Bu ödül zaten alındı.",
   INVITE_FULL: "Bütün davet ödüllerini aldın.",
+  SHARE_LINK_INVALID: "Bu bir X gönderisinin linki değil. Gönderinin linkini kopyalayıp tekrar yapıştır.",
+  SHARE_POST_NOT_FOUND: "Bu linkte herkese açık bir gönderi yok. Hesabın gizliyse gönderin görülemez.",
+  SHARE_NO_LINK: "Gönderinde davet linkin yok. Hazır mesajı silmeden yeniden paylaş.",
+  SHARE_OLD: "Bu gönderi yeni bir savaşına ait değil. Son zaferini paylaş.",
+  SHARE_WEEK_DONE: "Bu hafta zaten bir gönderi getirdin.",
+  SHARE_REFUSED: "Bu gönderi ödül için kullanılamıyor.",
   INVITE_NOT_FOUND: "Bu davet artık yok.",
 } as const;

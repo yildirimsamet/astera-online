@@ -1,5 +1,6 @@
 import type { CapsuleCounts, LootTable, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import { isPlanCommand, type BattleCommand, type FleetShip, type Formation, type SiegeLayoutItem } from '@astera/rules/siege2d';
+import type { ReplayView } from '../api/v2Schemas.js';
 import { beginBattle, chooseSide, scoutSession, type LiveRaid } from './liveRaid.js';
 
 /**
@@ -34,4 +35,10 @@ export function replaySession(input: {
     ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
   });
   return s;
+}
+
+/** The battle in a stored raid's replay, at its start; null when an older engine fought it. */
+export function replayOf(raidId: string, replay: ReplayView): LiveRaid | null {
+  if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
+  return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
 }

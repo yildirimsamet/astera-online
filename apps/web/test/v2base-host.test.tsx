@@ -43,7 +43,7 @@ function Galaxy() {
 }
 const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; uncovered?: boolean; client?: QueryClient; tapped?: PushDestination; onTapped?: () => void } = {}) => (
   <QueryClientProvider client={over.client ?? new QueryClient()}>
-    <BaseGameHost open={open} warm={over.warm ?? false} uncovered={over.uncovered ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)} tapped={over.tapped ?? null} {...(over.onTapped ? { onTapped: over.onTapped } : {})}><Galaxy /></BaseGameHost>
+    <BaseGameHost commander="Vega" open={open} warm={over.warm ?? false} uncovered={over.uncovered ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)} tapped={over.tapped ?? null} {...(over.onTapped ? { onTapped: over.onTapped } : {})}><Galaxy /></BaseGameHost>
   </QueryClientProvider>
 );
 

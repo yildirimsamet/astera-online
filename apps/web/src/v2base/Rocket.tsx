@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { GRID, lootTaken, type ResourceAmounts } from '@astera/rules/base2d';
 import { siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
+import type { BattleVoice } from './clipSound.js';
 import type { LiveRaid } from './liveRaid.js';
 import { HATCH_H, SCALE, descentAt, liftoffAt, liftoffDue, lootGrowth, rocketSpotOf } from './rocket.js';
 import { useLootChunks } from './LootChunks.js';
@@ -27,7 +28,9 @@ const SAME_SOURCE_S = 0.12;
 
 const NONE: Record<string, ResourceAmounts> = {};
 
-export function Rocket({ live, speed = 1, spawn, clan = null }: {
+export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound }: {
+  /** Where its sounds go (`BattleVoice`). */
+  sound?: BattleVoice['sound'];
   live: LiveRaid; speed?: number; spawn: (motes: Mote[]) => void; clan?: { tag: string; tier?: ClanTagTier | null | undefined } | null;
 }) {
   const look = useRocketLook(SCALE);
@@ -64,16 +67,16 @@ export function Rocket({ live, speed = 1, spawn, clan = null }: {
 
     const sinceDrop = st.clock - st.started;
     const down = descentAt(sinceDrop);
-    if (down.burn && !st.burned) { st.burned = true; playSound('rocketBurn', { seconds: 2.4 }); }
+    if (down.burn && !st.burned) { st.burned = true; sound('rocketBurn', { seconds: 2.4 }); }
     if (down.landed && !st.touched) {
       st.touched = true;
       st.landedAt = st.clock;
-      playSound('crunch', { gain: 0.8 });
+      sound('crunch', { gain: 0.8 });
       spawn(rocketMotes('TOUCHDOWN', st.spot.x, st.spot.y));
     }
     if (liftoffDue(live) && down.landed && st.liftStart === null) {
       st.liftStart = st.clock;
-      playSound('rocketBurn', { seconds: 3.2 });
+      sound('rocketBurn', { seconds: 3.2 });
       spawn(rocketMotes('LIFTOFF', st.spot.x, st.spot.y));
     }
     const up = st.liftStart === null ? null : liftoffAt(st.clock - st.liftStart);
@@ -103,7 +106,7 @@ export function Rocket({ live, speed = 1, spawn, clan = null }: {
       }
       st.last = next;
     }
-    loot.update(st.clock, (l) => { playSound('loot'); st.tally.add(l.kind, l.amount, l.hatch, st.clock); spawn(landingSpark(l, HALF)); });
+    loot.update(st.clock, (l) => { sound('loot'); st.tally.add(l.kind, l.amount, l.hatch, st.clock); spawn(landingSpark(l, HALF)); });
     for (const n of st.tally.drain(st.clock)) numbers.add(n);
     numbers.frame(st.clock);
   });

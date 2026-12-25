@@ -1,0 +1,177 @@
+/* SHARE A BATTLE (owner 2026-12-25). VFX brief:
+   - What happens: a camera drone hangs in the air by its own thrusters, its record lamp switching on and off; now and then
+     the ship's lights run over the offer's metal.
+   - From the library: `v2base/share/camera-drone-v1.webp`, `ui/gem`, the front door's painted world behind the studio.
+   - Why it tells this event: the drone filmed this battle, and its film is what is offered. No glow, no halo: a lamp is on or off. */
+
+.share-drone { position: relative; display: block; aspect-ratio: 480 / 366; animation: share-hover 3.6s ease-in-out infinite; }
+.share-drone img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.share-drone__lamp {
+  /* Over the painted lamp beside its lens. */
+  position: absolute; left: 50.4%; top: 57.6%; width: 4.4%; aspect-ratio: 1; border-radius: 50%;
+  background: var(--gk-hostile-hi); animation: share-lamp 1.2s steps(1) infinite;
+}
+@keyframes share-hover { 50% { transform: translate(1px, -4px) rotate(-2.5deg); } }
+@keyframes share-lamp { 55% { background: var(--gk-hostile-lip); } }
+@keyframes share-rec { 60% { opacity: 0.15; } }
+
+.share-prize {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 3px 9px 3px 5px;
+  border: 1px solid color-mix(in srgb, var(--gk-gem) 60%, var(--gk-metal-edge)); border-radius: var(--gk-r-sm);
+  background: var(--gk-metal-3); color: var(--gk-gem); font-size: var(--gk-t-title); line-height: 1.1;
+}
+.share-prize img { width: 22px; height: 22px; object-fit: contain; }
+
+/* ── the offer on the victory screen ───────────────────────────────────────── */
+.share-offer {
+  position: relative; display: flex; align-items: center; gap: var(--gk-s2); width: 100%; min-height: 64px; margin-bottom: var(--gk-s2);
+  padding: 7px 10px 7px 78px; overflow: hidden; text-align: left; font: inherit; color: var(--gk-ink); cursor: pointer;
+  border: 1px solid var(--gk-metal-edge); border-left: 3px solid var(--gk-self);
+  background: linear-gradient(100deg, var(--gk-metal-3) 0 24%, var(--gk-metal-1) 24.3%, var(--gk-metal-2));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  /* After the stars and the haul have been counted: it answers the win, it does not talk over it. */
+  animation: share-arrive 420ms cubic-bezier(0.2, 0.9, 0.25, 1.12) 1.7s backwards;
+}
+.share-offer[data-pays] { border-left-color: var(--gk-gem); }
+.share-offer:active { transform: scale(0.98); }
+.share-offer .share-drone { position: absolute; left: 5px; top: 50%; width: 68px; margin-top: -26px; }
+.share-offer__words { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.share-offer__words b { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); font-size: var(--gk-t-lead); line-height: 1.12; }
+.share-offer .share-prize { margin: -2px 0; padding: 1px 7px 1px 4px; font-size: var(--gk-t-lead); }
+.share-offer .share-prize img { width: 18px; height: 18px; }
+.share-offer__words > span { font-size: var(--gk-t-small); line-height: 1.22; color: var(--gk-ink-2); }
+/* The deck lights running over the plate: a hard band, once in a while. */
+.share-offer[data-pays]::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 26px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent 0 30%, color-mix(in srgb, var(--gk-ink) 20%, transparent) 30% 62%, transparent 62% 74%, color-mix(in srgb, var(--gk-ink) 12%, transparent) 74% 84%, transparent 84%);
+  transform: translateX(-40px) skewX(-18deg); animation: share-lights 6.5s linear 3s infinite;
+}
+@keyframes share-arrive { from { opacity: 0; transform: translateX(36px); } }
+@keyframes share-lights { 0% { opacity: 1; transform: translateX(-40px) skewX(-18deg); } 11% { opacity: 1; transform: translateX(440px) skewX(-18deg); } 11.1%, 100% { opacity: 0; transform: translateX(440px) skewX(-18deg); } }
+
+/* ── the way to the gems ───────────────────────────────────────────────────── */
+.share-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.share-track li { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; text-align: center; color: var(--gk-ink-3); }
+.share-track li + li::before {
+  content: ''; position: absolute; top: 15px; right: calc(50% + 20px); left: calc(-50% + 20px); height: 3px; background: var(--gk-metal-edge);
+}
+.share-track li[data-state='now']:not(:first-child)::before, .share-track li[data-state='done']::before { background: var(--gk-self); }
+.share-track__stop {
+  display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--gk-metal-edge); background: var(--gk-metal-3);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.share-track__stop :is(.gk-glyph, svg) { width: 18px; height: 18px; }
+.share-track__stop img { width: 24px; height: 24px; object-fit: contain; }
+.share-track li[data-state='done'] .share-track__stop { background: var(--gk-self-lip); color: var(--gk-self-hi); }
+.share-track li[data-state='now'] .share-track__stop { background: var(--gk-self); color: var(--gk-void); }
+.share-track li[data-state='now'] { color: var(--gk-ink); }
+.share-track li[data-state='done'] { color: var(--gk-self); }
+.share-track__label { padding: 0 3px; font-size: var(--gk-t-floor); font-weight: 600; line-height: 1.2; }
+
+/* ── the card on the Rewards page ──────────────────────────────────────────── */
+.share-board {
+  position: relative; display: grid; gap: var(--gk-s3); padding: var(--gk-s3); font-family: var(--gk-font-text); color: var(--gk-ink);
+  border: 1px solid var(--gk-metal-edge); border-top: 2px solid var(--gk-gem);
+  background: linear-gradient(168deg, var(--gk-metal-1) 0 78px, var(--gk-metal-2) 78.5px, var(--gk-metal-3));
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.share-board[data-state='DONE'] { border-top-color: var(--gk-self); }
+.share-board__last { margin: 0; color: var(--gk-ink-2); font-size: var(--gk-t-body); }
+.share-board__head { display: flex; align-items: center; gap: var(--gk-s2); }
+.share-board__head .share-drone { flex: none; width: 78px; margin: -5px 0 -5px -5px; }
+.share-board__head h3 { flex: 1; min-width: 0; margin: 0; font-size: var(--gk-t-title); line-height: 1.12; }
+
+/* ── the studio ────────────────────────────────────────────────────────────── */
+.share-studio {
+  position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--gk-s2); overflow: hidden; outline: none;
+  padding: calc(var(--gk-s2) + env(safe-area-inset-top)) var(--gk-s3) calc(var(--gk-s3) + env(safe-area-inset-bottom));
+  font-family: var(--gk-font-text); color: var(--gk-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-void) 72%, transparent), color-mix(in srgb, var(--gk-void) 92%, transparent) 62%), url('/assets/images/frontdoor/world-v1.webp') center top / cover, var(--gk-void);
+}
+.share-studio > * { width: 100%; max-width: 460px; margin-inline: auto; min-width: 0; }
+.share-studio__bar { display: flex; align-items: center; gap: var(--gk-s2); min-height: var(--gk-hit); }
+.share-studio__name { flex: 1; min-width: 0; font-size: var(--gk-t-title); line-height: 1.1; }
+.share-studio__stage { position: relative; display: grid; place-items: center; min-height: 0; }
+.share-studio__stage > .share-drone { width: min(72%, 250px); }
+.share-studio__desk { display: grid; gap: var(--gk-s3); }
+/* On a short phone the film keeps its size: the way to the gems is already on the Rewards page. */
+@media (max-height: 700px) { .share-post ~ .share-track { display: none; } }
+.share-studio__title { margin: 0; font-size: var(--gk-t-title); line-height: 1.15; text-align: center; }
+.share-studio__line { margin: 0; font-size: var(--gk-t-body); line-height: 1.35; text-align: center; color: var(--gk-ink-2); }
+.share-studio__clock { margin: 0; font-size: var(--gk-t-hero); line-height: 1; text-align: center; color: var(--gk-self); }
+.share-studio__other {
+  justify-self: center; min-height: var(--gk-hit); margin: calc(-1 * var(--gk-s2)) 0; padding: 0 var(--gk-s4); border: 0; background: none;
+  font: 600 var(--gk-t-body)/1 var(--gk-font-text); color: var(--gk-ink-2); cursor: pointer;
+}
+.share-studio__other:active { color: var(--gk-ink); }
+.share-path { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: share-step; }
+.share-path li { position: relative; display: grid; align-content: center; gap: 1px; min-height: 28px; padding-left: 38px; color: var(--gk-ink-3); counter-increment: share-step; }
+.share-path b { font-size: var(--gk-t-body); line-height: 1.2; }
+.share-path span { font-size: var(--gk-t-small); line-height: 1.28; }
+.share-path li::before {
+  content: counter(share-step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 28px; height: 28px;
+  font: 700 var(--gk-t-lead)/1 var(--gk-font-display); color: var(--gk-ink-2); background: var(--gk-metal-1);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.share-path li[data-state='done'] { color: var(--gk-self); }
+.share-path li[data-state='done']::before { content: '✓'; color: var(--gk-self-hi); background: var(--gk-self-lip); }
+.share-path li[data-state='now'], .share-path li[data-state='wrong'] { color: var(--gk-ink); }
+.share-path li:is([data-state='now'], [data-state='wrong']) b { font-size: var(--gk-t-lead); }
+.share-path li[data-state='now']::before { color: var(--gk-void); background: var(--gk-self); }
+.share-path li[data-state='wrong']::before { content: '!'; color: var(--gk-ink); background: var(--gk-hostile); }
+.share-studio .gk-banner[role='alert'] { border: 2px solid var(--gk-hostile); background: var(--gk-hostile-lip); animation: share-refused 380ms linear; }
+.share-studio .gk-banner[role='alert'] .gk-banner__title { font-size: var(--gk-t-title); line-height: 1.15; }
+.share-studio .gk-banner[role='alert'] .gk-banner__body { font-size: var(--gk-t-body); color: var(--gk-ink); }
+@keyframes share-refused { 15%, 55% { transform: translateX(-7px); } 35%, 75% { transform: translateX(7px); } }
+
+/* WHERE X KEEPS THE LINK. VFX brief:
+   - What happens: a finger taps the share icon under the commander's post, the menu slides up, it taps "Copy link".
+   - From the library: the film just made, the camera drone where there is none.
+   - Why it tells this event: it is the very thing to do next in X. The finger is a hard ring that closes as it taps; no glow. */
+.link-guide {
+  --beat: 6s; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(100%, 300px); height: 100%; max-height: 300px; min-height: 132px; overflow: hidden;
+  border: 1px solid var(--gk-metal-hi); background: var(--gk-void); font-family: var(--gk-font-text);
+}
+.link-guide svg { display: block; width: 20px; height: 20px; }
+.link-guide__who { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; font-size: var(--gk-t-small); }
+.link-guide__who span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gk-metal-1); font-weight: 700; }
+.link-guide__film { position: relative; margin: 0 12px; overflow: hidden; border-radius: 10px; background: var(--gk-metal-3); }
+.link-guide__film video { width: 100%; height: 100%; object-fit: cover; }
+.link-guide__film .share-drone { position: absolute; inset: 0; margin: auto; height: 86%; }
+.link-guide__row { display: flex; justify-content: space-between; align-items: center; height: 38px; padding: 0 14px; color: var(--gk-ink-3); }
+.link-guide__row span { position: relative; }
+.link-guide__row [data-share] { color: var(--gk-ink); }
+.link-guide__menu {
+  position: absolute; inset: auto 0 0; display: flex; gap: 10px; height: 84px; padding: 12px 14px 0; border-top: 1px solid var(--gk-metal-hi); background: var(--gk-metal-2);
+  transform: translateY(101%); animation: link-menu var(--beat) infinite;
+}
+.link-guide__menu span { display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 56px; font-size: var(--gk-t-small); font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.link-guide__menu span > i { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--gk-ink); color: var(--gk-void); }
+.link-guide__menu [data-copy] > i { animation: link-taken var(--beat) steps(1) infinite; }
+.link-guide__finger {
+  position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px; border: 3px solid var(--gk-self); border-radius: 50%; opacity: 0;
+  animation: link-tap-share var(--beat) infinite;
+}
+.link-guide__menu .link-guide__finger { width: 52px; height: 52px; margin: -26px; animation-name: link-tap-copy; }
+@keyframes link-tap-share { 0% { opacity: 0; transform: scale(1.7); } 9%, 18% { opacity: 1; transform: none; } 22% { opacity: 1; transform: scale(0.7); } 27% { opacity: 1; transform: none; } 31%, 100% { opacity: 0; } }
+@keyframes link-tap-copy { 0%, 38% { opacity: 0; transform: scale(1.7); } 48%, 58% { opacity: 1; transform: none; } 62% { opacity: 1; transform: scale(0.8); } 67%, 84% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; } }
+@keyframes link-menu { 0%, 25% { transform: translateY(101%); } 33%, 90% { transform: none; } 97%, 100% { transform: translateY(101%); } }
+@keyframes link-taken { 0% { background: var(--gk-ink); } 62%, 90% { background: var(--gk-self); } }
+
+/* The battle being drawn for the film: laid out, so it has its size, and never seen. */
+.share-studio__set { position: absolute; left: 0; top: 0; width: 360px; height: 640px; visibility: hidden; pointer-events: none; }
+
+/* The film on a hand screen, in the shape X shows it. */
+.share-screen { position: absolute; inset: 0 auto 0 50%; aspect-ratio: 9 / 16; transform: translateX(-50%); border: 1px solid var(--gk-metal-hi); background: var(--gk-void); }
+.share-screen canvas, .share-screen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The drone flies in while the field is being set. */
+.share-screen > .share-drone { position: absolute; left: 15%; top: 38%; width: 70%; }
+.share-screen .gk-round { position: absolute; right: 6px; bottom: 6px; }
+.share-screen__rec {
+  position: absolute; right: 8px; top: 8px; display: flex; align-items: center; gap: 5px; padding: 2px 7px; font-size: var(--gk-t-small); font-weight: 700;
+  line-height: 1.2; color: var(--gk-ink); background: color-mix(in srgb, var(--gk-void) 80%, transparent);
+}
+.share-screen__rec::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--gk-hostile); animation: share-rec 1.2s steps(1) infinite; }
+
+.share-post { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--gk-s2); padding: var(--gk-s2) var(--gk-s3); }
+.share-post p { grid-column: 1 / -1; margin: 0; font-size: var(--gk-t-body); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }

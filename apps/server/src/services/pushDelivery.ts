@@ -7,7 +7,7 @@ import { sendPush, type PushMessage } from './notificationCenter.js';
 
 interface Phone { token: string; locale: typeof pushDevices.$inferSelect.locale }
 const messageSchema = z.object({
-  kind: z.enum(['incoming_attack', 'incoming_strategic', 'probe_detected', 'raid_over', 'raided', 'system_open', 'shield_falling', 'repair_done', 'miner_home', 'repair_funded', 'while_away']),
+  kind: z.enum(['incoming_attack', 'incoming_strategic', 'probe_detected', 'raid_over', 'raided', 'system_open', 'shield_falling', 'repair_done', 'miner_home', 'repair_funded', 'while_away', 'battle_share']),
   title: z.string(), body: z.string(), data: z.record(z.string()),
 });
 

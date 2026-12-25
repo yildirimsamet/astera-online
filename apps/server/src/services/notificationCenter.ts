@@ -218,7 +218,7 @@ async function inboundArrival(tx: Tx, refId: string): Promise<Date | null> {
 
 /* ── sending ───────────────────────────────────────────────────────── */
 
-export interface PushMessage { kind: PaidAlertKind | 'raid_over' | 'raided' | 'system_open' | 'shield_falling' | 'repair_done' | 'miner_home' | 'repair_funded' | 'while_away' | 'newcomer_hour_ending'; title: string; body: string; data: Record<string, string> }
+export interface PushMessage { kind: PaidAlertKind | 'raid_over' | 'raided' | 'system_open' | 'shield_falling' | 'repair_done' | 'miner_home' | 'repair_funded' | 'while_away' | 'newcomer_hour_ending' | 'battle_share'; title: string; body: string; data: Record<string, string> }
 export interface PushTransport {
   /** `accepted` counts the phones the provider took the message for. */
   send(tokens: string[], message: PushMessage): Promise<{ invalid: string[]; accepted: number }>;

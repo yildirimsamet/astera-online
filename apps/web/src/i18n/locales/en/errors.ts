@@ -415,5 +415,11 @@ export const errors = {
   INVITE_NOT_READY: "This invite has no reward to take yet.",
   INVITE_CLAIMED: "This reward has already been taken.",
   INVITE_FULL: "You have taken every invite reward.",
+  SHARE_LINK_INVALID: "That is not a link to a post on X. Copy your post’s link and paste it again.",
+  SHARE_POST_NOT_FOUND: "There is no public post at that link. If your account is private, your post cannot be seen.",
+  SHARE_NO_LINK: "Your invite link is not in this post. Share again and keep the ready message.",
+  SHARE_OLD: "This post is not from a recent battle. Share your last win.",
+  SHARE_WEEK_DONE: "You have already brought a post this week.",
+  SHARE_REFUSED: "This post cannot be used for the reward.",
   INVITE_NOT_FOUND: "This invite no longer exists.",
 } as const;

@@ -94,6 +94,8 @@
 
     <queries>
         <package android:name="com.facebook.katana" />
+        <!-- A battle's film opens in X's own composer. -->
+        <package android:name="com.twitter.android" />
     </queries>
 
     <!-- Permissions -->

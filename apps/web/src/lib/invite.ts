@@ -29,6 +29,8 @@ function write(key: string, value: string | null): void {
 }
 
 export const inviteLink = (code: string): string => `${PUBLISHER_ORIGIN}/i/${code}`;
+/** The invite in a shared battle's post (owner 2026-12-25), one letter longer: who came by a film can be counted. */
+export const filmLink = (code: string): string => `${inviteLink(code)}?v`;
 
 const listeners = new Set<() => void>();
 /** A code arrived while the game runs: an app link opened by a commander who is already playing. */
@@ -57,6 +59,9 @@ const INVITE_PATH = /^\/i(?:\/([^/]*))?\/?$/u;
 export const inviteInPath = (path: string): string | null => inviteCodeOf(INVITE_PATH.exec(path)?.[1] ?? '');
 
 let arrived = false;
+let cameWith = '';
+/** The query the invite link came with: the visit's own measuring still wants its source. */
+export const arrivalSearch = (): string => cameWith;
 /** This page was opened by an invite link. */
 export const arrivedByInvite = (): boolean => arrived;
 
@@ -64,6 +69,7 @@ export const arrivedByInvite = (): boolean => arrived;
 export function captureInvite(): void {
   if (!INVITE_PATH.test(window.location.pathname)) return;
   const code = inviteInPath(window.location.pathname);
+  cameWith = window.location.search === '?v' ? '?utm_source=battle_film' : window.location.search;
   if (code !== null) {
     keepInvite(code);
     arrived = true;

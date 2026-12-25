@@ -93,6 +93,7 @@ import { registerV2ArmyRoutes } from './routes/v2/army.js';
 import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
 import { registerReferralRoutes } from './routes/v2/referrals.js';
+import { registerBattleShareRoutes } from './routes/v2/battleShare.js';
 import { registerV2MockBattleRoutes } from './routes/v2/mockBattles.js';
 import { registerV2RaidRoutes } from './routes/v2/raids.js';
 import { Presence } from './services/presence.js';
@@ -645,6 +646,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     if (opts.env.ASTERA_ENGINE_MODE === 'v2') {
       registerEngineGate(app); registerV2BaseRoutes(app, opts.env.REFERRALS_ENABLED); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); registerV2MockBattleRoutes(app);
       if (opts.env.REFERRALS_ENABLED) registerReferralRoutes(app, opts.env.AUTH_CODE_HMAC_SECRET);
+      if (opts.env.BATTLE_SHARE_ENABLED) registerBattleShareRoutes(app);
     }
   });
 

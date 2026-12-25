@@ -36,6 +36,7 @@ vi.mock('@react-three/drei', async () => {
 });
 const { CameraRig } = await import('../src/v2base/CameraRig.js');
 const { FOV_Y, ISO, tacticalPose } = await import('../src/v2base/cameraView.js');
+const { FIELD_REACH } = await import('../src/v2base/terrain.js');
 
 function open(hands = { current: {} }, pose = ISO, turned?: (away: boolean) => void) {
   const box = document.createElement('div');
@@ -254,5 +255,22 @@ describe('v2 base camera', () => {
     const before = cam().quaternion.clone();
     shove(-120);
     expect(cam().quaternion.angleTo(before)).toBeCloseTo(0, 6);
+  });
+});
+
+describe('the camera a clip is filmed with', () => {
+  it('stands where it is told from the first frame, without a landing, a glide or a turn', () => {
+    const box = document.createElement('div');
+    box.appendChild(document.createElement('canvas'));
+    document.body.appendChild(box);
+    pane.current = box;
+    pane.camera = new THREE.PerspectiveCamera();
+    const pose = tacticalPose('S');
+    render(<CameraRig still hands={{ current: {} }} pose={pose} reach={FIELD_REACH} focus={{ x: 4, z: 60, zoom: 9 }} />);
+    const at = cam().position.clone(), first = look();
+    expect(first.pitch).toBeCloseTo(pose.pitch, 5);
+    act(() => { for (let i = 0; i < 30; i++) frame.step?.({}, 1 / 30); });
+    expect(cam().position.distanceTo(at)).toBeLessThan(1e-6);
+    expect(look().pitch).toBeCloseTo(first.pitch, 6);
   });
 });

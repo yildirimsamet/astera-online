@@ -453,6 +453,8 @@ describe('v2 player events stay narrow', () => {
   it('maps build_complete to the base, its world, pending and rewards on v2 while keeping v1 reads unchanged', () => {
     // The Command Center reward opens with its level (owner 2026-12-22). The galaxy's launch sheet reads ships and
     // deuterium off the world, not the base; the gift counts the welcome box a second device may have opened: trained ships could not be sent for three minutes (review 2026-12-23).
+    // The post's day is over: its gems, or the news that it is gone (owner 2026-12-25).
+    expect(readsForPlayerEvent('battle_share', true)).toEqual([keys.battleShare, keys.notifications]);
     expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome]);
     expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
   });

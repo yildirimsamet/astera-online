@@ -39,6 +39,7 @@ export class AccountSecurity {
       starterGalaxy: this.env.STARTER_GALAXY_ENABLED && this.env.ASTERA_ENGINE_MODE !== 'v2',
       engineMode: this.env.ASTERA_ENGINE_MODE,
       referrals: this.env.REFERRALS_ENABLED,
+      battleShare: this.env.BATTLE_SHARE_ENABLED,
     };
   }
   enabled(reset = false): void {

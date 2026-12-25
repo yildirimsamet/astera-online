@@ -334,6 +334,8 @@ export const notificationKind = pgEnum('notification_kind', [
   'newcomer_hour_summary',
   /** A Sentez Laboratuvarı batch is finished: its capsules wait in the inventory. */
   'synthesis_ready',
+  /** A shared battle's post was looked at a day later (owner 2026-12-25): paid, or gone. */
+  'battle_share',
 ]);
 export type NotificationKind = (typeof notificationKind.enumValues)[number];
 
@@ -6663,6 +6665,37 @@ export const v2Raids = pgTable('v2_raids', {
   index('v2_raids_attacker_idx').on(t.attackerAccountId, t.status),
   index('v2_raids_defender_idx').on(t.defenderAccountId, t.status),
   index('v2_raids_status_idx').on(t.status),
+]);
+
+/**
+ * A BATTLE SHARED ON X (owner 2026-12-25, docs/savas-videosu-paylasim-plani-2026-12-25.md): one post, waiting out its day.
+ * `GONE`: X did not have it any more, so it pays nothing and its week is free for another, or for the same one found again. A post counts once in the whole
+ * game; in a week an account, and an X author, have one that waits or paid.
+ */
+export const v2BattleShares = pgTable('v2_battle_shares', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** `challengeWeek` of the moment it was handed in. */
+  week: integer('week').notNull(),
+  postId: text('post_id').notNull(),
+  /** The post's X name, in lower case; null when X did not answer as it was handed in. */
+  author: text('author'),
+  state: text('state').$type<'WAITING' | 'PAID' | 'GONE'>().notNull().default('WAITING'),
+  dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+  /** When the worker looks next. */
+  lookAt: timestamp('look_at', { withTimezone: true }).notNull(),
+  /** Looks in a row that did not find it. */
+  misses: integer('misses').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  settledAt: timestamp('settled_at', { withTimezone: true }),
+  /** When its commander was shown the gems. */
+  seenAt: timestamp('seen_at', { withTimezone: true }),
+}, (t) => [
+  check('v2_battle_shares_state', sql`${t.state} in ('WAITING','PAID','GONE') and (${t.state} = 'WAITING') = (${t.settledAt} is null)`),
+  uniqueIndex('v2_battle_shares_post_uniq').on(t.postId),
+  uniqueIndex('v2_battle_shares_week_uniq').on(t.accountId, t.week).where(sql`${t.state} <> 'GONE'`),
+  uniqueIndex('v2_battle_shares_author_uniq').on(t.author, t.week).where(sql`${t.state} <> 'GONE'`),
+  index('v2_battle_shares_look_idx').on(t.lookAt).where(sql`${t.state} = 'WAITING'`),
 ]);
 
 /** The week's base with a loaned fleet, or a clan mate's base with a copy of one's own (C2). */

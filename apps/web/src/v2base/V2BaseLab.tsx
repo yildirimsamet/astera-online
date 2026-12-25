@@ -3,10 +3,12 @@ import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import type { ShipCosmeticEquipment } from '@astera/rules';
 import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
-import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
+import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
 import { BaseScene } from './BaseScene.js';
+import { BattleClip } from './BattleClip.js';
+import type { FilmCard } from './filmTitles.js';
 import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { UpgradeSheet } from './UpgradeSheet.js';
@@ -16,7 +18,7 @@ import { SHOP_TABS, type ShopTab } from './shopModel.js';
 import { cardOf } from './cardModel.js';
 import { itemAt, nearestTile, sceneItems, type SceneItem } from './baseView.js';
 import { workMotion } from './machines.js';
-import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
+import { beginBattle, commitPlan, confirmSide, scoutSession, type LiveRaid } from './liveRaid.js';
 import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
@@ -32,7 +34,7 @@ import './v2base.css';
  * `&army=TAB` (SHIPYARD, LAB, REPAIR, CAPSULES, WORKSHOP): the army sheet on a starter base with every army building,
  * six ship types and a part in work, to photograph a tab without a server;
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km3` the KM 3 playtest (six Early ships, four parts a side), `&practice=km5` a whole fleet on the sample base: a siege
- * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
+ * without a raid's waits. `&clip=km3|km5`: that battle filmed as its clip (`BattleClip`), then shown with how long it took. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
  * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
@@ -40,6 +42,8 @@ export function V2BaseLab() {
   const practice = params.get('practice');
   if (params.get('sim') === '1') return <MeydanSimScreen />;
   if (params.get('sounds') === '1') return <SoundRoom />;
+  const clip = params.get('clip');
+  if (clip !== null) return <ClipLab make={clip === 'km5' ? km5Fought : km3Fought} />;
   const army = params.get('army');
   if (army !== null) return <ArmyLab tab={army as ArmyTab} />;
   const stage = params.get('stage');
@@ -128,6 +132,36 @@ function km5Battle(s: LiveRaid): void {
   const total = { ALLOY: sum('ALLOY'), CRYSTAL: sum('CRYSTAL'), DEUTERIUM: sum('DEUTERIUM') };
   const { garrisons, formation } = km5Home();
   beginBattle(s, { seed: 7, layout, garrisons, formation, loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
+}
+
+/** A field the raiders win against the home fleet alone, as a shared battle is. */
+function fought(s: LiveRaid, home: FleetShip[]): LiveRaid {
+  confirmSide(s);
+  commitPlan(s);
+  beginBattle(s, { seed: 7, layout: s.layout, garrisons: [{ buildingId: 'fh1', ships: home }], formation: 'STANDARD' });
+  return s;
+}
+const km5Fought = (): LiveRaid => fought(km5Raid(), SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 8 : 3)));
+const km3Fought = (): LiveRaid => fought(km3Raid(), sampleKm3Fleets().home);
+
+/** A sample battle's clip: filmed at once, then played, with its size and the time from opening the scene to the file. */
+const LAB_CARD: FilmCard = { stars: 3, words: { field: 'MEYDAN SAVAŞI', name: 'Kaptan Vega', foe: 'DÜŞMAN', victory: 'ZAFER', destroyed: '%87 YIKIM', turn: 'SIRA SENDE', free: 'Android’de ve tarayıcıda ücretsiz', gift: 'Linkle gel, 100 elmas kazan' } };
+function ClipLab({ make }: { make: () => LiveRaid }) {
+  const [from] = useState(() => performance.now());
+  const [share, setShare] = useState(0);
+  const [filming, setFilming] = useState<number | null>(null);
+  const [made, setMade] = useState<{ url: string; text: string } | null>(null);
+  if (made) return <div style={{ color: '#fff' }}><video src={made.url} controls autoPlay loop muted playsInline width={360} /><p id="clip-done">{made.text}</p></div>;
+  return (
+    <div style={{ color: '#fff' }}>
+      <BattleClip make={make} card={LAB_CARD} onProgress={(s) => { setShare(s); setFilming((was) => was ?? performance.now()); }}
+        onDone={(film) => {
+          const now = performance.now();
+          setMade({ url: film ? URL.createObjectURL(film) : '', text: film ? `${(film.size / 1e6).toFixed(1)} MB · scene ${(((filming ?? now) - from) / 1000).toFixed(1)} s · film ${((now - (filming ?? now)) / 1000).toFixed(1)} s` : 'no clip' });
+        }} />
+      <p>{Math.round(share * 100)} %</p>
+    </div>
+  );
 }
 
 /** The lab trains nothing: its ships come in from the sky. */

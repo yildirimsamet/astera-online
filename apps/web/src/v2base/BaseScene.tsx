@@ -17,6 +17,7 @@ import { modelShown } from './buildingModels.js';
 import { type Pose } from './cameraView.js';
 import { Conduits } from './Conduits.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
+import { CLIP } from './clip.js';
 import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
 import { EdgeLamps, LAYER, SkyStars } from './Ground.js';
@@ -80,6 +81,8 @@ interface Props {
   children?: ReactNode;
   /** Given: the scene is not drawn until its shaders are compiled behind the arrival dust, then this is told once (`SceneShaders`). */
   onWarm?: () => void;
+  /** Being filmed (`BattleClip`): it moves only when told, at the film's own size, its camera still. */
+  film?: boolean;
 }
 
 installImageRetry();
@@ -88,7 +91,7 @@ installModelPictures();
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, playful = true, children, onWarm }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, playful = true, children, onWarm, film = false }: Props) {
   const quality = useRenderQuality();
   const preset = QUALITY_PRESETS[quality];
   const dprCap = useScaledDprCap(preset.dprCap);
@@ -132,12 +135,12 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
     held.filter((i) => modelShown(i)), held.filter((i) => lookOf(i) && !modelShown(i)), held.filter((i) => !lookOf(i) && !modelShown(i)),
   ], [held]);
   return (
-    <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
+    <Canvas frameloop={awake && !film ? 'always' : 'never'} shadows="percentage" dpr={film ? CLIP.dpr : [1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
       <SceneGuard>
       <SceneLoading covered={onWarm !== undefined}>
-      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
+      <CameraRig focus={focus} hands={hand} awake={awake} still={film} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
-      {onWarm && <SceneShaders onWarm={onWarm} />}
+      {onWarm && <SceneShaders onWarm={onWarm} patient={film} />}
       {/* A bright clear light: a warm sun from the upper left, the blue sky and the navy ground filling its shadows. */}
       <hemisphereLight args={['#d3def5', '#8f9fb8', 1.65]} />
       <Sun />

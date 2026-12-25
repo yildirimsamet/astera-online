@@ -134,6 +134,12 @@ them into `detail.webp` and `normal.webp`; the colours are ours. `flat` and `haz
 | all 26 | resources, gems, HUD presses, action tiles, battle stars and crests (160 px WebP, cut by `tools/v2-ui-icons.py`) | painted to order, 2026-12-03 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |
 | `kit/podium.webp` | the steps under a ranking's first three (cut, front panels lengthened, 1140 px) | painted to order, 2026-12-25 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |
 
+## Sharing a battle (`apps/web/public/assets/v2base/share/`)
+
+| File | What | Source |
+| --- | --- | --- |
+| `clip-frame-v1.webp`, `camera-drone-v1.webp` | the ship's window round a shared battle's film, and the drone that films it | generated for Astera with Google Antigravity (`agy`, 2026-12-25) on the owner's account; cut by us |
+
 ## Battle marks (`apps/web/public/assets/v2base/battle/`)
 
 From the owner's asset library (`packs.json`, licence confirmed by the owner on 2026-11-11/12). Each file was cut

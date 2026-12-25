@@ -37,10 +37,17 @@ describe('the local Android host', () => {
     expect(portrait?.getAttribute('android:required')).toBe('false');
   });
 
-  it('shares only the camera capture folder through its file provider', () => {
+  it('shares only the camera capture and battle film folders through its file provider', () => {
     const paths = new DOMParser().parseFromString(readAndroid('app/src/main/res/xml/file_paths.xml'), 'text/xml');
     expect([...paths.documentElement.children].map(node => `${node.tagName}:${node.getAttribute('path') ?? ''}`))
-      .toEqual(['external-files-path:Pictures/']);
+      .toEqual(['external-files-path:Pictures/', 'cache-path:share/']);
+  });
+
+  it('lets X read the film after its composer has closed: it sends the post in the background (seen on the S22)', () => {
+    const plugin = readAndroid('app/src/main/java/space/asteraonline/app/share/AsteraSharePlugin.java');
+    const granted = plugin.indexOf('grantUriPermission(X, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)');
+    expect(granted).toBeGreaterThan(-1);
+    expect(granted).toBeLessThan(plugin.indexOf('openX(send)'));
   });
 
   it('marks raid alerts in the status bar with a white-on-transparent emblem, not the full-colour icon', () => {

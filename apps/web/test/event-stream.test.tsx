@@ -566,6 +566,8 @@ describe('the event stream', () => {
     client.setQueryData(keys.v2Base, {});
     act(() => { vi.advanceTimersByTime(1_000); });
     expect(wake()).toContainEqual(keys.v2Challenge);
+    // A shared battle may have been paid while the phone slept.
+    expect(wake()).toContainEqual(keys.battleShare);
   });
 
   it('ignores focus and an ordinary pageshow while the page stays visible', () => {

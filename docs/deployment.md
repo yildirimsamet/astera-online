@@ -707,6 +707,12 @@ Release order, because a Polar checkout whose total differs from ours is refused
 
 The ten sandbox products need the same TRY prices before a sandbox purchase in Turkey can work.
 
+### Shared battle videos (2026-12-25)
+
+`BATTLE_SHARE_ENABLED=true` (needs `REFERRALS_ENABLED=true`) opens the weekly X share that pays 50 gems (`docs/savas-videosu-paylasim-plani-2026-12-25.md`). Migration `0290_v2_battle_shares` only adds a table and a notification kind, so the roles roll one by one. The server must reach `publish.x.com` and `t.co`. The client part is native (`AsteraShare`), so players see it only from the store release that carries it; nothing changes for older apps and the web.
+
+To switch it off, set the flag to `false` and recreate the roles: the offer disappears, and the worker still pays the posts that are already waiting.
+
 ### Asteroid snapshots and calendar adoption
 
 Migration `0146_asteroid_generation_snapshot` adds nullable JSONB `asteroid_spawn_hours.generation`, without backfill/new event kind. Inventory all pending journal entries rather than assuming 0146 is the only one. Rehearse exact geometry/ID/claim/target preservation and measure locks. For the documented 0146 rollout, use a private one-off `DATABASE_URL` with `lock_timeout=1000&statement_timeout=30000`, preserving existing query parameters and normal runtime URL. Never print credentials. A held reader must cause a nonzero migration exit and unchanged journal; inspect/retry after release, without killing player transactions or silently extending timeout.

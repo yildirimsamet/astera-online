@@ -48,6 +48,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
+import { battleShareSchema } from './battleShareSchemas.js';
 import { inviteClaimSchema, inviteFromSchema, referralsSchema } from './referralSchemas.js';
 import { baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
@@ -845,6 +846,11 @@ export class Api {
   claimInvite = (id: string) => this.send('/api/v2/referrals/claim', inviteClaimSchema, { method: 'POST', body: { id } });
   /** Public: whose code it is, for a visitor who has not signed up. */
   inviteFrom = (code: string) => this.send(`/api/v2/referrals/from/${encodeURIComponent(code)}`, inviteFromSchema);
+
+  /** A battle shared on X and its weekly gems (owner 2026-12-25). */
+  battleShare = () => this.send('/api/v2/battle-share', battleShareSchema);
+  handInShare = (url: string) => this.send('/api/v2/battle-share', battleShareSchema, { method: 'POST', body: { url } });
+  seeShare = (id: string) => this.send('/api/v2/battle-share/seen', battleShareSchema, { method: 'POST', body: { id } });
   adminStarter = () => this.send('/api/admin/starter', adminStarterSchema);
   adminDeletionQueue = () => this.send('/api/admin/account-deletion', adminDeletionQueueSchema);
   adminRecordSupportDeletion = (username: string, locale: string) => this.send('/api/admin/account-deletion', accountDeletionSubmittedSchema,

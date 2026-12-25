@@ -145,3 +145,22 @@ describe('what waits for the opening', () => {
     expect(sheet).toHaveBeenCalled();
   });
 });
+
+/** A clip filmed over a half-loaded field came out empty (2026-12-25): no player waits on it, so it waits for all of it. */
+describe('a scene being filmed', () => {
+  it('is held past the limit until its pictures and shaders are there', async () => {
+    useProgress.setState({ active: true });
+    const onWarm = vi.fn();
+    render(<SceneShaders patient onWarm={onWarm} />);
+    act(() => { vi.advanceTimersByTime(SCENE_HOLD_MS * 2); });
+    expect(compileAsync).not.toHaveBeenCalled();
+    expect(onWarm).not.toHaveBeenCalled();
+    await act(async () => { useProgress.setState({ active: false }); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS); });
+    act(() => { vi.advanceTimersByTime(1); });
+    act(() => { vi.advanceTimersByTime(SCENE_HOLD_MS * 2); });
+    expect(onWarm).not.toHaveBeenCalled();
+    await act(async () => { finish(new THREE.Scene()); await Promise.resolve(); await Promise.resolve(); });
+    expect(onWarm).toHaveBeenCalledTimes(1);
+  });
+});

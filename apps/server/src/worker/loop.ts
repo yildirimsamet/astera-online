@@ -20,6 +20,7 @@ import { V2_EVENT_KINDS } from './engineMode.js';
 import { pruneV2MockBattles, sweepV2MockBattles } from '../services/v2/mockBattles.js';
 import { sweepV2Raids } from '../services/v2/raids.js';
 import { sweepAccountTraces } from '../services/v2/referrals.js';
+import { sweepBattleShares } from '../services/v2/battleShare.js';
 import { sweepV2SilentSpace } from '../services/v2/silentSpace.js';
 import { STARTER_HANDLERS } from './starterHandlers.js';
 import { claimDueStarter, completeStarter, failStarter, nextDueStarterAt, reapStarter } from './starterQueue.js';
@@ -189,6 +190,10 @@ export class EventWorker {
   private silentSpaceTask: Promise<void> | null = null;
   private v2SilentSpaceAt = -Infinity;
   private mediaDeletionTask: Promise<void> | null = null;
+  private battleShareTask: Promise<void> | null = null;
+  private battleShareAt = -Infinity;
+  /** Told as the worker stops: a question to X is not waited out. */
+  private closing = new AbortController();
   private mediaDeletionAt = -Infinity;
   private ticks = 0;
   private tickErrors = 0;
@@ -595,6 +600,14 @@ export class EventWorker {
       });
     }
 
+    // Asks X, which may take its time: no battle waits for it.
+    if (this.v2 && !this.stopped && !this.battleShareTask && now.getTime() - this.battleShareAt >= 60_000) {
+      this.battleShareAt = now.getTime();
+      this.battleShareTask = sweepBattleShares(this.db, this.clock, this.closing.signal)
+        .catch((err: unknown) => { this.log.error({ err }, 'shared battles were not looked at; the next minute tries again'); })
+        .finally(() => { this.battleShareTask = null; });
+    }
+
     if (this.opts.mediaDirectory && !this.stopped && !this.mediaDeletionTask && now.getTime() - this.mediaDeletionAt >= 60_000) {
       this.mediaDeletionAt = now.getTime();
       const directory = this.opts.mediaDirectory; const secret = this.opts.erasureSecret;
@@ -688,6 +701,7 @@ export class EventWorker {
   start(): void {
     if (this.timer) return;
     this.stopped = false;
+    this.closing = new AbortController();
     const run = async () => {
       // The batch loop checks stopped before every claim, including the first.
       if (this.running || performance.now() < this.retryAt) return;
@@ -760,6 +774,7 @@ export class EventWorker {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.closing.abort();
     for (const timer of [this.timer, this.maintenanceTimer]) if (timer) clearInterval(timer);
     if (this.wakeTimer) clearTimeout(this.wakeTimer);
     this.timer = null;
@@ -770,5 +785,6 @@ export class EventWorker {
     await this.maintenanceTask;
     await this.silentSpaceTask;
     await this.mediaDeletionTask;
+    await this.battleShareTask;
   }
 }

@@ -10,14 +10,14 @@ export const SCENE_SETTLE_MS = 300;
 /** Never keep a battle covered longer than this, whatever is still loading. */
 export const SCENE_HOLD_MS = 5000;
 
-/** True once `active` has stayed false for the settle time, or the hold limit has passed; then it stays true. */
-export function useSettled(active: boolean): boolean {
+/** True once `active` has stayed false for the settle time, or the hold limit has passed (`patient`: never by that); then it stays true. */
+export function useSettled(active: boolean, patient = false): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (ready) return;
+    if (ready || patient) return;
     const hold = window.setTimeout(() => { setReady(true); }, SCENE_HOLD_MS);
     return () => { window.clearTimeout(hold); };
-  }, [ready]);
+  }, [ready, patient]);
   useEffect(() => {
     if (ready || active) return;
     const settle = window.setTimeout(() => { setReady(true); }, SCENE_SETTLE_MS);
@@ -83,14 +83,15 @@ export function ArrivalCurtain({ onReady, warm = true }: { onReady?: () => void;
  * INSIDE THE SCENE: ITS SHADERS COMPILED TOGETHER BEHIND THE DUST (optimisation 2026-12-18; owner: "shader'ları yükleyip
  * öyle ekranı açalım"). A battle opening built 57 programs one by one in its first frames (~350 ms on a desktop). Here
  * the scene is not drawn until its pictures have loaded and its programs are compiled in parallel (`SceneWarmup`, the
- * galaxy's own); then it draws and `onWarm` is told once. Never held past the hold limit, whatever is still compiling.
+ * galaxy's own); then it draws and `onWarm` is told once. Never held past the hold limit, whatever is still compiling,
+ * unless it is `patient`: a scene being filmed waits for all of itself.
  */
-export function SceneShaders({ onWarm }: { onWarm: () => void }) {
+export function SceneShaders({ onWarm, patient = false }: { onWarm: () => void; patient?: boolean }) {
   const scene = useContext(Pending);
   const pending = scene?.pending ?? 0;
   const open = scene?.open;
-  const loaded = useSettled(useLoadingActive() || pending > 0);
-  const held = useHeld();
+  const loaded = useSettled(useLoadingActive() || pending > 0, patient);
+  const held = useHeld() && !patient;
   const get = useThree((state) => state.get);
   const [compiled, setCompiled] = useState(false);
   // Drawn once unseen behind the dust: the first frame on screen still read every program's log and uploaded every

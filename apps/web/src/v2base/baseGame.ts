@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { DEATH_STAR } from '@astera/rules';
 import { BASE_EMP_MINUTES, type CapsuleCounts, type StoredResource } from '@astera/rules/base2d';
 import type { ChallengePick } from '@astera/rules/siege2d';
+import type { BattleShare } from '../api/battleShareSchemas.js';
 import type { ChallengeView, RaidView } from '../api/v2Schemas.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
@@ -33,6 +34,8 @@ export interface BaseGame {
   fight?: (battle: MockFight) => void;
   /** `back`: the page of the challenge screen it was chosen on, which it ends on. */
   watchMock?: (id: string, back?: ChallengePage) => void;
+  /** Film a won battle and share it (owner 2026-12-25), over everything; null: only the link of one shared before. */
+  share?: (battle: BattleShare['battle']) => void;
   openBase: () => void;
   /** Leave the base, and any page over it, for the galaxy. */
   toGalaxy: () => void;

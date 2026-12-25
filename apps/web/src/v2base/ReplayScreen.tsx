@@ -10,7 +10,7 @@ import { BaseScene } from './BaseScene.js';
 import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
-import { replaySession } from './replay.js';
+import { replayOf } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
@@ -57,10 +57,7 @@ function Playback({ raidId, replay, home, onClose }: { raidId: string; replay: R
   const [speed, setSpeed] = useState<Speed>('1');
   const [, setFrame] = useState(0);
   const [done, setDone] = useState(false);
-  const live = useMemo<LiveRaid | null>(() => {
-    if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
-    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
-  }, [raidId, replay]);
+  const live = useMemo<LiveRaid | null>(() => replayOf(raidId, replay), [raidId, replay]);
   const siege = live?.siege ?? null;
   const battle = live?.battle ?? null;
   const rocket = (battle?.siegeAt ?? -1) >= 0;

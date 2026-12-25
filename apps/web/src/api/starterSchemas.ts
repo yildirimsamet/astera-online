@@ -154,4 +154,5 @@ export const authCapabilitiesSchema = z.object({
   starterGalaxy: z.boolean().optional(),
   engineMode: z.enum(['v1', 'v2']).optional(),
   referrals: z.boolean().optional(),
+  battleShare: z.boolean().optional(),
 });
