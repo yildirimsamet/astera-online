@@ -1,4 +1,4 @@
-import { BUNDLE_EUR_CENTS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, isGemPackId, type CosmeticId, type GemPackId, type LegendSkinId, type PlanetSkinId } from '@astera/rules';
+import { BUNDLE_EUR_CENTS, BUNDLE_TRY_KURUS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, cosmeticTryKurus, isGemPackId, type CosmeticId, type GemPackId, type LegendSkinId, type PlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -40,10 +40,6 @@ const euroPrices: Record<FixedItemId, number> = {
   'planet-turkey': PLANET_EUR, 'planet-germany': PLANET_EUR, 'planet-france': PLANET_EUR,
   'planet-spain': PLANET_EUR, 'planet-japan': PLANET_EUR, bundle: BUNDLE_EUR_CENTS,
 };
-const liraPrices: Partial<Record<PolarItemId, number>> = {
-  'planet-lava': 9900, 'planet-ice': 9900, 'planet-toxic': 9900,
-  'planet-desert': 9900, 'planet-turkey': 9900, bundle: 27900,
-};
 const countryCache = new Map<string, { countryCode: string; expiresAt: number }>();
 const countryResponse = z.object({ country: z.string().length(2) });
 
@@ -68,7 +64,7 @@ export async function polarPricingForIp(ip: string, env?: Env) {
   }
   const prices: Partial<Record<PolarItemId, { currencyCode: 'EUR' | 'TRY'; formatted: string; amount: number }>> = {};
   for (const itemId of Object.keys(euroPrices) as FixedItemId[]) {
-    const lira = countryCode === 'TR' ? liraPrices[itemId] : undefined;
+    const lira = countryCode !== 'TR' ? undefined : itemId === 'bundle' ? BUNDLE_TRY_KURUS : cosmeticTryKurus(itemId);
     prices[itemId] = lira === undefined
       ? { currencyCode: 'EUR', formatted: `€${(euroPrices[itemId] / 100).toFixed(2)}`, amount: euroPrices[itemId] }
       : { currencyCode: 'TRY', formatted: `₺${lira / 100}`, amount: lira };
@@ -79,7 +75,7 @@ export async function polarPricingForIp(ip: string, env?: Env) {
       if (!item || (isGemPackId(id) && !gemsSold(env))) continue;
       const currencyCode = countryCode === 'TR' && item.tryAmount !== undefined ? 'TRY' : 'EUR';
       const amount = currencyCode === 'TRY' ? item.tryAmount! : item.eurAmount;
-      prices[id] = { currencyCode, amount, formatted: new Intl.NumberFormat(currencyCode === 'TRY' ? 'tr-TR' : 'en-IE', { style: 'currency', currency: currencyCode }).format(amount / 100) };
+      prices[id] = { currencyCode, amount, formatted: new Intl.NumberFormat(currencyCode === 'TRY' ? 'tr-TR' : 'en-IE', { style: 'currency', currency: currencyCode, trailingZeroDisplay: currencyCode === 'TRY' ? 'stripIfInteger' : 'auto' }).format(amount / 100) };
     }
   }
   return { countryCode, prices };

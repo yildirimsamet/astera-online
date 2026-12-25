@@ -46,6 +46,10 @@ const turkishPrices = { ...prices,
   'planet-toxic': { formatted: '₺99.00', currencyCode: 'TRY' },
   'planet-desert': { formatted: '₺99.00', currencyCode: 'TRY' },
   'planet-turkey': { formatted: '₺99.00', currencyCode: 'TRY' },
+  'planet-germany': { formatted: '₺99.00', currencyCode: 'TRY' },
+  'planet-france': { formatted: '₺99.00', currencyCode: 'TRY' },
+  'planet-spain': { formatted: '₺99.00', currencyCode: 'TRY' },
+  'planet-japan': { formatted: '₺99.00', currencyCode: 'TRY' },
   bundle: { formatted: '₺279.00', currencyCode: 'TRY', amount: 27_900 },
 } as const;
 const none = { ownedSkinIds: [] as ('planet-lava' | 'planet-ice')[], planets: collection.planets };
@@ -165,11 +169,9 @@ describe('the skin store', () => {
     expect(screen.queryByText(/yours for good/i)).not.toBeInTheDocument();
   });
 
-  it('shows Turkish location prices even in English, with country skins still in euros', () => {
+  it('shows Turkish location prices even in English, the country looks in lira too (owner 2026-12-25)', () => {
     shop({ collection: none, prices: turkishPrices });
-    expect(card(/lava/i)).toHaveTextContent('₺99.00');
-    expect(card(/turkey/i)).toHaveTextContent('₺99.00');
-    expect(card(/germany/i)).toHaveTextContent('€2.99');
+    for (const name of [/lava/i, /turkey/i, /germany/i, /france/i, /spain/i, /japan/i]) expect(card(name)).toHaveTextContent('₺99.00');
   });
 
   it('in the app, sells a country look at the Play store\'s own price in any currency (review 2026-12-19)', () => {
@@ -193,11 +195,11 @@ describe('the skin store', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('keeps every non-Turkey country look in EUR when location pricing is unavailable', () => {
+  it('gives a country look the list price of every other planet when location pricing is unavailable (owner 2026-12-25)', () => {
     shop({ collection: none, prices: {}, enabled: false });
     for (const name of ['Germany', 'France', 'Spain', 'Japan']) {
       fireEvent.click(card(new RegExp(name, 'i')));
-      expect(screen.getByRole('button', { name: new RegExp(`${name}.*€2\\.99`, 'i') })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: new RegExp(`${name}.*₺99`, 'i') })).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /shopier/i })).toBeNull();
     }
   });

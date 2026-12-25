@@ -4,7 +4,7 @@ import { cosmeticById, isPlanetCosmetic, type CosmeticCategory, type CosmeticEqu
 import { Choices, GameButton, Glyph, SectionTag, type GlyphId } from '../game-ui/index.js';
 import { COSMETIC_SCOPE, cosmeticCopy } from '../ui/cosmeticCopy.js';
 import { roomTile, shopShelf } from '../ui/shopWindow.js';
-import { SKIN_COLLECTIONS, SKIN_COLLECTION_IDS, hasRecoveryLook } from '../ui/skinCatalog.js';
+import { SHOP_COLLECTIONS, hasRecoveryLook } from '../ui/skinCatalog.js';
 import { LookStage } from './LookStage.js';
 import { LookTile } from './LookTile.js';
 import { SetOffer } from './SetOffer.js';
@@ -60,6 +60,7 @@ export function ShopRoom({ category, selected, owned, equipment, till, commander
     </div>
   );
   const shelf = shopShelf(category, owned).map((item) => item.id);
+  const collections = SHOP_COLLECTIONS[category];
   const facts: readonly (readonly [GlyphId, string])[] = [
     ...(planet ? [['eye', t('skins.valueSeen')], ['star', t('skins.valueYours')], ...(recovers ? [['shield', t('skins.valueLooks')]] as const : [])] as const
       : [['eye', t(COSMETIC_SCOPE[category])], ['star', t('skins.valueYours')]] as const),
@@ -79,14 +80,14 @@ export function ShopRoom({ category, selected, owned, equipment, till, commander
         <p className="gk-copy">{t(cosmeticCopy(selected).storyKey)}</p>
         {recovers && <Choices label={t('skins.inspect')} value={status} onChange={setStatus}
           options={[{ id: 'NORMAL', label: t('skins.normal') }, { id: 'RECOVERY_SHIELD', label: t('skins.recovery') }]} />}
-        {category === 'PLANET' ? SKIN_COLLECTION_IDS.map((line) => {
-          const ids = SKIN_COLLECTIONS[line].ids;
-          const title = t(SKIN_COLLECTIONS[line].nameKey);
+        {collections ? collections.map(({ id, nameKey, ids: all }) => {
+          const ids = all.filter((look) => shelf.includes(look));
+          const title = t(nameKey);
           return (
-            <section key={line} aria-label={title} className="gk-shop__collection">
-              <SectionTag aside={<span className="gk-num">{ids.filter((id) => owned.includes(id)).length}/{ids.length} {t('skins.collected')}</span>}>{title}</SectionTag>
+            <section key={id} aria-label={title} className="gk-shop__collection">
+              <SectionTag aside={<span className="gk-num">{ids.filter((look) => owned.includes(look)).length}/{ids.length} {t('skins.collected')}</span>}>{title}</SectionTag>
               {cards(ids)}
-              {line === 'elemental' && <SetOffer till={till} owned={owned} onOpenInventory={onOpenInventory} />}
+              {category === 'PLANET' && id === 'elemental' && <SetOffer till={till} owned={owned} onOpenInventory={onOpenInventory} />}
             </section>
           );
         }) : shelf.length > 1 && cards(shelf)}

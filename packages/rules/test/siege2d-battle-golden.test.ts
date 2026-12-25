@@ -137,9 +137,9 @@ const GOLDEN: Record<string, Record<string, string>> = {
   // 2026-12-25: ships keep off their own side's hulls, and a Swarm is three drones: the fleet that meets an empty sky brings
   // one drone a ship less down on the base and runs out of time at 96 %.
   'v4.5': {
-    fieldAndSiege: 'a8830af4@4443 ATTACK 100% 3★',
+    fieldAndSiege: '9401a372@4211 ATTACK 100% 3★',
     emptySky: '8abe90bd@5400 ATTACK 96% 2★',
-    homeHolds: '56f98727@396 DEFENSE 0% 0★',
+    homeHolds: '1873f1e1@386 DEFENSE 0% 0★',
   },
   // 2026-12-24: v5.0 — the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). `lateGame` is new: the three new
   // ships and the six new parts. The other pins move by the Lancer alone (a lance leaves half its blow in each hull; hp 160,

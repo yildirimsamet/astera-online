@@ -1,6 +1,5 @@
 import { useProgress } from '@react-three/drei';
 import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useThree } from '@react-three/fiber';
 import { openingOver } from '../lib/music.js';
 import { DustCurtain } from '../game-ui/index.js';
@@ -51,26 +50,6 @@ export function useLoadingActive(): boolean {
   return active;
 }
 
-/** A starting base asks for 50 files, but one by one: measured against fewer, the first to come would read 99 %. */
-const BASE_FILES = 50;
-/** How much of what the base needs has come (0 to 99). It never goes back. */
-function useLoadedPercent(): number {
-  const [percent, setPercent] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const sync = (): void => {
-      queueMicrotask(() => {
-        const { loaded, total } = useProgress.getState();
-        if (alive && total > 0) setPercent((was) => Math.max(was, Math.min(99, Math.floor((loaded / Math.max(total, BASE_FILES)) * 100))));
-      });
-    };
-    sync();
-    const stop = useProgress.subscribe(sync);
-    return () => { alive = false; stop(); };
-  }, []);
-  return percent;
-}
-
 /** True once the hold limit has passed since it was mounted. */
 function useHeld(): boolean {
   const [held, setHeld] = useState(false);
@@ -85,11 +64,8 @@ function useHeld(): boolean {
  * The dust over a field being arrived at, parting once three.js has stopped loading its pictures and the scene's
  * shaders are ready (`warm`, from `SceneShaders`; optimisation 2026-12-18), never later than the hold limit.
  * Mount it with the scene, so the wait starts when the scene does. `onReady` is told once, as it parts.
- * With a `caption` it says what is being made ready and how much of it has come (owner 2026-12-22, D13-1).
  */
-export function ArrivalCurtain({ onReady, warm = true, caption }: { onReady?: () => void; warm?: boolean; caption?: string }) {
-  const { t } = useTranslation();
-  const percent = useLoadedPercent();
+export function ArrivalCurtain({ onReady, warm = true }: { onReady?: () => void; warm?: boolean }) {
   const loaded = useSettled(useLoadingActive());
   const held = useHeld();
   const ready = (loaded && warm) || held;
@@ -100,7 +76,7 @@ export function ArrivalCurtain({ onReady, warm = true, caption }: { onReady?: ()
     openingOver();
     onReady?.();
   }, [ready, onReady]);
-  return <DustCurtain ready={ready} {...(caption === undefined ? {} : { wait: { caption, percent, text: t('base2.info.percent', { n: percent }) } })} />;
+  return <DustCurtain ready={ready} />;
 }
 
 /**

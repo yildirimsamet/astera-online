@@ -32,7 +32,7 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
     const option = body.purchaseOptions[0];
     const tr = option?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR');
     const de = option?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'DE');
-    expect(tr?.price).toEqual({ currencyCode: 'TRY', units: '15', nanos: 0 });
+    expect(tr?.price).toEqual({ currencyCode: 'TRY', units: '25', nanos: 0 });
     expect(de?.price).toEqual({ currencyCode: 'EUR', units: '1', nanos: 190000000 });
     expect(new Set(option?.regionalPricingAndAvailabilityConfigs.map((c) => c.availability))).toEqual(new Set(['AVAILABLE']));
     expect(body.regionsVersion).toEqual({ version: '2025/03' });
@@ -45,11 +45,11 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
       .toEqual({ currencyCode: 'TRY', units: '279', nanos: 0 });
   });
 
-  it('sells a legendary world at 3.49 € everywhere, Turkey at what Google converts it to (owner 2026-12-25)', () => {
+  it('sells a legendary world at 3.49 €, 119 ₺ in Turkey, where the converted price was 229 ₺ (owner 2026-12-25)', () => {
     expect(playBasePrice(product('astera_cosmetic_planet_horizon'))).toEqual({ currencyCode: 'EUR', units: '3', nanos: 490000000 });
     const legend = playOneTimeProduct(product('astera_cosmetic_planet_horizon'), converted);
     expect(legend.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price)
-      .toEqual(converted.regions.TR);
+      .toEqual({ currencyCode: 'TRY', units: '119', nanos: 0 });
     // Google's payment sheet names it as the shop does.
     expect(legend.listings.map((l) => l.title)).toEqual(['Event Horizon Planet Skin', 'Olay Ufku Gezegen Görünümü']);
   });
@@ -60,6 +60,8 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
     const turkey = (sku: string) => playOneTimeProduct(product(sku), converted).purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price;
     expect(turkey('astera_cosmetic_ring_dragon')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
     expect(turkey('astera_cosmetic_ring_nebula')).toEqual({ currencyCode: 'TRY', units: '49', nanos: 0 });
+    for (const sku of ['ship_skull', 'ship_red_dragon', 'probe_ufo']) expect(turkey(`astera_cosmetic_${sku}`)).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
+    expect(turkey('astera_cosmetic_planet_japan')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
     expect(legend.listings.map((l) => l.title)).toEqual(["Dragon's Watch Planet Ring", 'Ejder Nöbeti Gezegen Halkası']);
   });
 

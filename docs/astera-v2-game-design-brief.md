@@ -110,7 +110,7 @@ Astera Online v2, **Evren → Yaşayan 3B Küresel Galaksi → Gezegen Üssü** 
    - Anıtların tamamen kaldırılıp yerine galakside *floating islands* benzeri bir yapı getirilmesi fikri henüz tasarım aşamasında.
    - Korsanlar ve *floating islands* gibi üssüz hedeflerde ayrı 2D filo-filo savaşı (`combat2d`) mı yoksa başka bir model mi kullanılacağı açık.
 8. **Yörünge Bekleme Penceresi ve Uçuş Süresi İnce Ayarı:**
-   - Yakın komşular ~2–3 dk hedefi ve mevcut 5 dk yörünge penceresinin (`ORBIT_MS`) kısa/uzun mobil seanslarda pratik hissi playtest ile doğrulanacak.
+   - Yakın komşular ~2–3 dk hedefi ve 10 dk yörünge penceresinin (`ORBIT_MS`; owner 2026-12-25, önce 5 dk) kısa/uzun mobil seanslarda pratik hissi playtest ile doğrulanacak.
 9. **v2 İlk Giriş (Onboarding) Akışı:**
    - Çekirdek mekanikler oturduktan sonra yeni oyuncuya 3 katmanı (Evren/Galaksi/Üs) ve ilk baskını öğretecek sade akış yeniden tasarlanacak.
 10. **Uzun Vadeli Genişleme (Koloni, Ay, Galaksiler Arası):**

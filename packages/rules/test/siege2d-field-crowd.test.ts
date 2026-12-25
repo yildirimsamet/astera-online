@@ -13,11 +13,11 @@ const TICK = MEYDAN.tickRate;
 type Comp = Partial<Record<ShipType, number>>;
 const fleetOf = (comp: Comp): FleetShip[] =>
   Object.entries(comp).flatMap(([ship, n]) => Array.from({ length: n }, () => ({ ship: ship as ShipType, level: 1, hpLost: 0 })));
-const field = (a: Comp, d: Comp): FieldState => {
+const field = (a: Comp, d: Comp, formation: (typeof FORMATIONS)[number] = 'STANDARD'): FieldState => {
   const attack = fleetOf(a);
   return createField({
     seed: 1,
-    attack: { fleet: attack, places: formationPlaces(attack, 'STANDARD', 'ATTACK') },
+    attack: { fleet: attack, places: formationPlaces(attack, formation, 'ATTACK') },
     defence: { fleet: fleetOf(d), formation: 'STANDARD' },
   });
 };
@@ -146,6 +146,64 @@ describe('a ship held up by its own side', () => {
     tank.speed = 0; tank.hitDamage = 1e-6; tank.hp = tank.maxHp = 1e6;
     for (let t = 0; t < 6 * TICK; t++) stepField(s);
     expect(gapOf(hunter, tank)).toBeGreaterThan(0.75 * hunter.range);
+  });
+});
+
+/**
+ * The longest any ship but the front line's stood, in seconds, with its work out of reach: a far gun or a flanker with no
+ * foe in reach, a healer off its patient, a Shield off the ship it screens. From 5 s on, when the fleets are under way.
+ */
+function longestStand(s: FieldState): number {
+  const run = new Map<number, number>();
+  let longest = 0;
+  while (!s.finished) {
+    stepField(s);
+    if (s.tick < 5 * TICK) continue;
+    for (const u of s.ships) {
+      const screens = u.ward >= 0, on = s.ships[screens ? u.ward : u.target];
+      if (!u.alive || u.move === 'ESCORT' || front(u)) continue;
+      const foeInReach = s.ships.some((o) => o.alive && o.team !== u.team && o.stealth === 0 && gapOf(u, o) <= u.range);
+      const idle = on?.alive === true && on !== u && gapOf(u, on) > (screens ? 1.6 : u.range) && (screens || on.team === u.team || !foeInReach);
+      const n = idle && u.aiming === 0 && span(u.vx, u.vy) < 0.1 * u.speed ? (run.get(u.idx) ?? 0) + 1 : 0;
+      run.set(u.idx, n);
+      longest = Math.max(longest, n / TICK);
+    }
+  }
+  return longest;
+}
+
+describe('no ship is shut in behind its own side', () => {
+  // Every ship brakes for its own side, so every ship needs a way round it. Before the guns, the healers, the flankers
+  // and the screens had one they stood this long (the live engine v4.4, whose ships shove through each other: 0 s).
+  const GUNS: Comp = { SNIPER: 10, GUARDIAN: 3, SHIELD: 2, REPAIR: 2 };
+  const SHUT_IN: readonly [string, Comp, Comp, (typeof FORMATIONS)[number]][] = [
+    ['a Bomber (15.5 s)', { BULWARK: 3, SHIELD: 2, SNIPER: 6, REPAIR: 2, BOMBER: 3, GUARDIAN: 1 }, GUNS, 'FORTRESS'],
+    ['a Repair ship (14.1 s)', GUNS, { SWARM: 4, BULWARK: 3, SNIPER: 5, SHIELD: 2, REPAIR: 2, SHREDDER: 1 }, 'FORTRESS'],
+    ['a screening Shield (63.5 s)', GUNS, GUNS, 'FORTRESS'],
+    ['an Assassin (8.1 s)', { ASSASSIN: 10, SHIELD: 3, REPAIR: 3, SNIPER: 4 }, { ASSASSIN: 10, SHIELD: 3, REPAIR: 3, SNIPER: 4 }, 'FORTRESS'],
+  ];
+  it.each(SHUT_IN)('%s goes round its own side to its work', (_, a, d, formation) => {
+    expect(longestStand(field(a, d, formation))).toBeLessThan(2);
+  }, 60_000);
+
+  it('a far gun going round its own keeps its shot for its mark', () => {
+    // two still tanks hull to hull before a Shredder, its armoured mark out of reach and a drone in it
+    const s = createField({
+      seed: 1,
+      attack: { fleet: fleetOf({ BULWARK: 2, SHREDDER: 1 }), places: [{ x: 22.9, y: 44 }, { x: 25.1, y: 44 }, { x: 24, y: 46 }] },
+      defence: { fleet: fleetOf({ BULWARK: 1, SWARM: 1 }), formation: 'STANDARD', places: [{ x: 24, y: 24 }, { x: 24, y: 33 }] },
+    });
+    for (const g of s.groups) g.engaged = true;
+    for (const u of s.ships) if (u.ship !== 'SHREDDER') { u.speed = 0; u.hitDamage = 1e-6; u.hp = u.maxHp = 1e6; }
+    const gun = s.ships.find((u) => u.ship === 'SHREDDER')!, tank = s.ships.find((u) => u.ship === 'BULWARK' && u.team === 'DEFENSE')!;
+    let queued = false;
+    for (let t = 0; t < 12 * TICK && gapOf(gun, tank) > gun.range; t++) {
+      stepField(s);
+      queued ||= gun.queued;
+      for (const e of s.events) if (e.kind === 'SHOT' && e.by === gun.idx) expect(s.ships[e.to]!.ship).toBe('BULWARK');
+    }
+    expect(queued).toBe(true);
+    expect(gapOf(gun, tank)).toBeLessThanOrEqual(gun.range);
   });
 });
 

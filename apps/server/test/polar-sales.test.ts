@@ -146,12 +146,12 @@ describe('Polar skin sales', () => {
     expect((await read()).json()).toMatchObject({ ownedCosmeticIds: [], equipment: {} });
   });
 
-  it('quotes TRY in Turkey and leaves EUR only products in EUR', async () => {
+  it('quotes TRY in Turkey, for the country looks too (owner 2026-12-25)', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/skins/polar-pricing', remoteAddress: '198.51.100.1' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ countryCode: 'TR', prices: {
       'planet-lava': { formatted: '₺99', currencyCode: 'TRY', amount: 9900 },
-      'planet-germany': { formatted: '€2.99', currencyCode: 'EUR', amount: 299 },
+      'planet-germany': { formatted: '₺99', currencyCode: 'TRY', amount: 9900 },
     } });
   });
 

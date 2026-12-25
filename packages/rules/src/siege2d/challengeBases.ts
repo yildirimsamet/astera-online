@@ -70,7 +70,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
   /** The first one: few guns and a handful of everything at home. */
   OPEN_GATE: () => ({
     ...grown(4, 1),
-    held: [hangar(1, ['SWARM', 1, 3], ['BULWARK', 1, 1]), hangar(2, ['SNIPER', 1, 2], ['HUNTER', 2, 2])], formation: 'STANDARD',
+    held: [hangar(1, ['SWARM', 1, 3], ['BULWARK', 1, 1]), hangar(2, ['SNIPER', 2, 2], ['HUNTER', 2, 2])], formation: 'STANDARD',
     ships: [loan('BULWARK', 3), loan('SHIELD', 3), loan('SNIPER', 1), loan('BOMBER', 3), loan('HUNTER', 3), loan('REPAIR', 3)],
     capsules: { MEND: 2, RAGE: 1 },
   }),
@@ -120,7 +120,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
     ...grown(6, 7, (ready) => standAll(apart(keep(ready, { THORN: 2, MORTAR: 0, BASTION: 2, ALLOY_REFINERY: 4, CRYSTAL_EXTRACTOR: 4 }), 5),
       [['thorn-1', 9, 21], ['bastion-1', 8, 16], ['harpoon-1', 8, 26], ['thorn-2', 33, 21], ['bastion-2', 34, 16], ['harpoon-2', 34, 26], ['harpoon-3', 30, 21]])),
     held: [hangar(1, ['SNIPER', 2, 2]), hangar(2, ['BULWARK', 2, 1]), hangar(3, ['HUNTER', 2, 2])], formation: 'STANDARD',
-    ships: [loan('SWARM', 5, 3, 'REINFORCED_HULL'), loan('GUARDIAN', 4), loan('HUNTER', 4), loan('ASSASSIN', 2), loan('LANCER', 4, 2, 'POWER_CORE'), loan('VORTEX', 3)],
+    ships: [loan('SWARM', 5, 3, 'REINFORCED_HULL'), loan('GUARDIAN', 4), loan('HUNTER', 4), loan('ASSASSIN', 1), loan('LANCER', 4, 2, 'POWER_CORE'), loan('VORTEX', 3)],
     capsules: { RAGE: 2, SMOKE: 1 },
   }),
   /** The hardest: a strong mixed fleet over strong guns. */
@@ -146,7 +146,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
     ...grown(7, 42, (ready) => standAll(keep(ready, { THORN: 0, ARC_PYLON: 0, MORTAR: 3, BASTION: 2, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 }),
       [['mortar-1', 21, 16], ['mortar-2', 16, 25], ['mortar-3', 26, 25]])),
     held: [hangar(1, ['BOMBER', 2, 2]), hangar(2, ['SHIELD', 1, 1]), hangar(3, ['SNIPER', 1, 1])], formation: 'STANDARD',
-    ships: [loan('SHIELD', 4), loan('GUARDIAN', 4), loan('BULWARK', 5), loan('HUNTER', 4), loan('ASSASSIN', 2, 2, 'POWER_CORE'), loan('LANCER', 4)],
+    ships: [loan('SHIELD', 4), loan('GUARDIAN', 4), loan('BULWARK', 5), loan('HUNTER', 4), loan('ASSASSIN', 1, 2, 'POWER_CORE'), loan('LANCER', 4)],
     capsules: { MEND: 1, SMOKE: 2 },
   }),
   /** No heavy ship on loan: speed and aim have to do what armour does elsewhere. */

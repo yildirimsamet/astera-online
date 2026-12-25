@@ -128,7 +128,7 @@ export interface FieldShip {
   dash: number; dashX: number; dashSy: number;
   /** What a loaded Avenger's blow gains, the allies fallen near it, and whether its own fall has been told to its side. */
   avengePct: number; grief: number; mourned: boolean;
-  /** Held up behind its own side on its way to its mark, and its way round them (0, 0: it waits); `mind/crowd.ts`. */
+  /** Held up behind its own side on its way to its work, and its way round them (0, 0: it waits); `mind/crowd.ts`. */
   queued: boolean; wayX: number; waySy: number;
   /** In reach of its mark with its own side held up behind it: it moves up as it fires. */
   pressed: boolean;
@@ -1166,12 +1166,14 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): Goal {
 const ROLE_GOAL: Readonly<Record<Move, (c: GoalCtx) => Goal>> = {
   CHARGE: (c) => screenAcross(c) ?? approach(c),
   KITE: (c) => backOff(c) ?? approach(c),
-  FLANK: (c) => swingRound(c) ?? approach(c),
+  FLANK: (c) => wayRound(c.u) ?? swingRound(c) ?? approach(c),
   SUPPORT: ({ state, u, here }) => {
     // its patient, or the ship it stands by: its side's commander chose (mind/commander.ts)
     const w = u.target >= 0 ? state.ships[u.target] : undefined;
     if (!w?.alive || w.team !== u.team) return here;
     if (gapOf(u, w) <= u.range * 0.85) return here;
+    const round = wayRound(u);
+    if (round) return round;
     const back = u.team === 'ATTACK' ? 1 : -1;
     return { x: w.x, sy: w.sy + back * (w.radius + u.radius + 1.2), hold: false };
   },
@@ -1205,16 +1207,22 @@ function screenSide(state: FieldState, u: FieldShip): { x: number; sy: number } 
 function screenAcross({ state, u }: GoalCtx): Goal | null {
   const side = screenSide(state, u);
   if (!side) return null;
+  const round = wayRound(u);
+  if (round) return round;
   const w = state.ships[u.ward]!;
   const reach = w.radius + u.radius + SCREEN_GAP;
   return { x: w.x + side.x * reach, sy: w.sy + side.sy * reach, hold: false, by: w };
 }
 
+/** The way round its own side, for a ship it holds up (mind/crowd.ts; null: it is not, or nowhere is better). */
+const wayRound = (u: FieldShip): Goal | null =>
+  u.queued && (u.wayX !== 0 || u.waySy !== 0) ? { x: u.x + u.wayX * STRIDE, sy: u.sy + u.waySy * STRIDE, hold: false } : null;
+
 /** Close to firing range of the mark; a ship of many bodies comes at a heavy mark from its side. */
 function approach({ u, mark, here }: GoalCtx): Goal {
   if (!mark?.alive) return here;
   if (gapOf(u, mark) <= u.range * STOP) return u.pressed ? { x: mark.x, sy: mark.sy, hold: false, pace: PRESS_PACE } : here;
-  if (u.queued) return u.wayX === 0 && u.waySy === 0 ? here : { x: u.x + u.wayX * STRIDE, sy: u.sy + u.waySy * STRIDE, hold: false };
+  if (u.queued) return wayRound(u) ?? here;
   if (bodiesOf(u.ship) > 1 && RANK[mark.ship] >= 1 && Math.abs(u.sy - mark.sy) > 4) {
     const side = u.x < MID ? -1 : 1;
     return { x: Math.min(MEYDAN.width - 2, Math.max(2, mark.x + side * 4.5)), sy: mark.sy, hold: false };
@@ -1651,9 +1659,10 @@ export function stepField(state: FieldState): void {
     // no shot at a ship the ledger already finishes (Zero-K's overkill prevention)
     if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t) && bears(u, t)) {
       aim(state, u, t, postIndex, pendingBolts);
-    } else if ((u.focus.length > 0 || u.queued) && u.stealth === 0 && gapOf(u, t) > u.range) {
+    } else if ((u.focus.length > 0 || (u.queued && u.move !== 'KITE')) && u.stealth === 0 && gapOf(u, t) > u.range) {
       // On its way to the group the player named, or held up in its own crowd (owner 2026-12-25), it fires at the foe in its
-      // reach it is soonest on (owner 2026-12-22): its mark and its way stay. A cloaked ship holds its first strike.
+      // reach it is soonest on (owner 2026-12-22): its mark and its way stay. A far gun keeps its shot for its mark, and a
+      // cloaked ship holds its first strike.
       const near = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && !finished(o) && bears(u, o) });
       if (near) aim(state, u, near, postIndex, pendingBolts);
     }

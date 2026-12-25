@@ -10,7 +10,7 @@ Owner isteği: gemiler vardığında gezegenin içine girmesin; yörünge ve sal
 
 ## Mağaza
 - **Vitrin**: mağaza artık öne çıkan görünümlerle açılır; altında dörtlü set ve her türün rafı var.
-- **Oda**: canlı 3B model sahnede, satın alma düğmeleri hemen altında, türün geri kalanı rafta.
+- **Oda**: canlı 3B model sahnede, satın alma düğmeleri hemen altında, türün geri kalanı rafta. Gezegenler ve halkalar (owner 2026-12-25: Efsanevi, Yıldız, Element) kendi başlıkları altında durur.
 - **Ray**: yedi yer tek satırda, 350 px'te altı dilde sığar; kaydırınca üstte kalır.
 - **Kasa** (`shopTill.tsx`): fiyat ve ödeme kuralları değişmedi (Türkiye'de önce Shopier, uygulamada Play, yanında elmas).
 - Sahte indirim, sayaç veya kıtlık yoktur (ML-05).

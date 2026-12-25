@@ -1,4 +1,5 @@
 import { and, asc, between, desc, eq, gte, inArray, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { planetSkinById } from '@astera/rules';
 import { settleDoc, tutorialOver } from '@astera/rules/base2d';
 import { CHALLENGE, challengeFleet, challengeGems, challengeOf, challengeWeek, challengeWindow, type BattlePlan, type ChallengePick, type ChallengeSetup } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
@@ -20,6 +21,8 @@ const PODIUM = 3;
 
 export interface ChallengeLine {
   rank: number; playerId: string; name: string; stars: number; percent: number; ticks: number;
+  /** What the commander's planet wears. Where it is stays unsaid: the list is no way to find a planet. */
+  skinId: string | null;
   /** To watch it again: one's own, and everyone's once the week is final. */
   battleId?: string;
 }
@@ -30,7 +33,7 @@ export interface ChallengeView {
   attacks: { used: number; max: number };
   /** The battle this commander is in now, of either kind: no other can start before it is over. */
   open: string | null;
-  mine: Pick<ChallengeLine, 'stars' | 'percent' | 'ticks' | 'rank'> | null;
+  mine: (Pick<ChallengeLine, 'stars' | 'percent' | 'ticks' | 'rank' | 'skinId'> & { planetId: string }) | null;
   top: ChallengeLine[];
   champions: Pick<ChallengeLine, 'rank' | 'playerId' | 'name'>[];
   rewards: ChallengeReward[];
@@ -57,16 +60,17 @@ type Standings = ReturnType<typeof standings>;
 /** One week's places, with who holds them. */
 async function places(q: Queryable, week: number, hidden: ReadonlySet<string>, which: (r: Standings) => SQL | undefined) {
   const r = standings(q, week, week, hidden);
-  return q.select({ rank: r.rank, accountId: r.accountId, playerId: players.id, name: r.name, stars: r.stars, percent: r.percent, ticks: r.ticks, battleId: r.battleId })
+  const rows = await q.select({ rank: r.rank, accountId: r.accountId, playerId: players.id, name: r.name, stars: r.stars, percent: r.percent, ticks: r.ticks, battleId: r.battleId, planetId: planets.id, skinId: planets.equippedSkinId })
     .from(r).innerJoin(v2Bases, eq(v2Bases.accountId, r.accountId)).innerJoin(planets, eq(planets.id, v2Bases.planetId)).innerJoin(players, eq(players.id, planets.controllerPlayerId))
     .where(which(r)).orderBy(asc(r.rank));
+  return rows.map((row) => ({ ...row, skinId: row.skinId === null ? null : planetSkinById(row.skinId)?.id ?? null }));
 }
 const lines = (rows: Awaited<ReturnType<typeof places>>, viewer: string, final: boolean): ChallengeLine[] =>
-  rows.filter((r) => r.rank <= LISTED).map(({ accountId, battleId, ...line }) => ({ ...line, ...(final || accountId === viewer ? { battleId } : {}) }));
+  rows.filter((r) => r.rank <= LISTED).map(({ accountId, battleId, planetId: _hidden, ...line }) => ({ ...line, ...(final || accountId === viewer ? { battleId } : {}) }));
 
 const mineIn = (rows: Awaited<ReturnType<typeof places>>, accountId: string): ChallengeView['mine'] => {
   const mine = rows.find((r) => r.accountId === accountId);
-  return mine ? { stars: mine.stars, percent: mine.percent, ticks: mine.ticks, rank: mine.rank } : null;
+  return mine ? { stars: mine.stars, percent: mine.percent, ticks: mine.ticks, rank: mine.rank, skinId: mine.skinId, planetId: mine.planetId } : null;
 };
 
 const rewardRef = (week: number, accountId: string): string => `${String(week)}:${accountId}`;

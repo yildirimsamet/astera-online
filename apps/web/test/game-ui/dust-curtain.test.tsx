@@ -22,6 +22,13 @@ describe('DustCurtain', () => {
     expect(container.querySelector('.gk-curtain')?.getAttribute('data-open')).toBe('true');
   });
 
+  it('traces its hex only while it holds closed', () => {
+    const { container, rerender } = render(<DustCurtain ready={false} />);
+    expect(container.querySelector('.gk-curtain__wait')).not.toBeNull();
+    rerender(<DustCurtain ready />);
+    expect(container.querySelector('.gk-curtain__wait')).toBeNull();
+  });
+
   it('is gone once it has opened', () => {
     const { container } = render(<DustCurtain ready />);
     const curtain = container.querySelector('.gk-curtain');

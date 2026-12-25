@@ -49,22 +49,14 @@ describe('useSettled', () => {
 });
 
 describe('ArrivalCurtain', () => {
-  /** Owner 2026-12-22, D13-1: over five seconds of dust with no word and no figure read as stuck. */
-  it('says what is being made ready and how much of it has come; the figure never goes back, nor says all before it parts', async () => {
+  /** Owner 2026-12-25: one loading screen everywhere, the dust with its hex; the caption and its bar (2026-12-22, D13-1) are gone. */
+  it('writes nothing over the dust while a base loads: only the hex is traced', () => {
     act(() => { useProgress.setState({ active: true, loaded: 20, total: 80 }); });
-    render(<ArrivalCurtain caption="Your base is being prepared" />);
-    const bar = () => screen.getByRole('progressbar', { name: 'Your base is being prepared' });
-    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-    expect(bar()).toHaveAttribute('aria-valuenow', '25');
-    expect(screen.getByText('Your base is being prepared')).toBeInTheDocument();
-    await act(async () => { useProgress.setState({ loaded: 60, total: 80 }); await vi.advanceTimersByTimeAsync(1); });
-    expect(bar()).toHaveAttribute('aria-valuenow', '75');
-    await act(async () => { useProgress.setState({ loaded: 80, total: 200 }); await vi.advanceTimersByTimeAsync(1); });
-    expect(bar()).toHaveAttribute('aria-valuenow', '75');
-    await act(async () => { useProgress.setState({ active: false, loaded: 200, total: 200 }); await vi.advanceTimersByTimeAsync(1); });
-    expect(bar()).toHaveAttribute('aria-valuenow', '99');
-    act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS); });
+    const { container } = render(<ArrivalCurtain />);
+    expect(container.querySelectorAll('.gk-curtain__wait')).toHaveLength(1);
     expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(container).toHaveTextContent('');
+    act(() => { useProgress.setState({ active: false }); });
   });
 
   it('parts once nothing is loading and says so once, so the scout clock starts when the base is seen', () => {
@@ -137,14 +129,5 @@ describe('ArrivalCurtain waiting for the shaders', () => {
     rerender(<ArrivalCurtain warm />);
     act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS); });
     expect(container.querySelector('.gk-curtain__wait')).toBeNull();
-  });
-
-  it('does not call the first of many files nearly done: more are asked for on the way', async () => {
-    useProgress.setState({ active: true, loaded: 1, total: 1 });
-    render(<ArrivalCurtain warm={false} caption="Preparing your base" />);
-    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    expect(Number(screen.getByRole('progressbar').getAttribute('aria-valuenow'))).toBeLessThan(5);
-    await act(async () => { useProgress.setState({ loaded: 60, total: 80 }); await vi.advanceTimersByTimeAsync(0); });
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('75');
   });
 });

@@ -5,9 +5,10 @@ import { EPS_TIE, gapOf, nearestTo, span } from './board.js';
 
 /**
  * A crowded side (docs/kalabalik-savas-plani-2026-12-25.md): the ships held up behind their own (`queued`), the ones in
- * front that move up and close the ranks for them (`pressed`), and the way in or round for the rest. It acts only where
- * a ship's own side stands in its way: with room, every ship flies as its role says. Both sides read the same tick, each
- * in its own frame.
+ * front that move up and close the ranks for them (`pressed`), and the way in or round for the rest. The far guns, the
+ * healers and the screens wait in no row: brought to a stand by their own side, each goes round it. It acts only where a
+ * ship's own side stands in its way: with room, every ship flies as its role says. Both sides read the same tick, each in
+ * its own frame.
  */
 export const CROWD_TICKS = 6;
 /** A gun stops at this share of its reach from its mark. */
@@ -30,7 +31,16 @@ const STANDS = 0.25, STILL_STANDS = 0.5;
 /** How much of two hulls must lie across each other's way to hold a ship up; more once it is held up. */
 const LANE = 0.9;
 
-const closesIn = (u: FieldShip): boolean => u.move === 'CHARGE' && u.hitDamage > 0;
+/** A gun that goes up to its mark: the front line, and a flanker once it is round the foe's line. */
+const closesIn = (u: FieldShip): boolean => (u.move === 'CHARGE' || (u.move === 'FLANK' && u.leg !== 0)) && u.hitDamage > 0 && u.ward < 0;
+/** This near the hull of the ship it covers a screen is at its work. */
+const BESIDE = 1.5;
+/** What any other ship works on and how near it must be: a Shield's ward, a healer's patient, a far gun's mark. A Guardian does not brake: none. */
+interface Work { on: FieldShip; reach: number }
+const workOf = (state: FieldState, u: FieldShip): Work | undefined => {
+  const on = state.ships[u.ward >= 0 ? u.ward : u.target];
+  return on?.alive && on !== u && u.move !== 'ESCORT' ? { on, reach: u.ward >= 0 ? BESIDE : u.range * STOP } : undefined;
+};
 const slow = (u: FieldShip, share: number): boolean => span(u.vx, u.vy) <= share * u.speed;
 const inReach = (state: FieldState, u: FieldShip): boolean => {
   const t = markOf(state, u);
@@ -45,27 +55,33 @@ export function crowd(state: FieldState, team: SiegeTeam): void {
   const side = state.ships.filter((u) => u.alive && u.team === team);
   const held = new Set(side.filter((u) => u.queued));
   const firing = new Set(side.filter((u) => inReach(state, u)));
-  const inWay = (u: FieldShip, stop: number, lane: number): FieldShip | undefined => {
-    const mark = markOf(state, u);
+  const inWay = (u: FieldShip, mark: FieldShip | undefined, stop: number, lane: number): FieldShip | undefined => {
     if (!mark) return undefined;
     const still = held.has(u) ? STILL_STANDS : STANDS;
     return nearestInWay(u, mark, stop, lane, side, (o) => firing.has(o) || slow(o, still));
   };
 
-  const pressed = new Set<FieldShip>();
+  const pressed = new Set<FieldShip>(), works = new Map<FieldShip, Work>();
   for (const u of side) {
-    const by = closesIn(u) && u.ward < 0 ? inWay(u, u.range * STOP, held.has(u) ? 1 : LANE) : undefined;
-    u.queued = by !== undefined;
-    if (by) pressed.add(by);
+    if (closesIn(u)) {
+      const by = inWay(u, markOf(state, u), u.range * STOP, held.has(u) ? 1 : LANE);
+      u.queued = by !== undefined;
+      if (by) pressed.add(by);
+      continue;
+    }
+    // the rest work from afar or beside their own: one is held up only once its own side has brought it to a stand
+    const work = held.has(u) || ((u.onWay || u.ward >= 0) && slow(u, STANDS)) ? workOf(state, u) : undefined;
+    u.queued = inWay(u, work?.on, work?.reach ?? 0, 1) !== undefined;
+    if (work && u.queued) works.set(u, work);
   }
-  for (const u of side) if (u.queued) for (const o of firing) if (closesIn(o) && gapOf(u, o) < CLOSE_UP) pressed.add(o);
+  for (const u of side) if (u.queued && closesIn(u)) for (const o of firing) if (closesIn(o) && gapOf(u, o) < CLOSE_UP) pressed.add(o);
   // the press goes on to whoever stands before the pressed one (the set grows as it is read): the rows move up as one
   for (const u of pressed) {
-    const by = closesIn(u) ? inWay(u, PRESS_GAP, LANE) : undefined;
+    const by = closesIn(u) ? inWay(u, markOf(state, u), PRESS_GAP, LANE) : undefined;
     if (by) pressed.add(by);
   }
 
-  // the way in for a ship close to its reach, the way round for the rest: one map for ships after the same foes (a focus
+  // the way in for a gun close to its reach, the way round for the rest: one map for guns after the same foes (a focus
   // order names its own)
   const foes = state.ships.filter((f) => f.alive && f.team !== team && f.stealth === 0);
   const maps = new Map<string, Float64Array>();
@@ -76,14 +92,28 @@ export function crowd(state: FieldState, team: SiegeTeam): void {
     u.wayX = u.waySy = 0;
     if (!u.queued) continue;
     u.crowded = CROWDED;
-    const foe = nearestTo(u.focus.length === 0 ? foes : foes.filter((f) => u.focus.includes(f.fleetIdx)), u);
+    const work = works.get(u);
+    if (work) {
+      // a road of its own to where it can do its work, past every gap its hull does not fit through; one map for all of
+      // them had each ship's own hull in its way, and shut some of them in again
+      const { on, reach } = work;
+      const others = side.filter((o) => o !== u), aim = { x: on.x, sy: on.sy, far: 0.9 * reach + u.radius + on.radius };
+      const { next } = roadMap(foes, team, others, firing, [aim], u.radius, SHUT);
+      const to = next[rowOf(own * u.sy) * COLS + colOf(u.x)]!;
+      if (to < 0) { u.queued = false; continue; }
+      const dx = ((to % COLS) + 0.5) * CELL - u.x, dy = (Math.floor(to / COLS) + 0.5) * CELL - HALF - own * u.sy, d = span(dx, dy);
+      u.wayX = dx / d; u.waySy = (own * dy) / d;
+      continue;
+    }
+    const wanted = u.focus.length === 0 ? foes : foes.filter((f) => u.focus.includes(f.fleetIdx));
+    const foe = nearestTo(wanted, u);
     if (foe && gapOf(u, foe) <= u.range + HOLD_ON) {
       const d = span(foe.x - u.x, foe.sy - u.sy);
       u.wayX = (foe.x - u.x) / d; u.waySy = (foe.sy - u.sy) / d;
       continue;
     }
     const key = u.focus.join();
-    const map = maps.get(key) ?? roadMap(foes, team, side, firing, u.focus);
+    const map = maps.get(key) ?? roadMap(foes, team, side, firing, wanted.map((f) => ({ x: f.x, sy: f.sy, far: FIRE_FROM + f.radius }))).road;
     maps.set(key, map);
     const way = downhill(map, u.x, own * u.sy, was);
     if (way) { u.wayX = way.x; u.waySy = own * way.sy; }
@@ -114,6 +144,8 @@ const COLS = Math.ceil(MEYDAN.width / CELL), ROWS = Math.ceil(MEYDAN.depth / CEL
 const HALF = MEYDAN.depth / 2;
 /** What a cell costs over open space: full of standing ships, and per hull-full of ships on their way. */
 const FULL = 7, BUSY = 2.5;
+/** What it costs a ship on a road of its own where its hull does not fit between those that stand. */
+const SHUT = 30;
 /** A cell this full of standing hulls begins to cost, and costs in full `FULL_OVER` later. */
 const FULL_FROM = 0.6, FULL_OVER = 0.3;
 /** A cell this near a standing hull costs in full however loose the crowd: no other hull fits there. */
@@ -140,32 +172,32 @@ function cornersOf(x: number, sy: number): { c: number; r: number; part: number 
   ];
 }
 
-function roadMap(foes: readonly FieldShip[], team: SiegeTeam, side: readonly FieldShip[], firing: ReadonlySet<FieldShip>, focus: readonly number[]): Float64Array {
+/** What the road from each cell costs, and the cell it goes on through (-1: it ends there, or there is none). */
+interface RoadMap { road: Float64Array; next: Int32Array }
+/** The roads to within `far` of the `aims`, clear by `body` of the hulls that stand: a cell nearer costs `dear`. */
+function roadMap(
+  foes: readonly FieldShip[], team: SiegeTeam, side: readonly FieldShip[], firing: ReadonlySet<FieldShip>,
+  aims: readonly { x: number; sy: number; far: number }[], body = CORE, dear = FULL,
+): RoadMap {
   const own = team === 'ATTACK' ? 1 : -1;
-  const road = new Float64Array(CELLS).fill(Infinity), cost = new Float64Array(CELLS), aim = new Uint8Array(CELLS);
+  const road = new Float64Array(CELLS).fill(Infinity), cost = new Float64Array(CELLS), aim = new Uint8Array(CELLS), next = new Int32Array(CELLS).fill(-1);
   const stand = new Float64Array(CELLS), go = new Float64Array(CELLS);
-  /** Every cell whose middle lies nearer than `far` to a point, and how far off it is. */
-  const round = (x: number, sy: number, far: number, each: (i: number, d: number) => void): void => {
+  /** Every cell whose middle lies nearer than `far` to a point. */
+  const round = (x: number, sy: number, far: number, each: (i: number) => void): void => {
     for (let r = rowOf(sy - far); r <= rowOf(sy + far); r++) for (let c = colOf(x - far); c <= colOf(x + far); c++) {
-      const d = span((c + 0.5) * CELL - x, (r + 0.5) * CELL - HALF - sy);
-      if (d < far) each(r * COLS + c, d);
+      if (span((c + 0.5) * CELL - x, (r + 0.5) * CELL - HALF - sy) < far) each(r * COLS + c);
     }
   };
   for (const o of side) {
     const stands = firing.has(o) || !closesIn(o) || slow(o, STANDS), into = stands ? stand : go;
     const room = (2 * o.radius * HULL_ROOM) / CELL;
     for (const { c, r, part } of cornersOf(o.x, own * o.sy)) if (c >= 0 && r >= 0 && c < COLS && r < ROWS) into[r * COLS + c]! += part * HEX * room * room;
-    if (stands) round(o.x, own * o.sy, o.radius + CORE, (i) => { stand[i]! += FULL_FROM + FULL_OVER; });
+    if (stands) round(o.x, own * o.sy, o.radius + body, (i) => { stand[i]! += FULL_FROM + FULL_OVER; });
   }
-  const full = (i: number): number => FULL * Math.min(1, Math.max(0, (stand[i]! - FULL_FROM) / FULL_OVER));
+  const full = (i: number): number => dear * Math.min(1, Math.max(0, (stand[i]! - FULL_FROM) / FULL_OVER));
   for (let i = 0; i < CELLS; i++) cost[i] = 1 + full(i) + BUSY * Math.min(1.5, go[i]!);
-  for (const f of foes) {
-    const wanted = focus.length === 0 || focus.includes(f.fleetIdx);
-    round(f.x, own * f.sy, FIRE_FROM + f.radius, (i, d) => {
-      if (d < FOE_ROOM + f.radius) cost[i] = Infinity;
-      else if (wanted) aim[i] = 1;
-    });
-  }
+  for (const f of foes) round(f.x, own * f.sy, FOE_ROOM + f.radius, (i) => { cost[i] = Infinity; });
+  for (const a of aims) round(a.x, own * a.sy, a.far, (i) => { aim[i] = 1; });
   const open: number[] = [];
   for (let i = 0; i < CELLS; i++) if (aim[i] && cost[i]! < Infinity) { road[i] = full(i); open.push(i); }
   // each cell takes the cheapest way through a neighbour, and passes a cheaper one on, until none changes (the list grows as it is read)
@@ -179,11 +211,11 @@ function roadMap(foes: readonly FieldShip[], team: SiegeTeam, side: readonly Fie
       if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || cost[j] === Infinity) continue;
       const by = road[i]! + (BESIDE_FAR[k]! * (cost[i]! + cost[j]!)) / 2;
       if (by >= road[j]! - EPS_TIE) continue;
-      road[j] = by;
+      road[j] = by; next[j] = i;
       if (!waits[j]) { waits[j] = 1; open.push(j); }
     }
   }
-  return road;
+  return { road, next };
 }
 /** From inside a cell no road leaves (up against a foe), any open cell beside it is this much better. */
 const LOST = 40;

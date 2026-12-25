@@ -7,7 +7,7 @@ import {
   BATTLE_ENGINE, CHALLENGE, MEYDAN, battleResult, challengeFleet, challengeOf, challengeWindow, compareChallenge, fieldToWorld, formationPlaces, runBattle,
   type BattleCommand, type ChallengePick, type ChallengeScore,
 } from '@astera/rules/siege2d';
-import { accounts, v2Bases, v2GemLedger, v2MockBattles } from '../src/db/schema.js';
+import { accounts, planets, v2Bases, v2GemLedger, v2MockBattles } from '../src/db/schema.js';
 import { deleteAccount } from '../src/services/accountDeletion.js';
 import { battleViewSchema, replaySchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
@@ -45,12 +45,12 @@ const fight = (pick: ChallengePick, commands: BattleCommand[] = []) =>
 const FIELD = fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth / 2);
 const CENTRE = SETUP.layout.find((i) => i.kind === 'BUILDING' && i.type === 'COMMAND_CENTER')!.id;
 
-const line = z.object({ rank: z.number(), playerId: z.string(), name: z.string(), stars: z.number(), percent: z.number(), ticks: z.number(), battleId: z.string().optional() }).strict();
+const line = z.object({ rank: z.number(), playerId: z.string(), name: z.string(), stars: z.number(), percent: z.number(), ticks: z.number(), skinId: z.string().nullable(), battleId: z.string().optional() }).strict();
 const viewSchema = z.object({
   week: z.number(), startsAt: z.string(), endsAt: z.string(), setup: z.unknown(),
   attacks: z.object({ used: z.number(), max: z.number() }).strict(),
   open: z.string().nullable(),
-  mine: z.object({ stars: z.number(), percent: z.number(), ticks: z.number(), rank: z.number() }).strict().nullable(),
+  mine: z.object({ stars: z.number(), percent: z.number(), ticks: z.number(), rank: z.number(), skinId: z.string().nullable(), planetId: z.string() }).strict().nullable(),
   top: z.array(line),
   champions: z.array(z.object({ rank: z.number(), playerId: z.string(), name: z.string() }).strict()),
   rewards: z.array(z.object({ week: z.number(), rank: z.number(), stars: z.number(), gems: z.number() }).strict()),
@@ -150,7 +150,7 @@ describe('the weekly challenge', () => {
       expect(await stored(id)).toMatchObject({ status: 'DONE', ...told, resolvedAt: t.clock.now(), result: { commandCenterDestroyed: real.commandCenterDestroyed } });
       expect(r.json()).toMatchObject({ id, status: 'DONE', result: told });
       const view = await look(me);
-      expect(view.mine).toEqual({ ...told, rank: 1 });
+      expect(view.mine).toEqual({ ...told, rank: 1, skinId: null, planetId: expect.any(String) as string });
       expect(view.top).toMatchObject([{ rank: 1, name: 'Pilot', ...told, battleId: id }]);
     });
 
@@ -487,8 +487,22 @@ describe('the weekly challenge', () => {
       await fought(me, score(1, 50, 5000));
       const { top, mine } = await look(me);
       expect(top.map((l) => l.rank)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
-      expect(mine).toEqual({ stars: 1, percent: 50, ticks: 5000, rank: 52 });
+      expect(mine).toMatchObject({ stars: 1, percent: 50, ticks: 5000, rank: 52 });
     }, 60_000);
+
+    it('shows each commander\'s planet look, and where nobody\'s planet is but one\'s own', async () => {
+      const homeOf = async (who: Commander) => (await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, who.id)))[0]!.planetId;
+      const [plain, gone] = [await player('Plain'), await player('Gone')];
+      const looks = [[me, 'planet-lava'], [plain, null], [gone, 'a-look-no-longer-sold']] as const;
+      for (const [i, [who, equippedSkinId]] of looks.entries()) {
+        await t.db.update(planets).set({ equippedSkinId }).where(eq(planets.id, await homeOf(who)));
+        await fought(who, score(3, 100, 1000 + i));
+      }
+      const { top, mine } = await look(me);
+      expect(top.map((l) => [l.name, l.skinId])).toEqual([['Pilot', 'planet-lava'], ['Plain', null], ['Gone', null]]);
+      expect(mine).toMatchObject({ skinId: 'planet-lava', planetId: await homeOf(me) });
+      expect(JSON.stringify(top), 'a list is no way to find a planet').not.toContain(await homeOf(plain));
+    });
 
     it('leaves the operators out, as the trophy ladder does', async () => {
       await t.close();

@@ -72,6 +72,8 @@ try {
     window.__shoot = id => {
       const planet = id in PLANET_SKIN_CATALOG;
       orbit.style.display = planet ? 'block' : 'none';
+      // The black hole's disc is wider than its stage: it runs off the picture instead of ending in a straight cut.
+      stage.style.inset = id === 'planet-horizon' ? '0' : '7%';
       root.render(planet ? h(SkinPreview, { key: id, skinId: id, status: 'NORMAL', still: true, className: 'h-full' })
         // A long drive or a small probe reads tiny in a square: those get the store's product-card framing.
         : h(CosmeticPreview, { key: id, id, still: true, productCard: id.startsWith('engine-') || id === 'probe-ufo' }));
