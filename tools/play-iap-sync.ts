@@ -36,6 +36,8 @@ const COSMETIC_TRY_LIRA: Readonly<Record<string, number>> = {
   MINER: 99,
 };
 const BUNDLE_TRY_LIRA = 279;
+/** A legendary world: 99 ₺ in the ratio of 3.49 € to 2.99 € (owner 2026-12-25). Google's own conversion made it ₺229.99. */
+const LEGEND_TRY_LIRA = 119;
 
 const moneySchema = z.object({ currencyCode: z.string(), units: z.string().default('0'), nanos: z.number().int().default(0) });
 export type Money = z.infer<typeof moneySchema>;
@@ -86,14 +88,14 @@ function turkeyPrice(product: PlayStoreProduct): Money {
     if (!pack) throw new Error(`unknown gem pack ${product.itemId}`);
     return fromCents('TRY', pack.tryKurus);
   }
-  const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
+  const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA
+    : isLegendSkin(product.itemId) ? LEGEND_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
   return fromCents('TRY', lira * 100);
 }
 
 export function playOneTimeProduct(product: PlayStoreProduct, converted: RegionPrices): PlayOneTimeProduct {
   const copy = titleAndDescription(product);
-  // A legendary world is 3.49 € everywhere: Turkey pays what Google converts that to (owner 2026-12-25).
-  const prices: Record<string, Money> = isLegendSkin(product.itemId) ? converted.regions : { ...converted.regions, TR: turkeyPrice(product) };
+  const prices: Record<string, Money> = { ...converted.regions, TR: turkeyPrice(product) };
   return {
     packageName: PACKAGE_NAME,
     productId: product.playSku,

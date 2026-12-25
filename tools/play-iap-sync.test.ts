@@ -45,11 +45,13 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
       .toEqual({ currencyCode: 'TRY', units: '279', nanos: 0 });
   });
 
-  it('sells a legendary world at 3.49 € everywhere, Turkey at what Google converts it to (owner 2026-12-25)', () => {
+  it('sells a legendary world at 3.49 €, in Turkey at the lira the owner set beside the other looks (owner 2026-12-25)', () => {
     expect(playBasePrice(product('astera_cosmetic_planet_horizon'))).toEqual({ currencyCode: 'EUR', units: '3', nanos: 490000000 });
     const legend = playOneTimeProduct(product('astera_cosmetic_planet_horizon'), converted);
     expect(legend.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price)
-      .toEqual(converted.regions.TR);
+      .toEqual({ currencyCode: 'TRY', units: '119', nanos: 0 });
+    expect(legend.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.filter((c) => c.regionCode !== 'TR').map((c) => [c.regionCode, c.price]))
+      .toEqual(Object.entries(converted.regions).filter(([region]) => region !== 'TR').sort(([a], [b]) => a.localeCompare(b)));
     // Google's payment sheet names it as the shop does.
     expect(legend.listings.map((l) => l.title)).toEqual(['Event Horizon Planet Skin', 'Olay Ufku Gezegen Görünümü']);
   });

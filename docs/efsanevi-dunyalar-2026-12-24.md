@@ -27,7 +27,7 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 
 ## Açık işler
 - S22'de fps ve ilk açılış takılması.
-- Fiyat (owner 2026-12-25): herkese **3,49 €** veya 350 elmas, Türkiye dahil; ayrı lira fiyatı ve Shopier satışı yok. Google Play 3,49 €'yu Türkiye için 229 ₺'ye çevirir (2026-12-25). Polar canlı ürünlerinin resmi panelden yüklenmeli.
+- Fiyat (owner 2026-12-25): **3,49 €** veya 350 elmas. Google Play'de Türkiye **119 ₺** (owner 2026-12-25, element gezegenlerin 99 ₺'siyle aynı oran; Google'ın çevirisi 229,99 ₺ idi). Web'de Türkiye'de de 3,49 €; Shopier satışı yok. Polar canlı ürünlerinin resmi panelden yüklenmeli.
 - Eski açık istemci yeni gezegen kimliğini okuyamaz; yenilenince düzelir. `node tools/n1-contract.mjs` canlı istemcide 0 bozuk alan verdi.
 
 ## Olay Ufku yenilendi (2026-12-25)
