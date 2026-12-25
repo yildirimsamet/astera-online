@@ -69,6 +69,28 @@ wear, light, the day sky and exposure on a model, live in the game's shader:
 3. "Kaydet" writes `assets/pipeline/look-tune.json`; `look.SURFACES` / `look.MATERIALS` are then updated from it and
    the buildings rebuilt. The lab's pictures are never shipped (FreePBR raw files may not be redistributed).
 
+## The moon round the base (owner 2026-12-25)
+
+One land for the base and its battles: a raised deck, a sunken road round it, four level landing grounds that are the
+battlefields, and a site in each corner (crystals, mine, solar field, dead ship). `tools/moonbase/build.sh` makes all of
+it offline (about six minutes); the phone draws finished pictures. Change a script, run it, look
+(`/?v2base=1&base=km5&work=1`, `practice=km5`, `sim=1`). While trying things, `land.py <work> 6` takes half a minute.
+
+| Script | Makes |
+| --- | --- |
+| `style.py` | The painted look the others share: flat colour, broad brush patches, worn pale edges. It is the buildings' look; nothing here is a photo. |
+| `rocks.py` (Blender) | The chiselled rocks, border stones and beacons, on one painted atlas. |
+| `land.py` | The land's height, roads and rocks, its colour, and its light: sun, soft shadows, sky. |
+| `colony.py` (Blender) | The deck's and the landing grounds' walls, the bridges, the corner sites, the trucks. |
+| `floor.py` | The deck's plates: large, faint seams. |
+| `pack.py` | The shipped files; `moonLand.ts` reads them, `MoonLand.tsx` and `LandLife.tsx` draw them. |
+
+- The ground's navy is the battle's contrast (owner's reference: 32, 39, 49 on screen). Ships must stand out on it: keep it dark, blue and calm.
+- The sun of the pictures is the scene's own (`BaseScene` `Sun`). Move one, move both.
+- Fields are level, nothing rises into a line of sight to the deck or a field, no rock stands on a road: `v2base-moon-land.test.ts`.
+- What moves and what answers a finger is in `landLife.ts` (numbers) and `LandLife.tsx` (drawing). It is play only: nothing is won. In a battle it is still.
+- `Conduits.tsx`: a line in the floor from each machine to the Command Center; charges run in it only while the machine works.
+
 ## Tests
 
 `~/Desktop/Blender-5.2.2/blender --background --factory-startup --python-exit-code 1 --python assets/pipeline/tests/run.py [-- filter]`

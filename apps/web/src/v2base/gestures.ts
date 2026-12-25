@@ -30,6 +30,8 @@ export interface GestureRules {
   lift: (x: number, y: number) => boolean;
   /** A floating scene badge sits under this point: clean tap clicks it, drag pans the view. */
   badge?: (x: number, y: number) => boolean;
+  /** The first finger has come down here; what it means is not known yet. */
+  press?: (x: number, y: number) => void;
 }
 
 const SLOP_PX = 8;
@@ -70,6 +72,7 @@ export class Gestures {
       this.lead = id;
       this.start = { x, y, t, mark, badge: !mark && (this.rules.badge?.(x, y) ?? false) };
       this.trail = [{ x, y, t }];
+      this.rules.press?.(x, y);
       return [];
     }
     this.mode = this.fingers.size === 2 ? 'pinch' : 'spent';

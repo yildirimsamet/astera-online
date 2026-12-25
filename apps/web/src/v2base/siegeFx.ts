@@ -1,8 +1,9 @@
-import type { ShipType } from '@astera/rules/base2d';
+import { GRID, type ShipType } from '@astera/rules/base2d';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
 import type { CapsuleType } from '@astera/rules/base2d';
 import { CAPSULE_ART } from './art.js';
 import type { FxArt } from './siegeFxArt.generated.js';
+import { floorAt } from './moonLand.js';
 import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
 import { MORTAR_FALL, type SiegeMoment } from './siegeView.js';
@@ -63,6 +64,7 @@ export interface Mote {
   fade: readonly [number, number];
 }
 
+const HALF = GRID.size / 2;
 export const SIEGE_FX_SHEET = '/assets/v2base/siege-fx.webp';
 /** How high a ship flies: over the walls and the low roofs, its shadow clear of it (owner 2026-12-03, H7). */
 export const SHIP_H = 2.3;
@@ -97,7 +99,7 @@ export type Heft = 'LIGHT' | 'MIDDLE' | 'HEAVY';
 export const heftOf = (ship: ShipType): Heft => (BULK[ship] < 1.1 ? 'LIGHT' : BULK[ship] < 1.4 ? 'MIDDLE' : 'HEAVY');
 
 type At = readonly [number, number, number];
-const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
+export const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
   art, from: at, to: at, lob: 0, delay: 0, life: 0.3, size: [1, 1], wide: 1, reach: 'FACE', turn: 0, spin: 0, ground: false,
   color: '#ffffff', glow: 1, heat: false, cool: false, play: true, fade: [0, 0.35], ...over,
 });
@@ -840,17 +842,21 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     // own exhaust. Why: only dust rolling out low says "something heavy came down here"; no ring, no beam of light.
     case 'LAND': return blownOut([x0, y0], bulk, LANDING_S * 0.72);
     case 'OUT': return [...dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
-    case 'LOSS': return [
-      ...death([x0, y0, h0], bulk * 1.6),
-      ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
-      // What is left of it falls burning and digs in.
-      mote('COMET', [x0, y0, h0], {
-        to: [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
-        size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
-      }),
-      ...dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#7d7468'),
-      mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
-    ];
+    case 'LOSS': {
+      // Where the rest of it comes down, and what lies under that place (the sunken road is below the deck).
+      const dx = x0 + Math.cos(turn) * bulk * 0.8, dy = y0 + Math.sin(turn) * bulk * 0.8, floor = floorAt(dx - HALF, dy - HALF);
+      return [
+        ...death([x0, y0, h0], bulk * 1.6),
+        ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
+        // What is left of it falls burning and digs in.
+        mote('COMET', [x0, y0, h0], {
+          to: [dx, dy, floor + 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
+          size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
+        }),
+        ...dust([dx, dy, floor], bulk * 1.5, 0.46, '#7d7468'),
+        mote('SCORCH', [dx, dy, floor + 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
+      ];
+    }
     case 'FALL': {
       const size = m.size ?? 3;
       return [

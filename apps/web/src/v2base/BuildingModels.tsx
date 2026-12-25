@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeLight, renewLights } from './bakedLight.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
-import { BUILDING_OUTLINE, BUILDING_OUTLINE_FRAGMENT, BUILDING_OUTLINE_VERTEX, VIVID_PAINT, buildingRim } from './buildingOutline.js';
+import { BUILDING_OUTLINE, BUILDING_OUTLINE_FRAGMENT, BUILDING_OUTLINE_VERTEX, MATT_PAD, VIVID_PAINT, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
 import { smoothNormals } from './hullModel.js';
@@ -179,8 +179,8 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
         // A ruin's lights are out: the emissive follows the tone, gone below a third. A stopped building's too (aLit).
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uMelt = melting;
-          shader.vertexShader = `attribute float aLit;\nvarying float vLit;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
-          shader.fragmentShader = `uniform float uMelt;\nvarying float vLit;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>${VIVID_PAINT}`).replace('#include <emissivemap_fragment>',
+          shader.vertexShader = `attribute float aLit;\nvarying float vLit, vFoot;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;\nvFoot = (instanceMatrix * vec4(position, 1.0)).y;');
+          shader.fragmentShader = `uniform float uMelt;\nvarying float vLit, vFoot;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>${VIVID_PAINT}`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>${MATT_PAD}`).replace('#include <emissivemap_fragment>',
             `#include <emissivemap_fragment>${MELT}\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif\ntotalEmissiveRadiance *= vLit;`);
         };
       }

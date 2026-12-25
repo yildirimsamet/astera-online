@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
+import { BASE_SIDES, createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, FLAME_TOP, HATCH_H, IGNITION_S, ROCKET_H, SCALE,
-  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, setLegs, shadowAt, shadowRadius, ROCKET_FLAME, rocketFlame,
+  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, rocketSpotOf, setLegs, shadowAt, shadowRadius, ROCKET_FLAME, rocketFlame,
 } from '../src/v2base/rocket.js';
+import { LAND } from '../src/v2base/moonLand.js';
 import { ENGINE_FLAME_VARIANTS } from '../src/vfx/engineFlames.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -14,31 +15,35 @@ import { rocketMotes } from '../src/v2base/siegeFx.js';
  * THE CARGO ROCKET IN THE RAID (owner 2026-12-04 L10 / C4, 2026-12-05): where it lands, how it falls and climbs, which
  * hit sends an icon into it, what it is built of. Client visuals only.
  */
-const inStrip = (v: number): boolean => v >= 1.5 - 1e-9 && v <= GRID.size - 1.5 + 1e-9;
+const HALF = GRID.size / 2;
+/** How far out from the base's middle a spot lies, along the side it is on. */
+const outOf = (s: { x: number; y: number }): number => Math.max(Math.abs(s.x - HALF), Math.abs(s.y - HALF));
 
 describe('where the rocket lands', () => {
-  it('stands in the middle of the nearest edge strip', () => {
-    expect(rocketSpot({ x: 2, y: 20 })).toEqual({ x: 1.5, y: 20 });
-    expect(rocketSpot({ x: 41, y: 10 })).toEqual({ x: 40.5, y: 10 });
-    expect(rocketSpot({ x: 20, y: 0.5 })).toEqual({ x: 20, y: 1.5 });
-    expect(rocketSpot({ x: 12, y: 41.5 })).toEqual({ x: 12, y: 40.5 });
+  it('stands in the strip of the nearest edge', () => {
+    expect(rocketSpot({ x: 2, y: 20 })).toEqual({ x: 2.4, y: 20 });
+    expect(rocketSpot({ x: 41, y: 10 })).toEqual({ x: 39.6, y: 10 });
+    expect(rocketSpot({ x: 20, y: 0.5 })).toEqual({ x: 20, y: 2.4 });
+    expect(rocketSpot({ x: 12, y: 41.5 })).toEqual({ x: 12, y: 39.6 });
   });
 
   it('a corner drop keeps the other axis inside 4..38, and a far one is clamped', () => {
     const c = rocketSpot({ x: 1, y: 1 });
-    expect(c.x === 1.5 || c.y === 1.5).toBe(true);
-    for (const v of [c.x === 1.5 ? c.y : c.x]) { expect(v).toBeGreaterThanOrEqual(4); expect(v).toBeLessThanOrEqual(38); }
-    expect(rocketSpot({ x: 0.5, y: 40 })).toEqual({ x: 1.5, y: 38 });
+    expect(c.x === 2.4 || c.y === 2.4).toBe(true);
+    for (const v of [c.x === 2.4 ? c.y : c.x]) { expect(v).toBeGreaterThanOrEqual(4); expect(v).toBeLessThanOrEqual(38); }
+    expect(rocketSpot({ x: 0.5, y: 40 })).toEqual({ x: 2.4, y: 38 });
   });
 
-  it('is always in the outer strip, never inside the build box', () => {
+  it('its body stands on the deck, clear of the sunken road and of the build box', () => {
+    const body = shadowRadius(SCALE) / 1.25, box = HALF - 3;
     for (let x = 0.5; x < 42; x += 1.7) {
       for (let y = 0.5; y < 42; y += 1.9) {
-        const s = rocketSpot({ x, y });
-        expect(inStrip(s.x) && inStrip(s.y), `${String(x)},${String(y)}`).toBe(true);
-        expect(s.x >= 3 && s.x <= 39 && s.y >= 3 && s.y <= 39, `${String(x)},${String(y)} in box`).toBe(false);
+        const out = outOf(rocketSpot({ x, y }));
+        expect(out + body, `${String(x)},${String(y)} over the road`).toBeLessThan(LAND.deck - 0.3);
+        expect(out - body, `${String(x)},${String(y)} in the box`).toBeGreaterThanOrEqual(box);
       }
     }
+    for (const side of BASE_SIDES) expect(outOf(rocketSpotOf(side))).toBeCloseTo(18.6, 6);
   });
 });
 

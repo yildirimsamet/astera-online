@@ -29,8 +29,7 @@ export function flagFor(clan: { tag: string; tier?: ClanTagTier | null | undefin
  * base's side of the grid, over the strip's inner edge, so a flag on the strip is out of their way.
  */
 export function flagSpot(rocket: { x: number; y: number }): { pole: { x: number; y: number }; along: { x: number; y: number } } {
-  const far = GRID.size - 1.5;
-  const onX = rocket.x === 1.5 || rocket.x === far;
+  const onX = Math.min(rocket.x, GRID.size - rocket.x) < Math.min(rocket.y, GRID.size - rocket.y);
   const other = onX ? rocket.y : rocket.x;
   const sign = other < GRID.size / 2 ? 1 : -1;
   const along = onX ? { x: 0, y: sign } : { x: sign, y: 0 };

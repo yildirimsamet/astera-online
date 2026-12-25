@@ -17,32 +17,3 @@ export function texturesOf(scene: THREE.Object3D): THREE.Texture[] {
   });
   return [...out];
 }
-
-/** V-07 (review 2026-12-11, EN-19): border rocks do not need MeshPhysicalMaterial clearcoat/specular overhead. */
-export function downgradePhysical(material: THREE.Material): THREE.Material {
-  if (!(material instanceof THREE.MeshPhysicalMaterial)) return material;
-  return new THREE.MeshStandardMaterial({
-    name: material.name,
-    color: material.color.clone(),
-    map: material.map,
-    normalMap: material.normalMap,
-    normalScale: material.normalScale.clone(),
-    roughness: material.roughness,
-    roughnessMap: material.roughnessMap,
-    metalness: material.metalness,
-    metalnessMap: material.metalnessMap,
-    aoMap: material.aoMap,
-    aoMapIntensity: material.aoMapIntensity,
-    emissive: material.emissive.clone(),
-    emissiveMap: material.emissiveMap,
-    emissiveIntensity: material.emissiveIntensity,
-    envMapIntensity: material.envMapIntensity,
-    transparent: material.transparent,
-    opacity: material.opacity,
-    alphaTest: material.alphaTest,
-    depthWrite: material.depthWrite,
-    flatShading: material.flatShading,
-    vertexColors: material.vertexColors,
-    side: material.side,
-  });
-}

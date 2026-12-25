@@ -34,6 +34,8 @@ export interface Focus { x: number; z: number; zoom?: number }
 export interface Point { wx: number; wz: number; sx: number; sy: number; eye: { x: number; y: number; z: number } }
 /** What the fingers do to the base (`gestures.ts`); the camera's own moves are kept here. */
 export interface Hands {
+  /** A finger has come down; what it means is not known yet. */
+  press?: (at: Point) => void;
   tap?: (at: Point) => void;
   /** The chosen thing is under the finger: a drag moves it. */
   grip?: (at: Point) => boolean;
@@ -153,6 +155,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   }, [get]);
 
   const gestures = useMemo(() => new Gestures({
+    press: (x, y) => { hands.current.press?.(ground(x, y)); },
     grip: (x, y) => hands.current.grip?.(ground(x, y)) ?? false,
     stream: (x, y) => hands.current.canStream?.(ground(x, y)) ?? hands.current.stream !== undefined,
     lift: (x, y) => hands.current.liftable?.(ground(x, y)) ?? false,

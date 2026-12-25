@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LAND } from '../src/v2base/moonLand.js';
 import { WRECK_S, pieceAt, wreckPieces } from '../src/v2base/wreckPieces.js';
 
 /**
@@ -25,6 +26,15 @@ describe('v2 battle: a lost ship\'s wreck', () => {
     }
     const spots = pieces.map((p) => pieceAt(p, 3));
     expect(new Set(spots.map((s) => `${s.x.toFixed(2)},${s.z.toFixed(2)}`)).size).toBe(pieces.length);
+  });
+
+  it('lost over the sunken road, its pieces lie down on the road, not in the air over it', () => {
+    for (const p of wreckPieces(10, 22, 2.3, 1)) {
+      expect(pieceAt(p, 0).y).toBe(2.3);
+      expect(pieceAt(p, 4).y).toBeCloseTo(LAND.level + 0.06, 6);
+      expect(pieceAt(p, p.land).y).toBeCloseTo(pieceAt(p, 4).y, 1);
+      expect(pieceAt(p, WRECK_S - 0.1).y).toBeLessThan(LAND.level);
+    }
   });
 
   it('stays for several seconds, then sinks out and is gone', () => {

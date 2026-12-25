@@ -28,11 +28,14 @@ export const BUILDING_OUTLINE_FRAGMENT = /* glsl */`
 /**
  * The coloured parts of a building, stronger than its texture has them (owner 2026-12-22: "renklerini birazcık daha
  * doygun birazcık daha belirgin"): this much more saturated and this much lighter; deep blue and violet lighter still
- * (`deep`), for the eye sees them darkest and they sank into the ground. White and grey plates stay as they are.
+ * (`deep`), for the eye sees them darkest and they sank into the ground. White and grey plates take a little of the
+ * land's cool, and the grey pad a building stands on takes the deck's own navy, so it is let into the floor and not laid
+ * on it (owner 2026-12-25: "çevre ile modeller birbirine uyuşmuyor gibi").
  */
-export const VIVID = { saturate: 0.5, lift: 0.2, deep: 0.45 } as const;
+export const VIVID = { saturate: 0.5, lift: 0.2, deep: 0.45, pad: { from: 0.1, to: 0.3, much: 0.95 } } as const;
 export const VIVID_PAINT = /* glsl */`
 #ifdef VIVID
+float standsOn = 0.0;
 {
   vec3 q = diffuseColor.rgb;
   float hi = max(q.r, max(q.g, q.b));
@@ -40,7 +43,15 @@ export const VIVID_PAINT = /* glsl */`
   float lum = dot(q, vec3(0.2126, 0.7152, 0.0722));
   float deep = smoothstep(0.4, 0.65, (q.b - max(q.r, q.g)) / max(hi, 1e-3));
   diffuseColor.rgb = max(vec3(0.0), lum + (q - lum) * (1.0 + ${VIVID.saturate.toFixed(2)} * paint)) * (1.0 + (${VIVID.lift.toFixed(2)} + ${VIVID.deep.toFixed(2)} * deep) * paint);
+  standsOn = (1.0 - paint) * (1.0 - smoothstep(${VIVID.pad.from.toFixed(2)}, ${VIVID.pad.to.toFixed(2)}, vFoot));
+  diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(0.94, 1.0, 1.08), vec3(1.0), paint), lum * vec3(0.25, 0.36, 0.52), ${VIVID.pad.much.toFixed(2)} * standsOn);
 }
+#endif`;
+/** That pad is matt: polished, it mirrored the studio's lamps and went white when the view was turned. */
+export const MATT_PAD = /* glsl */`
+#ifdef VIVID
+roughnessFactor = mix(roughnessFactor, 0.95, standsOn);
+metalnessFactor = mix(metalnessFactor, 0.0, standsOn);
 #endif`;
 
 /** Each group's colour and what stands in it (the prompt table, assets/pipeline/reference-prompts.md; a probe battery is painted, and fights, as a defence). */
