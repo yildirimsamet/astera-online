@@ -189,9 +189,10 @@ for s in (-1, 1):  # half of each corner's buttress is its neighbour's
         box((1.7, 2.1, 1.7), 'steel', (DECK + 0.62, LOW - 0.1, DECK + 0.62), turn=math.pi / 4, bevel=0.16, taper=0.86)
         box((1.0, 0.18, 1.0), 'armour', (DECK + 0.62, 0.30, DECK + 0.62), turn=math.pi / 4, bevel=0.07)
         box((0.46, 0.12, 0.46), 'cyan', (DECK + 0.62, 0.48, DECK + 0.62), turn=math.pi / 4, bevel=0.03)
-# The landing ground's wall, over the way: cut stone under a steel lip, level with the ground behind it.
+# The landing ground's wall, over the way: cut stone under a steel lip, level with the ground behind it. Under that
+# ground its back falls away at a slant: upright, its edge came through as a dotted line on a phone (S22, 2026-12-25).
 wide = WALL * 2
-wedge([(0, FIELD - 0.03), (0.86, FIELD - 0.03), (0.86, LOW - 0.2), (-0.22, LOW - 0.2), (0.0, -0.34)], wide, 'slate', (0, 0, WALL), bevel=0.04)
+wedge([(0, FIELD - 0.03), (0.64, FIELD - 0.03), (1.5, LOW - 0.2), (-0.22, LOW - 0.2), (0.0, -0.34)], wide, 'slate', (0, 0, WALL), bevel=0.04)
 for i in range(17):
     a = -24 + 3 * i
     if abs(a) < 2.4:

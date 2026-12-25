@@ -132,6 +132,14 @@ describe('V2Shell base corners', () => {
     expect(screen.queryByRole('button', { name: i18n.t('base2.edit.open') })).toBeNull();
   });
 
+  /** Owner 2026-12-25: "ekranın ortasına doğru çıkan düşman yörüngede uyarısını kaldır, zaten en üstte aynı bildirim var." */
+  it.each(['ORBIT_READY', 'SCOUTING', 'ACTIVE'] as const)('says nothing of its own over the base about an enemy there (%s): the top line does', async (status) => {
+    renderShell([{ ...myRaid, role: 'DEFENDER', status }], vi.fn());
+    await screen.findByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const phase of ['ORBIT', 'SCOUTING', 'FIGHTING'] as const) expect(screen.queryByText(i18n.t(`base2.raid.incoming.${phase}`))).toBeNull();
+  });
+
   /** Owner 2026-12-23: "Üs ekranındaki chat icon'u -> inşa butonunun üstüne taşı." */
   it('opens the chat from right over Build, counting every unread line as the galaxy does', async () => {
     localStorage.setItem('astera.v2.tutorial', JSON.stringify({ skipped: true }));

@@ -382,7 +382,6 @@ export const base2 = {
     abort: "呼び戻す",
     orbitLeft: "軌道 残り",
     orbitRule: "「攻撃」を押すと、まず目標を偵察します。時間切れなら艦隊は損失なしで帰還します。",
-    layoutLocked: "配置変更はロック中",
     status: "襲撃の状況",
     stars: "星{{stars}} · {{percent}}%",
     phase: {

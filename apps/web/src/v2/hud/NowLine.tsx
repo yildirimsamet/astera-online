@@ -27,8 +27,8 @@ export interface NowLineProps {
   onOpen: () => void;
   onClose: () => void;
   onFocus?: (focus: FlightFocus) => void;
-  /** What the first timer asks for, a press of its own beside the line: the attack of a fleet waiting over its target. */
-  call?: { label: string; onPress: () => void };
+  /** What the first timer asks for, a press of its own beside the line: the attack of a fleet waiting over its target, a look at the enemy fighting over yours. */
+  call?: { label: string; onPress: () => void; watch?: boolean };
 }
 
 /**
@@ -79,7 +79,7 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
           label={t('now.label')}
           onPress={onOpen}
         />
-        {call && <GameButton tone="action" size="sm" heavy glyph="attack" onPress={call.onPress}>{call.label}</GameButton>}
+        {call && <GameButton tone={call.watch ? 'danger' : 'action'} size="sm" heavy glyph={call.watch ? 'history' : 'attack'} onPress={call.onPress}>{call.label}</GameButton>}
       </div>
 
       {/*

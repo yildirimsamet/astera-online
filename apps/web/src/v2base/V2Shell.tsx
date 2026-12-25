@@ -780,18 +780,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     </div>,
     document.body,
   );
-  const siren = alarm && (
-    <div className="v2-base__alarm">
-      <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
-        {...(alarm.endsAt !== null || alarm.phase !== 'FLYING' ? { body: (
-          <span>
-            {alarm.endsAt !== null && <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span>}
-            {alarm.phase !== 'FLYING' && <span>{alarm.endsAt !== null ? ' · ' : ''}{t('base2.raid.layoutLocked')}</span>}
-          </span>
-        ) } : {})}
-        {...(alarm.phase === 'FIGHTING' && alarm.raidId !== null ? { action: <GameButton tone="danger" glyph="history" onPress={() => { if (alarm.raidId !== null) game?.watch(alarm.raidId); }}>{t('base2.log.watch')}</GameButton> } : {})} />
-    </div>
-  );
   const orders = ordersRaid && <RaidSheet raid={ordersRaid} now={now} onRefused={onRefused} onAttack={() => { game?.closeOrders(); game?.attack(ordersRaid); }} onClose={() => { game?.closeOrders(); }} />;
   const overlayOpen = shopOpen || shopShelf !== null || armyTab !== null || welcomeOpen || Boolean(ending?.upgrading);
   const coachAction = guided
@@ -840,7 +828,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           <ActionRow title={t(`base2.items.${itemKey(placing.type)}`)} {...(priceOf(placing.type) ? { note: <CostLine cost={priceOf(placing.type) ?? { alloy: 0, crystal: 0 }} held={have} /> } : {})}>{null}</ActionRow>
         </div>
       )}
-      {siren}
       {calm && !alarm && stopped && (
         <>
           <div className="v2-base__start">

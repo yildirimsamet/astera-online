@@ -201,6 +201,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
   // On the base the line's own fleet can be sent in from the line; the galaxy has its card for that (`OrbitCall`).
   const head = entries[0];
   const waitingRaid = onBase && game && head?.kind === 'raid' && raidStatus(head.raid.view, now).canAttack ? head.raid.view : null;
+  // An enemy fighting over the base is watched from the line there (owner 2026-12-25: the base says it nowhere else).
+  const overBase = onBase && game && head?.kind === 'raid' && head.raid.view.role === 'DEFENDER' && head.raid.phase === 'FIGHTING' ? head.raid.view : null;
   // The sheet under the line lists the whole work queue (owner, 2026-10-06).
   const sheet = nowEntries(timers, 'sheet');
 
@@ -244,7 +246,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
           }}
           onClose={() => { onNow(false); }}
           onFocus={onFocusCraft}
-          {...(waitingRaid ? { call: { label: t('base2.live.attack'), onPress: () => { game?.attack(waitingRaid); } } } : {})}
+          {...(waitingRaid ? { call: { label: t('base2.live.attack'), onPress: () => { game?.attack(waitingRaid); } } } : overBase ? { call: { label: t('base2.log.watch'), onPress: () => { game?.watch(overBase.id); }, watch: true } } : {})}
         />
         <div ref={badges} data-hud-badges="" className="gk-hudcol absolute left-0 top-full">
           <StatusLine

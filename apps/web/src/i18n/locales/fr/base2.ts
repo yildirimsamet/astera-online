@@ -382,7 +382,6 @@ export const base2 = {
     abort: "Rappeler",
     orbitLeft: "Orbite restante",
     orbitRule: "Touche Attaquer : tu observes d’abord la cible. Si le temps s’écoule, la flotte rentre sans pertes.",
-    layoutLocked: "Déplacement verrouillé",
     status: "État du raid",
     stars: "{{stars}} étoiles · {{percent}} %",
     phase: {

@@ -382,7 +382,6 @@ export const base2 = {
     abort: "Zurückrufen",
     orbitLeft: "Orbit noch",
     orbitRule: "Drück auf Angreifen: Zuerst erkundest du das Ziel. Läuft die Zeit ab, fliegt die Flotte ohne Verluste heim.",
-    layoutLocked: "Umstellen gesperrt",
     status: "Raubzugstatus",
     stars: "{{stars}} Sterne · {{percent}} %",
     phase: {

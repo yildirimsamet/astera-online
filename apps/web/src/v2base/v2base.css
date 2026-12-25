@@ -99,14 +99,6 @@
 }
 .v2-base__left { left: var(--gk-gutter); justify-items: center; }
 .v2-base__right { right: var(--gk-gutter); justify-items: center; }
-.v2-base__alarm {
-  position: absolute;
-  z-index: 4;
-  top: calc(var(--v2-top-h) + 96px + var(--v2-float-h, 4px) - 4px);
-  right: var(--v2-tools-inset);
-  left: var(--gk-gutter);
-}
-.v2-base__alarm .gk-banner__title,
 .v2-base__toast .gk-banner__title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -476,7 +468,7 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-galaxy__next { position: absolute; z-index: 1; right: 4px; bottom: calc(100% + 8px); }
 .v2-galaxy__raid { position: absolute; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 8px); }
 /* The galaxy's own names (drei's, at 10) never cross what is pressed or read. */
-.v2-galaxy .v2-base__left, .v2-galaxy .v2-base__right, .v2-galaxy__card, .v2-galaxy__raid, .v2-galaxy .v2-base__alarm, .v2-galaxy .v2-base__toast { z-index: 12; }
+.v2-galaxy .v2-base__left, .v2-galaxy .v2-base__right, .v2-galaxy__card, .v2-galaxy__raid, .v2-galaxy .v2-base__toast { z-index: 12; }
 
 /* THE RESEARCH TREE (docs/arastirma-agaci-plani-2026-12-06.md; owner 2026-12-07 rework): one window in the kit's stepped
    frame between the top bar and the dock, a header like a sheet's, and under it a canvas cut to the frame's inside: the

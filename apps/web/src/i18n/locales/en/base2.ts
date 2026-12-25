@@ -383,7 +383,6 @@ export const base2 = {
     abort: "Recall",
     orbitLeft: "Orbit left",
     orbitRule: "Press Attack: you scout the target first. If time runs out, the fleet flies home with no losses.",
-    layoutLocked: "Moving is locked",
     status: "Raid status",
     stars: "{{stars}} stars · {{percent}}%",
     phase: {

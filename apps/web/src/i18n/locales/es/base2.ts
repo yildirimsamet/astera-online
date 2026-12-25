@@ -382,7 +382,6 @@ export const base2 = {
     abort: "Retirar",
     orbitLeft: "Órbita restante",
     orbitRule: "Pulsa Atacar: primero exploras el objetivo. Si se acaba el tiempo, la flota vuelve sin pérdidas.",
-    layoutLocked: "Mover está bloqueado",
     status: "Estado de la incursión",
     stars: "{{stars}} estrellas · {{percent}} %",
     phase: {

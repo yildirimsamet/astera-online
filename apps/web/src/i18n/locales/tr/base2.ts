@@ -382,7 +382,6 @@ export const base2 = {
     abort: "Geri çağır",
     orbitLeft: "Kalan yörünge",
     orbitRule: "“Saldır” de: önce hedefi incelersin. Süre dolarsa filo kayıpsız döner.",
-    layoutLocked: "Yer değiştirme kilitli",
     status: "Baskın durumu",
     stars: "{{stars}} yıldız · %{{percent}}",
     phase: {
