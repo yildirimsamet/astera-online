@@ -5,7 +5,7 @@ import { RING_FRAGMENT_END, ringMaterial } from './ringShader.js';
 
 /**
  * THE CHERRY WREATH: old boughs wound round one another all the way about a world, in full flower. A gust goes round it;
- * where it passes, the blossom shivers and lets petals go, and the paper lanterns hung in it swing. Every point knows what
+ * where it passes, the blossom leans with it and lets petals go, and the paper lanterns hung in it swing. Every point knows what
  * it hangs from (`aSeat`: that place, and its own beat) and where on its leaf or bough it lies (`aLeaf`: across, along, how
  * loosely it hangs, what it is).
  */
@@ -212,7 +212,7 @@ const vertex = /* glsl */ `
       float r = ${RIDE.toFixed(3)} + (aSeat.w - .5) * .30 + age * (aSeat.z - .35) * .42 + .03 * sin(uTime * .9 + start * 9.);
       vec3 at = vec3(cos(a) * r, (aSeat.z - .5) * .16 - age * .20 + .035 * sin(uTime * 1.2 + start * 7.), sin(a) * r);
       vec3 axis = normalize(vec3(aSeat.z - .5, .4, aSeat.w - .5));
-      float tumble = uTime * (.9 + 1.6 * aSeat.w) + start * 20.;
+      float tumble = uTime * (.35 + .55 * aSeat.w) + start * 20.;
       float size = (.019 + .014 * aSeat.w) * smoothstep(0., .08, age) * (1. - smoothstep(.82, 1., age));
       p = at + turned(position, axis, tumble) * size; n = turned(normal, axis, tumble);
       vGust = .5;
@@ -222,8 +222,11 @@ const vertex = /* glsl */ `
       vec3 arm = p - aSeat.xyz;
       vec3 out_ = normalize(vec3(aSeat.x, 0., aSeat.z)), round = vec3(-out_.z, 0., out_.x);
       if (aLeaf.w > 1.5 && aLeaf.w < 2.5 || aLeaf.w < 1.5) {
-        arm += round * aLeaf.z * (.004 + .013 * g) * sin(uTime * (2.2 + 3. * g) + aSeat.w * 3.);
-        arm += n * aLeaf.z * .005 * sin(uTime * 3.1 + aSeat.w * 5. + aLeaf.x * 4.);
+        // A light breeze: flowers beside one another lean together, in a slow wave that runs along the bough; each petal
+        // follows a little late. The wind sets how far, never how fast.
+        float wave = uTime * .85 - a * 5. + aSeat.y * 6., own = aSeat.w * .16;
+        arm += round * aLeaf.z * ((.004 + .010 * g) * sin(wave + own) + .012 * g);
+        arm += n * aLeaf.z * (.0025 + .0045 * g) * sin(wave * 1.3 + own * 2. - aLeaf.y * 1.6);
       } else {
         // A lantern hangs from its hook and swings away from the wind.
         float swing = .10 * sin(uTime * 1.15 + aSeat.w) + g * (.26 + .10 * sin(uTime * 2.3 + aSeat.w));

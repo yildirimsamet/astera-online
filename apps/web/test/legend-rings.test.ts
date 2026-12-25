@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { LEGEND_RING_IDS, type LegendRingWorld } from '@astera/rules';
 import { handsAt, TRAIN } from '../src/galaxy/legendRings/chronos.js';
 import { LEGEND_RINGS, legendRingOf, type RingPart } from '../src/galaxy/legendRings/legendRingLooks.js';
+import { WHALES } from '../src/galaxy/legendRings/whales.js';
 import { greyUnseenMaterial } from '../src/galaxy/unseenWorld.js';
 
 const RINGS = LEGEND_RING_IDS.map(id => id.replace('ring-', '') as LegendRingWorld);
@@ -101,5 +102,27 @@ describe('the clock', () => {
   it('is a train that can turn: every pinion fits between the two wheels, tooth for gap', () => {
     expect(TRAIN.outer - TRAIN.inner).toBe(TRAIN.pinion * 2);
     expect(Number.isInteger((TRAIN.inner + TRAIN.outer) / TRAIN.pinions)).toBe(true);
+  });
+});
+
+describe('the whales', () => {
+  const TURN = Math.PI * 2, apart = (a: number, b: number) => { const d = Math.abs(a - b) % TURN; return Math.min(d, TURN - d); };
+  it('swim two in line and one alone, straight across the world from them (owner 2026-12-25)', () => {
+    const [first, second, alone] = WHALES;
+    expect(apart(first.start, second.start)).toBeGreaterThan((first.size + second.size) / first.lane * 1.1);
+    expect(apart(first.start, second.start)).toBeLessThan(1.1);
+    expect(Math.abs(first.lane - second.lane)).toBeLessThan(0.08);
+    expect(apart((first.start + second.start) / 2, alone.start)).toBeCloseTo(Math.PI, 2);
+  });
+  it('keep those places for ever: all go at one pace', () => {
+    const { material } = partsOf('whales').find(part => part.name === 'whales')!;
+    expect(/float gone\(vec4 whale\) \{ return ([^;]+);/.exec(material.vertexShader)?.[1]).toMatch(/^uTime \* [\d.]+ \+ whale\.x$/);
+  });
+});
+
+describe('the cherry wreath', () => {
+  it('leans further in the wind but never beats faster: a beat scaled by the gust speeds up for as long as the page is open', () => {
+    const [{ material }] = partsOf('sakura') as [RingPart];
+    expect(material.vertexShader).not.toMatch(/uTime \* \([^)]*\bg\b/);
   });
 });

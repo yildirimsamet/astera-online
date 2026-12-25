@@ -73,7 +73,7 @@ export const LEGEND_RINGS: Readonly<Record<LegendRingWorld, RingLook>> = {
   },
   sakura: { reach: 1.98, pose: 20, pictures: [], models: [], build: () => [{ name: 'wreath', shape: SHAPES.sakura(), material: sakuraMaterial() }] },
   whales: {
-    reach: 2.06, pose: 44, pictures: ['whales-water'].map(picture), models: ['/assets/models/rings/whales.glb'],
+    reach: 2.06, pose: 64, pictures: ['whales-water'].map(picture), models: ['/assets/models/rings/whales.glb'],
     build: (maps, models) => [
       { name: 'whales', shape: SHAPES.whale(at(models, 0)), material: whaleMaterial() },
       { name: 'spray', shape: SHAPES.spray(), material: sprayMaterial() },

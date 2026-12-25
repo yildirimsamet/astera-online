@@ -12,11 +12,14 @@ import { RING_FRAGMENT_END, ringMaterial } from './ringShader.js';
 const SHORES = [1.27, 1.93] as const;
 const DEEP = 0.060;
 
-/** Where each whale starts, how far out it swims, its size, and how far its leaps are behind the others'. */
-const WHALES = [
-  { start: 1.25, lane: 1.60, size: 0.60, turn: 0.0 },
-  { start: 1.86, lane: 1.42, size: 0.32, turn: 0.9 },
-  { start: 4.35, lane: 1.62, size: 0.52, turn: 2.6 },
+/**
+ * Where each whale starts, how far out it swims, its size, and how far its leaps are behind the others'. A mother with her calf
+ * behind her, and one alone straight across the world from them (owner 2026-12-25). All go at one pace, so it stays that way.
+ */
+export const WHALES = [
+  { start: 1.95, lane: 1.60, size: 0.60, turn: 0.0 },
+  { start: 1.15, lane: 1.55, size: 0.36, turn: 0.0 },
+  { start: 1.55 + Math.PI, lane: 1.62, size: 0.54, turn: 2.6 },
 ] as const;
 const LEAPS = 4.6, PACE = 0.075;
 
@@ -25,7 +28,7 @@ const WAY = /* glsl */ `
   const vec4 WHALES[3] = vec4[3](${WHALES.map(({ start, lane, size, turn }) => `vec4(${[start, lane, size, turn].map(v => v.toFixed(3)).join(', ')})`).join(', ')});
   /** How high a whale's back line stands where it has come so far along. */
   float leap(float gone, vec4 whale) { float s = sin(gone * ${LEAPS.toFixed(2)} + whale.w); return (.40 * s + .07 * sin(gone * ${(LEAPS * 2).toFixed(2)} + whale.w * 2. + .6)) * mix(.50, 1., whale.z * 1.7) * .60 + .020; }
-  float gone(vec4 whale) { return uTime * ${PACE.toFixed(3)} * (1.12 - whale.z * .24) + whale.x; }
+  float gone(vec4 whale) { return uTime * ${PACE.toFixed(3)} + whale.x; }
 `;
 
 export function whaleGeometry(model: THREE.Object3D, simple = false): THREE.BufferGeometry {
