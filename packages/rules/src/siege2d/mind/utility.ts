@@ -1,4 +1,5 @@
 import { detAtan2 } from '../../combat2d/detMath.js';
+import { SHIP_SIZE } from '../../base2d/ships.js';
 import type { FieldShip } from '../field.js';
 import { LANCE, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, TAUNT_RADIUS, WELL, armourDealt } from '../roles.js';
 import {
@@ -206,6 +207,12 @@ export function worthOf(u: FieldShip, o: FieldShip, foes: readonly FieldShip[], 
 }
 
 /**
+ * No burst weighed on a mark takes a foe farther from it than this: it falls no more than two reaches off the mark, amid
+ * its neighbours, and takes what is one reach off. A hundred Bombers at once held a battle up counting the whole field.
+ */
+const BURST_FAR = 3 * (SHELL_RADIUS + Math.max(...Object.values(SHIP_SIZE)) / 4);
+
+/**
  * Where a Bomber's shell should fall to take the most round `mark`, and what it takes there. Every foe is read where it
  * will be when the shell lands — `aim` seconds of aiming, then the flight to meet `mark` flying on as it flies now
  * (`rendezvous`, lead targeting) — and the burst is set on `mark`, between it and a neighbour, or amid them all: a burst
@@ -215,26 +222,26 @@ export function burstAt(u: FieldShip, mark: FieldShip, foes: readonly FieldShip[
   const from = { x: mark.x + mark.vx * aim - u.x, sy: mark.sy + mark.vy * aim - u.sy };
   // a shell flies at least `SHELL_MIN_FLIGHT` (a lob): where the mark will be by then, if the shell would meet it sooner
   const t = aim + Math.max(SHELL_MIN_FLIGHT, rendezvous(from, { x: mark.vx, sy: mark.vy }, u.fly));
-  const ahead = (w: FieldShip): { x: number; sy: number } => ({ x: w.x + w.vx * t, sy: w.sy + w.vy * t });
-  // what the fire on it brings down before the shell lands is not there to be struck
-  const live = foes.filter((w) => !finished(w) && !fallsWithin(w, t));
-  const at = live.map(ahead);
-  const m = ahead(mark);
-  const reach = (w: FieldShip): number => SHELL_RADIUS + w.radius * 0.5;
+  const m = { x: mark.x + mark.vx * t, sy: mark.sy + mark.vy * t };
+  const near: { w: FieldShip; x: number; sy: number; reach: number; share: number }[] = [];
+  for (const w of foes) {
+    const x = w.x + w.vx * t, sy = w.sy + w.vy * t;
+    if (Math.abs(x - m.x) > BURST_FAR || Math.abs(sy - m.sy) > BURST_FAR) continue;
+    // what the fire on it brings down before the shell lands is not there to be struck
+    if (!finished(w) && !fallsWithin(w, t)) near.push({ w, x, sy, reach: SHELL_RADIUS + w.radius * 0.5, share: shareOn(u, w, false) });
+  }
   const takes = (c: { x: number; sy: number }): number => {
     let n = 0;
-    live.forEach((w, i) => { if (span(at[i]!.x - c.x, at[i]!.sy - c.sy) <= reach(w)) n += shareOn(u, w, false); });
+    for (const o of near) if (span(o.x - c.x, o.sy - c.sy) <= o.reach) n += o.share;
     return n;
   };
   const spots = [m];
   let cx = m.x, cy = m.sy, k = 1;
-  live.forEach((w, i) => {
-    if (w === mark) return;
-    const p = at[i]!;
-    if (span(p.x - m.x, p.sy - m.sy) > 2 * reach(w)) return;
-    spots.push({ x: (m.x + p.x) / 2, sy: (m.sy + p.sy) / 2 });
-    cx += p.x; cy += p.sy; k++;
-  });
+  for (const o of near) {
+    if (o.w === mark || span(o.x - m.x, o.sy - m.sy) > 2 * o.reach) continue;
+    spots.push({ x: (m.x + o.x) / 2, sy: (m.sy + o.sy) / 2 });
+    cx += o.x; cy += o.sy; k++;
+  }
   if (k > 2) spots.push({ x: cx / k, sy: cy / k });
   let best = spots[0]!, worth = takes(best);
   for (let i = 1; i < spots.length; i++) {
