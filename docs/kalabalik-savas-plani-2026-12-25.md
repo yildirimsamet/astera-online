@@ -4,7 +4,7 @@ Owner, 2026-12-25: "Kalabalık savaşlarda gemiler birbirinin içine sıkışıy
 sıkışanların bir çoğu ortada sıkışık kalıyor ateş bile edemiyor… Gemilerin birbirinin içine girmesini istemiyorum
 (birazcık daha yakınlaştırabiliriz)." Öneri sunuldu, cevap: "Tamam yap ve en son bana göster."
 
-Dal: `feat/battle-crowd` (master `e3e30357` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
+Dal: `feat/battle-crowd` (master `fe5adff2` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
 Owner kararları (2026-12-25): ön sıra en çok 33 kare; Sürü 3 dron, canlıdan güçlü olmayacak, bir tık zayıf olabilir; Bombacı
 takılması ayrı iş (`fix/bomber-stall`, 2026-12-25'te canlıya çıktı). Alan (48×64), gemi boyu ve `SHIP_PX` değişmedi.
 
@@ -27,15 +27,22 @@ takılması ayrı iş (`fix/bomber-stall`, 2026-12-25'te canlıya çıktı). Ala
 7. **Yakın bekleme** (`HOLD_ON 0.5`): menziline yarım karo kalan gemi dolanmaz, öndekinin arkasında bekler.
 8. **Geniş ön sıra:** Standart dizilimde ön, üç sıradan derin duracaksa 33 kareye kadar açılır. Küçük filolar, diğer dizilimler ve
    elle yerleşim canlıdaki gibi.
+9. **Kendi yolu:** uzak silah, Tamirci, kanattan dolanan Suikastçı ve perde Kalkan sıraya girmez. Kendi filosu onu durdurursa, gövdesinin sığdığı
+   aralıklardan işine (hedefi, hastası, koruduğu gemi) giden kendi yolunu bulur. Uzak silah dolanırken atışını hedefine saklar.
 
-El kitabı: `DI-09`, `GF-15`, `DF-09` (okunur kalabalık, adil karşılaşma), `PT-04` (ölç, sonra söyle), `EN-19` (belirlenimci
-adım), `MP-05` (sunucu ve istemci aynı motor), `SB-19` (denge değişimi turnuvayla ölçülür).
+El kitabı: `GF-15` (okunurluk önce gelir), `PT-04` (ölç, sonra söyle), `EN-16` (sabit adım), `EN-19` (önce profil, sonra hızlandırma),
+`MP-05` (sunucu ve istemci aynı motor), `SB-16` (vuruş eşiği: Sürü'nün canı), `SB-19` (denge değişimi turnuvayla ölçülür).
 
 ## Defter
 
 - Duran gemi yol haritasında ucuz sayılınca sıradakiler dostunun içine yürümek istiyor: boşta kalan gemi 115. Duran gemi
   "dolu yer" sayılınca 9. "Duruyor" gerçek hızla ölçülünce ve seçilen yan korununca 0–2 (700 savaş).
 - Muhafız frenlenirse gemilerinin arasındaki yerine giremiyor (koruduğu değer eşikte); Muhafız frensiz.
+- **2026-12-26, yayından önce bulunan hata** (v5.0 oturumu ölçtü): fren her gemide çalışıyordu ama sıra ve dolanma yalnız öne atılanlarda vardı; ötekiler
+  filosunun arkasında kapalı kalıyordu. 150 rastgele savaşta 2 sn veya daha uzun duran gemi: canlı 0, düzeltmeden önce 194 (en uzunu 21,8 sn), sonra 12
+  (en uzunu 4,9 sn; kalkışta kalabalığın ortasında kalanlar). İç içe geçme aynı: %0,15 (canlı %1,23). Test: `siege2d-field-crowd`, "no ship is shut in".
+- Aynı işe giden gemilere tek harita denendi: üçte bir ucuz, ama geminin kendi gövdesi de engel sayıldığı için takılma geri geldi. Harita gemi başına.
+- Yolu yumuşatılmış haritadan okumak dar geçitte sahte çukur üretti; kendi yolunu bulan gemi hücre hücre ilerler.
 - Eşikler canlı motorda da sınırda: EMP 2,20 (en az 2,2), yalnız ölüm 7,77 (en çok 8). 
 
 ## Son hâl (2026-12-25, motor v4.5; commit'li, canlıda değil)
@@ -55,6 +62,8 @@ adım), `MP-05` (sunucu ve istemci aynı motor), `SB-19` (denge değişimi turnu
 | Karışık | %81,1 → %88,7 | |
 
 Sürü'nün gücü canlıya göre: saha savaşlarında 6 filo boyunda −0,086 (sonuç payı, −1..1), KM 5 üs baskınında 15 Sürü %60,9 → %53,0, 12 Sürü + 6 Zırhlı %47,4 → %45,5, 15 Sürü + 5 Zırhlı + 3 Onarım %76,5 → %67,5; 25 ve 35 Sürü %100 aynı.
+15 filo boyunda (36–200 oda) ortalama −0,082. Ama 140 oda ve üstü **karma** Sürü filoları canlıdan iyi: canlıda −0,31..−0,46 kaybediyordu, şimdi −0,04..−0,14.
+Neden dronların gücü değil, sıkışmanın bitmesi: canlıda arkadaki dronlar ateşe yetişemiyordu. Yalnız Sürü'den oluşan büyük filo canlıyla aynı veya biraz zayıf.
 
 ### Üç craft eşiği (owner, 2026-12-25)
 
@@ -76,16 +85,27 @@ EMP veya nişanı düzeltilir), Girdap ≥ 2,4, yalnız ölüm ≤ %10.
   bir gemi eksik filoda yalnız ön sıranın yeri ölçülür. Neden: Sürü daha az yer tutuyor, filo bir sıra kısalıyor.
 - Kuşatma aşaması değişmedi: orada gemiler canlıdaki kadar iç içe.
 
+### El kitabı listesi (`checklists.md`, 2026-12-26)
+
+- Savaş formülü: zırh ve değiştirici formülleri aynı (`SB-01`, `SB-04`, `SB-18`). Değişen sayı yalnız Sürü'nün; vuruş eşiği ve KM turnuvalarıyla
+  ölçüldü (`SB-16`, `SB-19`).
+- Oyun kodu: adım sabit, yeni kodda rastgele sayı yok (`EN-16`, `EN-17`). Eski motorun tekrarları kapanır, sonuçları kalır (`EN-18`).
+  Üslerin ve gemilerin kimlikleri aynı (`EN-20`).
+- Ağ: motor dört tarayıcı motorunda bit bit aynı (`MP-05`).
+- Metin: v2 metinleri dron sayısını motordan okur; "4 dron" yazan metin yok.
+- **Açık:** en zayıf hedefte kare süresi (`EN-19`). S22'de ölçülmedi.
+
 ## Haftalık meydan okuma (owner: "deploy ile birlikte değişmesi gerekli ise çöz")
 
-16 üs v4.5'te yeniden ölçüldü (`tools/challenge-difficulty.ts`, üs başına 71 filo). Sekizi ölçütleri olduğu gibi geçiyor. Sekizinde küçük ayar yapıldı;
+16 üs v4.5'te yeniden ölçüldü (`tools/challenge-difficulty.ts`, üs başına 71 filo; 2026-12-26 düzeltmesinden sonra bir daha). Yedisi ölçütleri olduğu gibi geçiyor. Dokuzunda küçük ayar yapıldı;
 yerleşimler, kapsüller ve oyuncu metinleri aynı:
 
 | Üs | Bozulan | Değişen |
 |---|---|---|
-| Açık Kapı | yalnız Nişancı 3★ alıyordu | ödünç Nişancı seviye 2 → 1 |
+| Açık Kapı | yalnız Nişancı 3★ alıyordu | ödünç Nişancı seviye 2 → 1, evdeki Nişancı 1 → 2 |
 | Mayın Tarlası | dengeli karma 3★ alıyordu | ödünç Nişancı 4 → 3 |
-| Geniş Şehir | yalnız Suikastçı 3★ alıyordu | ödünç Suikastçı 3 → 2 |
+| Geniş Şehir | yalnız Suikastçı 3★ alıyordu | ödünç Suikastçı 3 → 1 |
+| Mermi Fırtınası | yalnız Suikastçı 3★ alıyordu | ödünç Suikastçı 2 → 1 |
 | Son Direniş | tek çözüm kalmıştı | evdeki Muhafız 2 → 1 |
 | Arka Kapı | yalnız Nişancı ve dengeli karma 3★ | ödünç Zırhlı 3 → 2, evdeki Avcı 1 → 2 gemi |
 | Hafif Filo | yalnız Nişancı 3★ | ödünç Nişancı 4 → 3 |
@@ -109,6 +129,8 @@ Telefonda ölçülmedi. Bombacı'daki uzun tick `burstAt`'tan geliyordu; düzelt
 Kalabalık hesabı her 6. tick'te yapılır ve o tick'i uzatır. Yol haritasının iç döngüsü düzleştirildi; 50 kalabalık savaşta
 (57.359 tick) sonuç bit bit aynı. Isınmış motorda bu tick'lerin en uzunu, önce → sonra: 25 Sürü 5,6 → 3,4 ms; 45 Sürü 8,6 → 6,3 ms;
 84 Sürü 20,7 → 16,4 ms; karışık 84 gemi 14,4 → 9,3 ms (PC başka işlerle yüklüydü; iki motor aynı süreçte sırayla koştu).
+
+Kendi yolunu bulan her gemi 6 tick'te bir harita çizer. En kötü örnek, 84 Nişancı: aynı anda 26 harita, en uzun tick 8,3 ms (84 Sürü'nün altında).
 
 ## v5.0 (`feat/v2-midgame`) ile birleştirme
 
