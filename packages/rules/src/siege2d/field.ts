@@ -1624,9 +1624,9 @@ export function stepField(state: FieldState): void {
     if (!u.alive || u.dash > 0) continue;
     if (u.aiming > 0) {
       let mark = state.ships[u.aimAt];
-      // a Colossus charges for whoever stands in its arc: its mark gone, the beam goes on for another there
-      if (u.ship === 'COLOSSUS' && !(mark?.alive && sees(state, u, mark) && gapOf(u, mark) <= u.range + SWEEP.past)) {
-        mark = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && bears(u, o) });
+      // a Colossus charges for whoever stands in its arc: its mark gone or done for, the beam goes on for another there
+      if (u.ship === 'COLOSSUS' && !(mark?.alive && sees(state, u, mark) && gapOf(u, mark) <= u.range + SWEEP.past && !finished(mark, true))) {
+        mark = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && bears(u, o) && !finished(o, true) });
       }
       // the mark gone, out of sight or reach, or finished by shots already flying: the aim is let go, the gun ready
       if (!mark?.alive || !sees(state, u, mark) || gapOf(u, mark) > u.range + 1.5 || finished(mark, true)) { letGo(state, u); u.cooldown = 0; continue; }

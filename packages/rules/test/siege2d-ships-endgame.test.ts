@@ -194,6 +194,33 @@ describe('Colossus: it charges in sight, then sweeps an arc', () => {
     expect(foes.map((f) => hits.get(f.idx))).toEqual([1, 1, 1]);
   });
 
+  it('its mark all but dead to shots on their way, it sweeps for the others in its arc', () => {
+    const { s, foes } = line([24, 28]);
+    const big = side(s, 'ATTACK')[0]!;
+    let mark: FieldShip | undefined, charged = 0, swept = 0;
+    run(s, 5, (events) => {
+      if (swept === 0) charged += events.filter((e) => e.kind === 'AIM').length;
+      if (charged > 0) mark ??= s.ships[big.aimAt];
+      // from the charge's first tick on, more is on its way to the mark than it has left
+      if (mark) mark.incomingDmg = 2e6;
+      swept += events.filter((e) => e.kind === 'SWEEP').length;
+    });
+    const other = foes.find((f) => f !== mark)!;
+    expect([charged, swept]).toEqual([1, 1]);
+    expect(other.hp).toBeLessThan(other.maxHp);
+  });
+
+  it('with nobody else in its arc it lets the charge go, its gun ready', () => {
+    const { s, foes } = line([24]);
+    let charged = 0, swept = 0;
+    run(s, 4, (events) => {
+      charged += events.filter((e) => e.kind === 'AIM').length;
+      if (charged > 0) foes[0]!.incomingDmg = 2e6;
+      swept += events.filter((e) => e.kind === 'SWEEP').length;
+    });
+    expect([charged, swept]).toEqual([1, 0]);
+  });
+
   it('spreading wide answers it: a foe outside the arc is not touched', () => {
     const { s, foes } = line([24, 44]);
     const out = foes[1]!;

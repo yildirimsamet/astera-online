@@ -148,3 +148,17 @@ Koddan ölçülen durum:
 Önerilen sıra: (1) kayıpsız savaş altyapısı ile haftalık meydan okuma ve dost savaşı; (2) gemi sicili; (3) KM 8–10'a seçmeli savunma; (4) haftalık lig; (5) KM 11 Komutan Gemisi ile, ilk oyuncular KM 9'a varınca.
 
 Araştırma raporları: `arastirma-oyuncu-motivasyonu-2026-12-24.md`, `arastirma-savas-mekanikleri-2026-12-24.md`.
+
+## 11. v4.5 ile birleştirme (2026-12-25/26)
+
+Owner 2026-12-25: v4.5 28 Aralık Pazartesi 09:05 TSİ'den sonra çıkar; yeni gemiler onun üstüne birleşir, hedef yayın 4 Ocak Pazartesi, önce owner telefonda dener.
+
+- Birleşti: master `e3e30357` ve `feat/battle-crowd` `17596d64`. Motor `v5.0`.
+- **Hız Bobini:** ön sırada ateş ederken arkadakiler için ilerlemek (`pressed`) bobini dolduruyordu; artık doldurmuyor. Kalabalığın etrafından dolaşmak dolduruyor, çünkü gerçekten uçuyor.
+- **İntikam:** Sürü 3 drona indi, 1/3'lük paylar her düşüş sırasında tam 3'e varıyor (test bütün sıraları dener).
+- **Kolos (§9.2) düzeldi:** hedefini uçan atışlar bitirecekse ışın yaydaki öteki düşmana gider; yayda kimse yoksa şarj bırakılır.
+- **Bombacı (§9.3) düzeldi ve canlıda** (`e3e30357`).
+- **v4.5'te bulunan hata:** duran iki dostunun arasına sıkışan Suikastçı, Tamirci ve arka hat gemileri boş duruyor (canlıda 0). `feat/battle-crowd` oturumu düzeltiyor. `siege2d-fleet-mind` "hand placements" bu yüzden kırmızı: testi gevşetme, yeni hash'ten sonra yeniden koş.
+- Denge o düzeltmeden sonra ölçülür; Suikastçı'yı da etkilediği için önceki sayılar geçici. Tek tohumlu `tools/battle-balance.ts` hücreleri çok oynak (aynı parça +0,3 ve −0,99): karar beş filo boyu ve iki tarafın ortalamasıyla verilir.
+- Geçici sayılarla kırmızı: Suikastçı artık Mızraklı'yı yenmiyor (0,20), Ayna'nın Mızraklı'ya karşı katkısı 0,16 (eşik 0,2), Girdap'ın dalanlara karşı katkısı −0,21 (eşik 0,2), altı haftalık üs (IRON_WALL, BUNKER, LAST_STAND, TWIN_FORTS, SHELL_STORM, UNDER_DOMES).
+- Haftalık üslerde yeni üç gemi hiç ödünç verilmiyor; "her tür sekiz haftada en az iki kez" testi kırmızı.
