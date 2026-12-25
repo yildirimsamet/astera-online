@@ -31,9 +31,19 @@ const draw = async (id) => {
   await page.locator(planet ? '[data-skin-ready="true"]' : '[data-cosmetic-ready="true"]').waitFor({ timeout: 50_000 });
   // The stage grew to its new size after it was ready: let it draw at that size.
   await page.waitForTimeout(500);
-  const png = await page.screenshot({ omitBackground: true });
+  const clear = await page.screenshot({ omitBackground: true });
+  // Light brighter than its own cover (a black hole's gas, a star's shafts) washes out on a clear ground: its colour is read on black.
+  await page.addStyleTag({ content: 'html { background: #000 !important; visibility: visible; }' });
+  const dark = await page.screenshot();
   await page.close();
-  const cut = await sharp(png).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 6 }).resize({ width: WIDTH, height: WIDTH, fit: 'inside', withoutEnlargement: true })
+  const { data, info } = await sharp(clear).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const seen = await sharp(dark).removeAlpha().raw().toBuffer();
+  for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
+    const cover = Math.max(data[i + 3], seen[j], seen[j + 1], seen[j + 2]);
+    data[i + 3] = cover;
+    for (let k = 0; k < 3; k++) data[i + k] = cover === 0 ? 0 : Math.round(seen[j + k] / cover * 255);
+  }
+  const cut = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 6 }).resize({ width: WIDTH, height: WIDTH, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 84, alphaQuality: 88 }).toFile(`${OUT}/${id}.webp`);
   assert.ok(cut.width > 200 && cut.size > 3_000, id);
   console.log(`${id}: ${String(cut.width)}×${String(cut.height)}, ${String(Math.round(cut.size / 1024))} KB`);
