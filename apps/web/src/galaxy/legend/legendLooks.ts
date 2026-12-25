@@ -60,7 +60,7 @@ const at = (pictures: readonly THREE.Texture[], index: number): THREE.Texture =>
 export const LEGEND_LOOKS: Readonly<Record<LegendWorldId, LegendLook>> = {
   horizon: {
     reach: 2.15,
-    pictures: [picture('horizon-gas')],
+    pictures: [picture('horizon-disc')],
     build: maps => [
       { name: 'shadow', ...SHAPES.shadow(), material: new THREE.MeshBasicMaterial({ color: '#000000' }), turns: false },
       { name: 'disc', ...SHAPES.card(), material: horizonMaterial(at(maps, 0)), turns: false, over: true },

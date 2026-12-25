@@ -30,8 +30,11 @@ Owner isteği: "çok güzel, kaliteli, premium, göz alıcı ve para vermeye son
 - Fiyat (owner 2026-12-25): herkese **3,49 €** veya 350 elmas, Türkiye dahil; ayrı lira fiyatı ve Shopier satışı yok. Google Play 3,49 €'yu Türkiye için 229 ₺'ye çevirir (2026-12-25). Polar canlı ürünlerinin resmi panelden yüklenmeli.
 - Eski açık istemci yeni gezegen kimliğini okuyamaz; yenilenince düzelir. `node tools/n1-contract.mjs` canlı istemcide 0 bozuk alan verdi.
 
-## Olay Ufku adayları (2026-12-25)
+## Olay Ufku yenilendi (2026-12-25)
 
-- Owner: yön değişince çirkin. Sebep: disk yana yatıyor ve kenardan geçerken yön değiştiriyor (açıklık .13–.34'e sıkıştırılmıştı).
-- Adaylar: A Altın Ufuk (disk hep iyi yüzünü gösterir), B Kuasar (gerçek eğim + kutup jetleri), C Yutulan Dünya (ortadan kırılmış 3B gezegen, içinde kara delik). Kaynak: `~/Desktop/olay-ufku-adaylari/kaynak`. Seçim owner'da; oyuna alınmadı, telefonda ölçülmedi.
-- Dalda, canlıda değil: "Gezegenimde dene" etiketli düğme; gemiler görünümün `reach` değerine göre durur (kara deliğin diskine giriyordu).
+- Owner: yön değişince çirkin. Sebep: disk yana yatıyor, kenardan geçerken ters dönüyordu. Üç adaydan **A · Altın Ufuk** seçildi (B Kuasar, C Yutulan Dünya; C "hasarlı gezegen gibi" okunduğu için elendi). Adayların kaynağı `~/Desktop/olay-ufku-adaylari/kaynak`.
+- Disk artık hep iyi yüzünü gösterir: çevirince gaz akar, yukarıdan bakınca biraz açılır; devrilmez, ters dönmez. Yakın yanı üç katmandır. Yeni gaz resmi `horizon-disc.webp` (yeni ad: eski resmi önbellekte tutan telefon yanlış kanal okumasın).
+- Çizim maliyeti (masaüstü GPU, dünya başına): eskisinin ~2,6 katı, canlıdaki Elmas Kalp'in altında (0,19 / 0,22 ms). **Telefonda ölçülmedi.**
+- "Gezegenimde dene" etiketli düğme; gemiler görünümün `reach` değerine göre durur (kara deliğin diskine giriyordu).
+- Kesme kartı (`tools/skin-cutouts.mjs`) rengi siyah zeminde okur: ışığı örtüsünden parlak görünümler şeffaf zeminde sararıyordu.
+- Polar resimleri: `~/Desktop/polar-resimleri` (1200×1200). Polar bağlantısında dosya yükleme yok; owner panelden yükler.

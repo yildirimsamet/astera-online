@@ -16,7 +16,7 @@ const START_ANGLES: Readonly<Record<string, number>> = {
 const START_DISTANCE = 5.4;
 /** Worlds with a disc, a crown, horns or shafts stand further back, so nothing is cut by the stage. */
 const START_DISTANCES: Readonly<Record<string, number>> = {
-  'planet-horizon': 7,
+  'planet-horizon': 6.4,
   'planet-helios': 6.4,
   'planet-voideye': 6.2,
   'planet-sovereign': 6.6,
