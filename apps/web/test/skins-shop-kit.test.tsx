@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cosmeticsInCategory, type CosmeticId } from '@astera/rules';
 import i18n from '../src/i18n/index.js';
 import { SkinShopContent } from '../src/screens/SkinsScreen.js';
+import { RING_COLLECTIONS, RING_COLLECTION_IDS } from '../src/ui/skinCatalog.js';
 
 vi.mock('../src/screens/SkinPreview.js', () => ({
   SkinPreview: ({ skinId, status }: { skinId: string; status: string }) => <div data-testid="preview">{skinId}:{status}</div>,
 }));
-vi.mock('../src/screens/CosmeticPreview.js', () => ({ CosmeticPreview: () => <div /> }));
+vi.mock('../src/screens/CosmeticPreview.js', () => ({ CosmeticPreview: ({ id }: { id: string }) => <div data-testid="preview">{id}</div> }));
 const { heard, buzz } = vi.hoisted(() => ({ heard: vi.fn(), buzz: vi.fn() }));
 vi.mock('../src/lib/sound.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), playSound: heard }));
 vi.mock('../src/lib/haptics.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), haptic: buzz }));
@@ -58,6 +60,36 @@ describe('the store on the kit', () => {
     const { planets } = shop({ collection: lava });
     expect(within(planets()).getByRole('region', { name: /elemental worlds/i })).toHaveTextContent(`1/4 ${i18n.t('skins.collected')}`);
     expect(within(planets()).getByRole('region', { name: /country worlds/i })).toHaveTextContent(`0/5 ${i18n.t('skins.collected')}`);
+  });
+
+  /** Owner 2026-12-25: the rings stand in their own kinds too, as the planets do. */
+  it('shelves the rings by kind under counted headings, the legendary ones first', () => {
+    render(<SkinShopContent initialId="ring-aurora" collection={{ ...none, ownedCosmeticIds: ['ring-saturn'] }} commander="Samet" onOpenInventory={vi.fn()} prices={prices} enabled onPurchase={vi.fn()} />);
+    const names = RING_COLLECTION_IDS.map((kind) => i18n.t(RING_COLLECTIONS[kind].nameKey));
+    expect(names).toEqual(['Legendary Rings', 'Star Rings', 'Elemental Rings']);
+    const shelves = screen.getAllByRole('region').filter((region) => names.includes(region.getAttribute('aria-label') ?? ''));
+    expect(shelves.map((region) => region.getAttribute('aria-label'))).toEqual(names);
+    expect(shelves.map((region) => within(region).getAllByRole('button').length)).toEqual([6, 4, 3]);
+    expect(shelves[0]).toHaveTextContent(`0/6 ${i18n.t('skins.collected')}`);
+    expect(shelves[2]).toHaveTextContent(`1/3 ${i18n.t('skins.collected')}`);
+    fireEvent.click(within(shelves[0]!).getByRole('button', { name: /^Dragon's Watch/ }));
+    expect(screen.getByTestId('preview')).toHaveTextContent('ring-dragon');
+  });
+
+  it('shows the Envoy ring, which is only won, to the commander who has it and to nobody else', () => {
+    const rings = (owned: CosmeticId[]) => render(<SkinShopContent initialId="ring-aurora" collection={{ ...none, ownedCosmeticIds: owned }} commander="Samet" onOpenInventory={vi.fn()} prices={prices} enabled onPurchase={vi.fn()} />);
+    const stars = () => screen.getByRole('region', { name: i18n.t(RING_COLLECTIONS.star.nameKey) });
+    const view = rings([]);
+    expect(within(stars()).queryByRole('button', { name: /^Envoy Ring/ })).toBeNull();
+    expect(stars()).toHaveTextContent('0/4');
+    view.unmount();
+    rings(['ring-envoy']);
+    expect(within(stars()).getByRole('button', { name: /^Envoy Ring/ })).toBeInTheDocument();
+    expect(stars()).toHaveTextContent('1/5');
+  });
+
+  it('gives every ring there is exactly one kind', () => {
+    expect(RING_COLLECTION_IDS.flatMap((kind) => [...RING_COLLECTIONS[kind].ids]).sort()).toEqual(cosmeticsInCategory('RING').map((item) => item.id).sort());
   });
 
   it('turns the world between its two looks on the kit choice plates', () => {

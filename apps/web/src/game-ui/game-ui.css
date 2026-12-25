@@ -18468,37 +18468,20 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-curtain[data-open='true'] .gk-curtain__puff { animation: gk-curtain-puff 900ms cubic-bezier(0.5, 0, 0.75, 0) both; }
 @keyframes gk-curtain-churn { to { rotate: calc(var(--turn) / 10); scale: 1.06; } }
-/* The wait at its foot: 15 frames of a hex being traced, quiet over the dust (owner 2026-12-18: göze batmayan). */
+/* The wait, in the middle of the dust (owner 2026-12-25): 15 frames of a hex being traced, quiet (owner 2026-12-18: göze batmayan). */
 .gk-curtain__wait {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);
-  width: 26px;
-  height: 26px;
-  translate: -50% 0;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  translate: -50% -50%;
   background: url('/assets/ui/wait-hex.webp') 0 0 / auto 100% no-repeat;
-  filter: sepia(0.4) brightness(0.95);
-  opacity: 0.55;
+  filter: sepia(0.4) brightness(0.95) drop-shadow(0 1px 2px color-mix(in srgb, var(--gk-deck-ink) 75%, transparent));
+  opacity: 0.8;
   animation: gk-curtain-wait 900ms steps(15) infinite;
 }
-/* what is being made ready, and how much of it has come: in the middle of the dust, where the eye rests */
-.gk-curtain__say {
-  position: fixed;
-  z-index: 46;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  gap: 8px;
-  width: min(240px, 70vw);
-  translate: -50% -50%;
-  color: var(--gk-ink);
-  font-family: var(--gk-font-display);
-  font-weight: var(--gk-display-weight);
-  font-size: var(--gk-t-body);
-  text-align: center;
-  pointer-events: none;
-}
-@keyframes gk-curtain-wait { to { background-position-x: -390px; } }
+@keyframes gk-curtain-wait { to { background-position-x: -600px; } }
 @keyframes gk-curtain-clear { 0%, 25% { background-color: var(--gk-dust-deep); } 70%, 100% { background-color: transparent; } }
 @keyframes gk-curtain-puff {
   0% { transform: translate(0, 0) rotate(0) scale(1.05); opacity: 1; }
@@ -20248,3 +20231,37 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shippick__steps .gk-round:is(:disabled, [aria-disabled='true']) { opacity: 0.4; }
 .gk-shippick__count { font-size: var(--gk-t-lead); text-align: center; color: var(--gk-ink-3); }
 .gk-shippick[data-state='ready'] .gk-shippick__count { color: var(--gk-self-hi); }
+
+/* THE FIRST THREE OF A RANKING (`Podium`, owner 2026-12-25): the painted steps; every place is set by the picture's own measures. */
+.gk-podium { position: relative; width: 100%; max-width: 430px; aspect-ratio: 1140 / 820; margin: 0 auto; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-md); background: url('/assets/v2base/kit/podium.webp') center / cover no-repeat; }
+.gk-podium__spot { position: absolute; top: 0; bottom: 0; width: 33.34%; }
+.gk-podium__spot[data-place='1'] { left: 33.33%; --pad: 33%; --band: 42.3%; --face: 48.5%; --metal: var(--gk-gold); }
+.gk-podium__spot[data-place='2'] { left: 0; --pad: 40.5%; --band: 50%; --face: 56%; --metal: var(--gk-silver); }
+.gk-podium__spot[data-place='3'] { left: 66.67%; --pad: 47%; --band: 56.5%; --face: 62.5%; --metal: var(--gk-bronze); }
+/* The planet hangs over its pad and throws its shadow on it. */
+.gk-podium__art { position: absolute; bottom: calc(100% - var(--pad) + 3px); left: 50%; display: grid; justify-items: center; transform: translateX(-50%); animation: gk-podium-land var(--gk-settle) var(--gk-ease) backwards; }
+.gk-podium__art > * { animation: gk-podium-hang 4.6s ease-in-out infinite; }
+.gk-podium__art::after { content: ''; position: absolute; bottom: -7px; width: 62%; height: 7px; border-radius: 50%; background: var(--gk-deck-ink); opacity: 0.55; }
+.gk-podium__spot[data-place='2'] .gk-podium__art { animation-delay: 70ms; }
+.gk-podium__spot[data-place='2'] .gk-podium__art > * { animation-delay: -1.5s; }
+.gk-podium__spot[data-place='1'] .gk-podium__art { animation-delay: 140ms; }
+.gk-podium__spot[data-place='3'] .gk-podium__art > * { animation-delay: -3.1s; }
+@keyframes gk-podium-land { from { opacity: 0; transform: translate(-50%, -22px); } }
+@keyframes gk-podium-hang { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+.gk-podium__coin { position: absolute; top: var(--band); left: 50%; z-index: 1; transform: translate(-50%, -50%); }
+.gk-podium__face { position: absolute; top: var(--face); right: 8%; bottom: 5%; left: 8%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; text-align: center; }
+.gk-podium__name { display: -webkit-box; overflow: hidden; max-width: 100%; margin-block: auto; overflow-wrap: anywhere; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.12; color: var(--gk-ink); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.gk-podium__mark { position: absolute; top: calc(var(--pad) - 24px); right: calc(50% + 16px); z-index: 1; }
+.gk-podium__spot[data-place='1'] .gk-podium__name { font-size: var(--gk-t-body); }
+.gk-podium__spot[aria-current] .gk-podium__name { color: var(--gk-self-hi); }
+.gk-podium__free { margin-block: auto; font-size: var(--gk-t-small); font-weight: 600; color: var(--gk-ink-2); }
+.gk-podium .gk-gemprize { justify-content: center; min-width: 64%; border-color: color-mix(in srgb, var(--metal) 60%, transparent); }
+.gk-podium__spot[data-place='1'] .gk-gemprize { font-size: var(--gk-t-title); }
+.gk-podium__spot[data-place='1'] .gk-gemprize img { width: 20px; height: 20px; }
+.gk-podium__press { position: absolute; inset: 0; touch-action: manipulation; }
+.gk-podium__press:active { background: color-mix(in srgb, var(--gk-ink) 7%, transparent); }
+.gk-podium__play { position: absolute; top: calc(var(--pad) - 24px); left: calc(50% + 14px); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--gk-metal-edge); background: var(--gk-window); color: var(--gk-ink); }
+.gk-podium__play .gk-glyph { width: 11px; height: 11px; }
+/* What a place pays, in the gem's own colour (`GemPrize`). */
+.gk-gemprize { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 4px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-md); background: var(--gk-deck-ink); font-size: var(--gk-t-lead); font-weight: 700; line-height: 1.3; white-space: nowrap; color: var(--gk-gem); }
+.gk-gemprize img { width: 17px; height: 17px; object-fit: contain; }

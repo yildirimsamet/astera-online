@@ -249,8 +249,12 @@ const challengeSetupSchema: z.ZodType<ChallengeSetup, z.ZodTypeDef, unknown> = z
 const scoreSchema = z.object({ stars: z.number(), percent: z.number(), ticks: z.number() });
 const placeSchema = scoreSchema.extend({ rank: z.number() });
 const championSchema = z.object({ rank: z.number(), playerId: z.string(), name: z.string() });
+/** What the planet of who stands there wears; a server from before the podium does not say. */
+const wornSkin = z.string().nullish();
 /** `battleId`, to watch it again: one's own, and everyone's once the week is final. */
-const challengeLineSchema = championSchema.merge(scoreSchema).extend({ battleId: z.string().optional() });
+const challengeLineSchema = championSchema.merge(scoreSchema).extend({ skinId: wornSkin, battleId: z.string().optional() });
+/** One's own place, and one's own planet. */
+const minePlaceSchema = placeSchema.extend({ skinId: wornSkin, planetId: z.string().optional() });
 export type ChallengeLine = z.infer<typeof challengeLineSchema>;
 /** `GET /api/v2/challenge`: this week's base and list, the commander's own attacks and what waits for them. */
 export const challengeViewSchema = z.object({
@@ -259,14 +263,14 @@ export const challengeViewSchema = z.object({
   attacks: z.object({ used: z.number(), max: z.number() }),
   /** The battle this commander is in now, of either kind. */
   open: z.string().nullable(),
-  mine: placeSchema.nullable(),
+  mine: minePlaceSchema.nullable(),
   top: z.array(challengeLineSchema),
   /** The first three of the last finished week. */
   champions: z.array(championSchema),
   rewards: z.array(z.object({ week: z.number(), rank: z.number(), stars: z.number(), gems: z.number() })),
 });
 export type ChallengeView = z.infer<typeof challengeViewSchema>;
-export const challengeTopSchema = z.object({ week: z.number(), top: z.array(challengeLineSchema), mine: placeSchema.nullable() });
+export const challengeTopSchema = z.object({ week: z.number(), top: z.array(challengeLineSchema), mine: minePlaceSchema.nullable() });
 export const challengeClaimSchema = z.union([z.object({ applied: z.literal(true), gems: z.number() }), z.object({ applied: z.literal(false) })]);
 /** `GET /api/v2/friendly/log`: the friendly battles fought from either side, newest first. */
 export const friendlyLogSchema = z.array(scoreSchema.extend({ id: z.string(), role: z.enum(['ATTACKER', 'DEFENDER']), opponent: z.string(), playerId: z.string(), at: z.string() }));

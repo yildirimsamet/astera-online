@@ -93,7 +93,7 @@ describe('raid orbit pushes', () => {
     expect(rows.some((r) => (r.payload as { kind: string }).kind === RAID_APPROACH_PAYLOAD_KIND)).toBe(false);
   });
 
-  it('schedules both for a 90-second flight too: the orbit lasts five minutes whatever the flight', async () => {
+  it('schedules both for a 90-second flight too: the orbit lasts ten minutes whatever the flight', async () => {
     await t.db.update(planets).set({ x: 1, y: 0, z: 0 }).where(eq(planets.id, (await t.row(def)).planetId));
     const started = t.clock.now().getTime();
     const f = await fly();
@@ -194,7 +194,7 @@ describe('raid orbit pushes', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('rings at night too: the player sent this fleet minutes ago and it waits five minutes (owner 2026-12-24)', async () => {
+  it('rings at night too: the player sent this fleet minutes ago and it waits ten minutes (owner 2026-12-24)', async () => {
     await registerPushDevice(t.db, atk.id, 'atk-phone', 'android', 'tr', t.clock, 12 * 60);
     const f = await fly();
     await at(Date.parse(f.arriveAt) + 2 * SEC);

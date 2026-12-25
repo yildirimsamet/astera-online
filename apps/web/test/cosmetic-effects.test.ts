@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { cosmeticsInCategory, isLegendRing, type CosmeticStyle } from '@astera/rules';
-import { cosmeticEffectRecipe, effectFragment, effectProgram, effectVertex } from '../src/galaxy/cosmeticEffects.js';
+import { cosmeticEffectRecipe, effectFragment, effectProgram, effectVertex, ringInSight } from '../src/galaxy/cosmeticEffects.js';
 import { prismShardTransforms, saturnRingProfile } from '../src/galaxy/cosmeticRings.js';
 it('has distinct bounded geometric recipes rather than recolours', () => {
   const aurora = cosmeticEffectRecipe('aurora');
@@ -115,4 +115,14 @@ it('lays the Prism shards in one bounded, deterministic band', () => {
   expect(prismShardTransforms()).toEqual(shards);
   // A crystal cloud with real thickness, so the belt still reads when seen nearly edge-on.
   expect(Math.max(...shards.map(shard => Math.abs(shard.position[1])))).toBeGreaterThan(.1);
+});
+
+/** Owner 2026-12-25: rings went out on a slight zoom out; they now stay twice as far (they went out past 90 radii). */
+it('keeps a ring on its world out to 180 radii, whatever the size of the world', () => {
+  for (const radius of [0.5, 1, 2.4]) {
+    expect(ringInSight(radius, radius * 91)).toBe(true);
+    expect(ringInSight(radius, radius * 179)).toBe(true);
+    expect(ringInSight(radius, radius * 181)).toBe(false);
+  }
+  expect(ringInSight(1, 0)).toBe(true);
 });

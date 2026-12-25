@@ -15,6 +15,9 @@ export function fleetFlagPose(formationScale: number): { position: Vec3Tuple; ro
   };
 }
 
+/** A ring goes out once its world is a speck: past 180 radii, a phone's 5 px (owner 2026-12-25: twice as far as before). */
+export const ringInSight = (radius: number, distance: number): boolean => radius * 180 > distance;
+
 export interface EffectRecipe {
   bands: number; particles: number; radius: number; motion: number; colour: string; secondary: string;
   /** Paid standards of the second wave: light sweeps across their metal thread. */

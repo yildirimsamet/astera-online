@@ -126,7 +126,7 @@ describe('the defender\'s pushes', () => {
     await setUp(NOON);
     const f = await fly();
     await orbitOf(f);
-    await run(Date.parse(f.arriveAt) + 4 * MIN);
+    await run(Date.parse(f.arriveAt) + 9 * MIN);
     expect(heard()).toHaveLength(0);
   });
 
@@ -145,7 +145,7 @@ describe('the defender\'s pushes', () => {
     await setUp(NOON);
     const f = await fly();
     await orbitOf(f);
-    await run(Date.parse(f.arriveAt) + 6 * MIN);
+    await run(Date.parse(f.arriveAt) + 11 * MIN);
     const [raid] = await t.db.select().from(v2Raids);
     expect(raid!.status).toBe('TURNED');
     expect(heard()).toHaveLength(0);

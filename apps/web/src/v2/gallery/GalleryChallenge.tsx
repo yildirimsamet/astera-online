@@ -14,7 +14,7 @@ import { MockBattle } from '../../v2base/MockBattle.js';
 
 /**
  * THE WEEKLY CHALLENGE AND THE FRIENDLY BATTLE IN THE GALLERY (C3): `?view=challenge&state=attack|fresh|spent|reward|
- * ranking|last-week|empty-ranking|practice` and `?view=friendly&state=sheet|no-ships|log`. Fixed data, no server.
+ * ranking|podium|first-ranking|last-week|empty-ranking|practice` and `?view=friendly&state=sheet|no-ships|log`. Fixed data, no server.
  */
 const noop = (): void => undefined;
 const NOW = Date.now(), HOUR = 3_600_000;
@@ -23,9 +23,11 @@ const WEEK = 2;
 const setup = challengeSetup('GUN_LINE');
 
 const NAMES = ['NovaKaptan', 'Samet_The_Long_Commander_Name', 'KızılŞafak', 'BozkurtFilosu_1923', 'Vega_7', 'Königin der Sternenflotte', 'Orion', '星の守護者アステラ', 'CapitánMedianoche', 'KayaReis'];
+/** The looks some of them wear. */
+const SKINS: Readonly<Record<number, string>> = { 1: 'planet-lava', 3: 'planet-ice', 6: 'planet-germany' };
 const line = (rank: number, watch: boolean): ChallengeLine => ({
   rank, playerId: `p${String(rank)}`, name: NAMES[(rank - 1) % NAMES.length] ?? 'Vela',
-  stars: rank < 12 ? 3 : rank < 34 ? 2 : 1, percent: rank < 12 ? 100 : 100 - rank, ticks: 2_100 + rank * 53, ...(watch ? { battleId: `b${String(rank)}` } : {}),
+  stars: rank < 12 ? 3 : rank < 34 ? 2 : 1, percent: rank < 12 ? 100 : 100 - rank, ticks: 2_100 + rank * 53, skinId: SKINS[rank] ?? null, ...(watch ? { battleId: `b${String(rank)}` } : {}),
 });
 const lines = (watch: boolean): ChallengeLine[] => Array.from({ length: 50 }, (_, i) => line(i + 1, watch));
 
@@ -39,8 +41,10 @@ const STATES: Record<string, { view?: Partial<ChallengeView>; page?: ChallengePa
   fresh: { view: { attacks: { used: 0, max: 3 }, mine: null } },
   spent: { view: { attacks: { used: 3, max: 3 } } },
   reward: { view: { rewards: [{ week: WEEK - 1, rank: 2, stars: 3, gems: 40 }] } },
-  ranking: { view: { mine: { rank: 73, stars: 1, percent: 52, ticks: 5_310 } }, page: 'THIS' },
+  ranking: { view: { mine: { rank: 73, stars: 1, percent: 52, ticks: 5_310, skinId: null, planetId: 'mine' } }, page: 'THIS' },
   'last-week': { page: 'LAST' },
+  podium: { view: { mine: { rank: 2, stars: 3, percent: 100, ticks: 2_206, skinId: null, planetId: 'mine' } }, page: 'THIS' },
+  'first-ranking': { view: { mine: null, top: lines(false).slice(0, 1), attacks: { used: 0, max: 3 } }, page: 'THIS' },
   'empty-ranking': { view: { mine: null, top: [], attacks: { used: 0, max: 3 } }, page: 'THIS' },
   practice: {},
 };
@@ -67,7 +71,7 @@ export function GalleryChallenge({ state }: { state: string }) {
   const [fight, setFight] = useState<MockFight | null>(() => (state === 'practice' ? { kind: 'PRACTICE', view, pick: { [setup.ships[0]?.ship ?? 'SHIELD']: 6, [setup.ships[2]?.ship ?? 'SNIPER']: 6 } } : null));
   return (
     <Server answers={{
-      v2Challenge: () => Promise.resolve(view), v2ChallengeTop: (week) => Promise.resolve({ week, top: lines(true), mine: { rank: 64, stars: 1, percent: 51, ticks: 4_700 } }), v2ClaimChallenge: () => Promise.resolve({ applied: true, gems: 40 }),
+      v2Challenge: () => Promise.resolve(view), v2ChallengeTop: (week) => Promise.resolve({ week, top: lines(true), mine: { rank: 64, stars: 1, percent: 51, ticks: 4_700, skinId: null, planetId: 'mine' } }), v2ClaimChallenge: () => Promise.resolve({ applied: true, gems: 40 }),
     }}>
       {fight ? <MockBattle fight={fight} onRefused={noop} onDone={() => { setFight(null); }} />
         : <ChallengeSheet now={NOW} page={page} onPage={setPage} onFight={(chosen) => { if (chosen.kind === 'PRACTICE') setFight(chosen); }} onWatch={noop} onClose={noop} />}

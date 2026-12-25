@@ -29,7 +29,7 @@ describe('the ask', () => {
   it.each([
     ['welcome', /while you are away/],
     ['job', /when it is done/],
-    ['fleet', /5 minutes/],
+    ['fleet', /10 minutes/],
     ['raided', /Radar Station/],
   ] as const)('at %s says why it matters then, and when it stays quiet', (moment, why) => {
     ask(moment);

@@ -9,7 +9,7 @@ import { formationAimDirection } from './flightVisual.js';
 import { formationEngineUnits } from './engineUnits.js';
 import { useReferenceShipFailures } from './referenceArt.js';
 import type { PlanetNode, Vec3Tuple } from './scene.js';
-import { cosmeticEffectRecipe, effectProgram, fleetFlagPose } from './cosmeticEffects.js';
+import { cosmeticEffectRecipe, effectProgram, fleetFlagPose, ringInSight } from './cosmeticEffects.js';
 import { prismShardTransforms, RING_SPANS, saturnRingProfile } from './cosmeticRings.js';
 import { shardFragment, shardVertex } from './cosmeticShaders.js';
 import { LegendRing, ringStance } from './legendRings/LegendRing.jsx';
@@ -273,7 +273,7 @@ export function WorldCosmeticRing({ node }: { node: PlanetNode }) {
   const grey = isUnseen(node);
   useFrame(({ camera }) => {
     if (!group.current) return;
-    group.current.visible = node.radius / Math.max(.01, camera.position.distanceTo(at)) > 1 / 90;
+    group.current.visible = ringInSight(node.radius, camera.position.distanceTo(at));
     // A remembered world's ring goes black and white with the world; a part made since is caught too.
     if (grey && group.current.visible) greyObject(group.current);
   });

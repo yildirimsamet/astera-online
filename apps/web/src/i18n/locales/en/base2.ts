@@ -6,7 +6,6 @@ export const base2 = {
   trophies: "Trophies: {{value}}",
   km: "Command Center {{level}}",
   loading: "Loading your base",
-  preparing: "Your base is being prepared",
   unreachable: "Could not reach your base",
   retry: "Try again",
   info: {
@@ -608,6 +607,10 @@ export const base2 = {
     empty: "Nobody has attacked yet",
     emptyHint: "Be the first name on this list.",
     emptyLast: "Nobody attacked that week",
+    pays: "Gems are paid when the week ends",
+    rules: "Rewards and order",
+    podium: "Top three",
+    free: "Free",
     prizes: "One star earns {{gems}} gems, three earn the same. The first three get {{first}}, {{second}} and {{third}} more.",
     order: "Order: stars, destruction, time. If all are equal, the battle that ended first ranks higher.",
     champion: "#{{rank}} in last week’s challenge",

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHIPS } from '@astera/rules/base2d';
@@ -21,7 +21,10 @@ const NOW = Date.parse('2026-12-24T06:00:00.000Z');
 const setup = challengeOf(2);
 const [first, second] = setup.ships.map((s) => s.ship);
 if (!first || !second) throw new Error('two ships or more');
-const line = (rank: number, over: Partial<ChallengeLine> = {}): ChallengeLine => ({ rank, playerId: `p${String(rank)}`, name: `Commander ${String(rank)}`, stars: 2, percent: 100 - rank, ticks: 3900 + rank * 30, ...over });
+const line = (rank: number, over: Partial<ChallengeLine> = {}): ChallengeLine => ({ rank, playerId: `p${String(rank)}`, name: `Commander ${String(rank)}`, stars: 2, percent: 100 - rank, ticks: 3900 + rank * 30, skinId: null, ...over });
+/** The places taken, podium and list as one: a free step of the podium is not one. */
+const places = () => screen.getAllByRole('listitem').filter((li) => li.querySelector('[data-rank]') !== null);
+const gemsOf = (el: Element) => el.querySelector('[data-gems]')?.getAttribute('data-gems') ?? null;
 const base: ChallengeView = {
   week: 2, startsAt: '2026-12-21T06:00:00.000Z', endsAt: '2026-12-28T06:00:00.000Z', setup, attacks: { used: 1, max: 3 }, open: null,
   mine: { rank: 7, stars: 2, percent: 64, ticks: 3900 }, top: [], champions: [], rewards: [],
@@ -152,21 +155,35 @@ describe('a reward that waits', () => {
 });
 
 describe('the ranking', () => {
-  it('is the second tab: twelve rows and more, mine lit, the prizes said once', () => {
+  it('is the second tab: twelve places and more, mine lit, the rules one press away', () => {
     open({ top: Array.from({ length: 12 }, (_, i) => line(i + 1)) });
     fireEvent.click(screen.getByRole('tab', { name: /Ranking/ }));
-    const rows = within(screen.getByRole('list')).getAllByRole('listitem');
+    const rows = places();
     expect(rows).toHaveLength(12);
     expect(rows[11]).toHaveTextContent('Commander 12');
     expect(rows[11]).toHaveTextContent('88%');
     expect(rows[11]).toHaveTextContent('2:22.00');
     expect(rows.filter((r) => r.getAttribute('aria-current') === 'true')).toEqual([rows[6]]);
+    expect(screen.queryByText(/One star earns 10 gems/)).toBeNull();
+    fireEvent.click(button('Rewards and order'));
     expect(screen.getAllByText(/One star earns 10 gems/)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Attack/ })).toBeNull();
   });
+  it('shows beside each commander the gems their place pays, none without a star', () => {
+    open({ top: [...[1, 2, 3, 4].map((rank) => line(rank)), line(5, { stars: 0, percent: 40 })], mine: { rank: 73, stars: 1, percent: 55, ticks: 2700 } }, 'THIS');
+    expect(places().map(gemsOf)).toEqual(['60', '40', '30', '10', null]);
+    expect(places()[3]).toHaveTextContent('10 Gems');
+    expect(gemsOf(document.querySelector('[data-challenge-mine]')!)).toBe('10');
+  });
+  it('keeps the free steps of the podium in sight, with what they pay', () => {
+    open({ top: [line(1)], mine: null }, 'THIS');
+    expect(places()).toHaveLength(1);
+    expect([...document.querySelectorAll('[data-place]')].map(gemsOf)).toEqual(['60', '40', '30']);
+    expect(screen.getAllByText('Free')).toHaveLength(2);
+  });
   it('pins my place under a list I am not on', () => {
     open({ top: [line(1), line(2)], mine: { rank: 73, stars: 1, percent: 55, ticks: 2700 } }, 'THIS');
-    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+    expect(places()).toHaveLength(2);
     const pinned = document.querySelector('[data-challenge-mine]');
     expect(pinned).toHaveTextContent('73');
     expect(pinned).toHaveTextContent('55%');
@@ -174,22 +191,26 @@ describe('the ranking', () => {
   });
   it('tells two commanders within the same second apart, and says what decides', () => {
     open({ top: [line(1, { stars: 3, percent: 100, ticks: 3601 }), line(2, { stars: 3, percent: 100, ticks: 3625 })] }, 'THIS');
-    const [ahead, behind] = within(screen.getByRole('list')).getAllByRole('listitem');
+    const [ahead, behind] = places();
     expect(ahead).toHaveTextContent('2:00.03');
     expect(behind).toHaveTextContent('2:00.83');
+    fireEvent.click(button('Rewards and order'));
     expect(screen.getAllByText('Order: stars, destruction, time. If all are equal, the battle that ended first ranks higher.')).toHaveLength(1);
   });
   it('last week\'s rows can be watched, and lead back to that list', async () => {
-    api.v2ChallengeTop.mockResolvedValue({ week: 1, top: [line(1, { battleId: 'b1' }), line(2, { battleId: 'b2' })], mine: null });
-    open({ champions: [{ rank: 1, playerId: 'p1', name: 'Commander 1' }] }, 'THIS');
-    fireEvent.click(screen.getByRole('radio', { name: 'Last week' }));
-    const watch = await screen.findAllByRole('button', { name: /^Watch/ });
-    expect(watch).toHaveLength(2);
-    expect(api.v2ChallengeTop).toHaveBeenCalledWith(1);
+    api.v2ChallengeTop.mockResolvedValue({ week: 1, top: [1, 2, 3, 4].map((rank) => line(rank, { battleId: `b${String(rank)}` })), mine: null });
+    open({ top: [1, 2, 3, 4].map((rank) => line(rank)), champions: [{ rank: 1, playerId: 'p1', name: 'Commander 1' }] }, 'THIS');
     // The champion of the last finished week wears the mark beside the name.
     expect(screen.getAllByRole('img', { name: /last week’s challenge/ })).toHaveLength(1);
-    fireEvent.click(watch[1]!);
-    expect(onWatch).toHaveBeenCalledWith('b2', 'LAST');
+    fireEvent.click(screen.getByRole('radio', { name: 'Last week' }));
+    const watch = await screen.findAllByRole('button', { name: /^Watch/ });
+    expect(watch).toHaveLength(4);
+    expect(api.v2ChallengeTop).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('img', { name: /last week’s challenge/ }), 'the podium itself says it there').toBeNull();
+    for (const [i, id] of [[1, 'b2'], [3, 'b4']] as const) {
+      fireEvent.click(watch[i]!);
+      expect(onWatch).toHaveBeenLastCalledWith(id, 'LAST');
+    }
   });
   it('last week has its own base, no time left and my own place under its list', async () => {
     api.v2ChallengeTop.mockResolvedValue({ week: 1, top: [line(1)], mine: { rank: 64, stars: 1, percent: 51, ticks: 2700 } });

@@ -31,6 +31,7 @@ export { COUNT_UP_S, countUp, useHaulCount } from './haulCount.js';
 export { BANNER_MS, BattleBanner, starRate, BattleScore, DeployBand, FLOAT_WORD_MS, ForceBalance, FloatWord, HaulList, nextWordId, PickLine, TroopCard, type HaulRow } from './battle.js';
 export { SkillBar, SkillButton, SkillOrb, SkillPick } from './skills.js';
 export { WorldCard, type WorldFact } from './WorldCard.js';
+export { GemPrize, Podium, type PodiumSpot } from './Podium.js';
 export { DustCurtain } from './DustCurtain.js';
 export { UnitBay, UnitCard, type UnitCardProps } from './UnitCard.js';
 export { FactGrid, PortraitTile, StatBar, UnitStage, type Fact, type PortraitFamily, type StatFrom, type StatHue } from './info.js';

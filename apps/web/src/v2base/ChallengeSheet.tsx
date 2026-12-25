@@ -4,18 +4,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CAPSULE_TYPES, SHIPS, type ModuleId, type ShipType } from '@astera/rules/base2d';
-import { CHALLENGE, challengeOf, type ChallengePick, type ChallengeShip } from '@astera/rules/siege2d';
+import { CHALLENGE, challengeGems, challengeOf, type ChallengePick, type ChallengeShip } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { useChallenge, useClaimChallenge } from '../api/queries.js';
 import type { ChallengeView } from '../api/v2Schemas.js';
-import { Choices, EmptyState, GameButton, GameTabs, Glyph, LevelStars, RoomGauge, RoundButton, SectionTag, ShipPick, SkillOrb } from '../game-ui/index.js';
+import { Choices, EmptyState, GameButton, GameTabs, GemPrize, Glyph, InfoPeek, LevelStars, Podium, RoomGauge, RoundButton, SectionTag, ShipPick, SkillOrb, type PodiumSpot } from '../game-ui/index.js';
 import { GemDelivery } from '../game-ui/GemDelivery.js';
 import { haptic } from '../lib/haptics.js';
 import { percent as percentText } from '../lib/format.js';
 import { chipTime } from '../lib/time.js';
 import { V2_ART } from '../ui/assets.js';
-import { Medal, isPlace } from '../ui/Medal.js';
+import { PlanetSigil } from '../ui/PlanetSigil.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { CAPSULE_ART } from './art.js';
@@ -85,7 +85,7 @@ export function ChallengeSheet({ now, page, onPage, onFight, onWatch, onClose }:
   const pinned = list && rankingOf(list.top, list.mine).pinned;
   const baseId = page === 'LAST' ? challengeOf(before).id : view.setup.id;
   const footer: ReactNode = tab === 'ATTACK' ? <Presses view={view} pick={pick} now={now} onFight={onFight} />
-    : pinned ? <div data-challenge-mine="" className="gk-ledger"><RankRow rank={pinned.rank} name={t('leaderboard.you')} score={pinned} self /></div> : null;
+    : pinned ? <div data-challenge-mine="" className="gk-ledger"><RankRow rank={pinned.rank} name={t('leaderboard.you')} score={pinned} planet={pinned.planetId} self /></div> : null;
   return (
     <>
       <Sheet {...head} footer={footer}>
@@ -228,44 +228,76 @@ function RankingPage({ list, error, hasLast, page, onPage, onWatch }: {
 }) {
   const { t } = useTranslation();
   const { rows } = rankingOf(list?.top ?? [], list?.mine ?? null);
+  const speak = useSpokenPlace();
   const [gold, silver, bronze] = CHALLENGE.topGems;
+  const watch = (id: string | undefined, name: string) => (id === undefined ? {} : { press: { label: `${t('base2.log.watch')} ${name}`, onPress: () => { onWatch(id); } } });
+  /** The first three are the first three rows: a rank is never shared. */
+  const podium = rows.slice(0, 3).map(({ playerId, rank, name, self, skinId, battleId, ...score }): PodiumSpot => ({
+    id: playerId, name, self, score: <ScoreLine score={score} />, gems: challengeGems(rank, score.stars),
+    spoken: speak(rank, name, score),
+    art: (size) => <PlanetSigil seed={(self ? list?.mine?.planetId : undefined) ?? playerId} skinId={skinId ?? null} size={size} />,
+    // On last week's podium the step itself is the mark.
+    ...(page === 'THIS' ? { mark: <ChampionMark playerId={playerId} /> } : {}),
+    ...watch(battleId, name),
+  }));
+  const rest = rows.slice(3);
   return (
     <>
       {hasLast && <Choices size="sm" label={t('base2.challenge.tabs.RANKING')} value={page} onChange={onPage} options={[{ id: 'THIS', label: t('base2.challenge.weeks.THIS') }, { id: 'LAST', label: t('base2.challenge.weeks.LAST') }]} />}
-      <p className="gk-sub">{t('base2.challenge.prizes', { gems: CHALLENGE.gems, first: gold, second: silver, third: bronze })}</p>
-      <p className="gk-sub">{t('base2.challenge.order')}</p>
       {list === undefined
         ? <p className="gk-label" role="status">{error ? t(`base2.refuse.${refusalKey(refusalOf(error).code)}`) : t('base2.loading')}</p>
-        : rows.length === 0
-          ? <EmptyState art={V2_ART.challenge} title={t(page === 'THIS' ? 'base2.challenge.empty' : 'base2.challenge.emptyLast')} body={page === 'THIS' ? t('base2.challenge.emptyHint') : ''} />
+        : rows.length === 0 && page === 'LAST'
+          ? <EmptyState art={V2_ART.challenge} title={t('base2.challenge.emptyLast')} body="" />
           : (
-            <ol className="gk-ledger gk-lb__list">
-              {rows.map(({ battleId, ...row }) => (
-                <li key={row.playerId} className="gk-lb__item" {...(row.self ? { 'aria-current': 'true' as const } : {})}>
-                  <RankRow rank={row.rank} name={row.name} playerId={row.playerId} score={row} self={row.self}
-                    {...(battleId === undefined ? {} : { watch: <GameButton size="sm" tone="ghost" spoken={`${t('base2.log.watch')} ${row.name}`} onPress={() => { onWatch(battleId); }}>{t('base2.log.watch')}</GameButton> })} />
-                </li>
-              ))}
-            </ol>
+            <>
+              <Podium key={page} label={t('base2.challenge.podium')} spots={podium} free={{ word: t('base2.challenge.free'), gems: [1, 2, 3].map((rank) => challengeGems(rank, 1)) }} />
+              <InfoPeek about={t('base2.challenge.rules')} lead={<img className="v2-challenge__gem" src={V2_ART.gem} alt="" draggable={false} />} fact={t('base2.challenge.pays')}
+                rule={<><p>{t('base2.challenge.prizes', { gems: CHALLENGE.gems, first: gold, second: silver, third: bronze })}</p><p>{t('base2.challenge.order')}</p></>} />
+              {rows.length === 0 && <p className="v2-challenge__first"><b>{t('base2.challenge.empty')}</b><span>{t('base2.challenge.emptyHint')}</span></p>}
+              {rest.length > 0 && (
+                <ol start={4} className="gk-ledger gk-lb__list">
+                  {rest.map(({ battleId, ...row }) => (
+                    <li key={row.playerId} className="gk-lb__item" {...(row.self ? { 'aria-current': 'true' as const } : {})}>
+                      <RankRow rank={row.rank} name={row.name} playerId={row.playerId} score={row} planet={row.self ? list.mine?.planetId : undefined} self={row.self} {...watch(battleId, row.name)} />
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
           )}
     </>
   );
 }
 
-/** One place: who, how far they got and how fast. The first three stand on a medal, last week's wear the champion's mark. */
-function RankRow({ rank, name, playerId, score, self, watch }: { rank: number; name: string; playerId?: string; score: Omit<Score, 'rank'>; self: boolean; watch?: ReactNode }) {
+type RowScore = Omit<Score, 'rank' | 'planetId'>;
+
+/** A place read out in one line. */
+function useSpokenPlace() {
   const { t } = useTranslation();
+  return (rank: number, name: string, { stars, percent, ticks }: RowScore): string => t('base2.challenge.row', { rank, name, stars, percent, time: scoreClock(ticks) });
+}
+
+/** One place under the podium: whose planet, how far they got and how fast, and the gems the place pays. */
+function RankRow({ rank, name, playerId, score, planet, self, press }: {
+  rank: number; name: string; playerId?: string; score: RowScore; planet: string | undefined; self: boolean; press?: { label: string; onPress: () => void };
+}) {
+  const speak = useSpokenPlace();
+  const world = planet ?? playerId;
   return (
-    <div className="gk-lb__row v2-challenge__row" {...(self ? { 'data-self': '' } : {})}>
-      <span className="sr-only">{t('base2.challenge.row', { rank, name, stars: score.stars, percent: score.percent, time: scoreClock(score.ticks) })}</span>
-      <span aria-hidden="true" className="v2-challenge__rank">{isPlace(rank) ? <Medal place={rank} size={23} /> : <span className="gk-lb__rank gk-num">{rank}</span>}</span>
-      <span className="v2-challenge__who"><span aria-hidden="true" className="gk-lb__name">{name}</span>{playerId !== undefined && <ChampionMark playerId={playerId} />}</span>
-      <span aria-hidden="true"><ScoreLine score={score} /></span>
-      {watch}
+    <div className="gk-lb__row v2-challenge__row" data-rank={rank} {...(self ? { 'data-self': '' } : {})}>
+      <span className="sr-only">{speak(rank, name, score)}</span>
+      <span aria-hidden="true" className="gk-lb__rank gk-num">{rank}</span>
+      <span aria-hidden="true">{world !== undefined && <PlanetSigil seed={world} skinId={score.skinId ?? null} size={32} />}</span>
+      <span className="v2-challenge__who">
+        <span className="v2-challenge__name"><span aria-hidden="true" className="gk-lb__name">{name}</span>{playerId !== undefined && <ChampionMark playerId={playerId} />}</span>
+        <span aria-hidden="true"><ScoreLine score={score} /></span>
+      </span>
+      <GemPrize gems={challengeGems(rank, score.stars)} />
+      {press && <GameButton size="sm" tone="ghost" glyph="play" spoken={press.label} onPress={press.onPress}>{null}</GameButton>}
     </div>
   );
 }
 
-function ScoreLine({ score: { stars, percent, ticks } }: { score: Omit<Score, 'rank'> }) {
+function ScoreLine({ score: { stars, percent, ticks } }: { score: RowScore }) {
   return <span className="v2-challenge__score gk-num"><LevelStars level={stars} max={3} /><b>{percentText(percent / 100)}</b><span>{scoreClock(ticks)}</span></span>;
 }

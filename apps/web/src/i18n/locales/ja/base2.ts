@@ -5,7 +5,6 @@ export const base2 = {
   trophies: "トロフィー：{{value}}",
   km: "司令センター {{level}}",
   loading: "基地を読み込み中",
-  preparing: "基地を準備しています",
   unreachable: "基地に接続できません",
   retry: "再試行",
   info: {
@@ -606,6 +605,10 @@ export const base2 = {
     empty: "まだ誰も攻撃していません",
     emptyHint: "最初の1人になりましょう。",
     emptyLast: "その週は誰も攻撃しませんでした",
+    pays: "ジェムは週の終わりに届きます",
+    rules: "報酬と順位",
+    podium: "上位3人",
+    free: "空き",
     prizes: "星1つ以上で{{gems}}ジェム。上位3人はさらに{{first}}、{{second}}、{{third}}ジェム。",
     order: "順位は星、破壊率、時間の順で決まります。すべて同じなら、先に終わった戦闘が上です。",
     champion: "先週のチャレンジ{{rank}}位",
