@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { COSMETICS, GEM_PACKS, LEGEND_SKIN_IDS, isLegendRing } from '@astera/rules';
+import { COSMETICS, GEM_PACKS, LEGEND_SKIN_IDS } from '@astera/rules';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import i18n from '../src/i18n/index.js';
@@ -324,7 +324,7 @@ describe('the legal set says what it has to say', () => {
         'planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert',
         'planet-turkey', 'planet-germany', 'planet-france', 'planet-spain', 'planet-japan', 'bundle',
         ...LEGEND_SKIN_IDS,
-        ...COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired && !isLegendRing(item.id)).map(item => item.id),
+        ...COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired).map(item => item.id),
         ...GEM_PACKS.map(pack => pack.id),
       ].sort());
       expect(page.querySelector('script[src="/publisher-pricing.js"]')).not.toBeNull();

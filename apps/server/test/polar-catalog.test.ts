@@ -11,8 +11,7 @@ const root = resolve(import.meta.dirname, '../../..');
 const paid = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS].flatMap(id => {
   const item = cosmeticById(id);
   // The third invited friend brings the Envoy ring; it was never for sale (owner 2026-12-23).
-  // A legendary ring sells for gems until its Polar product opens.
-  return item && !item.free && id !== 'ring-envoy' && !isLegendRing(id) ? [{ ...item, id }] : [];
+  return item && !item.free && id !== 'ring-envoy' ? [{ ...item, id }] : [];
 });
 const catalogue = async (environment: 'sandbox' | 'production') => loadEnv({
   ...base, POLAR_COSMETIC_PRODUCTS: await readFile(resolve(root, `config/polar-cosmetics.${environment}.json`), 'utf8'),
@@ -23,10 +22,13 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('approved Polar cosmetic launch catalogue', () => {
   it.each(['sandbox', 'production'] as const)('prices every paid cosmetic exactly once in %s and excludes included flags', async environment => {
     const products = Object.fromEntries(Object.entries(await catalogue(environment)).filter(([id]) => !isGemPackId(id)));
-    expect(Object.keys(products).sort()).toEqual(paid.map(item => item.id).sort());
-    expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(paid.length);
-    for (const item of paid) {
+    // The legendary rings are open on live only; the sandbox has no products for them yet.
+    const sold = paid.filter(item => environment === 'production' || !isLegendRing(item.id));
+    expect(Object.keys(products).sort()).toEqual(sold.map(item => item.id).sort());
+    expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(sold.length);
+    for (const item of sold) {
       const expected = isLegendSkin(item.id) ? { eurAmount: 349 }
+        : isLegendRing(item.id) ? { eurAmount: 299, tryAmount: 9900 }
         : item.category === 'SHIP' || item.category === 'PROBE'
         ? { eurAmount: 399, tryAmount: 9900 }
         : item.category === 'ENGINE' ? { eurAmount: 249, tryAmount: 6900 }

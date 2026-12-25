@@ -34,11 +34,11 @@ Aynı ölçümde satıştaki Elmas Kalp 0,63 ms, Olay Ufku 0,45 ms, Altın Başk
 ## Satış ürünleri
 - **Google Play:** altı ürün 2026-12-25'te açıldı (`astera_cosmetic_ring_*`, Türkiye 99 ₺). Google 2,99 €'ya ülkenin vergisini ekler (Almanya 3,59 €); öbür görünümlerde de böyledir.
 - **Shopier:** kalıcı ürün yok, sunucu alıcı başına açar. Fiyatlar (`SHOPIER_PRICES`, 9900) iki `.env` örneğinde, resimler `images/shopier/ring-*.jpg`.
-- **Polar:** açılmadı. Ürün yokken mağaza açık kalır.
+- **Polar canlı:** altı ürün 2026-12-25'te açıldı (2,99 € / 99 ₺, metadata `astera_catalog: cosmetics-legend-rings-2026-12-25`). Kimlikler `config/polar-cosmetics.production.json` ve `.env.production.example` içinde. Ürün resimleri panelden yüklenecek.
+- **Polar sandbox:** açılmadı; `polar-catalog.test.ts` halkaları yalnız sandbox için muaf tutar.
+- **RevenueCat:** altı Play ürünü kayıtlı (`non_consumable`). MCP `one_time` türünü tüketilebilir açar; ürün açarken `non_consumable` yaz.
 
 ## Yayından önce
-1. Polar'da altı ürün (sandbox ve canlı, 2,99 € / 99 ₺). Kimlikler `config/polar-cosmetics.*.json`, `.env.example`, `.env.production.example` içine girer; `polar-catalog.test.ts` içindeki halka istisnası kalkar.
-2. RevenueCat'te altı Play ürününün kaydı.
-3. `pricing.html`, `fiyatlar.html`, `publisher-pricing.js` ve iki testteki istisna.
-4. Canlı `.env`: `POLAR_COSMETIC_PRODUCTS` ve `SHOPIER_PRICES`, yeni imajla birlikte; eski imaj bu kimlikleri reddeder.
-5. Gerçek telefonda fps ve ilk açılış takılması.
+1. Gerçek telefonda fps ve ilk açılış takılması.
+2. Canlı `.env`: `POLAR_COSMETIC_PRODUCTS` ve `SHOPIER_PRICES`, yeni imajla birlikte; eski imaj bu kimlikleri reddeder.
+3. Sandbox'ta altı ürün (yayını engellemez).

@@ -148,6 +148,36 @@
     "eurAmount": 199,
     "tryAmount": 4900
   },
+  "ring-dragon": {
+    "productId": "afa76e8b-2881-423a-99c0-8684222c38b5",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-arcadia": {
+    "productId": "cba8341c-a1d4-42e4-aaee-1e709684baf1",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-chronos": {
+    "productId": "fc9aedde-3705-4ec5-b9a3-4d921e557434",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-whales": {
+    "productId": "a55ab1d1-98a6-4991-b2d5-94d1942f3892",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-blades": {
+    "productId": "48dfc707-9f66-41f6-a943-c6c3c35b1d31",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-sakura": {
+    "productId": "77fccdd7-ba81-4737-b15a-8fd8f5dd77ee",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
   "engine-tempest": {
     "productId": "ba7304d5-ce7b-4f96-b761-c1c412e9088b",
     "eurAmount": 249,

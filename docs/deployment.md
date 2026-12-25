@@ -689,6 +689,12 @@ Six planet looks (`planet-horizon`, `-helios`, `-voideye`, `-prism`, `-tempest`,
 
 The looks went live on 2026-12-24 for gems (`dd6cb57e`). Their Polar entries go into the live `POLAR_COSMETIC_PRODUCTS` with the image that follows. An image before `dd6cb57e` refuses these ids, so a rollback that far restores the old `.env` too, and once a checkout intent exists the webhook receiver never goes back behind it.
 
+### Legendary rings (2026-12-25)
+
+Six planet rings (`ring-dragon`, `-arcadia`, `-chronos`, `-whales`, `-blades`, `-sakura`) cost EUR 2.99, TRY 99 in Turkey, or 300 gems (owner 2026-12-25). Polar production holds both prices (`config/polar-cosmetics.production.json`, metadata `astera_catalog: cosmetics-legend-rings-2026-12-25`); the sandbox has no products for them yet. Shopier sells them at 9900 (`SHOPIER_PRICES`, `images/shopier/ring-*.jpg`); Google Play / RevenueCat are `astera_cosmetic_ring_*`. No migration.
+
+The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, six new entries each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles.
+
 ### Asteroid snapshots and calendar adoption
 
 Migration `0146_asteroid_generation_snapshot` adds nullable JSONB `asteroid_spawn_hours.generation`, without backfill/new event kind. Inventory all pending journal entries rather than assuming 0146 is the only one. Rehearse exact geometry/ID/claim/target preservation and measure locks. For the documented 0146 rollout, use a private one-off `DATABASE_URL` with `lock_timeout=1000&statement_timeout=30000`, preserving existing query parameters and normal runtime URL. Never print credentials. A held reader must cause a nonzero migration exit and unchanged journal; inspect/retry after release, without killing player transactions or silently extending timeout.

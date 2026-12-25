@@ -16,7 +16,7 @@ const page = (): Document => new DOMParser().parseFromString(markup, 'text/html'
 
 describe('publisher pricing from the live catalog', () => {
   it('hydrates every new paid cosmetic while ignoring included flags and unknown products', async () => {
-    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired && !isLegendRing(item.id));
+    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
     const included = COSMETICS.filter(item => item.free);
     const document = new DOMParser().parseFromString(`<html lang="tr"><body>${
       [...paid.map(item => item.id), ...included.map(item => item.id), 'unknown-offer'].map(id => `<span data-offer-price="${id}">base</span>`).join('')
@@ -32,12 +32,11 @@ describe('publisher pricing from the live catalog', () => {
   it.each(['pricing.html', 'fiyatlar.html'])('publishes every paid cosmetic with its EUR fallback in %s', async filename => {
     const markup = await readFile(resolve(process.cwd(), 'public', filename), 'utf8');
     const document = new DOMParser().parseFromString(markup, 'text/html');
-    // A legendary ring joins the page when its store product opens.
-    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired && !isLegendRing(item.id));
-    expect(published).toHaveLength(37);
+    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
+    expect(published).toHaveLength(43);
     for (const item of COSMETICS.filter(item => item.retired)) expect(document.querySelector(`[data-offer-price="${item.id}"]`)).toBeNull();
     for (const item of published) {
-      const amount = item.category === 'SHIP' || item.category === 'PROBE' ? '3.99' : item.category === 'ENGINE' ? '2.49' : '1.99';
+      const amount = item.category === 'SHIP' || item.category === 'PROBE' ? '3.99' : item.category === 'ENGINE' ? '2.49' : isLegendRing(item.id) ? '2.99' : '1.99';
       const price = document.querySelector(`[data-offer-price="${item.id}"]`);
       expect(document.querySelectorAll(`[data-offer-price="${item.id}"]`)).toHaveLength(1);
       expect(price?.textContent.trim()).toBe(`€${amount}`);

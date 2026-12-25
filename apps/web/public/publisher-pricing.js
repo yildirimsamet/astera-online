@@ -7,6 +7,7 @@ const PRICE_KEYS = new Set([
   'ship-red-dragon', 'ship-skull', 'probe-ufo',
   'ring-aurora', 'ring-helios', 'ring-singularity',
   'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula',
+  'ring-dragon', 'ring-arcadia', 'ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura',
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan',
   'engine-tempest', 'engine-prism', 'engine-mach', 'engine-pulsar', 'engine-ion',
   'flag-aurora', 'flag-helios', 'flag-singularity', 'flag-reaper',
