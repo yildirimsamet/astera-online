@@ -695,6 +695,14 @@ Six planet rings (`ring-dragon`, `-arcadia`, `-chronos`, `-whales`, `-blades`, `
 
 The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, six new entries each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles.
 
+### A new battle engine (`BATTLE_ENGINE`)
+
+- Release it just after the weekly challenge turns: Monday 06:05 UTC (09:05 in Türkiye), when the week before is final (`CHALLENGE.finalMs`).
+  In mid-week one ranking would hold the scores of two engines. A challenge base may change its setup only with such a release, or in a week that is not its own.
+- Server and app go out together: a page with the old engine is refused a new battle (`426 UPDATE_REQUIRED`) and updates itself.
+- A battle that runs during the release (225 s at most) is settled by the new engine. Replays of older engines close; their results stay.
+- Before it: `tools/challenge-difficulty.ts` for all sixteen bases, and `node tools/combat2d-cross-engine.mjs`.
+
 ### Asteroid snapshots and calendar adoption
 
 Migration `0146_asteroid_generation_snapshot` adds nullable JSONB `asteroid_spawn_hours.generation`, without backfill/new event kind. Inventory all pending journal entries rather than assuming 0146 is the only one. Rehearse exact geometry/ID/claim/target preservation and measure locks. For the documented 0146 rollout, use a private one-off `DATABASE_URL` with `lock_timeout=1000&statement_timeout=30000`, preserving existing query parameters and normal runtime URL. Never print credentials. A held reader must cause a nonzero migration exit and unchanged journal; inspect/retry after release, without killing player transactions or silently extending timeout.

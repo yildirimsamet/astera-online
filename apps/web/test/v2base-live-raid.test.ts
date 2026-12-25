@@ -8,7 +8,7 @@ import i18n from '../src/i18n/index.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
 import { OPENING_MS, openBattle, shipsAt,
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
-  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
+  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, roomOf, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
 /**
@@ -107,7 +107,7 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     placeAt(s, 10, FRONT + 3);
     const k = placeAt(s, 10, FRONT + 3)!;
     const a = s.places[0]!, b = s.places[k]!;
-    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * 1.7);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(2 * 0.99 * roomOf('SWARM')); // `placeFits`: two Swarms stand clear of each other.
     expect(Math.hypot(b.x - 10, b.y - (FRONT + 3))).toBeLessThanOrEqual(4.25); // Close by: the free-spot search steps 0.25 tiles.
     expect(placeAt(s, 20, 5)).toBeNull();
     for (const p of s.places) if (p) expect(inDeployZone('ATTACK', p.x, p.y)).toBe(true);

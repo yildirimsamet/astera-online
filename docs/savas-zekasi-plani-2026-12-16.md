@@ -640,6 +640,8 @@ TEAM     back line ahead of front 0.3%  lonely deaths 12.1%  peel 5.6%
     eslint temiz.
 - 2026-12-18 (owner: "ikisi de olur"): Avcı hedef değişimi kapısı 10/dk (Sürü 12, diğerleri 8), Avcı titreme kapısı 3/dk
   (diğerleri 2,5); yalnız ölüm kapısı %8. `siege2d-fleet-craft` 59/59 yeşil; siege2d + base2d + combat2d kırmızısız.
+- 2026-12-25 (owner, motor v4.5 ile; Sürü artık 3 dron): EMP kapısı ≥ 2,0 ve bundan aşağı inilmez (kırılırsa EMP veya nişanı düzeltilir),
+  Girdap ≥ 2,4, yalnız ölüm ≤ %10. Yukarıdaki 2,2 / 2,5 / %8 geçmiş değerlerdir. Bkz. `kalabalik-savas-plani-2026-12-25.md`.
 - 2026-12-18 (inceleme, owner: "detaylıca review yap… doğrula… fixle"): kod okuma + elle testler.
   - **Doğrulanan, düzeltilen:**
     - `mind/siegeCommander.ts` `gapOf` yasaklı `Math.hypot` kullanıyordu (telefon/sunucu farklı sonuç verebilir).

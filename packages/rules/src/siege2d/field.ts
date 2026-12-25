@@ -16,6 +16,7 @@ import {
 } from './mind/board.js';
 import { bestFor, burstAt, drawnTo, meantBy, soon, weighs, worthOf, type Sight } from './mind/utility.js';
 import { COMMAND_TICKS, command } from './mind/commander.js';
+import { CROWDED, CROWD_TICKS, HULL_ROOM, STOP, crowd } from './mind/crowd.js';
 
 /** A distance with plain arithmetic: `Math.hypot` is not the same to the last bit in every JS engine (R2 D1). */
 
@@ -55,7 +56,7 @@ export interface FieldShip {
   /** Team-local sequential index (0..N-1) so symmetric tie-breaking never favours ATTACK over DEFENSE. */
   localId: number;
   team: SiegeTeam; ship: ShipType; level: number;
-  /** Its place in its side's fleet list (a Swarm's four drones share one). */
+  /** Its place in its side's fleet list (a Swarm's drones share one). */
   fleetIdx: number;
   /** Public field coordinates: x ∈ [0, width], y ∈ [0, depth]. */
   x: number; y: number;
@@ -119,6 +120,12 @@ export interface FieldShip {
   drawnOff: number;
   /** The foe its side's commander sent it at (a diver on the back line, or whoever strikes its ward); -1: none. */
   peel: number;
+  /** Held up behind its own side on its way to its mark, and its way round them (0, 0: it waits); `mind/crowd.ts`. */
+  queued: boolean; wayX: number; waySy: number;
+  /** In reach of its mark with its own side held up behind it: it moves up as it fires. */
+  pressed: boolean;
+  /** Counted down from `CROWDED` since its own side last held it up, in its way or hull to hull; 0: it flies free. */
+  crowded: number;
 }
 /**
  * A group (docs/filo-zekasi-plani-2026-12-14.md §5): the ships that started within reach of each other. Until it meets
@@ -199,6 +206,8 @@ const SHAPES: Readonly<Record<Formation, readonly (readonly Segment[])[]>> = {
   FORTRESS: [[{ cx: MID, width: 16 }], [{ cx: MID, width: 12 }], [{ cx: MID, width: 12 }]],
 };
 const GAP = 0.35;
+/** A Swarm's drones line up this far from its place, one ahead and two behind, hull beside hull. */
+const PACK = 0.87;
 
 /** Binary-exact rounding (1/1024 tile) so mirrored ATTACK/DEFENSE coordinates negate without IEEE-754 drift. */
 const snapBin = (v: number): number => Math.round(v * 1024) / 1024;
@@ -208,7 +217,7 @@ export function inDeployZone(team: SiegeTeam, x: number, y: number): boolean {
   return team === 'ATTACK' ? y >= MEYDAN.depth - MEYDAN.deploy && y <= MEYDAN.depth : y >= 0 && y <= MEYDAN.deploy;
 }
 
-export const placeRoom = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+export const placeRoom = (ship: ShipType): number => (bodiesOf(ship) > 1 ? PACK + bodyRadius(ship) : bodyRadius(ship));
 
 export function placeFits(fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], k: number, x: number, y: number, moving: readonly number[] = [k]): boolean {
   const f = fleet[k];
@@ -281,6 +290,19 @@ function setBack(fleet: readonly FleetShip[], at: FieldPlace[]): FieldPlace[] {
   return at.map((p) => ({ x: p.x, y: p.y + shift }));
 }
 
+/** The widest a front opens, in tiles: what a 350 px phone shows with the ships readable (`SHIP_PX`, owner 2026-12-22). */
+const FRONT_WIDEST = 33;
+/** The rows a front stands in before it opens wider: guns farther back have no foe in reach. */
+const FRONT_ROWS = 3;
+/** How much wider a Standard front stands so its ships fit in `FRONT_ROWS`, up to `FRONT_WIDEST` (owner 2026-12-25). */
+function frontSpread(fleet: readonly FleetShip[], formation: Formation): number {
+  if (formation !== 'STANDARD') return 1;
+  const rooms = fleet.filter((f) => RANK[f.ship] === 0).map((f) => 2 * placeRoom(f.ship) + GAP);
+  const row = (rooms.reduce((a, w) => a + w, 0) + Math.max(0, ...rooms)) / FRONT_ROWS;
+  const width = SHAPES.STANDARD[0]![0]!.width;
+  return Math.min(FRONT_WIDEST / width, Math.max(1, row / width));
+}
+
 function lay(fleet: readonly FleetShip[], formation: Formation, spread: number): { at: FieldPlace[]; deepest: number } {
   const room = placeRoom;
   const places: FieldPlace[] = new Array<FieldPlace>(fleet.length);
@@ -290,8 +312,9 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
     const members = fleet.map((f, i) => ({ f, i })).filter(({ f }) => RANK[f.ship] === rank)
       .sort((a, b) => room(b.f.ship) - room(a.f.ship) || a.f.ship.localeCompare(b.f.ship) || a.i - b.i);
     if (members.length === 0) continue;
+    const wider = rank === 0 ? Math.max(spread, frontSpread(fleet, formation)) : spread;
     const segments = SHAPES[formation][rank]!.map((g) => {
-      const width = Math.min(MEYDAN.width / SHAPES[formation][rank]!.length, g.width * spread);
+      const width = Math.min(MEYDAN.width / SHAPES[formation][rank]!.length, g.width * wider);
       return { cx: Math.min(MEYDAN.width - width / 2, Math.max(width / 2, g.cx)), width };
     });
     const lines = segments.map(() => [] as typeof members[]);
@@ -333,8 +356,7 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 
 // ── Setup ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-const RING: readonly (readonly [number, number])[] = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]];
-
+const RING: readonly (readonly [number, number])[] = [[0, -PACK], [0.866 * PACK, 0.5 * PACK], [-0.866 * PACK, 0.5 * PACK]];
 
 /** A side's ships at their places; `dmgPct` and `hpPct` are its own commander's Ship Guns and Hull Plate. */
 function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], dmgPct: number | undefined, hpPct: number | undefined): void {
@@ -371,7 +393,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         cooldown: Math.floor(chance(state.seed, lid, 7) * Math.min(attackTicks, 24)),
-        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, group: -1, leg: 0, jammed: 0, barred: 0, bar: -1,
+        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, group: -1, leg: 0, jammed: 0, barred: 0, bar: -1, queued: false, wayX: 0, waySy: 0, pressed: false, crowded: 0,
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly, aimToll: 0,
         barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0, dome: role.dome !== undefined ? DOME.radius : 0, postX: 0, postSy: 0,
         vsBrokenPct: fx.vsBrokenPct, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
@@ -927,8 +949,11 @@ function advance(state: FieldState, index: TickIndex): void {
   }
 }
 
-/** Where a ship heads; `hold`: it stays where it is; `by`: a ship it keeps station on (it matches that ship's way). */
-interface Goal { x: number; sy: number; hold: boolean; by?: FieldShip }
+/**
+ * Where a ship heads; `hold`: it stays where it is; `by`: a ship it keeps station on (it matches that ship's way);
+ * `pace`: the share of its speed it goes at.
+ */
+interface Goal { x: number; sy: number; hold: boolean; by?: FieldShip; pace?: number }
 interface GoalCtx { state: FieldState; u: FieldShip; index: TickIndex; mark: FieldShip | undefined; here: Goal }
 
 /**
@@ -997,7 +1022,9 @@ function screenAcross({ state, u }: GoalCtx): Goal | null {
 
 /** Close to firing range of the mark; a ship of many bodies comes at a heavy mark from its side. */
 function approach({ u, mark, here }: GoalCtx): Goal {
-  if (!mark?.alive || gapOf(u, mark) <= u.range * 0.92) return here;
+  if (!mark?.alive) return here;
+  if (gapOf(u, mark) <= u.range * STOP) return u.pressed ? { x: mark.x, sy: mark.sy, hold: false, pace: PRESS_PACE } : here;
+  if (u.queued) return u.wayX === 0 && u.waySy === 0 ? here : { x: u.x + u.wayX * STRIDE, sy: u.sy + u.waySy * STRIDE, hold: false };
   if (bodiesOf(u.ship) > 1 && RANK[mark.ship] >= 1 && Math.abs(u.sy - mark.sy) > 4) {
     const side = u.x < MID ? -1 : 1;
     return { x: Math.min(MEYDAN.width - 2, Math.max(2, mark.x + side * 4.5)), sy: mark.sy, hold: false };
@@ -1048,9 +1075,66 @@ function flankLane(foes: readonly FieldShip[], u: FieldShip, mark: FieldShip): n
 
 const ARRIVE = 1.2;
 const GRIP = 5;
+/** A gun moving up for those behind it goes at this share of its speed. */
+const PRESS_PACE = 0.45;
 
-function steer(state: FieldState, u: FieldShip, goal: Goal): void {
-  let speed = u.speed;
+/** Every ship's place and way as the tick's moves begin, and the ships in each `CELL` of the field: all steer by these. */
+interface Start { x: Float64Array; sy: Float64Array; vx: Float64Array; vy: Float64Array; cells: Cells }
+function startOf(state: FieldState): Start {
+  const n = state.ships.length;
+  const start = { x: new Float64Array(n), sy: new Float64Array(n), vx: new Float64Array(n), vy: new Float64Array(n), cells: fillCells(newCells(state), state) };
+  // a plain loop: `Float64Array.from` with a function took an eighth of a drone battle's time
+  for (const u of state.ships) { start.x[u.idx] = u.x; start.sy[u.idx] = u.sy; start.vx[u.idx] = u.vx; start.vy[u.idx] = u.vy; }
+  return start;
+}
+
+/** A ship closes on a hull of its own side no faster than would use up the room between them in this many seconds. */
+const BRAKE = 0.22;
+/** The ships near the one that brakes; more than ever stand within two cells of it. */
+const near = new Int32Array(96);
+/**
+ * A ship does not fly into its own side (owner 2026-12-25): of its speed towards each hull near it, it keeps what the
+ * room between them allows, and slides along the hull with the rest. Foes meet hull to hull (`settle`). A Guardian does
+ * not brake: its post lies among its ships. Nor does a ship brake for its own screen, which moves on as it does.
+ */
+function brake(state: FieldState, u: FieldShip, start: Start): void {
+  const wanted = span(u.vx, u.vy);
+  if (wanted < 1e-3) return;
+  const x = start.x[u.idx]!, sy = start.sy[u.idx]!, { cols, rows, head, next } = start.cells;
+  const cx = colOf(x, cols), cy = rowOf(sy, rows);
+  let n = 0;
+  for (let r = Math.max(0, cy - 1); r <= Math.min(rows - 1, cy + 1); r++) for (let c = Math.max(0, cx - 1); c <= Math.min(cols - 1, cx + 1); c++) {
+    for (let j = head[r * cols + c]!; j >= 0; j = next[j]!) {
+      const o = state.ships[j]!;
+      if (o === u || o.team !== u.team || o.ward === u.idx || n === near.length) continue;
+      // kept in the order of the fleet, so that both sides brake alike
+      let k = n++;
+      while (k > 0 && near[k - 1]! > j) { near[k] = near[k - 1]!; k--; }
+      near[k] = j;
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let k = 0; k < n; k++) {
+      const j = near[k]!, dx = start.x[j]! - x, dy = start.sy[j]! - sy, along = u.vx * dx + u.vy * dy;
+      if (along <= 0) continue;
+      const d = span(dx, dy);
+      if (d < 1e-6) continue;
+      const nx = dx / d, ny = dy / d, mine = along / d, theirs = start.vx[j]! * nx + start.vy[j]! * ny;
+      const over = mine - theirs - Math.max(0, d - (u.radius + state.ships[j]!.radius) * HULL_ROOM) / BRAKE;
+      if (over <= 0) continue;
+      // meeting head on, each gives way by its share of the speed they close at
+      const cut = Math.min(mine, theirs < 0 ? (over * mine) / (mine - theirs) : over);
+      u.vx -= nx * cut; u.vy -= ny * cut;
+    }
+    const left = span(u.vx, u.vy);
+    if (left < 0.9 * wanted) u.crowded = CROWDED;
+    if (pass === 0 && u.onWay && left > 0.1 * wanted && left < wanted) { u.vx *= wanted / left; u.vy *= wanted / left; }
+  }
+}
+
+function steer(state: FieldState, u: FieldShip, goal: Goal, start: Start): void {
+  if (u.crowded > 0) u.crowded--;
+  let speed = u.speed * (goal.pace ?? 1);
   const group = u.move === 'SUPPORT' ? undefined : marching(state, u);
   if (group) speed = Math.min(speed, group.speed);
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
@@ -1070,6 +1154,7 @@ function steer(state: FieldState, u: FieldShip, goal: Goal): void {
   const k = Math.min(1, DT * GRIP);
   u.vx += (wx - u.vx) * k;
   u.vy += (wy - u.vy) * k;
+  if (u.move !== 'ESCORT') brake(state, u, start);
   u.x += u.vx * DT;
   u.sy += u.vy * DT;
   for (const w of state.wells) {
@@ -1105,6 +1190,8 @@ function turnNose(state: FieldState, u: FieldShip): void {
   u.face += spin * step;
 }
 
+/** A nose at rest stays within this of its mark, in radians. */
+const LOOK_REST = 0.35;
 /** As far as a ship flies while its nose turns half round. */
 const noseBand = (u: FieldShip): number => (u.speed * Math.PI) / u.turnRate;
 
@@ -1114,42 +1201,53 @@ const noseBand = (u: FieldShip): number => (u.speed * Math.PI) / u.turnRate;
  * `AIM_SLACK` past it, and less over a `noseBand` beyond, so that the nose is on its mark as the ship comes into reach.
  * That is on a way of its own (`onWay`); holding or keeping station it looks at its mark wherever it is (Starsector: in
  * a fight a ship faces its foe as it moves about, and turns along its way to travel), and with no mark keeps its look.
+ * Held up by its own side (`crowded`) it looks at its mark too. There, and in reach of its mark, a
+ * closing gun's marks change often: a nose within `LOOK_REST` of its mark rests.
  */
 export function desiredFace(u: FieldShip, t: FieldShip | undefined): number {
   const flight = span(u.vx, u.vy) > 1e-9 ? detAtan2(u.vy, u.vx) : u.face;
   if (!t?.alive) return u.onWay ? flight : u.face;
   const bearing = detAtan2(t.sy - u.sy, t.x - u.x);
-  if (!u.onWay) return bearing;
+  const rests = u.crowded > 0 || (u.move === 'CHARGE' && gapOf(u, t) <= u.range);
+  if (rests && Math.abs(wrapAngle(bearing - u.face)) < LOOK_REST) return u.face;
+  if (!u.onWay || u.crowded > 0) return bearing;
   const past = gapOf(u, t) - u.range - AIM_SLACK;
   const near = past <= 0 ? 1 : Math.max(0, 1 - past / noseBand(u));
   return flight + near * wrapAngle(bearing - flight);
 }
 
 const CELL = 4;
+const colOf = (x: number, cols: number): number => Math.min(cols - 1, Math.max(0, Math.floor(x / CELL)));
+const rowOf = (sy: number, rows: number): number => Math.min(rows - 1, Math.max(0, Math.floor((sy + MID_Y) / CELL)));
+/** The living ships in each `CELL` of the field: `head` its first, `next` the one after each; -1: no more. */
+interface Cells { cols: number; rows: number; head: Int32Array; next: Int32Array }
+const newCells = (state: FieldState): Cells => {
+  const cols = Math.ceil(MEYDAN.width / CELL) + 1, rows = Math.ceil(MEYDAN.depth / CELL) + 1;
+  return { cols, rows, head: new Int32Array(cols * rows), next: new Int32Array(state.ships.length) };
+};
+function fillCells(cells: Cells, state: FieldState): Cells {
+  const { cols, rows, head, next } = cells;
+  head.fill(-1);
+  for (const u of state.ships) {
+    if (!u.alive) continue;
+    const c = rowOf(u.sy, rows) * cols + colOf(u.x, cols);
+    next[u.idx] = head[c]!;
+    head[c] = u.idx;
+  }
+  return cells;
+}
 /** A ship all but stopped stands firmer in a crowd (`settle`). */
 const still = (u: FieldShip): boolean => u.vx * u.vx + u.vy * u.vy < 0.04;
 function settle(state: FieldState): void {
-  const cols = Math.ceil(MEYDAN.width / CELL) + 1, rows = Math.ceil(MEYDAN.depth / CELL) + 1;
-  const n = state.ships.length;
-  const head = new Int32Array(cols * rows);
-  const next = new Int32Array(n);
-  const push = new Float64Array(n * 2);
+  const cells = newCells(state), { cols, rows, head, next } = cells;
+  const push = new Float64Array(state.ships.length * 2);
   for (let pass = 0; pass < 3; pass++) {
-    head.fill(-1);
-    next.fill(-1);
+    fillCells(cells, state);
     push.fill(0);
-    for (const u of state.ships) {
-      if (!u.alive) continue;
-      const cx = Math.min(cols - 1, Math.max(0, Math.floor(u.x / CELL)));
-      const cy = Math.min(rows - 1, Math.max(0, Math.floor((u.sy + MID_Y) / CELL)));
-      const c = cy * cols + cx;
-      next[u.idx] = head[c]!;
-      head[c] = u.idx;
-    }
+    let met = false;
     for (const a of state.ships) {
       if (!a.alive) continue;
-      const cx = Math.min(cols - 1, Math.max(0, Math.floor(a.x / CELL)));
-      const cy = Math.min(rows - 1, Math.max(0, Math.floor((a.sy + MID_Y) / CELL)));
+      const cx = colOf(a.x, cols), cy = rowOf(a.sy, rows);
       for (let y = Math.max(0, cy - 1); y <= Math.min(rows - 1, cy + 1); y++) {
         for (let x = Math.max(0, cx - 1); x <= Math.min(cols - 1, cx + 1); x++) {
           for (let j = head[y * cols + x]!; j >= 0; j = next[j]!) {
@@ -1159,6 +1257,7 @@ function settle(state: FieldState): void {
             let dx = b.x - a.x, dy = b.sy - a.sy;
             let d = span(dx, dy);
             if (d >= room) continue;
+            met = true;
             if (d < 1e-6) {
               const pairKey = Math.min(a.localId, b.localId) * 131 + Math.max(a.localId, b.localId);
               dx = chance(state.seed, pairKey, pass) * 2 - 1;
@@ -1176,6 +1275,7 @@ function settle(state: FieldState): void {
         }
       }
     }
+    if (!met && pass > 0) return;
     for (const u of state.ships) {
       if (!u.alive) continue;
       u.x = Math.min(MEYDAN.width - u.radius, Math.max(u.radius, u.x + push[u.idx * 2]!));
@@ -1289,14 +1389,14 @@ export function stepField(state: FieldState): void {
     u.drawnOff = c.meant ?? -1;
     u.target = c.idx;
   }
+  if (state.tick % CROWD_TICKS === 0) { crowd(state, 'ATTACK'); crowd(state, 'DEFENSE'); }
   const goals: (Goal | null)[] = state.ships.map((u) => (u.alive ? goalOf(state, u, index) : null));
 
   // 2-pass movement -> nose turn so both sides observe identical positions before aiming/blocking.
-  const was = new Float64Array(2 * state.ships.length);
-  for (const u of state.ships) { was[2 * u.idx] = u.x; was[2 * u.idx + 1] = u.sy; }
+  const start = startOf(state);
   for (const u of state.ships) {
     const goal = goals[u.idx];
-    if (goal) steer(state, u, goal);
+    if (goal) steer(state, u, goal, start);
     else u.onWay = false;
   }
   for (const u of state.ships) if (u.alive) turnNose(state, u);
@@ -1335,9 +1435,9 @@ export function stepField(state: FieldState): void {
     // no shot at a ship the ledger already finishes (Zero-K's overkill prevention)
     if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t)) {
       aim(state, u, t, postIndex, pendingBolts);
-    } else if (u.focus.length > 0 && u.stealth === 0 && gapOf(u, t) > u.range) {
-      // On its way to the group the player named it fires at the foe in its reach it is soonest on (owner 2026-12-22): its
-      // mark and its way stay the group. A cloaked ship holds its first strike for that group.
+    } else if ((u.focus.length > 0 || u.queued) && u.stealth === 0 && gapOf(u, t) > u.range) {
+      // On its way to the group the player named, or held up in its own crowd (owner 2026-12-25), it fires at the foe in its
+      // reach it is soonest on (owner 2026-12-22): its mark and its way stay. A cloaked ship holds its first strike.
       const near = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && !finished(o) });
       if (near) aim(state, u, near, postIndex, pendingBolts);
     }
@@ -1358,7 +1458,7 @@ export function stepField(state: FieldState): void {
 
   settle(state);
   for (const u of state.ships) {
-    const by = u.alive ? barrer(state, u, span(u.x - was[2 * u.idx]!, u.sy - was[2 * u.idx + 1]!)) : undefined;
+    const by = u.alive ? barrer(state, u, span(u.x - start.x[u.idx]!, u.sy - start.sy[u.idx]!)) : undefined;
     u.barred = by ? u.barred + 1 : 0;
     u.bar = by ? by.idx : -1;
   }

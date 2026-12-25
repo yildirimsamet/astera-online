@@ -29,8 +29,8 @@ const GIVE = 0.6;
 const STILL = 0.02;
 /** The part of a walking ship's push from another walking ship that still holds it back (the rest is let go). */
 const HOLD_BACK = 0.5;
-/** A Swarm's four places round its drop, on a circle of radius 0.8 so landed drones do not overlap. */
-const RING: readonly (readonly [number, number])[] = [[0, -0.8], [0.8, 0], [0, 0.8], [-0.8, 0]];
+/** A Swarm's three places round its drop, on a circle of radius 0.8 so landed drones do not overlap. */
+const RING: readonly (readonly [number, number])[] = [[0, -0.8], [0.6928, 0.4], [-0.6928, 0.4]];
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.7071067811865476, 0.7071067811865476], [0, 1], [-0.7071067811865476, 0.7071067811865476], [-1, 0], [-0.7071067811865476, -0.7071067811865476], [0, -1], [0.7071067811865476, -0.7071067811865476]];
 
 /** 0–1 from three whole numbers, the same in every engine. */

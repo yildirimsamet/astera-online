@@ -15,7 +15,7 @@ import { bodiesOf } from './units.js';
 const sq = (v: number): number => v * v;
 const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
 /**
- * What one body weighs against the Spring, split over its ship's bodies (a Swarm drone is a quarter of its Swarm). The room a
+ * What one body weighs against the Spring, split over its ship's bodies (a Swarm drone is a third of its Swarm). The room a
  * ship takes in the hangar went down by one (owner 2026-12-22); its weight here did not, so a Spring throws what it threw.
  */
 const bodyWeight = (u: SiegeUnit): number => (SHIPS[u.ship].housing + 1) / bodiesOf(u.ship);

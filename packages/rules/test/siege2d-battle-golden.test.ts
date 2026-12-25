@@ -134,6 +134,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'e149baf5@4386 ATTACK 100% 3★',
     homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
   },
+  // 2026-12-25: ships keep off their own side's hulls, and a Swarm is three drones: the fleet that meets an empty sky brings
+  // one drone a ship less down on the base and runs out of time at 96 %.
+  'v4.5': {
+    fieldAndSiege: 'a8830af4@4443 ATTACK 100% 3★',
+    emptySky: '8abe90bd@5400 ATTACK 96% 2★',
+    homeHolds: '56f98727@396 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

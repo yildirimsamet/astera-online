@@ -8,7 +8,7 @@ import { FIELD_ROLE, battleResult, createBattle, createSiege, deployShip, format
  * v2 STEP 2.8 (plan §4.3). A siege ends at 180 s, at 100 %, when every ship is down with none
  * left to drop, or when the attacker calls it off. The result: destruction % (walls never
  * count), stars, how much of each building fell (loot, `lootTaken`), and every dropped ship's
- * fate — a Swarm lives while one drone does, its wound shared over its five drones.
+ * fate — a Swarm lives while one drone does, its wound shared over its drones.
  */
 const B = (id: string, type: BaseBuildingType, x: number, y: number, level = 1): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, level, x, y });
 const drop = (tick: number, ship: PlannedDrop['ship'], x: number, y: number, hpLost = 0): PlannedDrop => ({ tick, ship, x, y, level: 1, hpLost });
@@ -61,7 +61,7 @@ describe('siege2d end and result', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 1, y: 1, hpLost: 40 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 1, y: 1 });
     s.units[0]!.hp = 300;
-    for (const [i, hp] of [[1, 0], [2, 45], [3, 20], [4, 5]] as const) { s.units[i]!.hp = hp; s.units[i]!.alive = hp > 0; }
+    for (const [i, hp] of [[1, 0], [2, 45], [3, 20]] as const) { s.units[i]!.hp = hp; s.units[i]!.alive = hp > 0; }
     const r = siegeResult(s);
     expect(r.percent).toBe(33);
     expect(r.commandCenterDestroyed).toBe(true);
@@ -70,7 +70,7 @@ describe('siege2d end and result', () => {
     expect(r.destroyed).toEqual({ cc: 1, st: 3 / 4, c2: 0 });
     expect(r.ships).toEqual([
       { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: FIELD_ROLE.SHIELD.hp - 300 },
-      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (4 * FIELD_ROLE.SWARM.hp - 70) / 4 },
+      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (3 * FIELD_ROLE.SWARM.hp - 65) / 3 },
     ]);
   });
 });
