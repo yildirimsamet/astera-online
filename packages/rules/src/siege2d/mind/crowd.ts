@@ -123,19 +123,21 @@ const HEX = 0.866;
 /** A place to fire from: this near a foe's hull, and no nearer than `FOE_ROOM`. */
 const FIRE_FROM = 5.45, FOE_ROOM = 2;
 const DIAG = Math.SQRT1_2;
-const AROUND = [[1, 0, 1], [1, 1, Math.SQRT2], [0, 1, 1], [-1, 1, Math.SQRT2], [-1, 0, 1], [-1, -1, Math.SQRT2], [0, -1, 1], [1, -1, Math.SQRT2]] as const;
+/** The eight cells beside a cell: columns and rows to it, and how far it lies (flat lists: a pass reads them thousands of times). */
+const BESIDE_C = [1, 1, 0, -1, -1, -1, 0, 1], BESIDE_R = [0, 1, 1, 1, 0, -1, -1, -1];
+const BESIDE_FAR = [1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2, 1, Math.SQRT2];
 const WAYS = [[1, 0], [DIAG, DIAG], [0, 1], [-DIAG, DIAG], [-1, 0], [-DIAG, -DIAG], [0, -1], [DIAG, -DIAG]] as const;
 
 const colOf = (x: number): number => Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)));
 const rowOf = (sy: number): number => Math.min(ROWS - 1, Math.max(0, Math.floor((sy + HALF) / CELL)));
 /** The four cells round a point and how much of it each holds. */
-function* cornersOf(x: number, sy: number): Generator<{ c: number; r: number; part: number }> {
+function cornersOf(x: number, sy: number): { c: number; r: number; part: number }[] {
   const fx = x / CELL - 0.5, fy = (sy + HALF) / CELL - 0.5;
   const c = Math.floor(fx), r = Math.floor(fy), ax = fx - c, ay = fy - r;
-  yield { c, r, part: (1 - ax) * (1 - ay) };
-  yield { c: c + 1, r, part: ax * (1 - ay) };
-  yield { c, r: r + 1, part: (1 - ax) * ay };
-  yield { c: c + 1, r: r + 1, part: ax * ay };
+  return [
+    { c, r, part: (1 - ax) * (1 - ay) }, { c: c + 1, r, part: ax * (1 - ay) },
+    { c, r: r + 1, part: (1 - ax) * ay }, { c: c + 1, r: r + 1, part: ax * ay },
+  ];
 }
 
 function roadMap(foes: readonly FieldShip[], team: SiegeTeam, side: readonly FieldShip[], firing: ReadonlySet<FieldShip>, focus: readonly number[]): Float64Array {
@@ -172,10 +174,10 @@ function roadMap(foes: readonly FieldShip[], team: SiegeTeam, side: readonly Fie
   for (const i of open) {
     const c = i % COLS, r = (i - c) / COLS;
     waits[i] = 0;
-    for (const [dc, dr, long] of AROUND) {
-      const nc = c + dc, nr = r + dr, j = nr * COLS + nc;
+    for (let k = 0; k < 8; k++) {
+      const nc = c + BESIDE_C[k]!, nr = r + BESIDE_R[k]!, j = nr * COLS + nc;
       if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || cost[j] === Infinity) continue;
-      const by = road[i]! + (long * (cost[i]! + cost[j]!)) / 2;
+      const by = road[i]! + (BESIDE_FAR[k]! * (cost[i]! + cost[j]!)) / 2;
       if (by >= road[j]! - EPS_TIE) continue;
       road[j] = by;
       if (!waits[j]) { waits[j] = 1; open.push(j); }

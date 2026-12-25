@@ -4,9 +4,9 @@ Owner, 2026-12-25: "Kalabalık savaşlarda gemiler birbirinin içine sıkışıy
 sıkışanların bir çoğu ortada sıkışık kalıyor ateş bile edemiyor… Gemilerin birbirinin içine girmesini istemiyorum
 (birazcık daha yakınlaştırabiliriz)." Öneri sunuldu, cevap: "Tamam yap ve en son bana göster."
 
-Dal: `feat/battle-crowd` (canlı `8a2ccbdc` üstünde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
+Dal: `feat/battle-crowd` (master `e3e30357` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
 Owner kararları (2026-12-25): ön sıra en çok 33 kare; Sürü 3 dron, canlıdan güçlü olmayacak, bir tık zayıf olabilir; Bombacı
-takılması ayrı iş (`fix/bomber-stall`). Alan (48×64), gemi boyu ve `SHIP_PX` değişmedi.
+takılması ayrı iş (`fix/bomber-stall`, 2026-12-25'te canlıya çıktı). Alan (48×64), gemi boyu ve `SHIP_PX` değişmedi.
 
 ## Kök neden (ölçüldü, canlı motor v4.4)
 
@@ -38,7 +38,7 @@ adım), `MP-05` (sunucu ve istemci aynı motor), `SB-19` (denge değişimi turnu
 - Muhafız frenlenirse gemilerinin arasındaki yerine giremiyor (koruduğu değer eşikte); Muhafız frensiz.
 - Eşikler canlı motorda da sınırda: EMP 2,20 (en az 2,2), yalnız ölüm 7,77 (en çok 8). 
 
-## Son hâl (2026-12-25, motor v4.5; commit yok, canlıda değil)
+## Son hâl (2026-12-25, motor v4.5; commit'li, canlıda değil)
 
 - Yol haritası yoğunluğa göre: `FULL 7`, `FULL_FROM 0.6`, `CORE 0.3` (gövdenin sığmadığı aralık kapalı sayılır). "Gemi sığar mı" haritası bırakıldı: filoyu dağıtıyordu.
 - Kalkan, koruduğu geminin önünde durur; gemi onu engel saymaz ve onun için frenlemez.
@@ -104,11 +104,15 @@ Açık Kapı'yı haftası sürerken değiştirir. Kural `docs/deployment.md`'de.
 | karışık 84 gemi | 2,1–2,2 s | 1,7–1,8 s | 122–135 → 87 ms |
 | 60 Bombacı | 0,8–0,9 s | 1,1 s | 78–81 → 85–94 ms |
 
-Telefonda ölçülmedi. Bombacı'daki uzun tick `burstAt`'tan gelir; `fix/bomber-stall` dalı onu kısaltır.
+Telefonda ölçülmedi. Bombacı'daki uzun tick `burstAt`'tan geliyordu; düzeltmesi (`e3e30357`) bu dala da birleşti.
+
+Kalabalık hesabı her 6. tick'te yapılır ve o tick'i uzatır. Yol haritasının iç döngüsü düzleştirildi; 50 kalabalık savaşta
+(57.359 tick) sonuç bit bit aynı. Isınmış motorda bu tick'lerin en uzunu, önce → sonra: 25 Sürü 5,6 → 3,4 ms; 45 Sürü 8,6 → 6,3 ms;
+84 Sürü 20,7 → 16,4 ms; karışık 84 gemi 14,4 → 9,3 ms (PC başka işlerle yüklüydü; iki motor aynı süreçte sırayla koştu).
 
 ## v5.0 (`feat/v2-midgame`) ile birleştirme
 
-Sıra: önce v4.5 commit'lenir, sonra v5.0 onun üstüne birleşir; v5.0 bu dala alınmaz. EMP ve Girdap sayıları bu dalda değişmez (v5.0 onları güçlendiriyor). Metin çakışması vermeyen noktalar:
+Sıra: v5.0, commit'li v4.5'in üstüne birleşir; v5.0 bu dala alınmaz. EMP ve Girdap sayıları bu dalda değişmez (v5.0 onları güçlendiriyor). Metin çakışması vermeyen noktalar:
 
 - `RUN_UP`, `onWay` iken dolar; `pressed` ve dolanan gemi de `onWay`'dir, pay atışlar arasında da dolar.
 - `EVADE` sıçraması fren yapmaz, kendi gemilerinin üstüne inebilir.
