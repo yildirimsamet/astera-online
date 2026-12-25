@@ -89,6 +89,7 @@ it offline (about six minutes); the phone draws finished pictures. Change a scri
 - The sun of the pictures is the scene's own (`BaseScene` `Sun`). Move one, move both.
 - Fields are level, nothing rises into a line of sight to the deck or a field, no rock stands on a road: `v2base-moon-land.test.ts`.
 - What moves and what answers a finger is in `landLife.ts` (numbers) and `LandLife.tsx` (drawing). It is play only: nothing is won. In a battle it is still.
+- `landFiles.ts`: the land's files are asked for by their content (`?v=`), because `/assets/` is cached for a year. After a rebuild put the new stamps there; `v2base-land-files.test.ts` is red until then.
 - `Conduits.tsx`: a line in the floor from each machine to the Command Center; charges run in it only while the machine works. The lines go between the buildings, never under one (`conduitWays`), so a base built wall to wall shows them too.
 
 ## Tests

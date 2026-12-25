@@ -8,6 +8,7 @@ import { playSound } from '../lib/sound.js';
 import { atHeight } from './cameraView.js';
 import type { Point } from './CameraRig.js';
 import { LAYER } from './Ground.js';
+import { landFile } from './landFiles.js';
 import { chimeRate, facing, followSpring, landMotes, newTraffic, pulse, stepTraffic, takeCar, toyAt, type Car, type LandHands, type Spring, type Toy } from './landLife.js';
 import { DISHES, DRILLS, HULLS, LAND, PANELS, SHARDS, heightAt, roadLine, type MoonLand, type Mover } from './moonLand.js';
 import { paintedMaterial } from './landPaint.js';
@@ -23,7 +24,6 @@ import { isMesh, meshopt } from './useKitMesh.js';
  * The solar wings turn after the finger, the dish looks where it points, the mine's screw spins up, the dead ship groans.
  * All of it is play (`landLife.ts`): nothing is won. Every answer moves, sounds and is felt at once (handbook GF-01, GF-04).
  */
-const FILES = '/assets/v2base/land/';
 const HALF = GRID.size / 2;
 /** A finger's thickness on the glass: a tap may miss by this much, a drag that takes hold by less (it would rob the camera). */
 const FINGER_PX = { tap: 24, grip: 12 } as const;
@@ -53,8 +53,8 @@ function unpacked(packed: THREE.BufferGeometry, matrix: THREE.Matrix4): THREE.Bu
 }
 
 export function LandLife({ land, still, ref }: { land: MoonLand; still: boolean; ref: Ref<LandHands> }) {
-  const gltf = useLoader(GLTFLoader, `${FILES}colony.glb`, meshopt);
-  const paint = useLoader(THREE.TextureLoader, `${FILES}colony.webp`);
+  const gltf = useLoader(GLTFLoader, landFile('colony.glb'), meshopt);
+  const paint = useLoader(THREE.TextureLoader, landFile('colony.webp'));
   const get = useThree((s) => s.get);
   const fx = useRef<FxHandle>(null);
   const ground = useMemo(() => (x: number, z: number): number => (Math.max(Math.abs(x), Math.abs(z)) < LAND.wall ? LAND.level : heightAt(land, x, z)), [land]);

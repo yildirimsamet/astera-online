@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FLAT, LAYER, WAR_GRADE, WAR_LIGHT, WAR_LIGHT_PARS, warUniforms } from './Ground.js';
 import type { LandHands } from './landLife.js';
+import { landFile } from './landFiles.js';
 import { LandLife } from './LandLife.js';
 import { paintedMaterial, picture } from './landPaint.js';
 import { LAND, LAND_LINES, LAND_ROCKS, landUv, parseLand, type MoonLand as LandData } from './moonLand.js';
@@ -17,7 +18,6 @@ import { isMesh, meshopt } from './useKitMesh.js';
  * own relief, paint and models, made to the buildings' chunky bevelled look; why, base, battlefield and buildings read
  * as one place, and ships stand out on the ground they fight over.
  */
-const FILES = '/assets/v2base/land/';
 /** How bright the picture stands under the scene's exposure, and how the far land falls back behind the base. */
 const SHOWN = { value: 0.36, far: 0.78, from: 60, to: 118 } as const;
 
@@ -34,7 +34,7 @@ class LandLoader extends THREE.Loader<LandData> {
 
 /** `still`: over a battle nobody drives and nothing answers the finger. */
 export function MoonLand({ still, toys }: { still: boolean; toys: Ref<LandHands> }) {
-  const land = useLoader(LandLoader, `${FILES}land.bin`);
+  const land = useLoader(LandLoader, landFile('land.bin'));
   return (
     <>
       <Relief land={land} />
@@ -101,7 +101,7 @@ function litMaterial(picture: THREE.Texture): THREE.ShaderMaterial {
 }
 
 function Relief({ land }: { land: LandData }) {
-  const lit = useLoader(THREE.TextureLoader, `${FILES}land.webp`);
+  const lit = useLoader(THREE.TextureLoader, landFile('land.webp'));
   const geometry = useMemo(() => reliefGeometry(land), [land]);
   const material = useMemo(() => litMaterial(picture(lit, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 })), [lit]);
   useLayoutEffect(() => () => { geometry.dispose(); }, [geometry]);
@@ -111,8 +111,8 @@ function Relief({ land }: { land: LandData }) {
 
 /** Cut stones, the grounds' borders and beacons, each kind one draw; one in a hill's shadow is dark as the ground there is. */
 function Rocks({ land }: { land: LandData }) {
-  const gltf = useLoader(GLTFLoader, `${FILES}rocks.glb`, meshopt);
-  const paint = useLoader(THREE.TextureLoader, `${FILES}rocks.webp`);
+  const gltf = useLoader(GLTFLoader, landFile('rocks.glb'), meshopt);
+  const paint = useLoader(THREE.TextureLoader, landFile('rocks.webp'));
   const camera = useThree((s) => s.camera);
   const reach = useMemo(() => ({ value: 100 }), []);
   const { draws, material } = useMemo(() => {
@@ -189,7 +189,7 @@ function thinNear(material: THREE.Material, reach: { value: number }): void {
 
 /** The deck's top: one picture of calm cast plates (`tools/moonbase/floor.py`), under everything built on it. */
 export function DeckFloor() {
-  const source = useLoader(THREE.TextureLoader, `${FILES}floor.webp`);
+  const source = useLoader(THREE.TextureLoader, landFile('floor.webp'));
   const gl = useThree((s) => s.gl);
   const material = useMemo(() => {
     const map = picture(source, { colorSpace: THREE.SRGBColorSpace, anisotropy: gl.capabilities.getMaxAnisotropy() });
