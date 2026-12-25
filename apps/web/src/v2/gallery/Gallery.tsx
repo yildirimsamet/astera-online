@@ -119,7 +119,7 @@ import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, isLegendSkin, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, isLegendRing, isLegendSkin, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
@@ -1717,7 +1717,7 @@ function Views({ view }: { view: string }) {
           {...(view === 'skin-shop-tr' ? { shopier: { prices: Object.fromEntries([...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS, 'bundle'].map((id) => [id, id === 'bundle' ? 27_900 : 9_900])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } } : {})}
           onPurchase={noop} countryCode="TR" gems={view.endsWith('-short') ? 130 : 1240} storePrices={inApp} showGemsTab
           prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, isLegendSkin(id) ? legendQuote : euroCountries.has(id) ? euroQuote : liraQuote])),
-            ...Object.fromEntries(EXTRA_COSMETIC_IDS.map((id) => [id, { formatted: id.startsWith('ship-') || id.startsWith('probe-') ? '₺129' : '₺69', currencyCode: 'TRY' as const }])), bundle: { formatted: '₺279', currencyCode: 'TRY', amount: 27_900 } }} />
+            ...Object.fromEntries(EXTRA_COSMETIC_IDS.map((id) => [id, isLegendRing(id) ? euroQuote : { formatted: id.startsWith('ship-') || id.startsWith('probe-') ? '₺129' : '₺69', currencyCode: 'TRY' as const }])), bundle: { formatted: '₺279', currencyCode: 'TRY', amount: 27_900 } }} />
       </Sheet>
     );
   }

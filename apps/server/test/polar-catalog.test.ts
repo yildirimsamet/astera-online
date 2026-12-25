@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, isGemPackId, isLegendSkin } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, isGemPackId, isLegendRing, isLegendSkin } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
@@ -11,7 +11,8 @@ const root = resolve(import.meta.dirname, '../../..');
 const paid = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS].flatMap(id => {
   const item = cosmeticById(id);
   // The third invited friend brings the Envoy ring; it was never for sale (owner 2026-12-23).
-  return item && !item.free && id !== 'ring-envoy' ? [{ ...item, id }] : [];
+  // A legendary ring sells for gems until its Polar product opens.
+  return item && !item.free && id !== 'ring-envoy' && !isLegendRing(id) ? [{ ...item, id }] : [];
 });
 const catalogue = async (environment: 'sandbox' | 'production') => loadEnv({
   ...base, POLAR_COSMETIC_PRODUCTS: await readFile(resolve(root, `config/polar-cosmetics.${environment}.json`), 'utf8'),

@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendRing, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
 import { titleAndDescription } from './play-iap-csv.js';
 
 /**
@@ -25,6 +25,8 @@ const PURCHASE_OPTION_ID = 'buy';
 const KEY_PATH = `${homedir()}/.config/astera/play-service-account.json`;
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}`;
 
+/** A legendary ring in Turkey (owner 2026-12-25). */
+const LEGEND_RING_TRY_LIRA = 99;
 /** Web lira per cosmetic category (Polar / Shopier), whole lira. */
 const COSMETIC_TRY_LIRA: Readonly<Record<string, number>> = {
   PLANET: 99,
@@ -86,7 +88,7 @@ function turkeyPrice(product: PlayStoreProduct): Money {
     if (!pack) throw new Error(`unknown gem pack ${product.itemId}`);
     return fromCents('TRY', pack.tryKurus);
   }
-  const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
+  const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : isLegendRing(product.itemId) ? LEGEND_RING_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
   return fromCents('TRY', lira * 100);
 }
 

@@ -1,0 +1,44 @@
+# Efsanevi Halkalar — 2026-12-25 (not defteri)
+
+Owner isteği: "6 adet gezegen halkası … son derece kaliteli, premium ve para vermeyi sonuna kadar hak eden … Cesur ol." Dal `feat/v2-legend-rings` (canlı sürüm `edb8d974` üstünde), worktree `../blindspace-rings`. **Yayında değil.**
+
+## Kararlar
+- Eski halkalar ışıktır; bunlar **gövdedir** ve her biri tek cümlelik bir hayaldir: ejder, halka dünya, saat, balinalar, kılıçlar, kiraz dalı. Hiçbiri diğerinin ya da satıştaki bir halkanın rengi değiştirilmiş hâli değildir.
+- **Duruş (`ringStance`):** halka her dünyada, komutanın gezegenine geldiği kameraya mağazadaki açısıyla döner; ışığı da onunla döner. Sabit eğimle çoğu gezegende yandan, çizgi gibi görünüyordu.
+- Ağır detay önceden pişer: `tools/legend-worlds-bake.mjs` (resimler), `tools/legend-rings/dragon.mjs` ve `whales.mjs` (yontulmuş gövdeler). Oyunda gürültü (fbm) hesabı yok.
+- Şekiller ilk çizimde bir kez üretilir, bütün dünyalar paylaşır; uzaktan sade şekil çizilir.
+- Gemiler halkanın dışında durur (`planetClearance`, görünümün `reach` değeri).
+- Bilinmeyen Sinyal'den düşmezler; yalnız satılırlar (efsanevi dünyalarla aynı kural). Sinyal v2'de zaten kapalı: olayları `V2_EVENT_KINDS` içinde yok, canlıda hiç oluşmadı (2026-12-25).
+- Fiyat (owner 2026-12-25): **2,99 €** veya 300 elmas; Türkiye'de **99 ₺** (Polar, Shopier, Google Play).
+
+## VFX briefleri
+- **Ejder Nöbeti:** Ejder gezegenin çevresinde uçar, önündeki alevli inciyi kovalar. Asset: `models/rings/dragon.glb` (bu iş için yontuldu; kütüphanede bu biçimde ejder yok). Pullarda yürüyen köz, kovalamacanın nefesidir.
+- **Arkadya:** İç yüzünde kara, deniz ve şehir olan bir halka dünya döner; gece tarafında şehirler yanar. Asset: `legend/arcadia-*.webp`. Işık yalnız şehirlerden ve güneşten gelir.
+- **Büyük Saat:** Gerçek bir dişli takımı saniyede bir diş atar. Asset yok, dişler hesaplanır. Akrep ve yelkovan oyuncunun saatini gösterir.
+- **Yıldız Balinaları:** Üç balina su halkasından sıçrar, girip çıktığı yerde köpük ve serpinti olur. Asset: `models/rings/whales.glb`, `legend/whales-water.webp`. Köpük yalnız balinanın suyu yardığı yerde çıkar.
+- **Kılıç Çemberi:** On iki büyük, on iki küçük kılıç nöbet tutar; selam sırayla dolaşır. Asset yok. Parlaklık, çeliğin çevresini yansıtmasıdır.
+- **Sakura Çelengi:** Birbirine dolanmış üç dal çiçek açar, rüzgâr geçince yapraklar kopar. Asset yok. Işık yalnız kâğıt fenerlerden gelir.
+
+## Ölçümler (masaüstü; telefonda ölçülmedi)
+| Halka | Üçgen (yakın / uzak) | GPU, 1050×780 |
+| --- | --- | --- |
+| Ejder Nöbeti | 31.533 / 4.994 | 0,17 ms |
+| Arkadya | 14.016 / 3.520 | 0,14 ms |
+| Büyük Saat | 24.718 / 5.584 | 0,24 ms |
+| Yıldız Balinaları | 34.240 / 4.796 | 0,16 ms |
+| Kılıç Çemberi | 15.264 / 3.536 | 0,07 ms |
+| Sakura Çelengi | 34.478 / 4.638 | 0,11 ms |
+
+Aynı ölçümde satıştaki Elmas Kalp 0,63 ms, Olay Ufku 0,45 ms, Altın Başkent 0,14 ms. Kurulum ilk görünüşte bir kez olur; en yavaşı Sakura, 47–111 ms.
+
+## Satış ürünleri
+- **Google Play:** altı ürün 2026-12-25'te açıldı (`astera_cosmetic_ring_*`, Türkiye 99 ₺). Google 2,99 €'ya ülkenin vergisini ekler (Almanya 3,59 €); öbür görünümlerde de böyledir.
+- **Shopier:** kalıcı ürün yok, sunucu alıcı başına açar. Fiyatlar (`SHOPIER_PRICES`, 9900) iki `.env` örneğinde, resimler `images/shopier/ring-*.jpg`.
+- **Polar:** açılmadı. Ürün yokken mağaza açık kalır.
+
+## Yayından önce
+1. Polar'da altı ürün (sandbox ve canlı, 2,99 € / 99 ₺). Kimlikler `config/polar-cosmetics.*.json`, `.env.example`, `.env.production.example` içine girer; `polar-catalog.test.ts` içindeki halka istisnası kalkar.
+2. RevenueCat'te altı Play ürününün kaydı.
+3. `pricing.html`, `fiyatlar.html`, `publisher-pricing.js` ve iki testteki istisna.
+4. Canlı `.env`: `POLAR_COSMETIC_PRODUCTS` ve `SHOPIER_PRICES`, yeni imajla birlikte; eski imaj bu kimlikleri reddeder.
+5. Gerçek telefonda fps ve ilk açılış takılması.

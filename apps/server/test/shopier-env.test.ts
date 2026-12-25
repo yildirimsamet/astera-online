@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LEGEND_RING_IDS } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { shopierReady } from '../src/services/shopier.js';
 
@@ -84,6 +85,8 @@ describe('Shopier environment gate', () => {
     const env = loadEnv({ ...base, SHOPIER_PRICES: /^SHOPIER_PRICES='(.*)'$/m.exec(template)?.[1] ?? '{}' });
     const items = Object.keys(env.SHOPIER_PRICES);
     expect(items.length).toBeGreaterThan(30);
+    // 99 ₺ in every Turkish till (owner 2026-12-25).
+    for (const ring of LEGEND_RING_IDS) expect(env.SHOPIER_PRICES[ring], ring).toBe(9900);
     for (const item of items) {
       const jpg = await readFile(resolve(process.cwd(), '../web/public/assets/images/shopier', `${item}.jpg`));
       expect(jpg.subarray(0, 3).toString('hex'), item).toBe('ffd8ff');

@@ -2,7 +2,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { COSMETIC_IDS, LEGEND_SKIN_IDS, cosmeticById } from '@astera/rules';
+import { COSMETIC_IDS, LEGEND_RING_IDS, LEGEND_SKIN_IDS, cosmeticById } from '@astera/rules';
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ const wave = [
   'flag-scarab', 'flag-stag', 'flag-horizon', 'flag-tiger', 'flag-scorpion',
 ] as const;
 /** Looks added after the second wave (drives 2026-11-13, the skull ship and the legendary worlds 2026-12-24); the first-wave mapping never had them either. */
-const later = ['engine-mach', 'engine-pulsar', 'engine-ion', 'ship-skull', ...LEGEND_SKIN_IDS] as const;
+const later = ['engine-mach', 'engine-pulsar', 'engine-ion', 'ship-skull', ...LEGEND_SKIN_IDS, ...LEGEND_RING_IDS] as const;
 const root = resolve(import.meta.dirname, '../../..');
 const mapping = await readFile(resolve(root, 'config/polar-cosmetics.sandbox.json'), 'utf8');
 const template = parseEnv(await readFile(resolve(root, '.env.example'), 'utf8'));

@@ -12,7 +12,7 @@ export const roomTile = (category: CosmeticCategory, index: number, count: numbe
   category === 'ENGINE' ? (index === 0 && count % 2 === 1 ? 'wide' : 'half') : index < ((3 - (count % 3)) % 3) * 2 ? 'half' : 'third';
 
 /** The looks the shop puts first, the most striking of each kind; a look already owned gives its place to the next. */
-const HEADLINERS: readonly CosmeticId[] = ['planet-horizon', 'ship-red-dragon', 'planet-sovereign', 'ship-skull', 'ring-inferno', 'engine-tempest', 'planet-lava', 'flag-oni', 'probe-ufo', 'ring-aurora', 'planet-ice', 'flag-kraken', 'engine-titan'];
+const HEADLINERS: readonly CosmeticId[] = ['planet-horizon', 'ring-dragon', 'ship-red-dragon', 'planet-sovereign', 'ring-arcadia', 'ship-skull', 'ring-inferno', 'engine-tempest', 'planet-lava', 'flag-oni', 'probe-ufo', 'ring-aurora', 'planet-ice', 'flag-kraken', 'engine-titan'];
 const HEADLINE_COUNT = 5;
 
 export const headliners = (owned: readonly string[]): readonly CosmeticId[] =>
@@ -21,7 +21,7 @@ export const headliners = (owned: readonly string[]): readonly CosmeticId[] =>
 /** Each kind's own arrangement in the window, and the looks that fill it first. */
 const WINDOW: readonly { category: CosmeticCategory; sizes: readonly TileSize[]; first: readonly CosmeticId[] }[] = [
   { category: 'PLANET', sizes: ['big', 'side', 'side', 'third', 'third', 'third'], first: ['planet-prism', 'planet-helios', 'planet-voideye', 'planet-tempest', 'planet-ice', 'planet-toxic', 'planet-turkey', 'planet-japan'] },
-  { category: 'RING', sizes: ['wide', 'third', 'third', 'third'], first: ['ring-aurora', 'ring-nebula', 'ring-saturn', 'ring-singularity'] },
+  { category: 'RING', sizes: ['wide', 'third', 'third', 'third'], first: ['ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura', 'ring-aurora', 'ring-nebula', 'ring-saturn', 'ring-singularity'] },
   { category: 'SHIP', sizes: ['half', 'half'], first: ['ship-red-dragon', 'ship-skull'] },
   { category: 'PROBE', sizes: ['wide'], first: [] },
   { category: 'ENGINE', sizes: ['wide', 'half', 'half'], first: ['engine-titan', 'engine-singularity', 'engine-aurora'] },

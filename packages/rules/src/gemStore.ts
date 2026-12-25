@@ -1,4 +1,4 @@
-import { COSMETICS, cosmeticById, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from './cosmeticCatalog.js';
+import { COSMETICS, cosmeticById, isLegendRing, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from './cosmeticCatalog.js';
 import { LEGEND_SKIN_IDS } from './cosmetics.js';
 
 /**
@@ -7,7 +7,7 @@ import { LEGEND_SKIN_IDS } from './cosmetics.js';
  * The 6 gem packs follow Clash of Clans' exact tier & USD price ladder:
  *   80 ($0.99), 500 ($4.99), 1,200 ($9.99), 2,500 ($19.99), 6,500 ($49.99), 14,000 ($99.99).
  *
- * Every paid cosmetic on sale (45 individual + 1 elemental bundle = 46 offers) and every gem pack (6)
+ * Every paid cosmetic on sale (58 individual + 1 elemental bundle = 59 offers) and every gem pack (6)
  * maps deterministically to a unique Google Play product ID (`[a-z0-9_]+`) used in Play Console
  * and RevenueCat Offerings. Free flags and retired looks (owner 2026-12-19) have no store SKU.
  */
@@ -83,9 +83,11 @@ export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
 /** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24), in Turkey too. */
 const LEGEND_EUR_CENTS = 349;
 export const isLegendSkin = (id: string): boolean => LEGEND_SKIN_IDS.some((legend) => legend === id);
+/** A legendary ring stands above every other ring and below a legendary world (proposed 2026-12-25; the owner sets it). */
+const LEGEND_RING_EUR_CENTS = 299;
 /** What one look costs in money, in euro cents. */
 export const cosmeticEurCents = (id: CosmeticId): number =>
-  isLegendSkin(id) ? LEGEND_EUR_CENTS : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
+  isLegendSkin(id) ? LEGEND_EUR_CENTS : isLegendRing(id) ? LEGEND_RING_EUR_CENTS : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
 /** The four elemental looks together. */
 export const BUNDLE_EUR_CENTS = 849;
 

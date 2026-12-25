@@ -1,4 +1,4 @@
-import { BUNDLE_EUR_CENTS, GEM_PACKS, LEGEND_SKIN_IDS, PLAY_STORE_PRODUCTS, cosmeticEurCents, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, GEM_PACKS, LEGEND_RING_IDS, LEGEND_SKIN_IDS, PLAY_STORE_PRODUCTS, cosmeticEurCents, type PlayStoreProduct } from '../packages/rules/src/index.js';
 
 /**
  * Generates a Google Play Console bulk-import CSV for all 52 Astera Online IAP products
@@ -15,14 +15,20 @@ function escapeCsv(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-/** The legendary worlds under the names the shop gives them (`skins.ts` en, tr). */
-const LEGEND_NAMES: Readonly<Record<(typeof LEGEND_SKIN_IDS)[number], readonly [string, string]>> = {
+/** The legendary worlds and rings under the names the shop gives them (`skins.ts` en, tr). */
+const LEGEND_NAMES: Readonly<Record<(typeof LEGEND_SKIN_IDS)[number] | (typeof LEGEND_RING_IDS)[number], readonly [string, string]>> = {
   'planet-horizon': ['Event Horizon', 'Olay Ufku'],
   'planet-helios': ['Sun Cage', 'Güneş Kafesi'],
   'planet-voideye': ['Watching Eye', 'Bakan Göz'],
   'planet-prism': ['Diamond Heart', 'Elmas Kalp'],
   'planet-tempest': ['Storm Giant', 'Fırtına Devi'],
   'planet-sovereign': ['Golden Capital', 'Altın Başkent'],
+  'ring-dragon': ["Dragon's Watch", 'Ejder Nöbeti'],
+  'ring-arcadia': ['Arcadia', 'Arkadya'],
+  'ring-chronos': ['Grand Clock', 'Büyük Saat'],
+  'ring-whales': ['Star Whales', 'Yıldız Balinaları'],
+  'ring-blades': ['Circle of Blades', 'Kılıç Çemberi'],
+  'ring-sakura': ['Sakura Wreath', 'Sakura Çelengi'],
 };
 
 export function titleAndDescription(product: PlayStoreProduct): { enTitle: string; enDesc: string; trTitle: string; trDesc: string } {
@@ -44,14 +50,15 @@ export function titleAndDescription(product: PlayStoreProduct): { enTitle: strin
       trDesc: 'Lav, Buz, Zehir ve Çöl gezegen görünümlerini hesabınıza kalıcı olarak ekler.',
     };
   }
-  const legend = LEGEND_SKIN_IDS.find((id) => id === product.itemId);
+  const legend = [...LEGEND_SKIN_IDS, ...LEGEND_RING_IDS].find((id) => id === product.itemId);
   if (legend) {
     const [en, tr] = LEGEND_NAMES[legend];
+    const ring = legend.startsWith('ring-');
     return {
-      enTitle: `${en} Planet Skin`,
-      enDesc: `Permanent ${en} planet skin for your Astera Online account. Appearance only.`,
-      trTitle: `${tr} Gezegen Görünümü`,
-      trDesc: `Astera Online hesabınız için kalıcı ${tr} gezegen görünümü. Yalnızca görünümü değiştirir.`,
+      enTitle: `${en} Planet ${ring ? 'Ring' : 'Skin'}`,
+      enDesc: `Permanent ${en} planet ${ring ? 'ring' : 'skin'} for your Astera Online account. Appearance only.`,
+      trTitle: `${tr} Gezegen ${ring ? 'Halkası' : 'Görünümü'}`,
+      trDesc: `Astera Online hesabınız için kalıcı ${tr} gezegen ${ring ? 'halkası' : 'görünümü'}. Yalnızca görünümü değiştirir.`,
     };
   }
   const label = product.itemId

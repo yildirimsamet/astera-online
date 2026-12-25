@@ -2,7 +2,7 @@ import { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Bounds, Html, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { cosmeticById, SHIP_SKIN_IDS } from '@astera/rules';
+import { cosmeticById, isLegendRing, SHIP_SKIN_IDS } from '@astera/rules';
 import { useTranslation } from 'react-i18next';
 import { CosmeticEngine, CosmeticFlag, CosmeticRing } from '../galaxy/CosmeticEffects.jsx';
 import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.jsx';
@@ -47,7 +47,7 @@ export function CosmeticPreview({ id, still = false, inspectionView, productCard
         <Suspense fallback={<Html center><span className="gk gk-note">…</span></Html>}>
           <PreviewReady key={id} onReady={markReady} />
           <Bounds fit={Boolean(item.model) || item.category === 'ENGINE'} observe clip margin={inspectionView || ufo ? 1.3 : productCard ? .8 : item.category === 'ENGINE' ? .92 : 1} maxDuration={0}>
-          {item.category === 'RING' ? <group>
+          {item.category === 'RING' ? <group scale={isLegendRing(id) ? .85 : 1}>
             <CosmeticModel url={planetModel('cosmetic-preview', 'full')} />
             <mesh scale={1.017}><sphereGeometry args={[.87, 48, 32]} /><meshBasicMaterial color="#497ba2" transparent opacity={.075} side={THREE.BackSide} depthWrite={false} /></mesh>
             <CosmeticRing id={id} still={still} />

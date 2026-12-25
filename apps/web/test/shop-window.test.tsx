@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { COSMETICS, COSMETIC_IDS, LEGEND_SKIN_IDS, PLANET_SKIN_IDS, cosmeticsInCategory, isLegendSkin, type CosmeticId } from '@astera/rules';
+import { COSMETICS, COSMETIC_IDS, LEGEND_RING_IDS, LEGEND_SKIN_IDS, PLANET_SKIN_IDS, cosmeticsInCategory, isLegendRing, isLegendSkin, type CosmeticId } from '@astera/rules';
 import i18n from '../src/i18n/index.js';
 import { SkinShopContent } from '../src/screens/SkinsScreen.js';
 import { lookCutout } from '../src/ui/lookArt.js';
@@ -121,6 +121,22 @@ describe('what stands in the window', () => {
     expect(planets.filter((id) => isLegendSkin(id))).toHaveLength(LEGEND_SKIN_IDS.length - heads.filter((id) => isLegendSkin(id)).length);
     expect(isLegendSkin(planets[0]!)).toBe(true);
     expect(planets.filter((id) => heads.includes(id))).toEqual([]);
+  });
+
+  it('shows every legendary ring once, at the head or on its own shelf', () => {
+    const heads = headliners([]);
+    const rings = shopWindow([]).find((shelf) => shelf.category === 'RING')!.tiles.map((tile) => tile.id);
+    expect(heads.some((id) => isLegendRing(id))).toBe(true);
+    expect([...heads, ...rings].filter((id) => isLegendRing(id)).sort()).toEqual([...LEGEND_RING_IDS].sort());
+  });
+
+  it('sells a legendary ring for gems before its store product opens, and names no money', () => {
+    render(front({ initialId: 'ring-dragon', prices: { 'planet-lava': { formatted: '€2.99', currencyCode: 'EUR' } } }));
+    expect(screen.getByRole('button', { name: /^Dragon's Watch/ })).toHaveTextContent('300');
+    expect(screen.getByRole('button', { name: /^Dragon's Watch/ })).not.toHaveTextContent('€');
+    const till = within(screen.getByRole('region', { name: i18n.t('skins.priceTitle') }));
+    expect(till.getByRole('button', { name: i18n.t('skins.onSaleSoon') })).toBeDisabled();
+    expect(till.getByRole('button', { name: /300/ })).toBeEnabled();
   });
 
   it('names a legendary world\'s own price before its store product answers', () => {

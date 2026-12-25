@@ -4,6 +4,7 @@ import {
   COSMETICS,
   COSMETIC_EUR_CENTS,
   cosmeticEurCents,
+  LEGEND_RING_IDS,
   LEGEND_SKIN_IDS,
   GEM_PACKS,
   GEM_PACK_IDS,
@@ -47,9 +48,9 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 56 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 52 + 1 bundle + 6 gem packs = 59 Play SKUs.
-    expect(paidCosmetics.length).toBe(56);
-    expect(PLAY_STORE_PRODUCTS.length).toBe(59);
+    // 62 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 58 + 1 bundle + 6 gem packs = 65 Play SKUs.
+    expect(paidCosmetics.length).toBe(62);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(65);
 
     const skus = new Set<string>();
     for (const product of PLAY_STORE_PRODUCTS) {
@@ -97,7 +98,16 @@ describe('what a look costs in gems', () => {
       expect(cosmeticEurCents(id), id).toBe(349);
       expect(skinGemPrice(id), id).toBe(350);
     }
-    for (const item of COSMETICS.filter((c) => !LEGEND_SKIN_IDS.some((id) => id === c.id))) expect(cosmeticEurCents(item.id), item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
+    const legends: readonly string[] = [...LEGEND_SKIN_IDS, ...LEGEND_RING_IDS];
+    for (const item of COSMETICS.filter((c) => !legends.includes(c.id))) expect(cosmeticEurCents(item.id), item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
+  });
+
+  it('asks 2.99 € or 300 gems for a legendary ring: above every other ring, below a legendary world', () => {
+    for (const id of LEGEND_RING_IDS) {
+      expect(cosmeticEurCents(id), id).toBe(299);
+      expect(skinGemPrice(id), id).toBe(300);
+      expect(playSkuForStoreItem(id), id).toBe(`astera_cosmetic_${id.replace('-', '_')}`);
+    }
   });
 
   it('prices everything the money shop sells, and nothing else', () => {

@@ -12,6 +12,8 @@ const sharp = createRequire(`${realpathSync('node_modules/@gltf-transform/cli')}
 
 const OUT = 'apps/web/public/assets/images/legend';
 const SOURCE = new URL('./legend-worlds/', import.meta.url);
+/** The legendary rings' own pictures (docs/efsanevi-halkalar-2026-12-25.md). */
+const RINGS = new URL('./legend-rings/', import.meta.url);
 /** Each picture: painted large, kept smaller, so its edges are clean. */
 const PICTURES = {
   'horizon-gas': { width: 2048, height: 512, keep: [1024, 256], quality: 82 },
@@ -21,6 +23,10 @@ const PICTURES = {
   'sovereign-colour': { shader: 'sovereign', pass: 0, width: 4096, height: 2048, keep: [2048, 1024], quality: 70 },
   'sovereign-form': { shader: 'sovereign', pass: 1, width: 4096, height: 2048, keep: [1536, 768], quality: 74 },
   'helios-star': { shader: 'helios', pass: 0, width: 2048, height: 1024, keep: [1024, 512], quality: 84 },
+  'arcadia-colour': { from: RINGS, shader: 'arcadia', pass: 0, width: 8192, height: 512, keep: [4096, 256], quality: 86 },
+  'arcadia-form': { from: RINGS, shader: 'arcadia', pass: 1, width: 8192, height: 1024, keep: [4096, 512], quality: 86 },
+  'arcadia-hull': { from: RINGS, shader: 'arcadia', pass: 2, width: 4096, height: 1024, keep: [1024, 256], quality: 88 },
+  'whales-water': { from: RINGS, shader: 'whales', pass: 0, width: 4096, height: 1024, keep: [1024, 256], quality: 90 },
   'voideye-iris': { shader: 'voideye', pass: 0, width: 4096, height: 1024, keep: [1024, 512], quality: 88 },
 };
 const names = process.argv.slice(2).length > 0 ? process.argv.slice(2) : Object.keys(PICTURES);
@@ -33,7 +39,7 @@ try {
   for (const name of names) {
     const picture = PICTURES[name];
     if (!picture) throw new Error(`unknown picture ${name}`);
-    const body = await readFile(new URL(`${picture.shader ?? name}.glsl`, SOURCE), 'utf8');
+    const body = await readFile(new URL(`${picture.shader ?? name}.glsl`, picture.from ?? SOURCE), 'utf8');
     const { width, height } = picture;
     const base64 = await page.evaluate(async ({ source, width, height, pass }) => {
       const canvas = new OffscreenCanvas(width, height);

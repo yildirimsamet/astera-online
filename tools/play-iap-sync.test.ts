@@ -54,6 +54,15 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
     expect(legend.listings.map((l) => l.title)).toEqual(['Event Horizon Planet Skin', 'Olay Ufku Gezegen Görünümü']);
   });
 
+  it('sells a legendary ring at 2.99 €, 99 ₺ in Turkey, under the name the shop gives it (owner 2026-12-25)', () => {
+    expect(playBasePrice(product('astera_cosmetic_ring_dragon'))).toEqual({ currencyCode: 'EUR', units: '2', nanos: 990000000 });
+    const legend = playOneTimeProduct(product('astera_cosmetic_ring_dragon'), converted);
+    const turkey = (sku: string) => playOneTimeProduct(product(sku), converted).purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price;
+    expect(turkey('astera_cosmetic_ring_dragon')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
+    expect(turkey('astera_cosmetic_ring_nebula')).toEqual({ currencyCode: 'TRY', units: '49', nanos: 0 });
+    expect(legend.listings.map((l) => l.title)).toEqual(["Dragon's Watch Planet Ring", 'Ejder Nöbeti Gezegen Halkası']);
+  });
+
   it('uses one legacy-compatible buy option so RevenueCat and Billing see a plain in-app product', () => {
     const body = playOneTimeProduct(product('astera_gems_500'), converted);
     expect(body.productId).toBe('astera_gems_500');

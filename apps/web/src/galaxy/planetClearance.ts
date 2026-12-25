@@ -3,6 +3,7 @@ import type { Contact, PendingThread } from '../api/schemas.js';
 import { CARGO_ROCKET_LENGTH } from './cargoRocket.js';
 import { planetSkinVisual } from '../ui/planetSkins.js';
 import { LEGEND_LOOKS } from './legend/legendLooks.js';
+import { legendRingOf } from './legendRings/legendRingLooks.js';
 import { ESCORT_LENGTH, escortSlot, hullVisualScale, type FormationLayout } from './flightVisual.js';
 import { targetNodeOf, toWorld, type PlanetNode, type Vec3Tuple } from './scene.js';
 import type { Marker } from './Squadrons.js';
@@ -21,7 +22,7 @@ import type { TowedHull } from './towing.js';
 
 /** One part of the craft in its own frame (+Z is the way it flies), as the ball that holds it. */
 export interface CraftBall { at: Vec3Tuple; radius: number }
-/** `reach` is how far the world's look stands out from its middle, in its own radii: a black hole's disc, a crown, a cage. */
+/** `reach` is how far the world's look stands out from its middle, in its own radii: a black hole's disc, a crown, a cage, a legendary ring. */
 interface World { at: Vec3Tuple; radius: number; reach: number }
 /** The worlds a leg runs between, the way it runs, and how far apart they are. */
 export interface LegWorlds { ahead: World | null; behind: World | null; along: Vec3Tuple; length: number }
@@ -40,7 +41,8 @@ const dot = (a: Vec3Tuple, b: Vec3Tuple): number => a[0] * b[0] + a[1] * b[1] + 
 const worldOf = (node: PlanetNode | undefined): World | null => {
   if (!node) return null;
   const finish = node.skin && planetSkinVisual(node.skin.id, node.skin.status)?.finish;
-  return { at: node.position, radius: node.radius, reach: finish?.kind === 'LIVING' ? LEGEND_LOOKS[finish.world].reach : 1 };
+  const look = finish?.kind === 'LIVING' ? LEGEND_LOOKS[finish.world].reach : 1;
+  return { at: node.position, radius: node.radius, reach: Math.max(look, legendRingOf(node.ringId)?.reach ?? 1) };
 };
 
 export function craftBalls({ formation, base, escort, rocketAt }: {

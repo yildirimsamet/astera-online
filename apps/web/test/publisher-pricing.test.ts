@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { COSMETICS, GEM_PACKS, LEGEND_SKIN_IDS } from '@astera/rules';
+import { COSMETICS, GEM_PACKS, LEGEND_SKIN_IDS, isLegendRing } from '@astera/rules';
 import { hydratePublisherPricing } from '../public/publisher-pricing.js';
 
 const markup = `<!doctype html><html lang="tr"><body>
@@ -16,7 +16,7 @@ const page = (): Document => new DOMParser().parseFromString(markup, 'text/html'
 
 describe('publisher pricing from the live catalog', () => {
   it('hydrates every new paid cosmetic while ignoring included flags and unknown products', async () => {
-    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
+    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired && !isLegendRing(item.id));
     const included = COSMETICS.filter(item => item.free);
     const document = new DOMParser().parseFromString(`<html lang="tr"><body>${
       [...paid.map(item => item.id), ...included.map(item => item.id), 'unknown-offer'].map(id => `<span data-offer-price="${id}">base</span>`).join('')
@@ -32,7 +32,8 @@ describe('publisher pricing from the live catalog', () => {
   it.each(['pricing.html', 'fiyatlar.html'])('publishes every paid cosmetic with its EUR fallback in %s', async filename => {
     const markup = await readFile(resolve(process.cwd(), 'public', filename), 'utf8');
     const document = new DOMParser().parseFromString(markup, 'text/html');
-    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
+    // A legendary ring joins the page when its store product opens.
+    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired && !isLegendRing(item.id));
     expect(published).toHaveLength(37);
     for (const item of COSMETICS.filter(item => item.retired)) expect(document.querySelector(`[data-offer-price="${item.id}"]`)).toBeNull();
     for (const item of published) {

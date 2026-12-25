@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { COSMETIC_IDS, COSMETICS, cosmeticById, cosmeticsInCategory, canEquipCosmetic, shipCosmeticForHull, cosmeticCategoriesFor } from '../src/cosmeticCatalog.js';
+import { COSMETIC_IDS, COSMETICS, LEGEND_RING_IDS, cosmeticById, cosmeticsInCategory, canEquipCosmetic, shipCosmeticForHull, cosmeticCategoriesFor } from '../src/cosmeticCatalog.js';
 
 describe('multi-category cosmetics', () => {
   it('keeps stable unique identities and separates cosmetic slots', () => {
     expect(new Set(COSMETIC_IDS).size).toBe(COSMETIC_IDS.length);
-    expect(cosmeticsInCategory('RING')).toHaveLength(8);
+    expect(cosmeticsInCategory('RING')).toHaveLength(14);
     expect(cosmeticsInCategory('ENGINE')).toHaveLength(9);
     expect(cosmeticById('engine-titan')).toMatchObject({ category: 'ENGINE', style: 'titan', free: false });
     expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(18);
@@ -34,6 +34,15 @@ describe('multi-category cosmetics', () => {
       expect(new Set(styles).size, category).toBe(styles.length);
       const accents = cosmeticsInCategory(category).filter(item => !item.free).map(item => item.accent);
       expect(new Set(accents).size, category).toBe(accents.length);
+    }
+  });
+  it('sells six legendary rings, each its own style, and gives none of them away', () => {
+    expect(LEGEND_RING_IDS).toEqual(['ring-dragon', 'ring-arcadia', 'ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura']);
+    for (const id of LEGEND_RING_IDS) {
+      expect(cosmeticById(id), id).toMatchObject({ category: 'RING', style: id.replace('ring-', ''), free: false });
+      expect(cosmeticById(id)?.retired, id).toBeUndefined();
+      expect(canEquipCosmetic(id, 'RING', []), id).toBe(false);
+      expect(canEquipCosmetic(id, 'RING', [id]), id).toBe(true);
     }
   });
   it('sells three more drives as their own styles: Mach diamonds, the Pulsar jet and the Ion wake', () => {

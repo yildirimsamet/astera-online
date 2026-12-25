@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { orbitStandoff, surfaceStandoff, toGame, worldRadius } from '@astera/rules';
+import { LEGEND_RING_IDS, orbitStandoff, surfaceStandoff, toGame, worldRadius } from '@astera/rules';
 import type { Contact, PendingThread } from '../src/api/schemas.js';
 import { clearanceOf, contactWorlds, craftBalls, pathWorlds, type CraftBall } from '../src/galaxy/planetClearance.js';
 import { LEGEND_LOOKS, LEGEND_WORLD_IDS } from '../src/galaxy/legend/legendLooks.js';
+import { legendRingOf } from '../src/galaxy/legendRings/legendRingLooks.js';
 import { contactPosition, threadPosition, legStandoff, type PlanetNode, type Vec3Tuple } from '../src/galaxy/scene.js';
 import { towingFormation } from '../src/galaxy/towing.js';
 
@@ -54,6 +55,16 @@ describe('a craft beside a world', () => {
     const dressed: PlanetNode = { ...TARGET, skin: { id: `planet-${world}`, status: 'NORMAL' } };
     const at = clearanceOf(pathWorlds(thread().path!, [HOME, dressed]), craft)(threadPosition(thread().path!, 100_000, legStandoff(thread(), nodes)));
     expect(outside(at, [1, 0, 0], craft, dressed)).toBeGreaterThan(TARGET.radius * (LEGEND_LOOKS[world].reach - 1 + 0.2));
+  });
+
+  it.each(LEGEND_RING_IDS)('holds the ships outside the %s, and closer again to a ring that is only light', (ringId) => {
+    const craft = balls({ DART: 10, CITADEL: 4 });
+    const at = (dressed: PlanetNode) => clearanceOf(pathWorlds(thread().path!, [HOME, dressed]), craft)(threadPosition(thread().path!, 100_000, legStandoff(thread(), nodes)));
+    const ringed: PlanetNode = { ...TARGET, ringId };
+    expect(outside(at(ringed), [1, 0, 0], craft, ringed)).toBeGreaterThan(TARGET.radius * (legendRingOf(ringId)!.reach - 1 + 0.2));
+    expect(at({ ...TARGET, ringId: 'ring-aurora' })).toEqual(at(TARGET));
+    // The wider of the two counts, whichever it is.
+    expect(at({ ...ringed, skin: { id: 'planet-lava', status: 'NORMAL' } })).toEqual(at(ringed));
   });
 
   it('sets off for home with the cargo rocket at its tail outside the world it leaves', () => {
