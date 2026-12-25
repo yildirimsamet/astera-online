@@ -14,7 +14,7 @@ const OUT = 'apps/web/public/assets/images/legend';
 const SOURCE = new URL('./legend-worlds/', import.meta.url);
 /** Each picture: painted large, kept smaller, so its edges are clean. */
 const PICTURES = {
-  'horizon-gas': { width: 2048, height: 512, keep: [1024, 256], quality: 82 },
+  'horizon-disc': { width: 4096, height: 1024, keep: [2048, 512], quality: 86 },
   'tempest-colour': { shader: 'tempest', pass: 0, width: 4096, height: 2048, keep: [2048, 1024], quality: 80 },
   'tempest-form': { shader: 'tempest', pass: 1, width: 2048, height: 1024, keep: [1024, 512], quality: 86 },
   'tempest-wind': { shader: 'tempest', pass: 2, width: 512, height: 256, keep: [256, 128], quality: 95 },
