@@ -11,13 +11,13 @@ afterAll(async () => { await (await testDb()).close(); });
 
 /**
  * A RAID FLIES LIKE ANY FLEET OF THE GALAXY (owner 2026-12-03; notebook §11 G2). The old launch, its distance, speed,
- * fuel, bays and recall; on arrival the fleet waits in orbit for five minutes and the commander opens the battle, or
+ * fuel, bays and recall; on arrival the fleet waits in orbit for ten minutes and the commander opens the battle, or
  * it flies home whole. What either side may do meanwhile is the owner's: an enemy in orbit freezes the layout and
  * nothing else; a battle freezes the base.
  */
 const SEC = 1000;
 const MIN = 60 * SEC;
-const ORBIT = 5 * MIN;
+const ORBIT = 10 * MIN;
 const raid = z.object({
   id: z.string(), missionId: z.string(), role: z.enum(['ATTACKER', 'DEFENDER']), status: z.enum(['ORBIT_READY', 'SCOUTING', 'ACTIVE', 'RESOLVED', 'TURNED']),
   arrivesAt: z.string(), orbitExpiresAt: z.string(), busy: z.boolean(), opponent: z.string(), planetId: z.string(),
@@ -94,7 +94,7 @@ describe('v2 raids fly the galaxy', () => {
     expect(await missionsOf('attack', 'in_flight')).toEqual([]);
   });
 
-  it('waits five minutes over the target, still out in the galaxy, its ships and wounds as it left', async () => {
+  it('waits ten minutes over the target, still out in the galaxy, its ships and wounds as it left', async () => {
     await t.setHome(atk, { army: [{ ship: 'SWARM', level: 1, hpLost: 7 }] });
     const f = await fly(atk, def, { SWARM: 1 });
     await arrive(f);
@@ -145,7 +145,7 @@ describe('v2 raids fly the galaxy', () => {
     expect(await underAttack(other)).toEqual([]);
   });
 
-  it('flies home whole when the five minutes are up, as long as it flew out, and mends light wounds', async () => {
+  it('flies home whole when the ten minutes are up, as long as it flew out, and mends light wounds', async () => {
     await t.setHome(atk, { army: [{ ship: 'SWARM', level: 1, hpLost: 1 }] });
     const before = t.clock.now().getTime();
     const f = await fly(atk, def, { SWARM: 1 });

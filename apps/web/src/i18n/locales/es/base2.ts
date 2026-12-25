@@ -5,7 +5,6 @@ export const base2 = {
   trophies: "Trofeos: {{value}}",
   km: "Centro de Mando {{level}}",
   loading: "Cargando tu base",
-  preparing: "Preparando tu base",
   unreachable: "No se pudo llegar a tu base",
   retry: "Reintentar",
   info: {
@@ -606,6 +605,10 @@ export const base2 = {
     empty: "Nadie ha atacado todavía",
     emptyHint: "Sé el primer nombre de esta lista.",
     emptyLast: "Nadie atacó esa semana",
+    pays: "Las gemas se entregan al acabar la semana",
+    rules: "Recompensas y orden",
+    podium: "Los tres primeros",
+    free: "Libre",
     prizes: "Con al menos una estrella ganas {{gems}} gemas. Los tres primeros reciben {{first}}, {{second}} y {{third}} más.",
     order: "Orden: estrellas, destrucción, tiempo. Si todo es igual, va antes la batalla que terminó primero.",
     champion: "Puesto {{rank}} del desafío de la semana pasada",

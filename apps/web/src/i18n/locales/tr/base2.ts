@@ -5,7 +5,6 @@ export const base2 = {
   trophies: "Kupa: {{value}}",
   km: "Komuta Merkezi {{level}}",
   loading: "Üs yükleniyor",
-  preparing: "Üssün hazırlanıyor",
   unreachable: "Üsse ulaşılamadı",
   retry: "Tekrar dene",
   info: {
@@ -606,6 +605,10 @@ export const base2 = {
     empty: "Henüz kimse saldırmadı",
     emptyHint: "Bu listenin ilk adı sen ol.",
     emptyLast: "O hafta kimse saldırmadı",
+    pays: "Elmaslar hafta bitince verilir",
+    rules: "Ödüller ve sıralama",
+    podium: "İlk üç",
+    free: "Yer boş",
     prizes: "1 yıldız bile {{gems}} elmas getirir. İlk üçe {{first}}, {{second}} ve {{third}} daha.",
     order: "Sıralama: yıldız, yıkım, süre. Eşitlikte önce bitiren üstte.",
     champion: "Geçen haftanın meydan okumasında {{rank}}. oldu",

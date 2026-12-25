@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, isGemPackId, isLegendRing, isLegendSkin } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, cosmeticTryKurus, isGemPackId, isLegendRing } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
@@ -27,15 +27,8 @@ describe('approved Polar cosmetic launch catalogue', () => {
     expect(Object.keys(products).sort()).toEqual(sold.map(item => item.id).sort());
     expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(sold.length);
     for (const item of sold) {
-      const expected = isLegendSkin(item.id) ? { eurAmount: 349 }
-        : isLegendRing(item.id) ? { eurAmount: 299, tryAmount: 9900 }
-        : item.category === 'SHIP' || item.category === 'PROBE'
-        ? { eurAmount: 399, tryAmount: 9900 }
-        : item.category === 'ENGINE' ? { eurAmount: 249, tryAmount: 6900 }
-          : { eurAmount: 199, tryAmount: 4900 };
-      expect(products[item.id]).toMatchObject(expected);
-      // 3.49 € for everyone, Turkey included (owner 2026-12-25).
-      if (isLegendSkin(item.id)) expect(products[item.id]?.tryAmount, item.id).toBeUndefined();
+      // The retired ships are sold by nobody and keep the price they left with.
+      if (!item.retired) expect(products[item.id]?.tryAmount, item.id).toBe(cosmeticTryKurus(item.id));
       // The gem price is worked out from this table (owner 2026-12-24): the two must name the same money.
       expect(products[item.id]?.eurAmount, item.id).toBe(cosmeticEurCents(item.id));
     }
@@ -82,7 +75,7 @@ describe('approved Polar cosmetic launch catalogue', () => {
     const abroad = await polarPricingForIp('127.0.0.1', env);
     for (const item of paid) {
       const entry = env.POLAR_COSMETIC_PRODUCTS[item.id];
-      expect(turkey.prices[item.id]).toMatchObject(isLegendSkin(item.id) ? { currencyCode: 'EUR', amount: 349 } : { currencyCode: 'TRY', amount: entry?.tryAmount });
+      expect(turkey.prices[item.id]).toMatchObject({ currencyCode: 'TRY', amount: entry?.tryAmount });
       expect(abroad.prices[item.id]).toMatchObject({ currencyCode: 'EUR', amount: entry?.eurAmount });
     }
     expect(turkey.prices['flag-vanguard']).toBeUndefined();

@@ -24,15 +24,14 @@ describe('the v2 gallery', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it.each(['skin-shop', 'skin-shop-live'])('quotes every non-Turkey country skin in EUR in %s', (view) => {
+  it.each(['skin-shop', 'skin-shop-live'])('quotes every country look in lira in %s (owner 2026-12-25)', (view) => {
     render(<ToastProvider><Gallery view={view} /></ToastProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Planets' }));
     expect(screen.getByRole('region', { name: /country worlds/i })).toBeInTheDocument();
-    for (const name of ['Germany', 'France', 'Spain', 'Japan']) {
-      expect(screen.getByRole('button', { name: new RegExp(`${name}.*€2\\.99`, 'i') })).toBeInTheDocument();
+    for (const name of ['Turkey', 'Germany', 'France', 'Spain', 'Japan']) {
+      expect(screen.getByRole('button', { name: new RegExp(`${name}.*(?:₺99|TRY\\s*99)`, 'i') })).toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: /Turkey.*(?:₺99|TRY\s*99)/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Germany.*€2\.99/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Germany/i }));
     expect(screen.queryByRole('link', { name: /shopier/i })).toBeNull();
   });
 });

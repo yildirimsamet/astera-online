@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUNDLE_EUR_CENTS,
+  BUNDLE_TRY_KURUS,
   COSMETICS,
   COSMETIC_EUR_CENTS,
   cosmeticEurCents,
+  cosmeticTryKurus,
   LEGEND_RING_IDS,
   LEGEND_SKIN_IDS,
   GEM_PACKS,
@@ -35,14 +37,14 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
     expect(gemPackById('gems-500')?.gems).toBe(500);
   });
 
-  it('prices the packs at Clash of Clans Turkey lira and the euro web tier (owner 2026-12-18)', () => {
+  it('prices the packs in lira (owner 2026-12-25) and at the euro web tier (2026-12-18)', () => {
     expect(GEM_PACKS.map((p) => [p.id, p.tryKurus, p.eurCents])).toEqual([
-      ['gems-80', 1500, 119],
-      ['gems-500', 7900, 599],
-      ['gems-1200', 15900, 1199],
-      ['gems-2500', 32900, 2399],
-      ['gems-6500', 81900, 5999],
-      ['gems-14000', 159900, 11999],
+      ['gems-80', 2500, 119],
+      ['gems-500', 12900, 599],
+      ['gems-1200', 27900, 1199],
+      ['gems-2500', 54900, 2399],
+      ['gems-6500', 139900, 5999],
+      ['gems-14000', 279900, 11999],
     ]);
   });
 
@@ -128,5 +130,51 @@ describe('what a look costs in gems', () => {
 
   it('asks less for the four together than for the four apart', () => {
     expect(skinGemPrice('bundle')).toBeLessThan(4 * (skinGemPrice('planet-lava') ?? 0));
+  });
+});
+
+/**
+ * Owner 2026-12-25: Turkey pays less than abroad, the same in the app and on the web. The 79 ₺ pack of 500 gems bought looks
+ * sold at 99 ₺, so the packs rose; the looks kept their lira.
+ */
+describe('what a look costs in lira', () => {
+  const sold = COSMETICS.flatMap((c) => {
+    const gems = skinGemPrice(c.id);
+    return gems === null ? [] : [{ id: c.id, gems, lira: cosmeticTryKurus(c.id), euro: cosmeticEurCents(c.id) }];
+  });
+  const set = { id: 'bundle', gems: skinGemPrice('bundle')!, lira: BUNDLE_TRY_KURUS, euro: BUNDLE_EUR_CENTS };
+  const pack = (id: 'gems-500' | 'gems-1200') => gemPackById(id)!;
+
+  it('names the owner\'s prices', () => {
+    expect((['ring-aurora', 'flag-oni', 'engine-ion', 'planet-lava', 'planet-japan', 'ring-dragon', 'ship-skull', 'ship-red-dragon', 'probe-ufo'] as const).map(cosmeticTryKurus))
+      .toEqual([4900, 4900, 6900, 9900, 9900, 9900, 9900, 9900, 9900]);
+    for (const id of LEGEND_SKIN_IDS) expect(cosmeticTryKurus(id), id).toBe(11900);
+    expect(BUNDLE_TRY_KURUS).toBe(27900);
+  });
+
+  it('asks well under the euro price for everything: a euro was 55 ₺ on 2026-12-25', () => {
+    const packs = GEM_PACKS.map((p) => ({ id: p.id, lira: p.tryKurus, euro: p.eurCents }));
+    for (const { id, lira, euro } of [...sold, set, ...packs]) expect(lira / euro, id).toBeLessThan(35);
+  });
+
+  it('never asks more for one look than the 500-gem pack, which buys any of them', () => {
+    for (const { id, gems, lira } of sold) {
+      expect(gems, id).toBeLessThanOrEqual(500);
+      expect(lira, id).toBeLessThanOrEqual(pack('gems-500').tryKurus);
+    }
+  });
+
+  it('keeps gems the cheaper way, by less than a third', () => {
+    const { tryKurus, gems: held } = pack('gems-1200');
+    for (const { id, gems, lira } of [...sold, set]) {
+      const saved = 1 - (gems * tryKurus) / held / lira;
+      expect(saved, id).toBeGreaterThan(0);
+      expect(saved, id).toBeLessThan(1 / 3);
+    }
+  });
+
+  it('gives more gems for the lira in every bigger pack', () => {
+    const each = GEM_PACKS.map((p) => p.tryKurus / p.gems);
+    expect(each).toEqual([...each].sort((a, b) => b - a));
   });
 });

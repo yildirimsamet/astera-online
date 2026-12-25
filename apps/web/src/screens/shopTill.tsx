@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cosmeticEurCents, isPlanetCosmetic, skinGemPrice, type CosmeticId, type StoreItemId } from '@astera/rules';
+import { cosmeticEurCents, cosmeticTryKurus, isPlanetCosmetic, skinGemPrice, type CosmeticId, type StoreItemId } from '@astera/rules';
 import { Banner, GameButton } from '../game-ui/index.js';
 import { BUNDLE_PRICE, SKIN_PRICE, bundleSaving, priceText, type Currency } from '../lib/skinStore.js';
-import { SKIN_COLLECTIONS } from '../ui/skinCatalog.js';
 import { ShopierPayButton, ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 import { SkinGemBuy, type GemPurse } from './SkinGemBuy.js';
 
@@ -11,17 +10,13 @@ import { SkinGemBuy, type GemPurse } from './SkinGemBuy.js';
 export interface PriceQuote { formatted: string; currencyCode: string; amount?: number }
 type Item = CosmeticId | 'bundle';
 
-/** Polar sells the country looks but Turkey's in euros only. */
-const EUR_ONLY = new Set<StoreItemId>([...SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'), ...SKIN_COLLECTIONS.legendary.ids]);
-
 export interface TillProps {
   prices?: Partial<Record<StoreItemId, PriceQuote>>;
   countryCode?: string;
   /** Checkout is open. */
   enabled?: boolean;
   /**
-   * The prices are the app store's own, in the player's money (Play): the euro-only rule of the web's country
-   * looks (Polar sells them in euros only) does not apply (review 2026-12-19).
+   * The prices are the app store's own, in the player's money (Play), and our list prices never stand in for them (review 2026-12-19).
    */
   storePrices?: boolean;
   /** A checkout is being created: its press waits rather than vanishing. */
@@ -57,25 +52,20 @@ export function useShopTill({ prices = {}, countryCode, enabled = false, storePr
   const locale = t('units.numberLocale');
   const known = prices['planet-lava']?.currencyCode;
   const currency: Currency = known === 'EUR' || known === 'TRY' ? known : countryCode ? 'EUR' : 'TRY';
-  const quote = (item: Item): PriceQuote | undefined => {
-    const found = prices[item];
-    return !storePrices && EUR_ONLY.has(item) && found?.currencyCode !== 'EUR' ? undefined : found;
-  };
-  const lira = (item: Item): number | undefined => countryCode === 'TR' && !EUR_ONLY.has(item) ? shopier?.prices[item] : undefined;
-  const open = (item: Item): boolean => enabled && pricingState === 'ready' && onPurchase !== undefined && quote(item) !== undefined;
+  const lira = (item: Item): number | undefined => countryCode === 'TR' ? shopier?.prices[item] : undefined;
+  const open = (item: Item): boolean => enabled && pricingState === 'ready' && onPurchase !== undefined && prices[item] !== undefined;
   const money = (item: Item): string | undefined => {
-    const quoted = quote(item);
+    const quoted = prices[item];
     if (quoted) return quoted.formatted;
     const amount = lira(item);
     if (amount !== undefined) return shopierPrice(amount, locale);
     // Only the planets and their set have a list price of their own to fall back on, and the app store has none of ours.
     if (storePrices || (item !== 'bundle' && !isPlanetCosmetic(item)) || (enabled && pricingState !== 'ready')) return undefined;
-    const paid = EUR_ONLY.has(item) ? 'EUR' : currency;
-    return priceText(item === 'bundle' ? BUNDLE_PRICE[paid] : paid === 'EUR' ? cosmeticEurCents(item) / 100 : SKIN_PRICE.TRY, paid, locale);
+    return priceText(item === 'bundle' ? BUNDLE_PRICE[currency] : (currency === 'EUR' ? cosmeticEurCents : cosmeticTryKurus)(item) / 100, currency, locale);
   };
   /** The price `money` says, as a number. */
   const worth = (item: 'planet-lava' | 'bundle'): { amount: number; code: string } | undefined => {
-    const quoted = quote(item);
+    const quoted = prices[item];
     if (quoted) return quoted.amount === undefined ? undefined : { amount: quoted.amount / 100, code: quoted.currencyCode };
     const kurus = lira(item);
     if (kurus !== undefined) return { amount: kurus / 100, code: 'TRY' };

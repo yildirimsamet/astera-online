@@ -800,11 +800,15 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 /* Long words ("S’entraîner") on two keys side by side at 350 px. */
 .v2-challenge__presses .gk-btn { padding-inline: var(--gk-s2); }
 .v2-challenge__presses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gk-s2); }
-.gk-lb__row.v2-challenge__row { grid-template-columns: 25px minmax(0, 1fr) auto auto; min-height: var(--gk-hit); }
-.v2-challenge__rank { display: grid; justify-items: center; }
-.v2-challenge__who { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.v2-challenge__row .v2-challenge__score { display: grid; grid-template-columns: auto auto; justify-content: end; gap: 2px 5px; }
-.v2-challenge__row .gk-stars { grid-column: 1 / -1; justify-self: end; }
+.gk-lb__row.v2-challenge__row { grid-template-columns: 22px 32px minmax(0, 1fr) auto auto; min-height: var(--gk-hit); }
+.v2-challenge__who { display: grid; gap: 2px; min-width: 0; }
+.v2-challenge__name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gk-podium__score .v2-challenge__score { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 5px; font-size: var(--gk-t-floor); line-height: 1.15; }
+.gk-podium__score .gk-stars { flex-basis: 100%; justify-content: center; }
+.v2-challenge__row .v2-challenge__score { font-size: var(--gk-t-floor); }
+.v2-challenge__gem { width: 20px; height: 20px; object-fit: contain; }
+.v2-challenge__first { display: grid; justify-items: center; gap: 2px; margin: 0; padding: var(--gk-s3); text-align: center; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.v2-challenge__first b { font-size: var(--gk-t-lead); color: var(--gk-ink); }
 
 /* A friendly battle's sheet (`FriendlySheet`): the fleet that flies, a coin a ship type, and its three facts. */
 .v2-friendly { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gk-s2); }

@@ -91,27 +91,33 @@
   },
   "planet-horizon": {
     "productId": "90fc9414-f933-44ab-8990-54262d05503f",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "planet-helios": {
     "productId": "746df6e1-93a9-4d9a-8f3a-e9bb33381049",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "planet-voideye": {
     "productId": "9450dc3f-128e-4068-a0f6-394b7283678c",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "planet-prism": {
     "productId": "6bebe864-e1cc-4285-9367-21e5d0145c46",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "planet-tempest": {
     "productId": "d686415d-82d3-44ee-912d-d3568e1ed23c",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "planet-sovereign": {
     "productId": "e4399974-2b94-45d1-925f-05c47433bac8",
-    "eurAmount": 349
+    "eurAmount": 349,
+    "tryAmount": 11900
   },
   "ship-scorpion": {
     "productId": "a30704d1-39a4-4329-8247-bf13b162fd7a",

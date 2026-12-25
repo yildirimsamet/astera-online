@@ -135,6 +135,8 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Onur rozeti | `HonorBadge` |
 | Klan amblemi ve seviyesi | `ClanEmblem`, `ClanLevelBadge` |
 | Ödül | `RewardPod`. Ödül açılan bir şeydir. |
+| Bir sıralamanın ilk üçü | `Podium`: boyalı kürsü (`kit/podium.webp`), ortada altın, solda gümüş, sağda bronz. Basamakta gezegen, ad, sonuç ve yerin ödülü durur; boş basamak ödülüyle görünür kalır. `press` verilirse basamağın tamamı tek düğmedir |
+| Bir yerin kazandırdığı Elmas | `GemPrize` (0 ise hiç çizilmez) |
 
 **Görsel:** 40 px ve üstündeki boyalı ikon `ArtIcon`'dur. 40 px altındaki işaret `Glyph`'tir; boyalı ikon küçükte çamura döner.
 

@@ -1,4 +1,4 @@
-import { LEGEND_SKIN_IDS, type PlanetSkinId } from '@astera/rules';
+import { LEGEND_RING_IDS, LEGEND_SKIN_IDS, type CosmeticCategory, type CosmeticId, type PlanetSkinId } from '@astera/rules';
 import { skinAsset } from './skinAssets.js';
 
 /** Merchandising stays separate from ownership and the visual recipe. */
@@ -25,6 +25,25 @@ export const hasRecoveryLook = (id: string): boolean => SKIN_COLLECTIONS.element
 
 export type SkinCollectionId = keyof typeof SKIN_COLLECTIONS;
 export const SKIN_COLLECTION_IDS = ['legendary', 'elemental', 'country'] as const satisfies readonly SkinCollectionId[];
+
+/** The rings' own kinds (owner 2026-12-25): bodies, lights of the sky, and ice, crystal and fire. */
+export const RING_COLLECTIONS = {
+  legendary: { ids: LEGEND_RING_IDS, nameKey: 'skins.legendaryRings' },
+  star: { ids: ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-nebula', 'ring-envoy'], nameKey: 'skins.starRings' },
+  elemental: { ids: ['ring-inferno', 'ring-saturn', 'ring-prism'], nameKey: 'skins.elementalRings' },
+} as const;
+export const RING_COLLECTION_IDS = ['legendary', 'star', 'elemental'] as const satisfies readonly (keyof typeof RING_COLLECTIONS)[];
+
+interface ShopCollection {
+  readonly id: string;
+  readonly ids: readonly CosmeticId[];
+  readonly nameKey: (typeof SKIN_COLLECTIONS)[SkinCollectionId]['nameKey'] | (typeof RING_COLLECTIONS)[keyof typeof RING_COLLECTIONS]['nameKey'];
+}
+/** The kinds a shop room shelves its looks by, in order; a category without kinds is one shelf. */
+export const SHOP_COLLECTIONS: Partial<Record<CosmeticCategory, readonly ShopCollection[]>> = {
+  PLANET: SKIN_COLLECTION_IDS.map((id) => ({ id, ...SKIN_COLLECTIONS[id] })),
+  RING: RING_COLLECTION_IDS.map((id) => ({ id, ...RING_COLLECTIONS[id] })),
+};
 
 export const PLANET_SKIN_CATALOG = {
   'planet-lava': {

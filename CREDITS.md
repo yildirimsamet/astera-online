@@ -132,6 +132,7 @@ them into `detail.webp` and `normal.webp`; the colours are ours. `flat` and `haz
 | File | Used for | Source | Author | Licence |
 |---|---|---|---|---|
 | all 26 | resources, gems, HUD presses, action tiles, battle stars and crests (160 px WebP, cut by `tools/v2-ui-icons.py`) | painted to order, 2026-12-03 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |
+| `kit/podium.webp` | the steps under a ranking's first three (cut, front panels lengthened, 1140 px) | painted to order, 2026-12-25 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |
 
 ## Battle marks (`apps/web/public/assets/v2base/battle/`)
 
