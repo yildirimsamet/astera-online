@@ -15,11 +15,10 @@ afterEach(() => { vi.restoreAllMocks(); });
 const lira = { formatted: '₺99.00', currencyCode: 'TRY' } as const;
 const turkishPrices = {
   'planet-lava': lira, 'planet-ice': lira, 'planet-toxic': lira, 'planet-desert': lira, 'planet-turkey': lira,
-  'planet-germany': { formatted: '€2.99', currencyCode: 'EUR' }, 'planet-france': { formatted: '€2.99', currencyCode: 'EUR' },
-  'planet-spain': { formatted: '€2.99', currencyCode: 'EUR' }, 'planet-japan': { formatted: '€2.99', currencyCode: 'EUR' },
+  'planet-germany': lira, 'planet-france': lira, 'planet-spain': lira, 'planet-japan': lira,
   bundle: { formatted: '₺279.00', currencyCode: 'TRY' }, 'ring-aurora': { formatted: '₺49.00', currencyCode: 'TRY' },
 } as const;
-const shopierPrices = { 'planet-lava': 9900, 'planet-toxic': 9900, 'planet-desert': 9900, bundle: 27900, 'ring-aurora': 4900 };
+const shopierPrices = { 'planet-lava': 9900, 'planet-japan': 9900, 'planet-toxic': 9900, 'planet-desert': 9900, bundle: 27900, 'ring-aurora': 4900 };
 const collection = { ownedSkinIds: ['planet-lava'] as 'planet-lava'[], planets: [{ id: 'one', name: 'Orion', skinId: null }] };
 const none = { ownedSkinIds: [] as 'planet-lava'[], planets: collection.planets };
 
@@ -53,6 +52,13 @@ describe('paying on Shopier through the commander\'s own page', () => {
     expect(primary.compareDocumentPosition(polar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(polar);
     expect(onPurchase).toHaveBeenCalledWith('planet-toxic');
+  });
+
+  it('sells a country look in lira like every other planet (owner 2026-12-25)', () => {
+    shop();
+    fireEvent.click(card(/japan/i));
+    expect(shopierPress()).toBeEnabled();
+    expect(screen.getByRole('button', { name: /buy with polar.*₺99\.00/i })).toBeEnabled();
   });
 
   it('prepares the page, then offers one way forward: pay on Shopier in a new tab', async () => {

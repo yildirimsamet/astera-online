@@ -685,7 +685,7 @@ The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHO
 
 ### Legendary worlds (2026-12-25)
 
-Six planet looks (`planet-horizon`, `-helios`, `-voideye`, `-prism`, `-tempest`, `-sovereign`) cost EUR 3.49 or 350 gems everywhere, Turkey included (owner 2026-12-25). Polar production and sandbox hold euro prices only (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-legend-2026-12-25`); Shopier sells in lira, so it does not offer them; Google Play / RevenueCat are `astera_cosmetic_planet_*`, with Turkey at Google's own conversion. No migration.
+Six planet looks (`planet-horizon`, `-helios`, `-voideye`, `-prism`, `-tempest`, `-sovereign`) cost EUR 3.49, TRY 119 in Turkey, or 350 gems (owner 2026-12-25). Polar metadata is `astera_catalog: cosmetics-legend-2026-12-25`; Google Play / RevenueCat are `astera_cosmetic_planet_*`. They opened on the web in euros only; the lira price is in "Turkish prices" below. No migration.
 
 The looks went live on 2026-12-24 for gems (`dd6cb57e`). Their Polar entries go into the live `POLAR_COSMETIC_PRODUCTS` with the image that follows. An image before `dd6cb57e` refuses these ids, so a rollback that far restores the old `.env` too, and once a checkout intent exists the webhook receiver never goes back behind it.
 
@@ -694,6 +694,18 @@ The looks went live on 2026-12-24 for gems (`dd6cb57e`). Their Polar entries go 
 Six planet rings (`ring-dragon`, `-arcadia`, `-chronos`, `-whales`, `-blades`, `-sakura`) cost EUR 2.99, TRY 99 in Turkey, or 300 gems (owner 2026-12-25). Polar production holds both prices (`config/polar-cosmetics.production.json`, metadata `astera_catalog: cosmetics-legend-rings-2026-12-25`); the sandbox has no products for them yet. Shopier sells them at 9900 (`SHOPIER_PRICES`, `images/shopier/ring-*.jpg`); Google Play / RevenueCat are `astera_cosmetic_ring_*`. No migration.
 
 The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, six new entries each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles.
+
+### Turkish prices (2026-12-25)
+
+Turkey pays less than abroad, and the same in the app and on the web (owner 2026-12-25). Lira prices live in `packages/rules/src/gemStore.ts` (`GEM_PACKS[].tryKurus`, `cosmeticTryKurus`, `BUNDLE_TRY_KURUS`); tests hold the Polar mapping and both `SHOPIER_PRICES` templates to it. Gem packs rose to TRY 25 / 129 / 279 / 549 / 1399 / 2799. On the web, the Germany, France, Spain and Japan looks are now sold at TRY 99 and the legendary worlds at TRY 119, as in the app. Everything else kept its price.
+
+Release order, because a Polar checkout whose total differs from ours is refused:
+
+1. Polar live: add a TRY 9900 price to the four country products and TRY 11900 to the six legendary worlds, keeping the euro prices. The old image asks for euros explicitly, so this goes first.
+2. The new image together with the live `.env` (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`).
+3. Web and OTA, then `tools/play-iap-sync.ts --apply --only <sku>` for the six gem packs. No look changes on Play.
+
+The ten sandbox products need the same TRY prices before a sandbox purchase in Turkey can work.
 
 ### Asteroid snapshots and calendar adoption
 

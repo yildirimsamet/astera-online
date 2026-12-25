@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEGEND_RING_IDS } from '@astera/rules';
+import { BUNDLE_TRY_KURUS, COSMETICS, GEM_PACKS, cosmeticTryKurus } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { shopierReady } from '../src/services/shopier.js';
 
@@ -85,8 +85,14 @@ describe('Shopier environment gate', () => {
     const env = loadEnv({ ...base, SHOPIER_PRICES: /^SHOPIER_PRICES='(.*)'$/m.exec(template)?.[1] ?? '{}' });
     const items = Object.keys(env.SHOPIER_PRICES);
     expect(items.length).toBeGreaterThan(30);
-    // 99 ₺ in every Turkish till (owner 2026-12-25).
-    for (const ring of LEGEND_RING_IDS) expect(env.SHOPIER_PRICES[ring], ring).toBe(9900);
+    // Every look and pack with a lira price, at that price (owner 2026-12-25), in both templates.
+    const lira = Object.fromEntries([
+      ...COSMETICS.flatMap(item => { return item.free || item.retired ? [] : [[item.id, cosmeticTryKurus(item.id)]]; }),
+      ['bundle', BUNDLE_TRY_KURUS], ...GEM_PACKS.map(pack => [pack.id, pack.tryKurus]),
+    ]) as Record<string, number>;
+    expect(env.SHOPIER_PRICES).toEqual(lira);
+    const local = await readFile(resolve(process.cwd(), '../..', '.env.example'), 'utf8');
+    expect(JSON.parse(/^SHOPIER_PRICES='(.*)'$/m.exec(local)?.[1] ?? '{}')).toEqual(lira);
     for (const item of items) {
       const jpg = await readFile(resolve(process.cwd(), '../web/public/assets/images/shopier', `${item}.jpg`));
       expect(jpg.subarray(0, 3).toString('hex'), item).toBe('ffd8ff');

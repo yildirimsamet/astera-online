@@ -25,16 +25,21 @@ describe('Polar country pricing', () => {
     expect(() => testEnv({ POLAR_COSMETIC_PRODUCTS: JSON.stringify({ 'flag-vanguard': { productId: 'f372f658-e927-4051-b758-e5fa10d09f5f', eurAmount: 99 } }) })).toThrow();
   });
 
-  it('shows TRY in Turkey only for products that have a TRY price', async () => {
+  it('shows every planet and the set in lira in Turkey, the country looks too (owner 2026-12-25)', async () => {
     const lookup = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ip: '198.51.100.1', country: 'TR' }))));
     vi.stubGlobal('fetch', lookup);
     const quote = await polarPricingForIp('198.51.100.1');
     expect(quote.countryCode).toBe('TR');
     expect(quote.prices['planet-lava']).toEqual({ currencyCode: 'TRY', formatted: '₺99', amount: 9900 });
     for (const country of ['germany', 'france', 'spain', 'japan'] as const) {
-      expect(quote.prices[`planet-${country}`]).toEqual({ currencyCode: 'EUR', formatted: '€2.99', amount: 299 });
+      expect(quote.prices[`planet-${country}`]).toEqual({ currencyCode: 'TRY', formatted: '₺99', amount: 9900 });
     }
     expect(quote.prices.bundle).toEqual({ currencyCode: 'TRY', formatted: '₺279', amount: 27900 });
+    // A configured look is written the same way: whole lira without decimals, beside the fixed ones on one shelf.
+    const configured = await polarPricingForIp('198.51.100.1', testEnv({ POLAR_COSMETIC_PRODUCTS: JSON.stringify({
+      'planet-horizon': { productId: 'f372f658-e927-4051-b758-e5fa10d09f5f', eurAmount: 349, tryAmount: 11900 },
+    }) }));
+    expect(configured.prices['planet-horizon']).toEqual({ currencyCode: 'TRY', formatted: '₺119', amount: 11900 });
     expect(lookup).toHaveBeenCalledWith('https://api.country.is/198.51.100.1', expect.any(Object));
   });
 

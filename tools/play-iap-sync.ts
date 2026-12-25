@@ -2,7 +2,7 @@ import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { z } from 'zod';
-import { BUNDLE_EUR_CENTS, COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, isLegendRing, isLegendSkin, type CosmeticCategory, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, BUNDLE_TRY_KURUS, GEM_PACKS, PLAY_STORE_PRODUCTS, cosmeticEurCents, cosmeticTryKurus, type PlayStoreProduct } from '../packages/rules/src/index.js';
 import { titleAndDescription } from './play-iap-csv.js';
 
 /**
@@ -24,20 +24,6 @@ const PACKAGE_NAME = 'space.asteraonline.app';
 const PURCHASE_OPTION_ID = 'buy';
 const KEY_PATH = `${homedir()}/.config/astera/play-service-account.json`;
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}`;
-
-/** A legendary ring in Turkey (owner 2026-12-25). */
-const LEGEND_RING_TRY_LIRA = 99;
-/** Web lira per cosmetic category (Polar / Shopier), whole lira. */
-const COSMETIC_TRY_LIRA: Readonly<Record<string, number>> = {
-  PLANET: 99,
-  RING: 49,
-  ENGINE: 69,
-  FLAG: 49,
-  PROBE: 99,
-  SHIP: 99,
-  MINER: 99,
-};
-const BUNDLE_TRY_LIRA = 279;
 
 const moneySchema = z.object({ currencyCode: z.string(), units: z.string().default('0'), nanos: z.number().int().default(0) });
 export type Money = z.infer<typeof moneySchema>;
@@ -69,9 +55,6 @@ const fromCents = (currencyCode: string, cents: number): Money => ({
   nanos: (cents % 100) * 10_000_000,
 });
 
-const cosmeticCategory = (product: PlayStoreProduct): CosmeticCategory =>
-  COSMETICS.find((c) => c.id === product.itemId)?.category ?? 'PLANET';
-
 export function playBasePrice(product: PlayStoreProduct): Money {
   if (product.kind === 'gems') {
     const pack = GEM_PACKS.find((p) => p.id === product.itemId);
@@ -88,14 +71,12 @@ function turkeyPrice(product: PlayStoreProduct): Money {
     if (!pack) throw new Error(`unknown gem pack ${product.itemId}`);
     return fromCents('TRY', pack.tryKurus);
   }
-  const lira = product.itemId === 'bundle' ? BUNDLE_TRY_LIRA : isLegendRing(product.itemId) ? LEGEND_RING_TRY_LIRA : (COSMETIC_TRY_LIRA[cosmeticCategory(product)] ?? 99);
-  return fromCents('TRY', lira * 100);
+  return fromCents('TRY', product.itemId === 'bundle' ? BUNDLE_TRY_KURUS : cosmeticTryKurus(product.itemId));
 }
 
 export function playOneTimeProduct(product: PlayStoreProduct, converted: RegionPrices): PlayOneTimeProduct {
   const copy = titleAndDescription(product);
-  // A legendary world is 3.49 € everywhere: Turkey pays what Google converts that to (owner 2026-12-25).
-  const prices: Record<string, Money> = isLegendSkin(product.itemId) ? converted.regions : { ...converted.regions, TR: turkeyPrice(product) };
+  const prices: Record<string, Money> = { ...converted.regions, TR: turkeyPrice(product) };
   return {
     packageName: PACKAGE_NAME,
     productId: product.playSku,

@@ -146,12 +146,16 @@ describe('what stands in the window', () => {
     expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('350');
   });
 
-  it('asks 3.49 € for a legendary world in Turkey too, where the other planets are paid in lira (owner 2026-12-25)', () => {
-    render(front({ initialId: 'planet-horizon', countryCode: 'TR', prices: { 'planet-lava': { formatted: '₺99', currencyCode: 'TRY' }, 'planet-horizon': { formatted: '€3.49', currencyCode: 'EUR' } } }));
-    expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('€3.49');
-    expect(screen.getByRole('button', { name: /^Sun Cage/ })).toHaveTextContent('€3.49');
+  it('asks 119 ₺ for a legendary world in Turkey, as the app does (owner 2026-12-25)', () => {
+    render(front({ initialId: 'planet-horizon', countryCode: 'TR', prices: { 'planet-lava': { formatted: '₺99', currencyCode: 'TRY' }, 'planet-horizon': { formatted: '₺119', currencyCode: 'TRY' } },
+      shopier: { prices: { 'planet-horizon': 11_900 }, requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) } }));
+    expect(screen.getByRole('button', { name: /^Event Horizon/ })).toHaveTextContent('₺119');
+    // Its list price, before its product answers.
+    expect(screen.getByRole('button', { name: /^Sun Cage/ })).toHaveTextContent('₺119');
     expect(screen.getByRole('button', { name: /^Lava/ })).toHaveTextContent('₺99');
-    expect(within(screen.getByRole('region', { name: i18n.t('skins.priceTitle') })).getByRole('button', { name: /€3\.49/ })).toBeEnabled();
+    const till = within(screen.getByRole('region', { name: i18n.t('skins.priceTitle') }));
+    expect(till.getByRole('button', { name: i18n.t('skins.shopierBuy', { price: '₺119' }) })).toBeEnabled();
+    expect(till.getByRole('button', { name: i18n.t('skins.buy', { price: '₺119' }) })).toBeEnabled();
   });
 
   it('never repeats a look on a shelf, offers nothing off sale, and keeps what is owned for last', () => {

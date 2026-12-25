@@ -30,17 +30,17 @@ export interface GemPackDefinition {
   readonly usdCents: number;
   /** Default EUR price in cents for Web Polar / Play Console CSV baseline. */
   readonly eurCents: number;
-  /** TRY price in kuruş: Clash of Clans Turkey store, copied by the owner 2026-12-18 (Play TR + Shopier). */
+  /** TRY price in kuruş, for Play in Turkey and Shopier (owner 2026-12-25: raised so that no look costs more than the pack that buys it). */
   readonly tryKurus: number;
 }
 
 export const GEM_PACKS: readonly GemPackDefinition[] = [
-  { id: 'gems-80', playSku: 'astera_gems_80', gems: 80, usdCents: 99, eurCents: 119, tryKurus: 1500 },
-  { id: 'gems-500', playSku: 'astera_gems_500', gems: 500, usdCents: 499, eurCents: 599, tryKurus: 7900 },
-  { id: 'gems-1200', playSku: 'astera_gems_1200', gems: 1200, usdCents: 999, eurCents: 1199, tryKurus: 15900 },
-  { id: 'gems-2500', playSku: 'astera_gems_2500', gems: 2500, usdCents: 1999, eurCents: 2399, tryKurus: 32900 },
-  { id: 'gems-6500', playSku: 'astera_gems_6500', gems: 6500, usdCents: 4999, eurCents: 5999, tryKurus: 81900 },
-  { id: 'gems-14000', playSku: 'astera_gems_14000', gems: 14000, usdCents: 9999, eurCents: 11999, tryKurus: 159900 },
+  { id: 'gems-80', playSku: 'astera_gems_80', gems: 80, usdCents: 99, eurCents: 119, tryKurus: 2500 },
+  { id: 'gems-500', playSku: 'astera_gems_500', gems: 500, usdCents: 499, eurCents: 599, tryKurus: 12900 },
+  { id: 'gems-1200', playSku: 'astera_gems_1200', gems: 1200, usdCents: 999, eurCents: 1199, tryKurus: 27900 },
+  { id: 'gems-2500', playSku: 'astera_gems_2500', gems: 2500, usdCents: 1999, eurCents: 2399, tryKurus: 54900 },
+  { id: 'gems-6500', playSku: 'astera_gems_6500', gems: 6500, usdCents: 4999, eurCents: 5999, tryKurus: 139900 },
+  { id: 'gems-14000', playSku: 'astera_gems_14000', gems: 14000, usdCents: 9999, eurCents: 11999, tryKurus: 279900 },
 ];
 
 const GEM_PACK_BY_ID = new Map<string, GemPackDefinition>(GEM_PACKS.map((p) => [p.id, p]));
@@ -80,7 +80,7 @@ const BY_ITEM_ID = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p)
 export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
   PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299,
 };
-/** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24), in Turkey too. */
+/** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24). */
 const LEGEND_EUR_CENTS = 349;
 export const isLegendSkin = (id: string): boolean => LEGEND_SKIN_IDS.some((legend) => legend === id);
 /** A legendary ring stands above every other ring and below a legendary world (proposed 2026-12-25; the owner sets it). */
@@ -90,6 +90,17 @@ export const cosmeticEurCents = (id: CosmeticId): number =>
   isLegendSkin(id) ? LEGEND_EUR_CENTS : isLegendRing(id) ? LEGEND_RING_EUR_CENTS : COSMETIC_EUR_CENTS[cosmeticById(id)?.category ?? 'PLANET'];
 /** The four elemental looks together. */
 export const BUNDLE_EUR_CENTS = 849;
+
+/** What a look of each category costs in Turkey, in kuruş: under the price abroad, and the same on Play, Shopier and Polar (owner 2026-12-25). */
+const COSMETIC_TRY_KURUS: Readonly<Record<CosmeticCategory, number>> = {
+  PLANET: 9900, RING: 4900, ENGINE: 6900, FLAG: 4900, PROBE: 9900, SHIP: 9900, MINER: 9900,
+};
+const LEGEND_TRY_KURUS = 11900;
+const LEGEND_RING_TRY_KURUS = 9900;
+/** What one look costs in kuruş. */
+export const cosmeticTryKurus = (id: CosmeticId): number =>
+  isLegendSkin(id) ? LEGEND_TRY_KURUS : isLegendRing(id) ? LEGEND_RING_TRY_KURUS : COSMETIC_TRY_KURUS[cosmeticById(id)?.category ?? 'PLANET'];
+export const BUNDLE_TRY_KURUS = 27900;
 
 const RATE = GEM_PACKS.find((p) => p.id === 'gems-1200')!;
 
