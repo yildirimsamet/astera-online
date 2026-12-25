@@ -11,14 +11,14 @@ export const BUNDLE_PRICE: Readonly<Record<Currency, number>> = { TRY: 279, EUR:
 export const currencyFor = (countryCode: string): Currency =>
   countryCode.toUpperCase() === 'TR' ? 'TRY' : 'EUR';
 
-export function priceText(amount: number, currency: Currency, locale: string): string {
+/** Any money a store may charge in; whole lira drop the decimals. */
+export function priceText(amount: number, currency: string, locale: string): string {
   const whole = currency === 'TRY' && Number.isInteger(amount);
   return new Intl.NumberFormat(locale, {
-    style: 'currency', currency,
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
+    style: 'currency', currency, currencyDisplay: 'narrowSymbol',
+    ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
   }).format(amount);
 }
 
-export const bundleSaving = (currency: Currency): number =>
-  Math.round((1 - BUNDLE_PRICE[currency] / (SKIN_PRICE[currency] * 4)) * 100);
+/** By how much the four together are cheaper than the four apart, in percent. */
+export const bundleSaving = (one: number, set: number): number => Math.round((1 - set / (one * 4)) * 100);

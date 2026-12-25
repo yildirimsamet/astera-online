@@ -29,7 +29,7 @@ const collection = {
  * claims on the page — no invented counts, no invented scarcity.
  */
 const prices = {
-  'planet-lava': { formatted: '€2.99', currencyCode: 'EUR' },
+  'planet-lava': { formatted: '€2.99', currencyCode: 'EUR', amount: 299 },
   'planet-ice': { formatted: '€2.99', currencyCode: 'EUR' },
   'planet-toxic': { formatted: '€2.99', currencyCode: 'EUR' },
   'planet-desert': { formatted: '€2.99', currencyCode: 'EUR' },
@@ -38,15 +38,15 @@ const prices = {
   'planet-france': { formatted: '€2.99', currencyCode: 'EUR' },
   'planet-spain': { formatted: '€2.99', currencyCode: 'EUR' },
   'planet-japan': { formatted: '€2.99', currencyCode: 'EUR' },
-  bundle: { formatted: '€8.49', currencyCode: 'EUR' },
+  bundle: { formatted: '€8.49', currencyCode: 'EUR', amount: 849 },
 } as const;
 const turkishPrices = { ...prices,
-  'planet-lava': { formatted: '₺99.00', currencyCode: 'TRY' },
+  'planet-lava': { formatted: '₺99.00', currencyCode: 'TRY', amount: 9_900 },
   'planet-ice': { formatted: '₺99.00', currencyCode: 'TRY' },
   'planet-toxic': { formatted: '₺99.00', currencyCode: 'TRY' },
   'planet-desert': { formatted: '₺99.00', currencyCode: 'TRY' },
   'planet-turkey': { formatted: '₺99.00', currencyCode: 'TRY' },
-  bundle: { formatted: '₺279.00', currencyCode: 'TRY' },
+  bundle: { formatted: '₺279.00', currencyCode: 'TRY', amount: 27_900 },
 } as const;
 const none = { ownedSkinIds: [] as ('planet-lava' | 'planet-ice')[], planets: collection.planets };
 
@@ -56,16 +56,18 @@ describe('the skin store', () => {
     const onPurchase = vi.fn();
     render(<SkinShopContent collection={collection} commander="Samet" onOpenInventory={onOpenInventory}
       prices={prices} enabled onPurchase={onPurchase} {...over} />);
+    // The shop opens on its window (shop-window.test.tsx); this file is about the planets' room.
+    fireEvent.click(within(screen.getByRole('navigation', { name: i18n.t('skins.categories') })).getByRole('button', { name: i18n.t('skins.categoryPLANET') }));
     return { onOpenInventory, onPurchase };
   };
   const card = (name: RegExp) => screen.getByRole('button', { name });
+  const plate = () => within(screen.getByRole('region', { name: i18n.t('skins.priceTitle') }));
 
   it('lets the player inspect the actual look, and its shielded look', () => {
     shop();
     expect(screen.getByTestId('preview')).toHaveTextContent(/:NORMAL$/);
     for (const id of ['planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert']) {
-      expect(screen.getByRole('img', { name: new RegExp(id.replace('planet-', ''), 'i') }))
-        .toHaveAttribute('src', `/assets/images/skins/${id}.png`);
+      expect(card(new RegExp(`^${id.replace('planet-', '')}`, 'i')).querySelector('img')).toHaveAttribute('src', `/assets/images/shop/looks/${id}.webp`);
     }
     fireEvent.click(screen.getByRole('radio', { name: /recovery shield/i }));
     expect(screen.getByTestId('preview')).toHaveTextContent(/:RECOVERY_SHIELD$/);
@@ -82,17 +84,17 @@ describe('the skin store', () => {
     shop({ collection: none });
     const elemental = screen.getByRole('region', { name: /elemental worlds/i });
     const countries = screen.getByRole('region', { name: /country worlds/i });
-    expect(within(elemental).getByRole('img', { name: /lava/i })).toBeInTheDocument();
-    expect(within(elemental).queryByRole('img', { name: /turkey/i })).toBeNull();
-    for (const name of [/turkey/i, /spain/i, /japan/i]) expect(within(countries).getByRole('img', { name })).toBeInTheDocument();
+    expect(within(elemental).getByRole('button', { name: /lava/i })).toBeInTheDocument();
+    expect(within(elemental).queryByRole('button', { name: /turkey/i })).toBeNull();
+    for (const name of [/turkey/i, /spain/i, /japan/i]) expect(within(countries).getByRole('button', { name })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /worlds/i })).toBeNull();
-    expect(screen.getByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeInTheDocument();
+    // The set of four is the elemental worlds' own offer.
+    expect(within(elemental).getByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeInTheDocument();
+    expect(within(countries).queryByRole('region')).toBeNull();
 
     fireEvent.click(card(/germany/i));
     expect(screen.getByTestId('preview')).toHaveTextContent(/^planet-germany:/);
-    expect(screen.getByRole('button', { name: /buy.*€2\.99/i })).toBeEnabled();
-    // The set of four is the elemental worlds' own offer.
-    expect(screen.queryByRole('region', { name: i18n.t('skins.bundleTitle') })).toBeNull();
+    expect(plate().getByRole('button', { name: /buy.*€2\.99/i })).toBeEnabled();
   });
 
   it('prices each look the player lacks in the reader’s money, and marks the ones they own', async () => {
@@ -174,7 +176,7 @@ describe('the skin store', () => {
     const play = Object.fromEntries(Object.keys(prices).map((id) => [id, { formatted: '₺129,99', currencyCode: 'TRY' }]));
     const { onPurchase } = shop({ collection: none, prices: play, storePrices: true });
     fireEvent.click(card(/germany/i));
-    fireEvent.click(screen.getByRole('button', { name: /buy.*129,99/i }));
+    fireEvent.click(plate().getByRole('button', { name: /buy.*129,99/i }));
     expect(onPurchase).toHaveBeenCalledWith('planet-germany');
   });
 

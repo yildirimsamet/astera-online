@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { COSMETIC_IDS, COSMETICS, cosmeticById, cosmeticsInCategory, canEquipCosmetic, shipCosmeticForHull, cosmeticCategoriesFor } from '../src/cosmeticCatalog.js';
+import { COSMETIC_IDS, COSMETICS, LEGEND_RING_IDS, cosmeticById, cosmeticsInCategory, canEquipCosmetic, shipCosmeticForHull, cosmeticCategoriesFor } from '../src/cosmeticCatalog.js';
 
 describe('multi-category cosmetics', () => {
   it('keeps stable unique identities and separates cosmetic slots', () => {
     expect(new Set(COSMETIC_IDS).size).toBe(COSMETIC_IDS.length);
-    expect(cosmeticsInCategory('RING')).toHaveLength(8);
+    expect(cosmeticsInCategory('RING')).toHaveLength(14);
     expect(cosmeticsInCategory('ENGINE')).toHaveLength(9);
     expect(cosmeticById('engine-titan')).toMatchObject({ category: 'ENGINE', style: 'titan', free: false });
     expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(18);
     expect(cosmeticsInCategory('FLAG').filter(item => item.free)).toHaveLength(4);
-    expect(cosmeticsInCategory('SHIP')).toHaveLength(4);
+    expect(cosmeticsInCategory('SHIP')).toHaveLength(5);
     expect(cosmeticsInCategory('MINER')).toEqual([]);
     expect(cosmeticById('probe-ufo')).toMatchObject({ category: 'PROBE', model: '/assets/models/probes/probe_ufo.glb' });
   });
@@ -36,6 +36,15 @@ describe('multi-category cosmetics', () => {
       expect(new Set(accents).size, category).toBe(accents.length);
     }
   });
+  it('sells six legendary rings, each its own style, and gives none of them away', () => {
+    expect(LEGEND_RING_IDS).toEqual(['ring-dragon', 'ring-arcadia', 'ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura']);
+    for (const id of LEGEND_RING_IDS) {
+      expect(cosmeticById(id), id).toMatchObject({ category: 'RING', style: id.replace('ring-', ''), free: false });
+      expect(cosmeticById(id)?.retired, id).toBeUndefined();
+      expect(canEquipCosmetic(id, 'RING', []), id).toBe(false);
+      expect(canEquipCosmetic(id, 'RING', [id]), id).toBe(true);
+    }
+  });
   it('sells three more drives as their own styles: Mach diamonds, the Pulsar jet and the Ion wake', () => {
     for (const [id, style] of [['engine-mach', 'mach'], ['engine-pulsar', 'pulsar'], ['engine-ion', 'ion']] as const) {
       expect(cosmeticById(id), id).toMatchObject({ category: 'ENGINE', style, free: false });
@@ -51,13 +60,15 @@ describe('multi-category cosmetics', () => {
     expect(cosmeticsInCategory('FLAG').filter(item => item.free).map(item => item.id))
       .toEqual(['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian']);
   });
-  it('binds the four commissioned models to their approved hulls, never to another hull', () => {
+  it('binds the commissioned models to their approved hulls, never to another hull', () => {
     for (const [id, hull, name] of [
       // 2026-12-16 (owner): the Korsan is retired, so the dragon is now the Nişancı's look.
       ['ship-red-dragon', 'SNIPER', 'red-dragon'],
       ['ship-scorpion', 'VIPER', 'scorpion'],
       ['ship-shark', 'CITADEL', 'shark'],
       ['ship-stingray', 'LEVIATHAN', 'stingray'],
+      // 2026-12-24 (owner): the skull ship is the Bombacı's look.
+      ['ship-skull', 'BOMBER', 'skull'],
     ] as const) {
       const item = shipCosmeticForHull(hull, id);
       expect(item).toMatchObject({ category: 'SHIP', hull, free: false });
@@ -65,7 +76,7 @@ describe('multi-category cosmetics', () => {
       for (const [key, suffix] of [['model', ''], ['lodModel', '_lod'], ['previewModel', '_preview']] as const) {
         expect(item?.[key]).toMatch(new RegExp(`^/assets/models/ships/skins/${name}/model${suffix}\\.glb(\\?v=[a-f0-9]{10})?$`));
       }
-      if (name === 'red-dragon') expect(item?.model).toMatch(/\?v=[a-f0-9]{10}$/);
+      if (name === 'red-dragon' || name === 'skull') expect(item?.model).toMatch(/\?v=[a-f0-9]{10}$/);
       expect(shipCosmeticForHull('DART', id)).toBeNull();
       expect(canEquipCosmetic(id, 'SHIP', [])).toBe(false);
       expect(canEquipCosmetic(id, 'SHIP', [id])).toBe(true);

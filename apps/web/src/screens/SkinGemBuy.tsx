@@ -33,6 +33,7 @@ export function SkinGemBuy({ itemId, purse }: { itemId: CosmeticId | 'bundle'; p
   const busy = spentFrom !== null;
   const gems = spentFrom ?? purse.gems;
   const missing = price - gems;
+  const short = t('skins.gemShort', { count: missing, amount: full(missing) });
   const cost = <CostLine cost={costOf('GEMS', price)} held={costOf('GEMS', gems)} />;
   const buy = async (): Promise<void> => {
     if (busy || missing > 0) return;
@@ -51,7 +52,7 @@ export function SkinGemBuy({ itemId, purse }: { itemId: CosmeticId | 'bundle'; p
   };
   return <>
     {missing > 0
-      ? <GameButton wide cost={cost} detail={t('skins.gemGet')} onPress={purse.onGems}>{t('skins.gemShort', { count: missing, amount: full(missing) })}</GameButton>
+      ? <GameButton wide cost={cost} detail={short} spoken={`${short} · ${t('skins.gemGet')}`} onPress={purse.onGems}>{t('skins.gemGet')}</GameButton>
       : <GameButton wide cost={cost} pending={busy} onPress={() => { setAsking(true); }}>{t('skins.gemBuy')}</GameButton>}
     {failure !== null && <Banner tone="warn" role="alert" title={failure} />}
     {/* It closes while an order is under way too: an answer that never comes must not hold the screen. The press stays busy. */}

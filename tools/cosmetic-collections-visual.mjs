@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 const fromCli = createRequire(`${realpathSync('node_modules/@gltf-transform/cli')}/`);
 const sharp = fromCli('sharp');
 const ids = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy',
+  'ring-dragon', 'ring-arcadia', 'ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura',
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan', 'engine-tempest', 'engine-prism', 'engine-mach', 'engine-pulsar', 'engine-ion',
   'flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian', 'flag-aurora', 'flag-helios', 'flag-singularity', 'flag-reaper', 'flag-ravager', 'flag-serpent', 'flag-phoenix', 'flag-ironfang',
   'flag-sovereign', 'flag-kraken', 'flag-oni', 'flag-voideye', 'flag-valkyrie', 'flag-scarab', 'flag-stag', 'flag-horizon', 'flag-tiger', 'flag-scorpion',
@@ -42,13 +43,13 @@ export async function verifyCosmeticCollections(output) {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${web}/v2-gallery.html?view=skin-shop&lng=tr`);
       for (const label of ['Gezegen halkası', 'Motor alevi', 'Klan bayrağı', 'Probe', 'Gemi']) {
-        await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+        await page.locator('.gk-shoprail').getByRole('button', { name: label, exact: true }).click();
         await page.locator('[data-cosmetic-ready="true"]').waitFor({ timeout: 60000 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}: ${label}`);
         await page.screenshot({ path: `${output}/${width}-${label.replaceAll(' ', '-')}.png`, fullPage: true });
       }
       await page.goto(`${web}/v2-gallery.html?view=skin-inventory&lng=tr`);
-      await page.getByRole('button', { name: /^Klan bayrağı/ }).click();
+      await page.locator('.gk-shoprail').getByRole('button', { name: 'Klan bayrağı', exact: true }).click();
       await page.locator('[data-cosmetic-ready="true"]').waitFor({ timeout: 60000 });
       assert.equal(await page.getByRole('button', { name: 'Görünümü kuşan', exact: true }).isDisabled(), true);
       await page.screenshot({ path: `${output}/${width}-inventory.png`, fullPage: true });

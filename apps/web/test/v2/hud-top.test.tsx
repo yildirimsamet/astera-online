@@ -326,6 +326,23 @@ describe('the wired top of the shell', () => {
     expect(game.openOrders).not.toHaveBeenCalled();
   });
 
+  /** Owner 2026-12-25: the base's own band said the same enemy a second time, half way down the screen; its Watch stands on the line now. */
+  it('an enemy fighting over your base can be watched from the line on the base, only while it fights', async () => {
+    const raid: RaidView = { id: 'r2', missionId: 'm2', role: 'DEFENDER', status: 'ACTIVE', planetId: 'p9', opponent: 'Vega',
+      arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 90_000).toISOString(), busy: false, aborted: null, result: null };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const top = (view: RaidView, onBase = true) => <BaseGameContext.Provider value={{ ...game, raids: [view] }}><HudTop commander="Samet" onBase={onBase} {...handlers()} /></BaseGameContext.Provider>;
+    const { rerender } = render(top(raid), { wrapper: ToastProvider });
+    await userEvent.click(screen.getByRole('button', { name: 'Watch' }));
+    expect(game.watch).toHaveBeenCalledWith('r2');
+    rerender(top({ ...raid, status: 'ORBIT_READY' }));
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    rerender(top({ ...raid, role: 'ATTACKER' }));
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    rerender(top(raid, false));
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+  });
+
   it('says what came in', async () => {
     planet = planetView({}, { bufferAlloy: 400 });
     mutate.mockImplementation((_input: undefined, options: { onSuccess: (r: unknown) => void }) => {

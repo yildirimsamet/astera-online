@@ -94,7 +94,7 @@ describe('first planet skin visuals', () => {
   });
 
   it('places each product in exactly one shop collection', () => {
-    expect([...SKIN_COLLECTIONS.elemental.ids, ...SKIN_COLLECTIONS.country.ids]).toEqual(PLANET_SKIN_IDS);
+    expect([...SKIN_COLLECTIONS.elemental.ids, ...SKIN_COLLECTIONS.country.ids, ...SKIN_COLLECTIONS.legendary.ids]).toEqual(PLANET_SKIN_IDS);
   });
 
   // Parallel fetching and reuse across individual/pair consumers are exercised
@@ -102,10 +102,10 @@ describe('first planet skin visuals', () => {
 
   it('compacts off-screen 3D skin instances before uploading their matrices', () => {
     const source = readFileSync('src/galaxy/PlanetSkinModel.tsx', 'utf8');
-    expect(source).toContain('sphereInFrustum(frustum, node.position, node.radius)');
+    expect(source).toContain('sphereInFrustum(frustum, node.position, node.radius * reach)');
   });
 
-  it('serves nine distinct screenshots of the actual looks for selection cards', () => {
+  it('serves distinct screenshots of the actual looks for selection cards', () => {
     const images = PLANET_SKIN_IDS.map((id) => {
       const path = served(PLANET_SKIN_CATALOG[id].image);
       expect(existsSync(path), id).toBe(true);

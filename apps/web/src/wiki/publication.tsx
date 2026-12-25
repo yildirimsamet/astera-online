@@ -25,7 +25,7 @@ function structuredData(page: SitePage): string {
   return JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
 }
 
-/** Every page, one under another: fourteen need no headings between them. */
+/** Every page, one under another: so few need no headings between them. */
 function Pages({ page }: { page: SitePage }) {
   const words = wikiLabels[page.language];
   return <nav className="wiki-navigation" aria-label={words.site.pages}>

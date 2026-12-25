@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { CosmeticId } from '@astera/rules';
@@ -49,17 +49,21 @@ function show({ getPricing = () => Promise.resolve(response(pricing)),
   return { fetch };
 }
 
-it('lets customers compare server prices and hull compatibility on ship, ring and probe cards before selecting them', async () => {
+it('lets customers compare server prices and hull compatibility on ship, ring and probe looks before buying them', async () => {
   show();
-  const dragon = await screen.findByRole('button', { name: /^Dragon.*€4.49/ });
-  expect(dragon).toHaveTextContent('For Sniper');
+  expect(await screen.findByRole('button', { name: 'Buy with Polar · €4.49' })).toBeEnabled();
+  expect(screen.getByRole('region', { name: i18n.t('skins.inspect') })).toHaveTextContent('For Sniper');
   expect(screen.queryByRole('button', { name: /^Whale/ })).not.toBeInTheDocument();
   expect(screen.getByText('One payment · while Astera Online operates')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Planet rings/ }));
   expect(screen.getByRole('button', { name: /^Aurora.*€3.49/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Helios.*€3.99/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Probes/ }));
-  expect(screen.getByRole('button', { name: /^UFO.*€2.49/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Buy with Polar · €2.49' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('skins.showcase') }));
+  const shelf = (name: string) => within(screen.getByRole('region', { name }));
+  expect(shelf('Ships').getByRole('button', { name: /^Dragon.*€4.49/ })).toHaveTextContent('For Sniper');
+  expect(shelf('Probes').getByRole('button', { name: /^UFO.*€2.49/ })).toBeInTheDocument();
 });
 
 it('keeps included and already owned standards distinct from paid products even if pricing contains a quote', async () => {

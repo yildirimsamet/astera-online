@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cosmeticsInCategory, type CosmeticStyle } from '@astera/rules';
+import { cosmeticsInCategory, isLegendRing, type CosmeticStyle } from '@astera/rules';
 import { cosmeticEffectRecipe, effectFragment, effectProgram, effectVertex } from '../src/galaxy/cosmeticEffects.js';
 import { prismShardTransforms, saturnRingProfile } from '../src/galaxy/cosmeticRings.js';
 it('has distinct bounded geometric recipes rather than recolours', () => {
@@ -22,7 +22,8 @@ it('makes Titan a distinct rocket recipe without allocated CPU particles', () =>
 });
 
 const LEGACY: readonly CosmeticStyle[] = ['aurora', 'helios', 'singularity', 'titan', 'vanguard', 'orbit', 'reaper', 'ravager', 'serpent', 'phoenix', 'ironfang'];
-const styles = (category: 'RING' | 'ENGINE' | 'FLAG') => cosmeticsInCategory(category).map(item => item.style!);
+/** The legendary rings are bodies, not light: `legend-rings.test.ts` holds them. */
+const styles = (category: 'RING' | 'ENGINE' | 'FLAG') => cosmeticsInCategory(category).filter(item => !isLegendRing(item.id)).map(item => item.style!);
 
 it('gives every catalogued style its own recipe instead of silently falling back to Aurora', () => {
   for (const category of ['RING', 'ENGINE', 'FLAG'] as const) {

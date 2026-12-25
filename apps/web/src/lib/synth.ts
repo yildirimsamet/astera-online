@@ -3,12 +3,12 @@
  * a breaker thrown, a furnace catching, a weld, a jump, a ship answering — are synthesized once when
  * audio unlocks: no file to fetch, nothing to wait for, the same sound every time.
  */
-export const SYNTH_CUES = ['switch', 'ignite', 'weld', 'warp', 'claim', 'crate', 'arc'] as const;
+export const SYNTH_CUES = ['switch', 'ignite', 'weld', 'warp', 'claim', 'crate', 'arc', 'chime', 'honk'] as const;
 export type SynthCue = (typeof SYNTH_CUES)[number];
 
 /** The furnace roars and the torch burns long enough for any moment they serve; the prologue cuts them to
  * its burn (`BURN_MS`) and its patch (`PATCH_MS`), a breath after each. */
-const SECONDS: Record<SynthCue, number> = { switch: 0.9, ignite: 6.4, weld: 3.9, warp: 2.1, claim: 1.8, crate: 1.5, arc: 0.9 };
+const SECONDS: Record<SynthCue, number> = { switch: 0.9, ignite: 6.4, weld: 3.9, warp: 2.1, claim: 1.8, crate: 1.5, arc: 0.9, chime: 1.9, honk: 0.5 };
 
 /** Mulberry32: a seeded noise, so a cue is identical on every device and every run. */
 function noiseSource(seed: number): () => number {
@@ -99,6 +99,19 @@ function sample(cue: SynthCue, t: number, rate: number, state: { noise: () => nu
         return sum + Math.sin(2 * Math.PI * f * (t - at)) * decay(t, at, 0.35) * (t >= at ? 1 : 0) / (1 + i * 0.25);
       }, 0);
       return latch + hiss + lid + chime * 0.32;
+    }
+    case 'chime': {
+      // Struck glass: a soft tick of the finger, one clear note (C5) and the off partials a bar of crystal rings with, the high ones gone first.
+      const tick = (n - state.lp(n, 3000)) * decay(t, 0, 0.004) * 0.25;
+      const ring = ([[1, 1, 0.52], [2.01, 0.22, 0.34], [2.76, 0.30, 0.17], [5.40, 0.13, 0.07]] as const)
+        .reduce((sum, [part, loud, tau]) => sum + Math.sin(2 * Math.PI * 523.25 * part * t) * loud * decay(t, 0, tau), 0);
+      return tick + ring * ramp(t, 0, 0.003);
+    }
+    case 'honk': {
+      // A truck's two-tone horn, pressed twice.
+      const blow = (from: number, to: number) => ramp(t, from, from + 0.012) * (t < to ? 1 : decay(t, to, 0.018));
+      const reed = (hz: number) => ((t * hz) % 1) * 2 - 1;
+      return state.lp(reed(311.1) + reed(392) * 0.9, 1700) * (blow(0, 0.10) + blow(0.17, 0.36) * (t >= 0.17 ? 1 : 0));
     }
     case 'claim': {
       // A ship answering: an open chord that blooms and rings out.

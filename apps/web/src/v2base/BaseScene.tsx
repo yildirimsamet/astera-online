@@ -6,7 +6,7 @@ import { whenIdle } from '../lib/idle.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import { AfterOpening, SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sceneReady.js';
-import { downgradePhysical, texturesOf } from './warm.js';
+import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BaseFx, type SpotHandle } from './BaseFx.js';
 import { BuildingModels, forgetRoomLight, renewBaseLights, type OnSpot } from './BuildingModels.js';
@@ -15,14 +15,17 @@ import { installImageRetry } from '../lib/imageRetry.js';
 import { installModelPictures } from '../lib/modelPictures.js';
 import { modelShown } from './buildingModels.js';
 import { type Pose } from './cameraView.js';
+import { Conduits } from './Conduits.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
-import { EdgeLamps, GroundPlane, LAYER, SkyStars } from './Ground.js';
+import { EdgeLamps, LAYER, SkyStars } from './Ground.js';
+import { withLand, type LandHands } from './landLife.js';
+import { DeckFloor, MoonLand } from './MoonLand.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, roofOf } from './spriteModel.js';
-import { NEAR_FADE, borderRocks, droneOrbit, rockPiece, rockTint } from './terrain.js';
+import { droneOrbit } from './terrain.js';
 import { ATLAS, BASE_KIT, FX_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
 import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
@@ -32,11 +35,6 @@ import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
  * the field's diagonal at the isometric angle; what the fingers do to it is `Hands` (`CameraRig`).
  * Every kit node is one instanced draw.
  */
-/** agy's land kit (`tools/v2-land.mjs`): one node a piece. */
-const LAND_KIT = '/assets/v2base/land/land_kit.glb';
-/** One land for every base for now; a base's own seed later (each its own corner of the planet). */
-const LAND_SEED = 7;
-
 const SLAB = '#4a505c';
 
 /** What is being placed or carried: where it would stand, whether it fits there, and what it left behind. */
@@ -76,6 +74,8 @@ interface Props {
   turned?: (away: boolean) => void;
   /** A new number turns the view back round to the base's first facing (the compass). */
   home?: number;
+  /** The land round the base answers the fingers (`LandLife`); false while the player is being led through a step. */
+  playful?: boolean;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
   /** Given: the scene is not drawn until its shaders are compiled behind the arrival dust, then this is told once (`SceneShaders`). */
@@ -88,7 +88,7 @@ installModelPictures();
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children, onWarm }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, playful = true, children, onWarm }: Props) {
   const quality = useRenderQuality();
   const preset = QUALITY_PRESETS[quality];
   const dprCap = useScaledDprCap(preset.dprCap);
@@ -96,7 +96,16 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
   const hand = useRef(hands);
-  useLayoutEffect(() => { hand.current = hands; }, [hands]);
+  // Out on the land the fingers play with what stands there, but not in a battle and not while something is being placed.
+  const toys = useRef<LandHands>(null);
+  const hold = useRef<{ taken: LandHands | null }>({ taken: null });
+  const play = playful && reach === undefined && held.length === 0;
+  useLayoutEffect(() => { hand.current = play ? withLand(hands, () => toys.current, hold.current) : hands; }, [hands, play]);
+  useLayoutEffect(() => {
+    if (play) return;
+    hold.current.taken?.drop();
+    hold.current.taken = null;
+  }, [play]);
   // What stands as agy's 3D model (savaş kalbi §12 Z2), what is painted, and what still stands as a kit part.
   // A line of walls stands on the posts at its ends; a gate stands on two edge posts, none in the middle.
   // The working buildings' effects (owner 2026-12-15): the models say where, BaseFx draws them.
@@ -129,16 +138,16 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {onWarm && <SceneShaders onWarm={onWarm} />}
-      {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
-      <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
+      {/* A bright clear light: a warm sun from the upper left, the blue sky and the navy ground filling its shadows. */}
+      <hemisphereLight args={['#d3def5', '#8f9fb8', 1.65]} />
       <Sun />
       <SkyStars />
-      <Suspense fallback={<ScenePending />}><GroundPlane /></Suspense>
+      {/* One land for the base and its battles (owner 2026-12-25): the four grounds round the deck are where fleets land. */}
+      <Suspense fallback={<ScenePending />}><MoonLand still={reach !== undefined} toys={toys} /></Suspense>
+      <Suspense fallback={<ScenePending />}><DeckFloor /></Suspense>
       <EdgeLamps />
+      <Conduits items={items} live={live} />
       {grid !== undefined && <HomeGrid items={items} held={held} shown={grid} />}
-      <Suspense fallback={<ScenePending />}>
-        <Land seed={LAND_SEED} />
-      </Suspense>
       <Slabs items={models} />
       <Suspense fallback={<ScenePending />}><WallField items={items} /></Suspense>
       {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={MARK.left} fill={0.3} faint />)}
@@ -214,100 +223,6 @@ function Warm() {
     return () => { cancelled = true; left(); cancelAnimationFrame(timer); };
   }, [active, get]);
   return null;
-}
-
-/**
- * The moon round the field: agy's 3D rocks, spires, craters and mountains (`terrain.ts`), solid from every side the eye
- * turns or tilts to (owner 2026-12-09). Each piece of the kit is one instanced draw of every rock it stands for, each
- * turned its own way and tinted by the minerals under it.
- */
-function Land({ seed }: { seed: number }) {
-  const gltf = useLoader(GLTFLoader, LAND_KIT, meshopt);
-  const camera = useThree((s) => s.camera);
-  const reach = useMemo(() => ({ value: 100 }), []);
-  const draws = useMemo(() => {
-    const byNode = new Map<string, ReturnType<typeof borderRocks>>();
-    for (const r of borderRocks(seed)) {
-      const { node } = rockPiece(r);
-      byNode.set(node, [...(byNode.get(node) ?? []), r]);
-    }
-    const out: THREE.InstancedMesh[] = [];
-    const owned: THREE.Material[] = [];
-    const converted = new Map<THREE.Material, THREE.Material>();
-    const adapt = (m: THREE.Material): THREE.Material => {
-      const known = converted.get(m);
-      if (known) return known;
-      const next = downgradePhysical(m);
-      thinNear(next, reach);
-      converted.set(m, next);
-      if (next !== m) owned.push(next);
-      return next;
-    };
-    const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
-    for (const [node, rocks] of byNode) {
-      const piece = gltf.scene.getObjectByName(node);
-      if (!piece) continue;
-      gltf.scene.updateMatrixWorld(true);
-      piece.traverse((part) => {
-        if (!isMesh(part)) return;
-        // The part as the kit holds it (every piece stands at the origin; its own node carries the meshopt
-        // quantisation's scale and offset, so it is kept), then put down where the rock stands.
-        const local = part.matrixWorld;
-        const mat = Array.isArray(part.material) ? part.material.map(adapt) : adapt(part.material);
-        const im = new THREE.InstancedMesh(part.geometry, mat, rocks.length);
-        rocks.forEach((r, k) => {
-          const s = rockPiece(r).scale;
-          place.compose(at.set(r.x, 0, r.z), turn.setFromAxisAngle(up, r.yaw), size.set(s, s, s)).multiply(local);
-          im.setMatrixAt(k, place);
-          const [cr, cg, cb] = rockTint(r);
-          im.setColorAt(k, tint.setRGB(cr, cg, cb));
-        });
-        im.castShadow = false;
-        im.receiveShadow = true;
-        im.raycast = () => undefined;
-        im.computeBoundingSphere();
-        out.push(im);
-      });
-    }
-    return { draws: out, owned };
-  }, [gltf, seed, reach]);
-  useLayoutEffect(() => () => { for (const im of draws.draws) im.dispose(); for (const m of draws.owned) m.dispose(); }, [draws]);
-  // How far the eye is from the ground it looks at: the near rocks thin within a share of that.
-  useFrame(() => {
-    const down = -FORWARD.set(0, 0, -1).applyQuaternion(camera.quaternion).y;
-    reach.value = camera.position.y / Math.max(1e-3, down);
-  });
-  return <>{draws.draws.map((im) => <primitive key={im.uuid} object={im} />)}</>;
-}
-
-const FORWARD = new THREE.Vector3();
-/** Ordered 4×4 thresholds: a thinning rock drops whole pixels in a fine even pattern, no blending, no sorting. */
-const BAYER = '0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.';
-
-/** A land material that leaves out the pixels of a rock close in front of the eye (`nearFade`, screen-door dither). */
-function thinNear(material: THREE.Material, reach: { value: number }): void {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uReach = reach;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vNearAt;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 nearAt = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          nearAt = instanceMatrix * nearAt;
-        #endif
-        vNearAt = (modelMatrix * nearAt).xyz;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uReach;\nvarying vec3 vNearAt;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float nearT = clamp((distance(vNearAt, cameraPosition) / uReach - ${NEAR_FADE.from.toFixed(2)}) / ${(NEAR_FADE.to - NEAR_FADE.from).toFixed(2)}, 0.0, 1.0);
-        float nearK = nearT * nearT * (3.0 - 2.0 * nearT);
-        if (nearK < 1.0) {
-          const float BAYER[16] = float[16](${BAYER});
-          ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-          if (nearK < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
-        }`);
-  };
-  material.customProgramCacheKey = () => 'land-thin-near';
 }
 
 /** Under every building a dark landing slab: it tells the machine from the pale dust, and shows the tiles it holds. */

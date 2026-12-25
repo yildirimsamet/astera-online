@@ -9,6 +9,7 @@ import { accounts, cosmeticEntitlements, planets, players, shopierCheckouts, sho
 import type { Env } from '../env.js';
 import { publish, publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
+import { alertRepeatRefund } from './refundAlert.js';
 import { closeShopierOrder, createShopierProduct, deleteShopierProduct, listShopierOrders, shopierReady } from './shopier.js';
 import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
 
@@ -194,7 +195,11 @@ async function revokeOrder(tx: Tx, orderId: string): Promise<void> {
     for (const row of commanders) seasons.add(row.seasonId);
   }
   for (const seasonId of seasons) await publishShard(tx, seasonId, 'world');
-  for (const accountId of owners) await tellOwner(tx, accountId);
+  for (const accountId of owners) {
+    await tellOwner(tx, accountId);
+    const looks = revoked.filter(right => right.accountId === accountId).map(right => right.cosmeticId);
+    await alertRepeatRefund(tx, accountId, { reason: 'SHOPIER_REFUND', ref: orderId, looks }, new Date());
+  }
 }
 
 /** The product names the buyer. A paid order on one of ours delivers whatever the row's status. */

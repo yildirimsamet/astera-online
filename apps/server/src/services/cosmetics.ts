@@ -167,18 +167,21 @@ export async function grantPlanetSkin(
   });
 }
 
-/** Takes back the looks of one purchase. A look still owned another way stays; a planet that wears one lost takes it off. */
+/** Takes back the looks of one purchase and answers how many went. A look still owned another way stays; a planet that wears one lost takes it off. */
 export async function revokeLooksInTx(tx: Tx, accountId: string, source: 'REVENUECAT' | 'GEMS', orderId: string,
-  skinIds: readonly string[], now: Date): Promise<void> {
+  skinIds: readonly string[], now: Date): Promise<number> {
+  let revoked = 0;
   for (const skinId of skinIds) {
-    await tx
+    const taken = await tx
       .update(cosmeticEntitlements)
       .set({ revokedAt: now })
       .where(and(
         eq(cosmeticEntitlements.source, source),
         eq(cosmeticEntitlements.orderRef, `${orderId}:${skinId}`),
         isNull(cosmeticEntitlements.revokedAt),
-      ));
+      ))
+      .returning({ id: cosmeticEntitlements.id });
+    revoked += taken.length;
     const [active] = await tx
       .select({ id: cosmeticEntitlements.id })
       .from(cosmeticEntitlements)
@@ -202,4 +205,5 @@ export async function revokeLooksInTx(tx: Tx, accountId: string, source: 'REVENU
   deferLegacyRefresh(tx, accountId, now);
   const ownerSeasons = await tx.select({ id: players.seasonId }).from(players).where(eq(players.accountId, accountId));
   for (const seasonId of new Set(ownerSeasons.map((r) => r.id))) await publishShard(tx, seasonId, 'world');
+  return revoked;
 }

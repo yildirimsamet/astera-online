@@ -18,6 +18,16 @@ describe('v2 base gestures', () => {
     expect(g.up(1, 103, 102, 90)).toEqual([{ kind: 'tap', x: 100, y: 100 }]);
   });
 
+  it('the first finger is told of the moment it comes down, before it is known what it means: what drives by is there then', () => {
+    const pressed: number[][] = [];
+    const g = make({ press: (x, y) => { pressed.push([x, y]); } });
+    g.down(1, 100, 100, 0);
+    expect(pressed).toEqual([[100, 100]]);
+    g.down(2, 200, 100, 10);
+    g.move(1, 140, 100, 20);
+    expect(pressed).toHaveLength(1);
+  });
+
   it('a press that moves pans by exactly what the finger moved after it is known to be a pan, with no leap of the slop', () => {
     const g = make();
     g.down(1, 100, 100, 0);

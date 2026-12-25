@@ -51,8 +51,8 @@ export function useLoadingActive(): boolean {
   return active;
 }
 
-/** A starting base asks for 54 files, but one by one: measured against fewer, the first to come would read 99 %. */
-const BASE_FILES = 54;
+/** A starting base asks for 50 files, but one by one: measured against fewer, the first to come would read 99 %. */
+const BASE_FILES = 50;
 /** How much of what the base needs has come (0 to 99). It never goes back. */
 function useLoadedPercent(): number {
   const [percent, setPercent] = useState(0);

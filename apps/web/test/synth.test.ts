@@ -64,6 +64,21 @@ describe('a synthesized cue', () => {
     expect(SYNTH_CUES).toContain('crate');
   });
 
+  /** Owner 2026-12-25: the crystals round the base ring when they are touched, the trucks honk. */
+  it('rings a crystal on one clear note that dies away slowly, and honks short', () => {
+    const rate = 48_000, chime = synthesize('chime', rate);
+    const strength = (hz: number) => {
+      let re = 0, im = 0;
+      chime.forEach((v, i) => { re += v * Math.cos((2 * Math.PI * hz * i) / rate); im += v * Math.sin((2 * Math.PI * hz * i) / rate); });
+      return Math.hypot(re, im);
+    };
+    for (const hz of [440, 700, 1000]) expect(strength(523.25)).toBeGreaterThan(strength(hz) * 5);
+    const loudest = (from: number, to: number) => Math.max(...chime.slice(from * rate, to * rate).map(Math.abs));
+    expect(loudest(0, 0.05)).toBeGreaterThan(0.6);
+    expect(loudest(0.8, 0.9)).toBeGreaterThan(0.04);
+    expect(synthesize('honk', rate).length / rate).toBeLessThan(0.7);
+  });
+
   it('sounds the same every time', () => {
     expect(synthesize('switch', 22_050)).toEqual(synthesize('switch', 22_050));
   });

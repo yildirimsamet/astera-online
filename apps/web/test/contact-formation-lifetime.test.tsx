@@ -119,6 +119,39 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
+/** Owner 2026-12-24: the others' cargo rockets were never drawn, and nothing told a fleet that waits from one that fights. */
+describe('what flies and shows with a foreign fleet', () => {
+  const has = (tree: ReactNode, name: string): boolean => {
+    try { component(tree, name); return true; } catch { return false; }
+  };
+  /** The rocket is a lazy model: known by the props only it gets. */
+  const rocket = (tree: ReactNode): { at: Vec3Tuple } | null => {
+    let found: { at: Vec3Tuple } | null = null;
+    const walk = (children: ReactNode) => {
+      for (const child of Children.toArray(children)) {
+        if (!isValidElement<{ at?: Vec3Tuple; base?: number; escort?: unknown; children?: ReactNode }>(child)) continue;
+        if (child.props.at !== undefined && child.props.base !== undefined && child.props.escort === undefined) found = { at: child.props.at };
+        walk(child.props.children);
+      }
+    };
+    walk(tree);
+    return found;
+  };
+  const tree = (patch: Partial<Contact>) => renderHook(() => useForeign(contact(patch))).result.current;
+
+  it('draws the rocket behind the ships, alone at the centre, and only where the server says there is one', () => {
+    expect(rocket(tree({ capsule: true }))?.at[2]).toBeLessThan(0);
+    expect(rocket(tree({ capsule: true, fleet: {} }))?.at).toEqual([0, 0, 0]);
+    expect(rocket(tree({}))).toBeNull();
+  });
+
+  it('wears a sign over a base, and none on the way', () => {
+    expect(has(tree({ orbiting: true }), 'FlightStatusBadge')).toBe(true);
+    expect(has(tree({ engagement: { arriveAt: new Date(), endsAt: new Date(Date.now() + 10_000), target: { x: 1, y: 0, z: 0 } } }), 'FlightStatusBadge')).toBe(true);
+    expect(has(tree({}), 'FlightStatusBadge')).toBe(false);
+  });
+});
+
 describe('contact formation allocations', () => {
   it('retains markers, slots and all buffers when a polling update only moves the contact', () => {
     const initial = contact();

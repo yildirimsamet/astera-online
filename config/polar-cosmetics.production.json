@@ -84,6 +84,35 @@
     "eurAmount": 399,
     "tryAmount": 9900
   },
+  "ship-skull": {
+    "productId": "9965b518-1fbc-4b12-aa1b-c34072d9fbd4",
+    "eurAmount": 399,
+    "tryAmount": 9900
+  },
+  "planet-horizon": {
+    "productId": "90fc9414-f933-44ab-8990-54262d05503f",
+    "eurAmount": 349
+  },
+  "planet-helios": {
+    "productId": "746df6e1-93a9-4d9a-8f3a-e9bb33381049",
+    "eurAmount": 349
+  },
+  "planet-voideye": {
+    "productId": "9450dc3f-128e-4068-a0f6-394b7283678c",
+    "eurAmount": 349
+  },
+  "planet-prism": {
+    "productId": "6bebe864-e1cc-4285-9367-21e5d0145c46",
+    "eurAmount": 349
+  },
+  "planet-tempest": {
+    "productId": "d686415d-82d3-44ee-912d-d3568e1ed23c",
+    "eurAmount": 349
+  },
+  "planet-sovereign": {
+    "productId": "e4399974-2b94-45d1-925f-05c47433bac8",
+    "eurAmount": 349
+  },
   "ship-scorpion": {
     "productId": "a30704d1-39a4-4329-8247-bf13b162fd7a",
     "eurAmount": 399,
@@ -118,6 +147,36 @@
     "productId": "dde1d54d-f74a-45f2-b823-ac2961df9e8d",
     "eurAmount": 199,
     "tryAmount": 4900
+  },
+  "ring-dragon": {
+    "productId": "afa76e8b-2881-423a-99c0-8684222c38b5",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-arcadia": {
+    "productId": "cba8341c-a1d4-42e4-aaee-1e709684baf1",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-chronos": {
+    "productId": "fc9aedde-3705-4ec5-b9a3-4d921e557434",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-whales": {
+    "productId": "a55ab1d1-98a6-4991-b2d5-94d1942f3892",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-blades": {
+    "productId": "48dfc707-9f66-41f6-a943-c6c3c35b1d31",
+    "eurAmount": 299,
+    "tryAmount": 9900
+  },
+  "ring-sakura": {
+    "productId": "77fccdd7-ba81-4737-b15a-8fd8f5dd77ee",
+    "eurAmount": 299,
+    "tryAmount": 9900
   },
   "engine-tempest": {
     "productId": "ba7304d5-ce7b-4f96-b761-c1c412e9088b",

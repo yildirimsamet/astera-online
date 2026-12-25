@@ -48,6 +48,21 @@ describe('planet skin ownership and equipment', () => {
   });
   afterEach(async () => { await close(); });
 
+  it('keeps a look that came later out of the inventory of a client that does not know it', async () => {
+    expect((await app.inject({ method: 'POST', url: '/api/admin/cosmetics/grant', headers: admin,
+      payload: { username: recipientUsername, skinId: 'ship-skull', orderRef: 'late-skull' } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/cosmetics/equip', headers: player,
+      payload: { category: 'SHIP', cosmeticId: 'ship-skull', hull: 'BOMBER' } })).statusCode).toBe(200);
+    const seen = async (headers: Record<string, string>) =>
+      skinCollectionSchema.parse((await app.inject({ method: 'GET', url: '/api/skins', headers: { ...player, ...headers } })).json());
+    const old = await seen({});
+    expect(old.ownedCosmeticIds).not.toContain('ship-skull');
+    expect(old.equipment?.SHIP?.BOMBER).toBeUndefined();
+    const fresh = await seen({ 'x-astera-cosmetics': 'ship-red-dragon,ship-skull' });
+    expect(fresh.ownedCosmeticIds).toContain('ship-skull');
+    expect(fresh.equipment?.SHIP?.BOMBER).toBe('ship-skull');
+  });
+
   it('equips ship skins independently, validates the hull, and removes only the selected or revoked look', async () => {
     const equip = (cosmeticId: string | null, hull?: string) => app.inject({
       method: 'POST', url: '/api/cosmetics/equip', headers: player,

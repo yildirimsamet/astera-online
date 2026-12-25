@@ -6664,3 +6664,63 @@ export const v2Raids = pgTable('v2_raids', {
   index('v2_raids_defender_idx').on(t.defenderAccountId, t.status),
   index('v2_raids_status_idx').on(t.status),
 ]);
+
+/** The week's base with a loaned fleet, or a clan mate's base with a copy of one's own (C2). */
+export type V2MockKind = 'CHALLENGE' | 'FRIENDLY';
+/** Looking (`SCOUTING`, a friendly battle only), fighting (`ACTIVE`), fought (`DONE`); never fought or never settled (`DROPPED`). */
+export type V2MockStatus = 'SCOUTING' | 'ACTIVE' | 'DONE' | 'DROPPED';
+/** What came of it beside its score: the fleet's ships that lived, as a raid's result tells them. */
+export type V2MockResult = Required<Pick<V2RaidResult, 'survivors' | 'commandCenterDestroyed'>> & Pick<V2RaidResult, 'capsulesUsed'>;
+
+/**
+ * A BATTLE THAT COSTS NOTHING (C2): the weekly challenge's attacks and friendly battles. Fought and settled as a raid is,
+ * from this row alone: no base, mission or raid knows of it. Every time in it comes from the app's clock. An attack that
+ * could not be settled (`DROPPED`) is given back, so its number is free again.
+ */
+export const v2MockBattles = pgTable('v2_mock_battles', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').$type<V2MockKind>().notNull(),
+  /** The attacker. */
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** The clan mate whose base it is a copy of. */
+  hostAccountId: uuid('host_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
+  /** The challenge week it started in, and which of the week's attacks it is. */
+  week: integer('week'),
+  attempt: integer('attempt'),
+  status: text('status').$type<V2MockStatus>().notNull(),
+  engineVersion: text('engine_version').notNull(),
+  seed: integer('seed').notNull(),
+  fleet: jsonb('fleet').$type<EquippedShip[]>().notNull(),
+  capsules: jsonb('capsules').$type<CapsuleCounts>().notNull(),
+  snapshot: jsonb('snapshot').$type<Omit<V2RaidSnapshot, 'loot'>>().notNull(),
+  commands: jsonb('commands').$type<BattleCommand[]>().notNull().default([]),
+  scoutedAt: timestamp('scouted_at', { withTimezone: true }),
+  committedAt: timestamp('committed_at', { withTimezone: true }),
+  ttlAt: timestamp('ttl_at', { withTimezone: true }),
+  lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  stars: integer('stars'),
+  percent: integer('percent'),
+  ticks: integer('ticks'),
+  result: jsonb('result').$type<V2MockResult>(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  check('v2_mock_battles_kind', sql`${t.kind} in ('CHALLENGE', 'FRIENDLY')`),
+  check('v2_mock_battles_status', sql`${t.status} in ('SCOUTING', 'ACTIVE', 'DONE', 'DROPPED')`),
+  check('v2_mock_battles_shape', sql`case when ${t.kind} = 'CHALLENGE'
+    then ${t.week} is not null and ${t.week} >= 1 and ${t.attempt} is not null and ${t.attempt} between 1 and 3 and ${t.hostAccountId} is null
+    else ${t.week} is null and ${t.attempt} is null and ${t.hostAccountId} is not null and ${t.hostAccountId} <> ${t.accountId} end`),
+  check('v2_mock_battles_score', sql`case when ${t.status} = 'DONE'
+    then num_nonnulls(${t.stars}, ${t.percent}, ${t.ticks}, ${t.result}, ${t.resolvedAt}) = 5
+    else num_nonnulls(${t.stars}, ${t.percent}, ${t.ticks}, ${t.result}) = 0 end`),
+  uniqueIndex('v2_mock_battles_attempt_uniq').on(t.accountId, t.week, t.attempt).where(sql`${t.kind} = 'CHALLENGE' and ${t.status} <> 'DROPPED'`),
+  uniqueIndex('v2_mock_battles_open_uniq').on(t.accountId).where(sql`${t.status} in ('SCOUTING', 'ACTIVE')`),
+  // The week's ranking: each account's best attack first.
+  index('v2_mock_battles_rank_idx').on(t.week, t.accountId, t.stars.desc().nullsFirst(), t.percent.desc().nullsFirst(), t.ticks, t.resolvedAt, t.id).where(sql`${t.kind} = 'CHALLENGE' and ${t.status} = 'DONE'`),
+  // The friendly log from either side; the attacker's also counts the hour's battles and the day's scouted bases.
+  index('v2_mock_battles_attacker_idx').on(t.accountId, t.createdAt),
+  index('v2_mock_battles_host_idx').on(t.hostAccountId, t.resolvedAt),
+  // The sweeps: what is open, and what is old.
+  index('v2_mock_battles_due_idx').on(t.createdAt).where(sql`${t.status} in ('SCOUTING', 'ACTIVE')`),
+  index('v2_mock_battles_created_idx').on(t.createdAt),
+]);

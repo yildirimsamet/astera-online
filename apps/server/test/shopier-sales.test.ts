@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import { loadEnv } from '../src/env.js';
-import { accounts, cosmeticEntitlements, legacyAwards, planets, shopierCheckouts, shopierOrders } from '../src/db/schema.js';
+import { accounts, adminActions, cosmeticEntitlements, legacyAwards, planets, shopierCheckouts, shopierOrders } from '../src/db/schema.js';
 import { sweepShopierCheckouts } from '../src/services/shopierSales.js';
 import { seedWorld, testDb, testEnv, type Fixture } from './helpers.js';
 import type * as Bus from '../src/stream/bus.js';
@@ -508,6 +508,21 @@ describe('Shopier sales', () => {
       personal.length = 0;
       await webhook('refund.updated', refund(body.id));
       expect(personal).toContainEqual({ playerId: fixture.playerIds[1], kind: 'private:cosmetics' });
+    });
+
+    it('alerts on the second refunded look of one commander, once per order', async () => {
+      const refunded = async (itemId: string) => {
+        const body = order(await opened(itemId));
+        await webhook('order.created', body);
+        for (let i = 0; i < 2; i += 1) await webhook('refund.updated', refund(body.id));
+        return body.id;
+      };
+      const alerts = async () => (await fixture.db.select().from(adminActions)).filter(row => row.action === 'IAP_REPEAT_REFUND_ALERT');
+      await refunded('planet-lava');
+      expect(await alerts()).toHaveLength(0);
+      const second = await refunded('planet-ice');
+      expect(await alerts()).toMatchObject([{ targetAccountId: fixture.accountIds[1],
+        details: { reason: 'SHOPIER_REFUND', ref: second, refundCount: 2 } }]);
     });
 
     it('remembers a refund that arrives before its order', async () => {

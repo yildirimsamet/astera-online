@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,6 +12,9 @@ import type { PlanetNode, Vec3Tuple } from './scene.js';
 import { cosmeticEffectRecipe, effectProgram, fleetFlagPose } from './cosmeticEffects.js';
 import { prismShardTransforms, RING_SPANS, saturnRingProfile } from './cosmeticRings.js';
 import { shardFragment, shardVertex } from './cosmeticShaders.js';
+import { LegendRing, ringStance } from './legendRings/LegendRing.jsx';
+import { legendRingOf } from './legendRings/legendRingLooks.js';
+import { SkinAssetBoundary } from './SkinAssetBoundary.jsx';
 import { createTempestFlashClock } from './tempestFlash.js';
 import { greyObject, isUnseen } from './unseenWorld.js';
 
@@ -100,6 +103,8 @@ const RING_LEAN: Partial<Record<CosmeticStyle, number>> = { saturn: .3, inferno:
 export function CosmeticRing({ id, still = false }: { id: string; still?: boolean }) {
   const item = cosmeticById(id);
   if (item?.category !== 'RING' || !item.style) return null;
+  const legend = legendRingOf(id);
+  if (legend) return <group name={id}><LegendRing look={legend} still={still} /></group>;
   const recipe = cosmeticEffectRecipe(item.style);
   const belt = RING_BELT[item.style];
   return <group name={id} rotation={[.16, 0, .28]}>
@@ -171,16 +176,19 @@ function PlumeMesh({ style, still }: { style: CosmeticStyle; still: boolean }) {
   return <mesh geometry={geometry}><EffectSurface style={style} kind={1} still={still} /></mesh>;
 }
 
-export function CosmeticFlag({ id, still = false }: { id: string; still?: boolean }) {
+/** `pole`: false is the cloth alone, hung on its own middle, as the shop shows it (owner 2026-12-24). */
+export function CosmeticFlag({ id, still = false, pole = true }: { id: string; still?: boolean; pole?: boolean }) {
   const item = cosmeticById(id);
   if (item?.category !== 'FLAG' || !item.style) return null;
   const style = item.style;
   return <group name={id}>
-    <mesh position={[-.83, 0, 0]}><cylinderGeometry args={[.018, .027, 1.9, 12]} />
-      <meshStandardMaterial color="#748497" metalness={.92} roughness={.25} />
-    </mesh>
-    <mesh position={[-.83, .98, 0]}><octahedronGeometry args={[.06]} /><meshBasicMaterial color={item.accent} /></mesh>
-    <mesh position={[0, .25, 0]}>
+    {pole && <>
+      <mesh position={[-.83, 0, 0]}><cylinderGeometry args={[.018, .027, 1.9, 12]} />
+        <meshStandardMaterial color="#748497" metalness={.92} roughness={.25} />
+      </mesh>
+      <mesh position={[-.83, .98, 0]}><octahedronGeometry args={[.06]} /><meshBasicMaterial color={item.accent} /></mesh>
+    </>}
+    <mesh position={[0, pole ? .25 : 0, 0]}>
       <planeGeometry args={[1.6, 1.03, 32, 16]} />
       <FlagFabric id={id} style={style} still={still} />
     </mesh>
@@ -260,6 +268,8 @@ function HeliosStations() {
 export function WorldCosmeticRing({ node }: { node: PlanetNode }) {
   const group = useRef<THREE.Group>(null);
   const at = useMemo(() => new THREE.Vector3(...node.position), [node.position]);
+  // A legendary ring is a body with a face to show; the others are light, the same from every side.
+  const stance = useMemo(() => legendRingOf(node.ringId) ? { quaternion: ringStance(node.position) } : {}, [node.ringId, node.position]);
   const grey = isUnseen(node);
   useFrame(({ camera }) => {
     if (!group.current) return;
@@ -269,5 +279,8 @@ export function WorldCosmeticRing({ node }: { node: PlanetNode }) {
   });
   if (!node.ringId || node.intel === 'UNKNOWN') return null;
   // Remounts when sight changes, so a world back in sight gets fresh, colour materials.
-  return <group key={grey ? 'grey' : 'live'} ref={group} position={node.position} scale={node.radius}><CosmeticRing id={node.ringId} /></group>;
+  // Its own boundary: a ring still arriving, or one that fails, never holds up a world.
+  return <group key={grey ? 'grey' : 'live'} ref={group} position={node.position} {...stance} scale={node.radius}>
+    <SkinAssetBoundary key={node.ringId} fallback={null}><Suspense fallback={null}><CosmeticRing id={node.ringId} /></Suspense></SkinAssetBoundary>
+  </group>;
 }

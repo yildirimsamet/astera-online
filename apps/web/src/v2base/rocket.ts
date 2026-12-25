@@ -43,13 +43,15 @@ export const IGNITION_S = 0.6;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const smooth = (u: number): number => u * u * (3 - 2 * u);
 
-/** Where it lands: the middle of the 3-tile strip of the edge nearest the first drop. */
+/** How far in from the grid's edge it stands (tiles): its body on the deck, clear of the sunken road and of the build box. */
+const INSET = 2.4;
+/** Where it lands: in the strip of the edge nearest the first drop. */
 export function rocketSpot(drop: { x: number; y: number }): { x: number; y: number } {
-  const far = GRID.size - 1.5;
+  const far = GRID.size - INSET;
   const edges = [drop.x, drop.y, GRID.size - drop.x, GRID.size - drop.y];
   const nearest = edges.indexOf(Math.min(...edges));
-  if (nearest === 0) return { x: 1.5, y: clamp(drop.y, 4, 38) };
-  if (nearest === 1) return { x: clamp(drop.x, 4, 38), y: 1.5 };
+  if (nearest === 0) return { x: INSET, y: clamp(drop.y, 4, 38) };
+  if (nearest === 1) return { x: clamp(drop.x, 4, 38), y: INSET };
   if (nearest === 2) return { x: far, y: clamp(drop.y, 4, 38) };
   return { x: clamp(drop.x, 4, 38), y: far };
 }

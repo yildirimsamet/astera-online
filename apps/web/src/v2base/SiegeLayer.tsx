@@ -284,7 +284,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       ...chargeMotes(battleCharges(live), clock.elapsedTime),
       ...mendMotes(openMends(live, drawn), clock.elapsedTime),
     ]);
-    exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
+    exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta, skins);
     rings.current?.draw(tauntRings(live), (idx) => {
       const at = drawnPos.get(idx);
       return at && { ...at, h: (flight.current.get(idx)?.h ?? SHIP_H) + bobOf(idx, clock.elapsedTime) };

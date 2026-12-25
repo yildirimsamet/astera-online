@@ -120,7 +120,7 @@ describe('a look bought with gems', () => {
 
   it('offers no gem press for an owned look, nor where gems are not in the game', () => {
     const { unmount } = shop({ initialId: 'planet-lava', collection: { ownedSkinIds: ['planet-lava'], planets: [] } });
-    expect(screen.queryByRole('button', { name: /gems/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /with gems|more gems/ })).toBeNull();
     unmount();
     shop({ initialId: 'planet-lava', gems: undefined });
     expect(screen.queryByRole('button', { name: /with gems/ })).toBeNull();

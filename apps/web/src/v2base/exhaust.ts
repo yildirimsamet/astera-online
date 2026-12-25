@@ -1,3 +1,4 @@
+import type { ShipSkinId } from '@astera/rules';
 import type { ShipType } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from './kitModels.js';
@@ -35,6 +36,11 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   MIRROR: { side: [-0.085, 0.085], back: 0.297, wide: 0.1 },
   COLOSSUS: { side: [-0.155, -0.052, 0.052, 0.155], back: 0.44, wide: 0.09 },
 };
+/** A look worn on a type burns at its own engines (owner 2026-12-24); `SHIP_SKIN_DRIVES` has them for the galaxy. */
+const SKIN_NOZZLES: Readonly<Partial<Record<ShipSkinId, Nozzles>>> = {
+  'ship-red-dragon': { side: [0], back: 0.42, wide: 0.17 },
+  'ship-skull': { side: [-0.059, 0.059], back: 0.48, wide: 0.09 },
+};
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 4;
 /** At the base each hull burns in its own drive colour, the galaxy's trail for it (owner 2026-12-15); in battle in its side's (owner 2026-12-22, G-02). */
@@ -60,9 +66,9 @@ export const RAGE_JET = '#ff4a9a';
  */
 const CHARGED = 1.55;
 
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean; charged?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
+export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean; charged?: boolean }, yaw: number, pace: number, seconds: number, skin?: ShipSkinId | null): Jet[] {
   if (u.faded) return [];
-  const n = NOZZLES[u.ship];
+  const n = (skin ? SKIN_NOZZLES[skin] : undefined) ?? NOZZLES[u.ship];
   const size = shipLook(u.ship);
   const fx = Math.sin(yaw), fy = Math.cos(yaw);
   const push = Math.min(1, pace / 2.4);

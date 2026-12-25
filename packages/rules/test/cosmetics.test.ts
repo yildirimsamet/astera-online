@@ -8,10 +8,11 @@ import {
 } from '../src/index.js';
 
 describe('planet skin catalogue', () => {
-  it('publishes nine stable planet products in elemental and country collections', () => {
+  it('publishes fifteen stable planet products in elemental, country and legendary collections', () => {
     expect(PLANET_SKIN_IDS).toEqual([
       'planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert',
       'planet-turkey', 'planet-germany', 'planet-france', 'planet-spain', 'planet-japan',
+      'planet-horizon', 'planet-helios', 'planet-voideye', 'planet-prism', 'planet-tempest', 'planet-sovereign',
     ]);
     expect(Object.keys(PLANET_SKINS).sort()).toEqual([...PLANET_SKIN_IDS].sort());
 
@@ -62,6 +63,16 @@ describe('planet skin catalogue', () => {
       expect(planetSkinAppearance(id, 'RECOVERY_SHIELD')).toEqual(
         planetSkinAppearance(id, 'NORMAL'),
       );
+    }
+  });
+
+  it('draws each legendary world as its own living thing, struck or not (owner 2026-12-24)', () => {
+    for (const world of ['horizon', 'helios', 'voideye', 'prism', 'tempest', 'sovereign'] as const) {
+      const id = `planet-${world}` as const;
+      expect(planetSkinById(id)?.target).toBe('PLANET');
+      const normal = planetSkinAppearance(id, 'NORMAL');
+      expect(normal).toEqual({ baseModelId: `legend-${world}`, finish: { kind: 'LIVING' }, includedAttachments: [] });
+      expect(planetSkinAppearance(id, 'RECOVERY_SHIELD')).toEqual(normal);
     }
   });
 

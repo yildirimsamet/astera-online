@@ -9,6 +9,7 @@ import { playSound } from '../lib/sound.js';
 import { ApiError, type MaintenanceAction, type MaintenanceSelection, type RepairRequest } from './client.js';
 import type { CosmeticCategory, CosmeticId, HonorBenefitTier, MobileHullId, StoreItemId } from '@astera/rules';
 import type { CapsuleCounts } from '@astera/rules/base2d';
+import { CHALLENGE } from '@astera/rules/siege2d';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   useInfiniteQuery,
@@ -370,6 +371,55 @@ export function useGemPurchases() {
 export function useSeeGemPurchases() {
   const api = useApi();
   return useMutation({ mutationFn: (ids: readonly number[]) => api.v2SeeGemPurchases(ids), retry: 2 });
+}
+
+/**
+ * The weekly challenge (C3): one read, shared by its button, its screen and the champions' marks, and asked for again as
+ * the week ends and when the ended one is final, which brings its rewards and champions. Past its end the server may still
+ * be turning the week, so a stale answer is asked about again slowly.
+ */
+export function useChallenge(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.v2Challenge,
+    queryFn: () => api.v2Challenge(),
+    enabled,
+    staleTime: 60_000,
+    refetchInterval: ({ state }) => {
+      if (!state.data) return false;
+      const now = serverNow(), left = Date.parse(state.data.endsAt) - now;
+      // The clock is an estimate, good to a second, and a read can fail: until one lands well past the final mark, it is owed.
+      const final = Date.parse(state.data.startsAt) + CHALLENGE.finalMs + 5_000, readAt = state.dataUpdatedAt + now - Date.now();
+      if (left <= 0 || (readAt < final && now >= final)) return NET_MS;
+      return (readAt < final ? final - now : left) + 500;
+    },
+    refetchIntervalInBackground: true,
+  });
+}
+
+/** The place (1 to 3) a commander took in the last finished challenge week, or null. It rides on the shared read and asks for nothing itself again. */
+export function useChampionRank(playerId: string, enabled = true): number | null {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.v2Challenge,
+    queryFn: () => api.v2Challenge(),
+    enabled,
+    staleTime: Infinity,
+    retryOnMount: false,
+    select: (view) => view.champions.find((c) => c.playerId === playerId)?.rank ?? null,
+  }).data ?? null;
+}
+
+/** Take a finished week's gems. A lost answer may have paid: the balance and the list of rewards are read again either way. */
+export function useClaimChallenge() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (week: number) => api.v2ClaimChallenge(week),
+    networkMode: 'always',
+    // Not waited for: the gems are held back from the counter as they are announced, before the new balance is read.
+    onSettled: () => { for (const queryKey of [keys.v2Base, keys.v2Challenge]) void qc.invalidateQueries({ queryKey }); },
+  });
 }
 
 /** A look for gems (owner 2026-12-24). It answers once the looks and the balance are read again, so the press ends on an owned look. */

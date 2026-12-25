@@ -6,6 +6,7 @@ import { JET_FLICKER_RATE, RAGE_JET, forwardPace, jetsOf } from '../src/v2base/e
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
+import { LAND } from '../src/v2base/moonLand.js';
 import { MEND_FLOW_S, SHIP_H, fireOf, mendMotes, moteAt, motesOf, ruinMotes, shakeOf, statusMotes, wellMotes, TEAR_ART, WELL_S, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
@@ -25,6 +26,15 @@ const DEFENSES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'];
 const rolls = (motes: readonly Mote[], after = -1): Mote[] => motes.filter((m) => {
   if (m.art !== 'SMOKE' || m.from[2] > 0.2 || m.delay <= after) return false;
   return Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]) > 0.1;
+});
+
+describe('a ship lost beside the deck', () => {
+  it('its burning rest and the scorch it leaves lie on what is under them: the sunken road, not the air over it', () => {
+    const scorch = (x0: number, y0: number): Mote => motesOf(moment({ kind: 'LOSS', by: 'SWARM', x0, y0 }), () => undefined).find((m) => m.art === 'SCORCH')!;
+    expect(scorch(21, 10).from[2]).toBeCloseTo(0.07, 6);
+    expect(scorch(10, 60).from[2]).toBeCloseTo(0.07, 6);
+    expect(scorch(8, 43.2).from[2]).toBeCloseTo(LAND.level + 0.07, 6);
+  });
 });
 
 describe('v2 battle effects', () => {
@@ -193,6 +203,17 @@ describe('v2 battle effects', () => {
     const motes = motesOf(moment({ kind: 'SHOT', by: 'SNIPER', from: 4, to: 7 }), place);
     expect(motes.some((m) => Math.hypot(m.from[0] - 1, m.from[1] - 2) < 1)).toBe(true);
     expect(motes.some((m) => m.from[0] === 20 && m.from[1] === 21)).toBe(true);
+  });
+
+  /** Owner 2026-12-24: a look has its own engines; its flames leave them, not where the plain hull's were. */
+  it('burns at the engines of the look a ship wears', () => {
+    const at = (ship: 'BOMBER' | 'SNIPER', skin?: 'ship-skull' | 'ship-red-dragon') => jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 0, 0, skin);
+    expect(at('BOMBER')).toHaveLength(3);
+    const skull = at('BOMBER', 'ship-skull');
+    expect(skull).toHaveLength(2);
+    expect(skull[0]!.x).toBeCloseTo(-skull[1]!.x);
+    expect(skull[0]!.y).toBeLessThan(0);
+    expect(at('SNIPER', 'ship-red-dragon').map((j) => Math.abs(j.x))).toEqual([0]);
   });
 
   /** Owner 2026-12-16: the dragon-skinned Sniper's shot is "ışın değil alev": a stream of fire, not the rail. */

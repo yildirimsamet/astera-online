@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COSMETICS, GALAXY, HULLS, MULTI_WORLD, TRAVEL, UNKNOWN_SIGNAL,
+  COSMETICS, GALAXY, HULLS, LEGEND_RING_IDS, MULTI_WORLD, TRAVEL, UNKNOWN_SIGNAL,
   distance, generateGalaxy, placeUnknownSignal, radarContactRange,
   rollUnknownSignalOutcome, rollUnknownSignalResources, signalTravelExact, unknownSignalOdds, validateUnknownSignalFleet,
   type CosmeticId, type Vec3,
 } from '../src/index.js';
 
 const ORIGIN = { x: 0, y: 0, z: 0 };
+const legendRings: readonly string[] = LEGEND_RING_IDS;
+/** A legendary ring is only bought: it falls from no signal, as no legendary world does. */
 const eligibleSkins = COSMETICS.filter(item =>
   (item.category === 'FLAG' && !item.free)
-  || item.category === 'RING'
+  || (item.category === 'RING' && !legendRings.includes(item.id))
   || ['planet-lava', 'planet-ice', 'planet-desert', 'planet-toxic'].includes(item.id));
 const ownedPool = eligibleSkins.map(item => item.id);
 
@@ -176,6 +178,16 @@ describe('unknown signal outcomes', () => {
     expect(Math.abs(counts.FLAG / total - 0.7)).toBeLessThan(0.03);
     expect(Math.abs(counts.PLANET / total - 0.15)).toBeLessThan(0.03);
     expect(Math.abs(counts.RING / total - 0.15)).toBeLessThan(0.03);
+  });
+
+  it('never gives a legendary ring away', () => {
+    const others = eligibleSkins.filter(item => item.category === 'RING').map(item => item.id);
+    const given = new Set<string>();
+    for (let seed = 0; seed < 4_000; seed++) {
+      const result = rollUnknownSignalOutcome(seed, 1, ownedPool.filter(id => !others.includes(id)));
+      if (result.kind === 'SKIN') given.add(result.cosmeticId);
+    }
+    expect([...given].sort()).toEqual([...others].sort());
   });
 
   it('falls back through unowned categories in fixed order, then to the same seed resources', () => {

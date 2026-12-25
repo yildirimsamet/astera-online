@@ -19,7 +19,7 @@ describe('equipped model selection in mixed formations', () => {
   });
   it('declares the measured nose for flight, LOD and inspection, including wide wings', () => {
     // 2026-12-16: the renewed dragon is polished nose on -z, like the renewed hulls.
-    for (const [id, facing] of [['ship-red-dragon', '-z'], ['ship-scorpion', '+z'], ['ship-shark', '-x'], ['ship-stingray', '+z']] as const) {
+    for (const [id, facing] of [['ship-red-dragon', '-z'], ['ship-scorpion', '+z'], ['ship-shark', '-x'], ['ship-stingray', '+z'], ['ship-skull', '-z']] as const) {
       const item = cosmeticById(id)!;
       for (const url of [item.model, item.lodModel, item.previewModel]) expect(MODEL_FACING[url!], url).toBe(facing);
     }

@@ -69,6 +69,9 @@ export const decimal = (value: number, digits = 1): string => decimals(value, di
 /** An amount kept to its own precision: 42 stays 42, 83.75 stays 83.75 — never 42.000, which reads as forty-two thousand. */
 export const upTo = (value: number, digits: number): string => value.toLocaleString(locale(), { maximumFractionDigits: digits });
 
+/** A clock's seconds to the hundredth, two digits before the point: `05.30`. */
+export const clockSeconds = (value: number): string => value.toLocaleString(locale(), { minimumIntegerDigits: 2, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const decimals = (value: number, digits: number): string =>
   value.toLocaleString(locale(), {
     minimumFractionDigits: digits,

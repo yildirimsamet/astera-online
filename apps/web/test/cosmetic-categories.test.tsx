@@ -9,16 +9,19 @@ beforeEach(async () => { await i18n.changeLanguage('en'); });
 const collection = { ownedSkinIds: [], ownedCosmeticIds: ['ring-aurora'] as const, equipment: { RING: 'ring-aurora' as const }, planets: [] };
 it('lets customers inspect separate model and effect categories without exposing equip actions in the shop', () => {
   render(<SkinShopContent commander="Orion" collection={{ ...collection, ownedCosmeticIds: [...collection.ownedCosmeticIds] }} onOpenInventory={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: /^planet rings/i }));
+  const rail = within(screen.getByRole('navigation', { name: i18n.t('skins.categories') }));
+  fireEvent.click(rail.getByRole('button', { name: /^planet rings/i }));
+  expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ring-helios');
+  fireEvent.click(screen.getByRole('button', { name: /^Aurora/ }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ring-aurora');
   expect(screen.queryByRole('button', { name: /^equip/i })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^probes/i }));
+  fireEvent.click(rail.getByRole('button', { name: /^probes/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('probe-ufo');
-  fireEvent.click(screen.getByRole('button', { name: /^clan standards/i }));
+  fireEvent.click(rail.getByRole('button', { name: /^clan standards/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('flag-aurora');
-  fireEvent.click(screen.getByRole('button', { name: /^ships/i }));
+  fireEvent.click(rail.getByRole('button', { name: /^ships/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ship-red-dragon');
-  expect(screen.getAllByText('For Sniper')).toHaveLength(2);
+  expect(screen.getByRole('region', { name: i18n.t('skins.inspect') })).toHaveTextContent('For Sniper');
   // Owner 2026-12-19: the Whale, Scorpion and Stingray are off sale; only the Dragon is on the store's ship shelf.
   expect(screen.queryByRole('button', { name: /whale/i })).not.toBeInTheDocument();
   expect(screen.queryByText('For Citadel')).not.toBeInTheDocument();
@@ -60,7 +63,8 @@ it('shop hides missing model categories while retaining categories with inspecta
   render(<SkinShopContent commander="Orion" collection={{ ownedSkinIds: [], planets: [] }} onOpenInventory={vi.fn()} />);
   const categories = within(screen.getByRole('navigation', { name: i18n.t('skins.categories') }));
   expect(categories.queryByRole('button', { name: /^miners/i })).not.toBeInTheDocument();
-  expect(categories.getAllByRole('button')).toHaveLength(6);
+  // The window and the six kinds.
+  expect(categories.getAllByRole('button')).toHaveLength(7);
 });
 
 it('offers and equips Titan as an engine without changing a ship model slot', () => {

@@ -2,13 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACKS, cosmeticById, isGemPackId } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, isGemPackId, isLegendRing, isLegendSkin } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
 const base = { DATABASE_URL: 'postgres://test', JWT_SECRET: 'test-secret-that-is-long-enough' };
 const root = resolve(import.meta.dirname, '../../..');
-const paid = EXTRA_COSMETIC_IDS.flatMap(id => {
+const paid = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS].flatMap(id => {
   const item = cosmeticById(id);
   // The third invited friend brings the Envoy ring; it was never for sale (owner 2026-12-23).
   return item && !item.free && id !== 'ring-envoy' ? [{ ...item, id }] : [];
@@ -22,16 +22,22 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('approved Polar cosmetic launch catalogue', () => {
   it.each(['sandbox', 'production'] as const)('prices every paid cosmetic exactly once in %s and excludes included flags', async environment => {
     const products = Object.fromEntries(Object.entries(await catalogue(environment)).filter(([id]) => !isGemPackId(id)));
-    expect(Object.keys(products).sort()).toEqual(paid.map(item => item.id).sort());
-    expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(paid.length);
-    for (const item of paid) {
-      const expected = item.category === 'SHIP' || item.category === 'PROBE'
+    // The legendary rings are open on live only; the sandbox has no products for them yet.
+    const sold = paid.filter(item => environment === 'production' || !isLegendRing(item.id));
+    expect(Object.keys(products).sort()).toEqual(sold.map(item => item.id).sort());
+    expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(sold.length);
+    for (const item of sold) {
+      const expected = isLegendSkin(item.id) ? { eurAmount: 349 }
+        : isLegendRing(item.id) ? { eurAmount: 299, tryAmount: 9900 }
+        : item.category === 'SHIP' || item.category === 'PROBE'
         ? { eurAmount: 399, tryAmount: 9900 }
         : item.category === 'ENGINE' ? { eurAmount: 249, tryAmount: 6900 }
           : { eurAmount: 199, tryAmount: 4900 };
       expect(products[item.id]).toMatchObject(expected);
+      // 3.49 € for everyone, Turkey included (owner 2026-12-25).
+      if (isLegendSkin(item.id)) expect(products[item.id]?.tryAmount, item.id).toBeUndefined();
       // The gem price is worked out from this table (owner 2026-12-24): the two must name the same money.
-      expect(products[item.id]?.eurAmount, item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
+      expect(products[item.id]?.eurAmount, item.id).toBe(cosmeticEurCents(item.id));
     }
     for (const id of ['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian'] as const) expect(products[id]).toBeUndefined();
   });
@@ -76,7 +82,7 @@ describe('approved Polar cosmetic launch catalogue', () => {
     const abroad = await polarPricingForIp('127.0.0.1', env);
     for (const item of paid) {
       const entry = env.POLAR_COSMETIC_PRODUCTS[item.id];
-      expect(turkey.prices[item.id]).toMatchObject({ currencyCode: 'TRY', amount: entry?.tryAmount });
+      expect(turkey.prices[item.id]).toMatchObject(isLegendSkin(item.id) ? { currencyCode: 'EUR', amount: 349 } : { currencyCode: 'TRY', amount: entry?.tryAmount });
       expect(abroad.prices[item.id]).toMatchObject({ currencyCode: 'EUR', amount: entry?.eurAmount });
     }
     expect(turkey.prices['flag-vanguard']).toBeUndefined();

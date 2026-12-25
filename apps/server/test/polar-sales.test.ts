@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
-import { cosmeticEntitlements, legacyAwards, polarSkinOrders } from '../src/db/schema.js';
+import { adminActions, cosmeticEntitlements, legacyAwards, polarSkinOrders } from '../src/db/schema.js';
 import { seedWorld, testDb, testEnv, type Fixture } from './helpers.js';
 
 const ringProductId = '17734747-6204-4a58-bec2-ff49c52e1aa1';
@@ -357,6 +357,24 @@ describe('Polar skin sales', () => {
     expect(await owned()).toEqual([]);
     expect((await webhook('order.paid', data)).statusCode).toBe(200);
     expect(await owned()).toEqual([]);
+  });
+
+  it('alerts on the second refunded look of one commander, once per order', async () => {
+    const refunded = async (itemId: 'planet-ice' | 'planet-lava') => {
+      nextCheckoutId = randomUUID();
+      expect((await purchase(itemId)).statusCode).toBe(200);
+      const [intent] = await fixture.db.select().from(polarSkinOrders).where(eq(polarSkinOrders.checkoutId, nextCheckoutId));
+      const data = { ...paid(intent!.id, itemId), checkout_id: nextCheckoutId };
+      expect((await webhook('order.paid', data)).statusCode).toBe(200);
+      for (let i = 0; i < 2; i += 1) expect((await webhook('order.refunded', { ...data, status: 'refunded' })).statusCode).toBe(200);
+      return data.id;
+    };
+    const alerts = async () => (await fixture.db.select().from(adminActions)).filter(row => row.action === 'IAP_REPEAT_REFUND_ALERT');
+    await refunded('planet-ice');
+    expect(await alerts()).toHaveLength(0);
+    const second = await refunded('planet-lava');
+    expect(await alerts()).toMatchObject([{ targetAccountId: fixture.accountIds[0],
+      details: { reason: 'POLAR_REFUND', ref: second, refundCount: 2 } }]);
   });
 
   it('does not revoke a paid skin for a refund that names a different Polar order', async () => {

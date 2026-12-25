@@ -5,14 +5,15 @@ import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
 import { BASE_GRADE } from './cameraView.js';
 import { BATTLE_LIGHT, LIGHT_SLOTS } from './battleLight.js';
-import { CAMERA_FAR, GROUND_HALF, edgeLamps, groundZones, rimFade, skyStars, type Zone } from './terrain.js';
+import { CAMERA_FAR, edgeLamps, rimFade, skyStars } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
- * in `LAYER` order, and everything that stands is drawn after it. (Two planes a hair apart fought
+ * in `LAYER` order, and everything that stands is drawn after it; the land round it never rises before it (`moonLand`
+ * tests), so the land and what stands on it are drawn first, with depth. (Two planes a hair apart fought
  * over the same depth on a phone and the land flashed while it moved: owner's video, 2026-12-03.)
  */
-export const LAYER = { sky: -110, ground: -100, plates: -95, worn: -90, mark: -80, slab: -70, grid: -60, reach: -50, foot: -40, shade: -30 } as const;
+export const LAYER = { sky: -110, ground: -100, stands: -98, plates: -95, worn: -90, mark: -80, slab: -70, grid: -60, reach: -50, foot: -40, shade: -30 } as const;
 
 /** A flat mark: blended, in the first queue, without depth. */
 export const FLAT = {
@@ -20,119 +21,32 @@ export const FLAT = {
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
 } as const;
 
-const GROUND = '/assets/v2base/ground/';
-/**
- * Metres one picture covers: the two dust plains (laid at different sizes and turns and mixed, so neither's repeat
- * shows), the base's ground, the battle deck (3 × 3 calm plates of 8 m, so they line up with the tiles; owner 2026-12-17:
- * nothing painted on it under the fight, tools/v2-deck.py).
- */
-const SPAN = { wild: 41, wild2: 57, build: 24, deck: 24 } as const;
 /** The battle grade (savaş kalbi §10.4-1): grey this much, keep this much of the value. */
-const BATTLE_GRADE = { desaturate: 0.4, value: 0.62 } as const;
+const BATTLE_GRADE = { desaturate: 0.12, value: 0.84 } as const;
 
 /**
- * The land (savaş kalbi §12 Z2; owner 2026-12-08: the whole base goes 3D): three real materials laid by zone in one
- * draw, each with its normal map, so the ground reads the same from the isometric camera and from the battle's square-on
- * one. A calm dust plain everywhere (two pictures mixed so neither repeats), precast slabs over the buildable square, a
- * steel landing deck on each battlefield, each pad with a dark lip at its edge. Detail is large on purpose: pebbles
- * shimmered at phone zoom (owner 2026-12-08: "çamur gibi, karıncalı").
- * VFX brief: what, a planet's wind-swept dust, a colony's poured pad, bolted deck plates where fleets land; asset, the
- * owner's generated ground art (assets/source/ground, tools/v2-ground.py); why, real materials under one sun read as
- * a place and stay under the ships in value. On a battle's field (`BASE_GRADE` gone: its steep look) it takes the battle grade.
+ * What a battle does to every ground (land, deck, battlefields), shared by their shaders: the grade that falls over it
+ * as the camera takes the battle's steep look (`BASE_GRADE` gone), and the flashes of what bursts over it
+ * (battleLight.ts, review D2), which light the ground's own colour from where they burst. Nothing lit: no loop runs.
  */
-export function GroundPlane() {
-  const files = ['wild', 'wild-n', 'wild2', 'wild2-n', 'build', 'build-n', 'deck', 'deck-n'].map((n) => `${GROUND}${n}.webp`);
-  const [wild, wildN, wild2, wild2N, build, buildN, deck, deckN] = useLoader(THREE.TextureLoader, files);
-  const gl = useThree((s) => s.gl);
-  const material = useMemo(() => {
-    const prep = (t: THREE.Texture | undefined, color: boolean): THREE.Texture => {
-      const c = (t ?? new THREE.Texture()).clone();
-      c.wrapS = c.wrapT = THREE.RepeatWrapping;
-      c.anisotropy = gl.capabilities.getMaxAnisotropy();
-      c.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      c.needsUpdate = true;
-      return c;
-    };
-    const t = { wild: prep(wild, true), wildN: prep(wildN, false), wild2: prep(wild2, true), wild2N: prep(wild2N, false), build: prep(build, true), buildN: prep(buildN, false), deck: prep(deck, true), deckN: prep(deckN, false) };
-    // The plain runs on to the horizon (owner 2026-12-09: a true 3D camera can look out low over it).
-    const H = GROUND_HALF;
-    // Zones in the plane's own metres (u = x + H, v = H − z), as vec4(u0, v0, u1, v1).
-    const zone = (z: Zone) => new THREE.Vector4(z.x0 + H, H - z.z1, z.x1 + H, H - z.z0);
-    const { base, fields } = groundZones();
-    const m = new THREE.MeshLambertMaterial({ map: t.wild, normalMap: t.wildN, depthWrite: false, depthTest: false });
-    m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, {
-        uWild: { value: t.wild }, uWildN: { value: t.wildN }, uWild2: { value: t.wild2 }, uWild2N: { value: t.wild2N }, uBuild: { value: t.build }, uBuildN: { value: t.buildN },
-        uDeck: { value: t.deck }, uDeckN: { value: t.deckN }, uSeen: BASE_GRADE,
-        uLightAt: BATTLE_LIGHT.at, uLightColor: BATTLE_LIGHT.color, uLights: BATTLE_LIGHT.count,
-        uBase: { value: zone(base) }, uFields: { value: fields.map(zone) },
-      });
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
-          uniform sampler2D uWild, uWildN, uWild2, uWild2N, uBuild, uBuildN, uDeck, uDeckN;
-          uniform float uSeen;
-          uniform vec4 uLightAt[${String(LIGHT_SLOTS)}];
-          uniform vec3 uLightColor[${String(LIGHT_SLOTS)}];
-          uniform int uLights;
-          uniform vec4 uBase;
-          uniform vec4 uFields[${String(fields.length)}];
-          float zoneEdge(vec2 p, vec4 r) {
-            vec2 q = max(r.xy - p, p - r.zw);
-            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-          }`)
-        .replace('#include <map_fragment>', `
-          vec2 P = vMapUv * ${(H * 2).toFixed(1)};
-          vec2 wUv = P / ${SPAN.wild.toFixed(1)};
-          vec2 w2Uv = mat2(0.8, -0.6, 0.6, 0.8) * P / ${SPAN.wild2.toFixed(1)};
-          // Which plain shows where: a wide, slow pattern of the second plain's own brightness, far larger than either picture.
-          float which = smoothstep(0.035, 0.07, dot(texture2D(uWild2, mat2(0.6, 0.8, -0.8, 0.6) * P / 233.0).rgb, vec3(0.2126, 0.7152, 0.0722)));
-          vec3 col = mix(texture2D(uWild, wUv).rgb, texture2D(uWild2, w2Uv).rgb, which);
-          vec3 nrm = mix(texture2D(uWildN, wUv).rgb, texture2D(uWild2N, w2Uv).rgb, which);
-          float lip = 0.0;
-          float b = zoneEdge(P, uBase);
-          float onBase = 1.0 - smoothstep(-0.04, 0.04, b);
-          vec2 bUv = (P - uBase.xy) / ${SPAN.build.toFixed(1)};
-          col = mix(col, texture2D(uBuild, bUv).rgb, onBase);
-          nrm = mix(nrm, texture2D(uBuildN, bUv).rgb, onBase);
-          lip = max(lip, (1.0 - smoothstep(0.0, 0.45, b)) * step(0.0, b));
-          for (int i = 0; i < ${String(fields.length)}; i++) {
-            float d = zoneEdge(P, uFields[i]);
-            float onDeck = 1.0 - smoothstep(-0.04, 0.04, d);
-            vec2 dUv = (P - uFields[i].xy) / ${SPAN.deck.toFixed(1)};
-            col = mix(col, texture2D(uDeck, dUv).rgb, onDeck);
-            nrm = mix(nrm, texture2D(uDeckN, dUv).rgb, onDeck);
-            lip = max(lip, (1.0 - smoothstep(0.0, 0.45, d)) * step(0.0, d));
-          }
-          col *= 1.0 - lip * 0.55;
-          float war = 1.0 - clamp(uSeen, 0.0, 1.0);
-          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col = mix(col, vec3(lum), ${BATTLE_GRADE.desaturate.toFixed(2)} * war) * mix(1.0, ${BATTLE_GRADE.value.toFixed(2)}, war);
-          diffuseColor.rgb *= col;`)
-        .replace('#include <normal_fragment_maps>', `
-          vec3 mapN = nrm * 2.0 - 1.0;
-          mapN.xy *= normalScale;
-          normal = normalize(tbn * mapN);`)
-        // A battle's flashes (battleLight.ts, review D2): they light the ground's own colour, from where they burst, so
-        // the plates' raised edges catch the light and their seams stay dark. Nothing lit: the loop does not run.
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          vec3 wHere = vec3(P.x - ${H.toFixed(1)}, 0.0, ${H.toFixed(1)} - P.y);
-          for (int i = 0; i < ${String(LIGHT_SLOTS)}; i++) {
-            if (i >= uLights) break;
-            vec3 toLight = uLightAt[i].xyz - wHere;
-            float fall = 1.0 - smoothstep(0.0, uLightAt[i].w, length(toLight.xz));
-            float face = max(dot(normal, normalize((viewMatrix * vec4(toLight, 0.0)).xyz)), 0.0);
-            totalEmissiveRadiance += (col * 6.0 + 0.03) * uLightColor[i] * fall * fall * (0.35 + 0.65 * face);
-          }`);
-    };
-    return m;
-  }, [wild, wildN, wild2, wild2N, build, buildN, deck, deckN, gl]);
-  useLayoutEffect(() => () => { material.dispose(); }, [material]);
-  return (
-    <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} raycast={() => undefined}>
-      <planeGeometry args={[GROUND_HALF * 2, GROUND_HALF * 2]} />
-    </mesh>
-  );
-}
+export const warUniforms = () => ({ uSeen: BASE_GRADE, uLightAt: BATTLE_LIGHT.at, uLightColor: BATTLE_LIGHT.color, uLights: BATTLE_LIGHT.count });
+export const WAR_LIGHT_PARS = /* glsl */`
+  uniform float uSeen;
+  uniform vec4 uLightAt[${String(LIGHT_SLOTS)}];
+  uniform vec3 uLightColor[${String(LIGHT_SLOTS)}];
+  uniform int uLights;`;
+/** Grades `col`. */
+export const WAR_GRADE = /* glsl */`
+  float war = 1.0 - clamp(uSeen, 0.0, 1.0);
+  col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), ${BATTLE_GRADE.desaturate.toFixed(2)} * war) * mix(1.0, ${BATTLE_GRADE.value.toFixed(2)}, war);`;
+/** Adds to `shone` the light that falls on `col` at the world place `at`, which faces `up`. */
+export const WAR_LIGHT = (at: string, up: string): string => /* glsl */`
+  for (int i = 0; i < ${String(LIGHT_SLOTS)}; i++) {
+    if (i >= uLights) break;
+    vec3 toLight = uLightAt[i].xyz - ${at};
+    float fall = 1.0 - smoothstep(0.0, uLightAt[i].w, length(toLight.xz));
+    shone += (col * 6.0 + 0.03) * uLightColor[i] * fall * fall * (0.35 + 0.65 * max(dot(${up}, normalize(toLight)), 0.0));
+  }`;
 
 /**
  * THE LEVELLED FIELD (owner's reference, 2026-12-03: an old base floor, square plates half under the

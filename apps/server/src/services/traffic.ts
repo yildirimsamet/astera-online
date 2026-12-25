@@ -240,6 +240,13 @@ export interface Contact {
   fleet?: Fleet;
   /** Prize hulls already counted in fleet; identified return flights only. */
   towing?: Fleet;
+  /**
+   * A base season's raid takes its cargo rocket out and brings it home, alone when no ship is left (owner 2026-12-24: the
+   * others' rockets were never drawn). Identified fleets only, and the same for every raid: it says nothing about who flies it.
+   */
+  capsule?: true;
+  /** It waits in orbit over the base it came to attack. Identified fleets only; a battle says `engagement` instead. */
+  orbiting?: true;
   /** Combined strikes only, after exact Telescope identification. */
   clanFleet?: { clanId: string; tag: string; label: string };
   /**
@@ -1349,12 +1356,15 @@ export function projectGalaxyTraffic(
       target: positions.get(mission.targetPlanetId),
     };
     if (!centres.origin || !centres.target) continue;
+    const raidLeg = snapshot.baseRaids !== undefined && (mission.kind === 'attack' || mission.kind === 'return');
+    const capsule = raidLeg ? ({ capsule: true } as const) : {};
     if (hpRadiation && mission.kind !== 'probe' && mission.kind !== 'death_star') {
       const flying = mission;
       const path = { origin: centres.origin, target: centres.target };
       const fleet = survivingFleet(snapshot, mission.id, now, at =>
         projectHpFlight(snapshot.missionCohorts?.get(flying.id) ?? [], missionFlightPath(flying, path), at, hpRadiation).fleet);
-      if (fleetCount(fleet) === 0) continue;
+      // Lost to radiation, it is gone; a raid's rocket that set off with no ships flies on.
+      if (fleetCount(fleet) === 0 && !(raidLeg && fleetCount(flying.fleet) === 0)) continue;
       mission = { ...mission, fleet };
     }
     // Where the craft is DRAWN flying between. The true centres are still what an
@@ -1506,6 +1516,8 @@ export function projectGalaxyTraffic(
         ...sight,
         ...inbound,
         ...engagement,
+        ...capsule,
+        ...(holding ? { orbiting: true as const } : {}),
         mass: massClass(mission.fleet),
         fleet: mission.fleet,
         ...(clanFleetByMission.has(mission.id)
@@ -1609,7 +1621,7 @@ export function projectGalaxyTraffic(
       mass: massClass(mission.fleet),
       // Sight resolves the actual hulls and their counts. Radar never reaches
       // this branch, so an exact manifest cannot leak into a CONTACT payload.
-      ...(kind === 'fleet' ? { fleet: mission.fleet } : {}),
+      ...(kind === 'fleet' ? { fleet: mission.fleet, ...capsule } : {}),
       ...(clanFleetByMission.has(mission.id)
         ? { clanFleet: clanFleetByMission.get(mission.id) }
         : {}),

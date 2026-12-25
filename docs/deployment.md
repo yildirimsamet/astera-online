@@ -677,6 +677,24 @@ Before any new-item intent, rollback must pair old image/web with old mapping (o
 
 Three engines — Mach Diamonds, Pulsar Jet, Ion Wake (`engine-mach`, `engine-pulsar`, `engine-ion`), EUR 2.49 or TRY 69 — bring the mapping to 39 paid extras / 49 offers. Products exist in sandbox and live (metadata `astera_catalog: cosmetics-wave3-2026-11-13`); IDs are in `config/polar-cosmetics.*.json` and both env templates. `SHOPIER_PRICES` gains the same three at 6900. Same order and rollback rules as wave two: roll the image with the current 36-extra mapping first, then swap only `POLAR_COSMETIC_PRODUCTS` (and `SHOPIER_PRICES`) and recreate the roles; `/api/skins/polar-pricing` must then expose 49 offers. Once a wave-three intent exists, never roll the receiver back below this release.
 
+### Skull ship look (2026-12-24)
+
+`ship-skull` (EUR 3.99 or TRY 99, 400 gems) is on sale in every store: Polar production and sandbox (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-2026-12-24`), Shopier (`SHOPIER_PRICES` 9900 and `images/shopier/ship-skull.jpg`; Shopier has no standing product, the server opens one per buyer) and Google Play / RevenueCat (`astera_cosmetic_ship_skull`, made with `tools/play-iap-sync.ts --apply --only …`). No migration.
+
+The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, one new entry each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles. A page opened before this release cannot read a fleet that wears an unknown look until it reloads; later clients draw such a ship in its own hull.
+
+### Legendary worlds (2026-12-25)
+
+Six planet looks (`planet-horizon`, `-helios`, `-voideye`, `-prism`, `-tempest`, `-sovereign`) cost EUR 3.49 or 350 gems everywhere, Turkey included (owner 2026-12-25). Polar production and sandbox hold euro prices only (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-legend-2026-12-25`); Shopier sells in lira, so it does not offer them; Google Play / RevenueCat are `astera_cosmetic_planet_*`, with Turkey at Google's own conversion. No migration.
+
+The looks went live on 2026-12-24 for gems (`dd6cb57e`). Their Polar entries go into the live `POLAR_COSMETIC_PRODUCTS` with the image that follows. An image before `dd6cb57e` refuses these ids, so a rollback that far restores the old `.env` too, and once a checkout intent exists the webhook receiver never goes back behind it.
+
+### Legendary rings (2026-12-25)
+
+Six planet rings (`ring-dragon`, `-arcadia`, `-chronos`, `-whales`, `-blades`, `-sakura`) cost EUR 2.99, TRY 99 in Turkey, or 300 gems (owner 2026-12-25). Polar production holds both prices (`config/polar-cosmetics.production.json`, metadata `astera_catalog: cosmetics-legend-rings-2026-12-25`); the sandbox has no products for them yet. Shopier sells them at 9900 (`SHOPIER_PRICES`, `images/shopier/ring-*.jpg`); Google Play / RevenueCat are `astera_cosmetic_ring_*`. No migration.
+
+The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, six new entries each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles.
+
 ### Asteroid snapshots and calendar adoption
 
 Migration `0146_asteroid_generation_snapshot` adds nullable JSONB `asteroid_spawn_hours.generation`, without backfill/new event kind. Inventory all pending journal entries rather than assuming 0146 is the only one. Rehearse exact geometry/ID/claim/target preservation and measure locks. For the documented 0146 rollout, use a private one-off `DATABASE_URL` with `lock_timeout=1000&statement_timeout=30000`, preserving existing query parameters and normal runtime URL. Never print credentials. A held reader must cause a nonzero migration exit and unchanged journal; inspect/retry after release, without killing player transactions or silently extending timeout.

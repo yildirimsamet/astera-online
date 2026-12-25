@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
-import { BASE_SIDES, FORMATIONS } from '@astera/rules/siege2d';
+import { BASE_SIDES, CHALLENGE_IDS, FORMATIONS, type ChallengeSetup } from '@astera/rules/siege2d';
 import { shipCosmeticEquipmentSchema } from './schemas.js';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
@@ -213,3 +213,61 @@ export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];
 const amountsSchema = z.object({ ALLOY: z.number().int().nonnegative(), CRYSTAL: z.number().int().nonnegative(), DEUTERIUM: z.number().int().nonnegative() });
 /** What the comeback bonus ad would pay for a won raid now, and the last day's loss still to make up (owner 2026-12-19). */
 export const comebackQuoteSchema = z.object({ bonus: amountsSchema, netLoss: amountsSchema });
+
+/** A battle with nothing at stake as its attacker sees it (C2): a challenge attack or a friendly battle, in a raid's words. */
+export const mockViewSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['CHALLENGE', 'FRIENDLY']),
+  status: z.enum(['SCOUTING', 'ACTIVE', 'DONE', 'DROPPED']),
+  /** The clan mate whose base it is; absent in a challenge. */
+  opponent: z.string().optional(),
+  week: z.number().optional(),
+  result: z.object({
+    survivors: z.array(armyShip), commandCenterDestroyed: z.boolean(), capsulesUsed: capsuleCounts.optional(),
+    stars: z.number(), percent: z.number(), ticks: z.number(),
+  }).nullable(),
+  fleet: z.array(fightingShip),
+  capsules: capsuleCounts.optional(),
+  skins: raidSkinsSchema,
+});
+export type MockView = z.infer<typeof mockViewSchema>;
+export const mockScoutSchema = mockViewSchema.extend({ base: scoutViewSchema.shape.base.unwrap() });
+export type MockScoutView = z.infer<typeof mockScoutSchema>;
+export const mockBattleSchema = mockViewSchema.extend({ seed: z.number(), base: battleViewSchema.shape.base });
+export type MockBattleView = z.infer<typeof mockBattleSchema>;
+export const mockResumeSchema = z.union([
+  mockScoutSchema.extend({ status: z.literal('SCOUTING'), scoutMs: z.number() }),
+  mockBattleSchema.extend({ status: z.literal('ACTIVE'), battleMs: z.number(), commands: z.array(commandSchema) }),
+]);
+export type MockResumeView = z.infer<typeof mockResumeSchema>;
+
+const challengeSetupSchema: z.ZodType<ChallengeSetup, z.ZodTypeDef, unknown> = z.object({
+  id: z.enum(CHALLENGE_IDS), km: z.number(), seed: z.number(),
+  layout: z.array(layoutItemSchema), held: z.array(z.object({ buildingId: z.string(), ships: z.array(fightingShip) })), formation: formationSchema,
+  room: z.number(), ships: z.array(fightingShip.pick({ ship: true, level: true, modules: true })), capsules: capsuleCounts,
+});
+const scoreSchema = z.object({ stars: z.number(), percent: z.number(), ticks: z.number() });
+const placeSchema = scoreSchema.extend({ rank: z.number() });
+const championSchema = z.object({ rank: z.number(), playerId: z.string(), name: z.string() });
+/** `battleId`, to watch it again: one's own, and everyone's once the week is final. */
+const challengeLineSchema = championSchema.merge(scoreSchema).extend({ battleId: z.string().optional() });
+export type ChallengeLine = z.infer<typeof challengeLineSchema>;
+/** `GET /api/v2/challenge`: this week's base and list, the commander's own attacks and what waits for them. */
+export const challengeViewSchema = z.object({
+  week: z.number(), startsAt: z.string(), endsAt: z.string(),
+  setup: challengeSetupSchema,
+  attacks: z.object({ used: z.number(), max: z.number() }),
+  /** The battle this commander is in now, of either kind. */
+  open: z.string().nullable(),
+  mine: placeSchema.nullable(),
+  top: z.array(challengeLineSchema),
+  /** The first three of the last finished week. */
+  champions: z.array(championSchema),
+  rewards: z.array(z.object({ week: z.number(), rank: z.number(), stars: z.number(), gems: z.number() })),
+});
+export type ChallengeView = z.infer<typeof challengeViewSchema>;
+export const challengeTopSchema = z.object({ week: z.number(), top: z.array(challengeLineSchema), mine: placeSchema.nullable() });
+export const challengeClaimSchema = z.union([z.object({ applied: z.literal(true), gems: z.number() }), z.object({ applied: z.literal(false) })]);
+/** `GET /api/v2/friendly/log`: the friendly battles fought from either side, newest first. */
+export const friendlyLogSchema = z.array(scoreSchema.extend({ id: z.string(), role: z.enum(['ATTACKER', 'DEFENDER']), opponent: z.string(), playerId: z.string(), at: z.string() }));
+export type FriendlyLogEntry = z.infer<typeof friendlyLogSchema>[number];

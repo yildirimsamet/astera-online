@@ -70,6 +70,8 @@ import { QuantityStepper } from '../ui/QuantityStepper.js';
 import { SpendBar } from '../ui/SpendBar.js';
 import { HULL_ART, RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { ChampionMark } from '../v2base/ChampionMark.js';
+import { FriendlySheet } from '../v2base/FriendlySheet.js';
 import { baseStock } from '../v2base/hudModel.js';
 import { useBaseHud } from '../v2base/useBaseHud.js';
 import { HullMark } from '../ui/icons/hulls.js';
@@ -1164,6 +1166,10 @@ function ClanMembers({
   const policy = useCommunityPolicy();
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
+  const leads = home.clan.role === 'LEADER';
+  /** A friendly battle over a mate's base (C3): in the base game, once it is known which row is mine. */
+  const friendly = baseGame && selfPlayerId !== undefined;
+  const [mate, setMate] = useState<{ playerId: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'leadership' | 'leave' | 'disband'; member?: Member } | null>(null);
   const treasury = useClanWar(!baseGame && confirm?.kind === 'disband' && home.clan.role === 'LEADER');
   const burn = treasury.data?.treasury;
@@ -1219,6 +1225,7 @@ function ClanMembers({
                 <span className="gk-crewlist__who">
                   <span className="gk-crewlist__name">
                     <strong>{member.username}</strong>
+                    <ChampionMark playerId={member.playerId} />
                     {self ? <span className="gk-chip gk-crewlist__chip" data-tone="self">{t('clan.you')}</span> : null}
                     {member.role === 'LEADER' ? <span className="gk-chip gk-clan__role">{t('clan.leader')}</span> : null}
                   </span>
@@ -1228,16 +1235,24 @@ function ClanMembers({
                     {member.activeRecently ? t('clan.members.active') : t('clan.members.away')}
                   </span>
                 </span>
-                {home.clan.role === 'LEADER' && !self ? (
+                {!self && (leads || friendly) ? (
                   <span className="gk-crewlist__acts">
-                    <GameButton size="sm" glyph="up" spoken={t('clan.members.transferTo', { name: member.username })}
-                      onPress={() => { setConfirm({ kind: 'leadership', member }); }}>
-                      {t('clan.members.transfer')}
-                    </GameButton>
-                    <GameButton size="sm" glyph="close" spoken={t('clan.members.removeName', { name: member.username })}
-                      onPress={() => { setConfirm({ kind: 'kick', member }); }}>
-                      {t('clan.members.remove')}
-                    </GameButton>
+                    {friendly ? (
+                      <GameButton size="sm" glyph="attack" spoken={`${t('base2.friendly.title')}: ${member.username}`}
+                        onPress={() => { setMate({ playerId: member.playerId, name: member.username }); }}>
+                        {t('base2.friendly.title')}
+                      </GameButton>
+                    ) : null}
+                    {leads ? <>
+                      <GameButton size="sm" glyph="up" spoken={t('clan.members.transferTo', { name: member.username })}
+                        onPress={() => { setConfirm({ kind: 'leadership', member }); }}>
+                        {t('clan.members.transfer')}
+                      </GameButton>
+                      <GameButton size="sm" glyph="close" spoken={t('clan.members.removeName', { name: member.username })}
+                        onPress={() => { setConfirm({ kind: 'kick', member }); }}>
+                        {t('clan.members.remove')}
+                      </GameButton>
+                    </> : null}
                   </span>
                 ) : null}
               </li>
@@ -1262,6 +1277,7 @@ function ClanMembers({
         ) : null}
         {kitError(actions.kick)}
         {kitError(actions.leadership)}
+        {mate && <FriendlySheet mate={mate} onClose={() => { setMate(null); }} />}
       </section>
 
       {home.clan.role === 'LEADER' ? (

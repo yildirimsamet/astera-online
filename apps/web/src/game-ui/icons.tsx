@@ -111,6 +111,9 @@ const PATHS = {
 
 export type GlyphId = keyof typeof PATHS;
 
+/** The drawing itself, for a sign painted onto a canvas in the galaxy. */
+export const glyphPath = (id: GlyphId): string => PATHS[id];
+
 export const GLYPH_IDS: readonly GlyphId[] = Object.keys(PATHS).filter((key): key is GlyphId => key in PATHS);
 
 /** The fill is the glyph's colour over the top, a shade of it below (`.gk-glyph__hi/__lo`). */

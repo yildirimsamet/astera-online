@@ -1,18 +1,20 @@
 import { createViewMemo, viewChanged } from './viewMemo.js';
 import { drawnRadius } from './coreLevelUp.js';
 import { serverNow } from '../lib/clock.js';
-import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { Fragment, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { useGltfPair } from './useGltfPair.js';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
+import type { ReactNode } from 'react';
 import type { PlanetSkinStatus } from '@astera/rules';
 import { planetModel } from '../ui/assets.js';
 import { planetSkinVisual } from '../ui/planetSkins.js';
 import { createCountryRecoveryMaterial, createPlanetSkinMaterial } from './planetSkinMaterial.js';
 import { planetSurface, solidPlanetMaterial } from './planetSurface.js';
 import { addPlanetImpact } from './planetImpactMaterial.js';
+import { LEGEND_LOOKS } from './legend/legendLooks.js';
 import { greyUnseenMaterial, modelTint, planetDrawGroups } from './unseenWorld.js';
 import type { PlanetLod } from './planetLod.js';
 import { placeBodies, placePickSpheres, planetPickRadius, seat, settleMembers } from './planetPick.js';
@@ -128,7 +130,7 @@ interface Dressed {
 type Dress = (source: THREE.Material) => Dressed;
 
 /** A skin's own finish on one of its models, with any impact scar. */
-function skinDress(source: THREE.Material, finish: NonNullable<ReturnType<typeof planetSkinVisual>>['finish'], level: number): Dressed {
+function skinDress(source: THREE.Material, finish: ModelledVisual['finish'], level: number): Dressed {
   if (finish.kind === 'PALETTE') return impactDress(createPlanetSkinMaterial(source, finish), level);
   return impactDress({ material: finish.damaged ? createCountryRecoveryMaterial(source) : solidPlanetMaterial(source.clone()), uniforms: null }, level);
 }
@@ -270,20 +272,66 @@ export function PlanetSkinModel({
   const groups = useMemo(() => planetDrawGroups(nodes), [nodes]);
   if (!visual) return null;
   return (
-    <>{groups.map(group => <LoadedPlanetSkinModel
-      key={group.key}
-      impactLevel={group.level}
-      grey={group.grey}
-      visual={visual}
-      status={status}
-      nodes={group.nodes}
-      onSelect={onSelect}
-      galaxyLod={galaxyLod}
-      previewPhaseOffset={previewPhaseOffset}
-      freezeRotation={freezeRotation}
-      onRendered={onRendered}
-    />)}</>
+    <>{groups.map(group => {
+      const shared = { impactLevel: group.level, grey: group.grey, nodes: group.nodes, onSelect, galaxyLod, previewPhaseOffset, freezeRotation, onRendered };
+      return visual.modelUrl === null
+        ? <LegendWorldModel key={group.key} finish={visual.finish} {...shared} />
+        : <LoadedPlanetSkinModel key={group.key} visual={visual} status={status} {...shared} />;
+    })}</>
   );
+}
+
+type SkinVisual = NonNullable<ReturnType<typeof planetSkinVisual>>;
+type ModelledVisual = Extract<SkinVisual, { modelUrl: string }>;
+type LivingFinish = Extract<SkinVisual, { modelUrl: null }>['finish'];
+
+/** One look's worlds in one state (`planetDrawGroups`), whatever they are made of. */
+interface SkinGroup {
+  impactLevel: number;
+  /** Outside live sight: drawn in black and white. */
+  grey: boolean;
+  nodes: readonly SkinNode[];
+  onSelect?: (id: string) => void;
+  galaxyLod: boolean;
+  previewPhaseOffset: number;
+  freezeRotation: boolean;
+  onRendered?: () => void;
+}
+
+/** One thing a skinned world is made of, seen near (`full`) and small (`low`). */
+interface SkinBody {
+  readonly name: string;
+  readonly full: THREE.BufferGeometry;
+  readonly low: THREE.BufferGeometry;
+  readonly fullMaterial: THREE.Material;
+  readonly lowMaterial: THREE.Material;
+  /** Whether it turns on the world's axis. */
+  readonly turns: boolean;
+  /** Clear light or gas, drawn after everything solid. */
+  readonly over?: boolean;
+}
+
+/** A struck world still inside its recovery shield wears this many strikes' fissures. */
+const RECOVERY_SCARS = 2;
+
+/** A world with no model file: its shapes and shaders are the client's own (`legend/legendLooks.ts`). */
+function LegendWorldModel({ finish, impactLevel, grey, ...group }: SkinGroup & { finish: LivingFinish }) {
+  const look = LEGEND_LOOKS[finish.world];
+  const pictures = useLoader(THREE.TextureLoader, [...look.pictures]);
+  const scars = finish.damaged ? Math.max(impactLevel, RECOVERY_SCARS) : impactLevel;
+  const { bodies, clocks } = useMemo(() => {
+    const clocks: { value: number }[] = [];
+    const bodies = look.build(pictures).map(({ material, ...part }): SkinBody => {
+      const time = material instanceof THREE.ShaderMaterial ? material.uniforms.uTime as { value: number } : { value: 0 };
+      addPlanetImpact(material, scars, time);
+      if (grey) greyUnseenMaterial(material);
+      clocks.push(time);
+      return { ...part, fullMaterial: material, lowMaterial: material };
+    });
+    return { bodies, clocks };
+  }, [look, pictures, scars, grey]);
+  useEffect(() => () => { for (const body of bodies) body.fullMaterial.dispose(); }, [bodies]);
+  return <SkinBodies {...group} bodies={bodies} clocks={clocks} reach={look.reach} />;
 }
 
 function LoadedPlanetSkinModel({
@@ -291,25 +339,8 @@ function LoadedPlanetSkinModel({
   grey,
   visual,
   status,
-  nodes,
-  onSelect,
-  galaxyLod,
-  previewPhaseOffset,
-  freezeRotation,
-  onRendered,
-}: {
-  impactLevel: number;
-  /** Outside live sight: drawn in black and white. */
-  grey: boolean;
-  visual: NonNullable<ReturnType<typeof planetSkinVisual>>;
-  status: PlanetSkinStatus;
-  nodes: readonly SkinNode[];
-  onSelect?: (id: string) => void;
-  galaxyLod: boolean;
-  previewPhaseOffset: number;
-  freezeRotation: boolean;
-  onRendered?: () => void;
-}) {
+  ...group
+}: SkinGroup & { visual: ModelledVisual; status: PlanetSkinStatus }) {
   const [full, low] = useGltfPair(visual.modelUrl, visual.lowModelUrl);
   const scene = full.scene;
   const lowScene = low.scene;
@@ -332,8 +363,58 @@ function LoadedPlanetSkinModel({
     if (!source) return null;
     return greyWhen(grey, skinDress(source, visual.finish, impactLevel));
   }, [lowModel, visual, impactLevel, grey]);
-  const fullBody = useRef<THREE.InstancedMesh>(null);
-  const lowBody = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => () => {
+    // Geometry is owned by the weak GLTF mesh cache and shared by every look.
+    dressed?.material.dispose();
+    lowDressed?.material.dispose();
+  }, [dressed, lowDressed]);
+
+  const bodies = useMemo((): readonly SkinBody[] => geometry && lowGeometry && dressed && lowDressed
+    ? [{ name: 'body', full: geometry, low: lowGeometry, fullMaterial: dressed.material, lowMaterial: lowDressed.material, turns: true }]
+    : [], [geometry, lowGeometry, dressed, lowDressed]);
+  const clocks = useMemo(() => [dressed, lowDressed].flatMap(dress => dress?.uniforms ? [dress.uniforms.time] : []), [dressed, lowDressed]);
+  if (!geometry || bodies.length === 0) return null;
+  return (
+    <SkinBodies {...group} bodies={bodies} clocks={clocks}>
+      <SkinAssetBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <PlanetSkinAttachments
+            attachments={visual.includedAttachments}
+            finish={visual.finish}
+            planetGeometry={geometry}
+            nodes={group.nodes}
+            galaxyLod={group.galaxyLod}
+            avoidFractures={status === 'RECOVERY_SHIELD'}
+            grey={grey}
+          />
+        </Suspense>
+      </SkinAssetBoundary>
+    </SkinBodies>
+  );
+}
+
+/** Seats, turns, lights and picks a group of skinned worlds: one instanced mesh per body and tier. */
+function SkinBodies({
+  bodies,
+  clocks,
+  reach = 1,
+  children,
+  nodes,
+  onSelect,
+  galaxyLod,
+  previewPhaseOffset,
+  freezeRotation,
+  onRendered,
+}: Omit<SkinGroup, 'impactLevel' | 'grey'> & {
+  bodies: readonly SkinBody[];
+  /** The time every moving shader of the look reads. */
+  clocks: readonly { value: number }[];
+  /** How far the look stands out from its middle, in world radii: it stays drawn until the last of it leaves the screen. */
+  reach?: number;
+  children?: ReactNode;
+}) {
+  const near = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const far = useRef<(THREE.InstancedMesh | null)[]>([]);
   const hits = useRef<THREE.InstancedMesh>(null);
   const hitNodes = useRef<SkinNode[]>([]);
   const reportedRender = useRef(false);
@@ -343,31 +424,23 @@ function LoadedPlanetSkinModel({
   const frustum = useMemo(() => new THREE.Frustum(), []);
   const pickView = useMemo(createViewMemo, []);
 
-  useEffect(() => () => {
-    // Geometry is owned by the weak GLTF mesh cache and shared by every look.
-    dressed?.material.dispose();
-    lowDressed?.material.dispose();
-  }, [dressed, lowDressed]);
+  const turned = useMemo(() => new THREE.Matrix4(), []);
 
   useLayoutEffect(() => {
-    for (const mesh of [fullBody.current, lowBody.current, hits.current]) {
+    hits.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (const mesh of [...near.current, ...far.current]) {
       if (!mesh) continue;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (mesh === hits.current) continue;
       mesh.setColorAt(0, tint.setRGB(1, 1, 1));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       if (!Array.isArray(mesh.material)) mesh.material.needsUpdate = true;
     }
-  }, [tint]);
+  }, [tint, bodies]);
 
   useFrame(({ camera, clock, size }) => {
     camera.updateWorldMatrix(true, false);
     const pickChanged = viewChanged(pickView, camera, nodes, size.height);
-    if (dressed?.uniforms) dressed.uniforms.time.value = clock.elapsedTime;
-    if (lowDressed?.uniforms) lowDressed.uniforms.time.value = clock.elapsedTime;
-    const full = fullBody.current;
-    const low = lowBody.current;
-    if (!full || !low) return;
+    for (const time of clocks) time.value = clock.elapsedTime;
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projection);
     let fullCount = 0;
@@ -378,30 +451,39 @@ function LoadedPlanetSkinModel({
     for (const node of nodes) {
       const distance = camera.position.distanceTo(helper.position.set(...node.position));
       const lod = galaxyLod ? planetSkinLod(node.radius, distance) : 'full';
-      if (!sphereInFrustum(frustum, node.position, node.radius)) continue;
+      if (!sphereInFrustum(frustum, node.position, node.radius * reach)) continue;
       helper.position.set(...node.position);
+      helper.scale.setScalar(drawnRadius(node, now) * PLANET_SKIN_BODY_SCALE);
       helper.rotation.set(
         0,
         planetSkinRotation(node.id, previewPhaseOffset, clock.elapsedTime, freezeRotation),
         0,
       );
-      helper.scale.setScalar(drawnRadius(node, now) * PLANET_SKIN_BODY_SCALE);
       helper.updateMatrix();
-      const mesh = lod === 'full' ? full : low;
+      turned.copy(helper.matrix);
+      helper.rotation.set(0, 0, 0);
+      helper.updateMatrix();
+      const meshes = lod === 'full' ? near.current : far.current;
       const index = lod === 'full' ? fullCount++ : lowCount++;
-      mesh.setMatrixAt(index, helper.matrix);
-      mesh.setColorAt(index, tint.setRGB(...modelTint(node, bodyLight(node.stance, node.intel))));
+      tint.setRGB(...modelTint(node, bodyLight(node.stance, node.intel)));
+      bodies.forEach((body, i) => {
+        meshes[i]?.setMatrixAt(index, body.turns ? turned : helper.matrix);
+        meshes[i]?.setColorAt(index, tint);
+      });
       helper.scale.setScalar(planetPickRadius(node.radius, camera, helper.position, size.height));
       helper.updateMatrix();
       hits.current?.setMatrixAt(hitCount, helper.matrix);
       if (seat(hitNodes.current, hitCount, node)) seated = true;
       hitCount += 1;
     }
-    for (const [mesh, count] of [[full, fullCount], [low, lowCount]] as const) {
-      mesh.count = count;
-      mesh.visible = count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    for (const [meshes, count] of [[near.current, fullCount], [far.current, lowCount]] as const) {
+      for (const mesh of meshes) {
+        if (!mesh) continue;
+        mesh.count = count;
+        mesh.visible = count > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     }
     /*
       MEASURED AGAIN WHEN THE MEMBERS MOVE. The spheres are compacted with the bodies, so the
@@ -418,7 +500,7 @@ function LoadedPlanetSkinModel({
     }
   });
 
-  if (!geometry || !lowGeometry || !dressed || !lowDressed || nodes.length === 0) return null;
+  if (nodes.length === 0) return null;
   const select = (event: ThreeEvent<PointerEvent>) => {
     if (!wasTap()) return;
     const node = hitNodes.current[event.instanceId ?? -1];
@@ -430,33 +512,28 @@ function LoadedPlanetSkinModel({
 
   return (
     <>
-      <instancedMesh
-        ref={fullBody}
-        name="planet-skin-models-full"
-        args={[geometry, dressed.material, nodes.length]}
-        frustumCulled={false}
-        raycast={() => null}
-      />
-      <instancedMesh
-        ref={lowBody}
-        name="planet-skin-models-low"
-        args={[lowGeometry, lowDressed.material, nodes.length]}
-        frustumCulled={false}
-        raycast={() => null}
-      />
-      <SkinAssetBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <PlanetSkinAttachments
-            attachments={visual.includedAttachments}
-            finish={visual.finish}
-            planetGeometry={geometry}
-            nodes={nodes}
-            galaxyLod={galaxyLod}
-            avoidFractures={status === 'RECOVERY_SHIELD'}
-            grey={grey}
+      {bodies.map((body, i) => (
+        <Fragment key={body.name}>
+          <instancedMesh
+            ref={mesh => { near.current[i] = mesh; }}
+            name="planet-skin-models-full"
+            args={[body.full, body.fullMaterial, nodes.length]}
+            frustumCulled={false}
+            // Its light lies over the solid worlds and under everything that flies round them.
+            renderOrder={body.over ? -0.5 : 0}
+            raycast={() => null}
           />
-        </Suspense>
-      </SkinAssetBoundary>
+          <instancedMesh
+            ref={mesh => { far.current[i] = mesh; }}
+            name="planet-skin-models-low"
+            args={[body.low, body.lowMaterial, nodes.length]}
+            frustumCulled={false}
+            renderOrder={body.over ? -0.5 : 0}
+            raycast={() => null}
+          />
+        </Fragment>
+      ))}
+      {children}
       {onSelect && (
         <instancedMesh
           ref={hits}

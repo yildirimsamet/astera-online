@@ -1,4 +1,4 @@
-import { BUNDLE_EUR_CENTS, COSMETICS, COSMETIC_EUR_CENTS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { BUNDLE_EUR_CENTS, GEM_PACKS, LEGEND_RING_IDS, LEGEND_SKIN_IDS, PLAY_STORE_PRODUCTS, cosmeticEurCents, type PlayStoreProduct } from '../packages/rules/src/index.js';
 
 /**
  * Generates a Google Play Console bulk-import CSV for all 52 Astera Online IAP products
@@ -14,6 +14,22 @@ const CSV_HEADER =
 function escapeCsv(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
+
+/** The legendary worlds and rings under the names the shop gives them (`skins.ts` en, tr). */
+const LEGEND_NAMES: Readonly<Record<(typeof LEGEND_SKIN_IDS)[number] | (typeof LEGEND_RING_IDS)[number], readonly [string, string]>> = {
+  'planet-horizon': ['Event Horizon', 'Olay Ufku'],
+  'planet-helios': ['Sun Cage', 'Güneş Kafesi'],
+  'planet-voideye': ['Watching Eye', 'Bakan Göz'],
+  'planet-prism': ['Diamond Heart', 'Elmas Kalp'],
+  'planet-tempest': ['Storm Giant', 'Fırtına Devi'],
+  'planet-sovereign': ['Golden Capital', 'Altın Başkent'],
+  'ring-dragon': ["Dragon's Watch", 'Ejder Nöbeti'],
+  'ring-arcadia': ['Arcadia', 'Arkadya'],
+  'ring-chronos': ['Grand Clock', 'Büyük Saat'],
+  'ring-whales': ['Star Whales', 'Yıldız Balinaları'],
+  'ring-blades': ['Circle of Blades', 'Kılıç Çemberi'],
+  'ring-sakura': ['Sakura Wreath', 'Sakura Çelengi'],
+};
 
 export function titleAndDescription(product: PlayStoreProduct): { enTitle: string; enDesc: string; trTitle: string; trDesc: string } {
   if (product.kind === 'gems') {
@@ -34,6 +50,17 @@ export function titleAndDescription(product: PlayStoreProduct): { enTitle: strin
       trDesc: 'Lav, Buz, Zehir ve Çöl gezegen görünümlerini hesabınıza kalıcı olarak ekler.',
     };
   }
+  const legend = [...LEGEND_SKIN_IDS, ...LEGEND_RING_IDS].find((id) => id === product.itemId);
+  if (legend) {
+    const [en, tr] = LEGEND_NAMES[legend];
+    const ring = legend.startsWith('ring-');
+    return {
+      enTitle: `${en} Planet ${ring ? 'Ring' : 'Skin'}`,
+      enDesc: `Permanent ${en} planet ${ring ? 'ring' : 'skin'} for your Astera Online account. Appearance only.`,
+      trTitle: `${tr} Gezegen ${ring ? 'Halkası' : 'Görünümü'}`,
+      trDesc: `Astera Online hesabınız için kalıcı ${tr} gezegen ${ring ? 'halkası' : 'görünümü'}. Yalnızca görünümü değiştirir.`,
+    };
+  }
   const label = product.itemId
     .split('-')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -52,9 +79,7 @@ function priceMicrosFor(product: PlayStoreProduct): { currency: string; micros: 
     return { currency: 'USD', micros: pack.usdCents * 10_000 };
   }
   if (product.itemId === 'bundle') return { currency: 'EUR', micros: BUNDLE_EUR_CENTS * 10_000 };
-  const def = COSMETICS.find((c) => c.id === product.itemId);
-  const eurCents = COSMETIC_EUR_CENTS[def?.category ?? 'PLANET'];
-  return { currency: 'EUR', micros: eurCents * 10_000 };
+  return { currency: 'EUR', micros: cosmeticEurCents(product.itemId) * 10_000 };
 }
 
 export function buildPlayIapCsv(): string {

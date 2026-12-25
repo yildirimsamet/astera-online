@@ -28,6 +28,7 @@ CARDS = {
     'HOOK': 'cataclysm', 'MIRROR': 'praetorian', 'COLOSSUS': 'leviathan',
     # A skin worn on a type (owner 2026-12-16), `<TYPE>.<skin>` from tools/v2-base-fleet.mjs.
     'SNIPER.red-dragon': 'skins/red-dragon',
+    'BOMBER.skull': 'skins/skull',
 }
 SIZES = {'': 512, 'icons/': 160}
 MARGIN = 0.06

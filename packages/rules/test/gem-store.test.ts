@@ -3,6 +3,9 @@ import {
   BUNDLE_EUR_CENTS,
   COSMETICS,
   COSMETIC_EUR_CENTS,
+  cosmeticEurCents,
+  LEGEND_RING_IDS,
+  LEGEND_SKIN_IDS,
   GEM_PACKS,
   GEM_PACK_IDS,
   PLAY_STORE_PRODUCTS,
@@ -45,9 +48,9 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 49 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 45 + 1 bundle + 6 gem packs = 52 Play SKUs.
-    expect(paidCosmetics.length).toBe(49);
-    expect(PLAY_STORE_PRODUCTS.length).toBe(52);
+    // 62 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 58 + 1 bundle + 6 gem packs = 65 Play SKUs.
+    expect(paidCosmetics.length).toBe(62);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(65);
 
     const skus = new Set<string>();
     for (const product of PLAY_STORE_PRODUCTS) {
@@ -88,6 +91,23 @@ describe('what a look costs in gems', () => {
   it('keeps every money price as it was', () => {
     expect(COSMETIC_EUR_CENTS).toEqual({ PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299 });
     expect(BUNDLE_EUR_CENTS).toBe(849);
+  });
+
+  it('asks 3.49 € or 350 gems for a legendary world, and the category price for everything else (owner 2026-12-24)', () => {
+    for (const id of LEGEND_SKIN_IDS) {
+      expect(cosmeticEurCents(id), id).toBe(349);
+      expect(skinGemPrice(id), id).toBe(350);
+    }
+    const legends: readonly string[] = [...LEGEND_SKIN_IDS, ...LEGEND_RING_IDS];
+    for (const item of COSMETICS.filter((c) => !legends.includes(c.id))) expect(cosmeticEurCents(item.id), item.id).toBe(COSMETIC_EUR_CENTS[item.category]);
+  });
+
+  it('asks 2.99 € or 300 gems for a legendary ring: above every other ring, below a legendary world', () => {
+    for (const id of LEGEND_RING_IDS) {
+      expect(cosmeticEurCents(id), id).toBe(299);
+      expect(skinGemPrice(id), id).toBe(300);
+      expect(playSkuForStoreItem(id), id).toBe(`astera_cosmetic_${id.replace('-', '_')}`);
+    }
   });
 
   it('prices everything the money shop sells, and nothing else', () => {

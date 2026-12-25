@@ -9,6 +9,8 @@ import { newer, ordersOut } from './baseQuery.js';
 import { predict } from './commands.js';
 
 export interface Refusal { code: string; params?: Record<string, string | number> }
+/** A failed call as a refusal; without the server's own word it is the connection's. */
+export const refusalOf = (error: unknown): Refusal => (error instanceof ApiError ? { code: error.code, ...(error.params ? { params: error.params } : {}) } : { code: 'NETWORK' });
 
 const miningDockLevel = (doc: BaseDoc): number =>
   Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'MINING_DOCK').map((b) => b.level));

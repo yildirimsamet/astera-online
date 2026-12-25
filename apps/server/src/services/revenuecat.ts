@@ -16,6 +16,7 @@ import { publishShard } from '../stream/bus.js';
 import { revokeLooksInTx } from './cosmetics.js';
 import { deferLegacyRefresh } from './legacy.js';
 import { GameError } from './planet.js';
+import { alertRepeatRefund } from './refundAlert.js';
 import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
 
 const ELEMENTAL_BUNDLE_SKINS: readonly CosmeticId[] = [
@@ -235,7 +236,11 @@ export async function processRevenueCatWebhook(
       if (!delivered) return { status: 'IGNORED', reason: 'NOT_DELIVERED' };
       await reverseAccountGems(tx, accountId, product.gems, 'IAP_REFUND', txId, now);
     } else {
-      await revokeLooksInTx(tx, accountId, 'REVENUECAT', txId, cosmeticsForItem(product.itemId), now);
+      const looks = cosmeticsForItem(product.itemId);
+      // The store may send both reversal types for one order: the second takes nothing back.
+      if (await revokeLooksInTx(tx, accountId, 'REVENUECAT', txId, looks, now) > 0) {
+        await alertRepeatRefund(tx, accountId, { reason: 'IAP_REFUND', ref: txId, looks }, now);
+      }
     }
     return { status: 'REVERSED' };
   });

@@ -44,6 +44,17 @@ export interface TutorialMarks {
 }
 export const TUTORIAL_MARKS = ['introDone', 'collected', 'practiced', 'skipped', 'welcomeDone'] as const satisfies readonly (keyof TutorialMarks)[];
 
+/**
+ * Past the tutorial, by the phone's own rule (`apps/web/src/v2base/tutorial.ts` `tutorialStep`) as far as the base alone
+ * tells it: with the practice battle fought and the second Builder Dock up only the welcome gift is left, and that one's
+ * opening is kept with the gifts.
+ */
+export function tutorialOver(doc: BaseDoc): boolean {
+  const { skipped, welcomeDone, practiced } = doc.tutorial ?? {};
+  const docks = doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level >= 1).length;
+  return skipped === true || welcomeDone === true || commandCenterLevel(doc.econ) >= 2 || (practiced === true && docks >= 2);
+}
+
 export interface BaseDoc {
   econ: BaseState;
   /** Top-left tile of every building, wall and trap, by id; `turned` on a rectangle turned a quarter (`spanOf`). */

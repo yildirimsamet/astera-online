@@ -49,7 +49,7 @@ describe('the inventory on the kit', () => {
     const { planets } = closet();
     const owned = within(planets()).getByRole('region', { name: i18n.t('skins.ownedSkins') });
     expect(owned).toHaveClass('gk-well');
-    expect(owned).toHaveTextContent('2/9');
+    expect(owned).toHaveTextContent('2/15');
     expect(within(owned).queryByRole('button')).toBeNull();
   });
 

@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier, ShipCosmeticEquipment } from '@astera/rules';
 import { ORBIT_MS, SHIP_TYPES, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
-import { SCOUT_WINDOW_S, capsulesAfter } from '@astera/rules/siege2d';
+import { capsulesAfter } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -14,6 +14,7 @@ import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
 import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
 import { docOf, lockBases, type BaseRow } from './base.js';
+import { CALL_OFF_MS, SCOUT_MS, SILENCE_MS, battleOver } from './battleClock.js';
 import { flyHome } from './homecoming.js';
 import { OVER_TARGET, clanMates, dayFights, protectedAt } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
@@ -27,12 +28,6 @@ import { armyOf, readHome } from './world.js';
  */
 export type RaidRow = typeof v2Raids.$inferSelect;
 export type NeutralBaseRow = typeof v2NeutralBases.$inferSelect;
-/** The rules' scout window (60 s to choose the field, 90 to line up, 15 grace), then the fleet turns home unspent. */
-export const SCOUT_MS = SCOUT_WINDOW_S * 1000;
-/** Plan §4.3-5: a live battle is resolved 30 s after the attacker's last word, or 225 s after the first drop. */
-export const SILENCE_MS = 30_000;
-/** A battle that still cannot be settled this long after its end is called off (owner 2026-12-22). */
-const CALL_OFF_MS = 60_000;
 
 export interface RaidView {
   id: string;
@@ -280,10 +275,6 @@ async function lockRows(tx: Tx, raidId: string, now: Date): Promise<LockedRaid |
   return { raid, atk, target };
 }
 
-/** A live battle nobody will add to any more: past its TTL, or 30 s without a word. */
-const battleOver = (r: RaidRow, now: Date): boolean =>
-  (r.ttlAt !== null && r.ttlAt <= now) || (r.lastHeartbeatAt !== null && r.lastHeartbeatAt.getTime() + SILENCE_MS <= now.getTime());
-
 async function advance(tx: Tx, locked: LockedRaid, now: Date): Promise<RaidRow> {
   const { raid, target } = locked;
   if (raid.status === 'ORBIT_READY' && raid.orbitExpiresAt <= now && underAttackIdOf(target) === null) return turnHome(tx, raid, raid.orbitExpiresAt, 'EXPIRED');
@@ -321,30 +312,34 @@ const due = (now: Date) => or(
   and(eq(v2Raids.status, 'ACTIVE'), or(lte(v2Raids.ttlAt, now), lte(v2Raids.lastHeartbeatAt, new Date(now.getTime() - SILENCE_MS)))),
 );
 
-/** Raids whose failure this process has already reported: the sweep comes back to them several times a second. */
+/** Battles whose failure this process has already reported: the sweep comes back to them several times a second. */
 const reported = new Set<string>();
 
 /**
- * MOVE DUE RAIDS ON, EACH ON ITS OWN (owner 2026-12-22). One raid that could not be settled failed every read of both
- * its commanders' bases for seven hours. A raid's failure is reported and stays its own: the caller goes on, the next
+ * MOVE DUE BATTLES ON, EACH ON ITS OWN (owner 2026-12-22). One raid that could not be settled failed every read of both
+ * its commanders' bases for seven hours. A battle's failure is reported and stays its own: the caller goes on, the next
  * pass tries again, and a battle that stays stuck is called off. Returns what failed.
  */
-async function settleRaids(db: Db, ids: readonly { id: string }[], now: Date): Promise<unknown[]> {
+export async function settleEach(
+  db: Db, ids: readonly { id: string }[], name: 'raidId' | 'mockBattleId', settle: (tx: Tx, id: string) => Promise<unknown>, giveUp: (tx: Tx, id: string) => Promise<void>,
+): Promise<unknown[]> {
   const failures: unknown[] = [];
   for (const { id } of ids) {
     try {
-      await db.transaction((tx) => lockRaid(tx, id, now));
+      await db.transaction((tx) => settle(tx, id));
     } catch (error) {
       failures.push(error);
       if (!isDatabaseRace(error) && !reported.has(id)) {
         reported.add(id);
-        captureException(error, { extra: { raidId: id } });
+        captureException(error, { extra: { [name]: id } });
       }
-      await db.transaction((tx) => callOff(tx, id, now)).catch((again: unknown) => { failures.push(again); });
+      await db.transaction((tx) => giveUp(tx, id)).catch((again: unknown) => { failures.push(again); });
     }
   }
   return failures;
 }
+const settleRaids = (db: Db, ids: readonly { id: string }[], now: Date): Promise<unknown[]> =>
+  settleEach(db, ids, 'raidId', (tx, id) => lockRaid(tx, id, now), (tx, id) => callOff(tx, id, now));
 
 /** A battle nobody could settle for a minute counts as unfought: the fleet flies home as it came, the target is free again and nothing is won or lost. */
 async function callOff(tx: Tx, raidId: string, now: Date): Promise<void> {

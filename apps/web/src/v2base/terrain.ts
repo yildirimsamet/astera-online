@@ -1,7 +1,6 @@
 import { GRID } from '@astera/rules/base2d';
 import { BASE_SIDES, FIELD_GAP, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { ISO, fitZoom, type Pose } from './cameraView.js';
-import { LAND_MODELS } from './landModels.generated.js';
 
 /**
  * THE PLANET UNDER THE BASE (notebook 5.4; owner 2026-12-02: "gerçekten bir gezegende zemin gibi…
@@ -131,31 +130,9 @@ export function mineralsAt(x: number, z: number): { iron: number; basalt: number
 }
 
 /**
- * THE LAND ROUND THE FIELD (owner 2026-12-02: "ağaç değil… taşlar, kayalar, dağlar"; 2026-12-03: "bir sci-fi gezegen
- * üstünü andırmalı"). Rocks, craters, mountains and here and there a vein of crystal: agy's 3D pieces
- * (`landModels.generated.ts`, owner 2026-12-09: the eye turns and tilts, so it sees round every one), each kind drawn
- * in one instanced draw. `width` is in tiles; a kind lives in its bands (0 by the field, 1 past it, 2 far out).
- */
-export const ROCK_KINDS = {
-  CLUSTER: { width: [1.6, 3.2], weight: [5, 2, 0] },
-  BOULDER: { width: [2.4, 5], weight: [3, 4, 1] },
-  SPIRE: { width: [2, 4.5], weight: [0, 4, 1] },
-  CRYSTAL: { width: [2.2, 3.6], weight: [0.9, 0.8, 0.2] },
-  CRATER: { width: [4, 9], weight: [1, 3, 2] },
-  MOUNTAIN: { width: [10, 19], weight: [0, 1, 9] },
-} as const satisfies Record<keyof typeof LAND_MODELS, { width: readonly [number, number]; weight: readonly [number, number, number] }>;
-export type RockKind = keyof typeof ROCK_KINDS;
-
-/** A rock's foot stands at (x, z), `model` of its kind's pieces, turned `yaw` round. */
-export interface Rock { kind: RockKind; model: number; x: number; z: number; width: number; yaw: number }
-
-/** Nothing by the field stands taller than this (tiles), so a low or turned eye still sees the base over it. */
-const NEAR_TALL = 3;
-
-/**
  * How solid a rock is drawn `d` tiles from the eye when the eye is `reach` tiles from the place it looks at: a rock in
  * the near quarter of that way is not drawn, one past 45 % of it whole, between it thins (a screen-door dither, the
- * shader in `BaseScene`'s land): a low eye looking past a spire at the base sees the base.
+ * shader in `MoonLand`): a low eye looking past a spire at the base sees the base.
  */
 export const NEAR_FADE = { from: 0.25, to: 0.45 } as const;
 export function nearFade(d: number, reach: number): number {
@@ -163,43 +140,10 @@ export function nearFade(d: number, reach: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** The 3D piece a rock is and its size: scaled whole so its widest footprint is the rock's width. */
-export function rockPiece(r: Pick<Rock, 'kind' | 'model' | 'width'>): { node: string; half: number; top: number; scale: number; tall: number } {
-  const pieces: readonly { node: string; half: number; top: number }[] = LAND_MODELS[r.kind];
-  const piece = pieces[r.model] ?? pieces[0]!;
-  const scale = r.width / (2 * piece.half);
-  return { ...piece, scale, tall: piece.top * scale };
-}
-
-/** The bands, by distance from the field's edge (Chebyshev): where each starts, ends, and how many tiles² per picture. */
-const BANDS = [
-  { from: FIELD + 1, to: FIELD + 7, per: 22 },
-  { from: FIELD + 7, to: FIELD + 22, per: 42 },
-  { from: FIELD + 22, to: TERRAIN_HALF, per: 170 },
-] as const;
-
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const KINDS: readonly RockKind[] = ['CLUSTER', 'BOULDER', 'SPIRE', 'CRYSTAL', 'CRATER', 'MOUNTAIN'];
-
-/** Would a rock this wide stand on the field, or within a tile of it? */
-function overField(x: number, z: number, width: number): boolean {
-  return Math.max(Math.abs(x), Math.abs(z)) - width / 2 - 1 < FIELD;
-}
-
 /** In a battle the view may go out over the four fields round the base (meydan plan 2026-12-06). */
 export const FIELD_REACH = FIELD + FIELD_GAP + MEYDAN.depth;
 
-/** The four battlefields in scene units (x, z from the base's centre), each grown by `margin`. */
+/** The four battlefields in scene units (x, z from the base's centre). */
 const MEYDANS = BASE_SIDES.map((side) => {
   const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
   return { x0: Math.min(a.x, b.x) - FIELD, x1: Math.max(a.x, b.x) - FIELD, z0: Math.min(a.y, b.y) - FIELD, z1: Math.max(a.y, b.y) - FIELD };
@@ -207,90 +151,13 @@ const MEYDANS = BASE_SIDES.map((side) => {
 /** A rectangle on the ground in scene units. */
 export interface Zone { x0: number; x1: number; z0: number; z1: number }
 /**
- * Where each ground material lies (savaş kalbi §12 Z2): the built ground on the buildable square (the lamps' outline),
- * a landing deck on each battlefield (whole tiles, so its plates line up with the grid), the planet's surface elsewhere.
+ * What lies level (savaş kalbi §12 Z2): the square that can be built on (the lamps' outline) and a landing deck on each
+ * battlefield (whole tiles, so its plates line up with the grid); the moon round them is `moonLand.ts`.
  */
 export function groundZones(): { base: Zone; fields: Zone[] } {
   const lo = GRID.buildMin - FIELD, hi = GRID.buildMax + 1 - FIELD;
   return { base: { x0: lo, x1: hi, z0: lo, z1: hi }, fields: MEYDANS.map((m) => ({ ...m })) };
 }
-/** Would a rock this wide stand on a battlefield, or within a tile of it? */
-function overMeydan(x: number, z: number, width: number): boolean {
-  const r = width / 2 + 1;
-  return MEYDANS.some((m) => x + r > m.x0 && x - r < m.x1 && z + r > m.z0 && z - r < m.z1);
-}
-
-/** The widest rock there is: two rocks this far apart (centre to centre) never crowd each other. */
-const ROCK_REACH = Math.max(...KINDS.map((k) => ROCK_KINDS[k].width[1]));
-const grown = new Map<number, readonly Rock[]>();
-
-/**
- * The land's rocks for a base, grown from its seed: none on the field, none off the land, few on top of another.
- * Grown once a seed (the base, then a battle on it, show the same land); each caller gets its own copies.
- */
-export function borderRocks(seed: number): Rock[] {
-  let rocks = grown.get(seed);
-  if (!rocks) { rocks = growRocks(seed); grown.set(seed, rocks); }
-  return rocks.map((r) => ({ ...r }));
-}
-
-function growRocks(seed: number): Rock[] {
-  const random = rng(seed);
-  const out: Rock[] = [];
-  // The rocks placed so far by square of ROCK_REACH: a crowding rock is always in the square or one next to it
-  // (optimisation 2026-12-18: each was checked against every rock before it, ~0.2 s of a battle opening at 4× CPU).
-  const near = new Map<string, Rock[]>();
-  const cell = (v: number) => Math.floor(v / ROCK_REACH);
-  const crowded = (x: number, z: number, width: number): boolean => {
-    for (let i = cell(x) - 1; i <= cell(x) + 1; i++) {
-      for (let j = cell(z) - 1; j <= cell(z) + 1; j++) {
-        if (near.get(`${String(i)},${String(j)}`)?.some((r) => Math.hypot(r.x - x, r.z - z) < (r.width + width) * 0.42)) return true;
-      }
-    }
-    return false;
-  };
-  // The big ones first, so the small ones fill what is left.
-  ([2, 1, 0] as const).forEach((b) => {
-    const band = BANDS[b];
-    const want = Math.round(((2 * band.to) ** 2 - (2 * band.from) ** 2) / band.per);
-    const total = KINDS.reduce((sum, k) => sum + ROCK_KINDS[k].weight[b], 0);
-    let placed = 0;
-    for (let tries = 0; placed < want && tries < want * 12; tries++) {
-      const x = (random() * 2 - 1) * band.to;
-      const z = (random() * 2 - 1) * band.to;
-      let at = random() * total;
-      const kind = KINDS.find((k) => { at -= ROCK_KINDS[k].weight[b]; return at < 0; }) ?? 'BOULDER';
-      const spec = ROCK_KINDS[kind];
-      const width = spec.width[0] + random() * (spec.width[1] - spec.width[0]);
-      const model = Math.floor(random() * LAND_MODELS[kind].length);
-      const yaw = random() * 2 * Math.PI;
-      const ring = Math.max(Math.abs(x), Math.abs(z));
-      if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width) || overMeydan(x, z, width)) continue;
-      if (b === 0 && rockPiece({ kind, model, width }).tall > NEAR_TALL) continue;
-      if (crowded(x, z, width)) continue;
-      const rock: Rock = { kind, model, x, z, width, yaw };
-      out.push(rock);
-      const key = `${String(cell(x))},${String(cell(z))}`;
-      const here = near.get(key);
-      if (here) here.push(rock); else near.set(key, [rock]);
-      placed++;
-    }
-  });
-  return out;
-}
-
-/** A rock's paint: the dust's own slate, rusty on iron, dark on basalt, blue-white on ice. A crystal keeps its own light. */
-export function rockTint(r: Pick<Rock, 'kind' | 'x' | 'z'>): [number, number, number] {
-  if (r.kind === 'CRYSTAL') return [1, 1, 1];
-  const { iron, basalt, ice } = mineralsAt(r.x, r.z);
-  const tint: [number, number, number] = [0.86, 0.9, 1];
-  const to = (want: readonly [number, number, number], k: number) => { for (let c = 0; c < 3; c++) tint[c] = tint[c]! + (want[c]! - tint[c]!) * k; };
-  to([1.05, 0.78, 0.62], iron);
-  to([0.6, 0.62, 0.72], basalt);
-  to([0.8, 0.98, 1.1], ice);
-  return tint;
-}
-
 /** A lamp let into the ground, as long as a short dash lying along `along`. */
 export interface EdgeLamp { x: number; z: number; along: 'x' | 'z' }
 const LAMP_EVERY = 3;

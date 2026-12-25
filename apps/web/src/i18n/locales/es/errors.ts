@@ -170,6 +170,8 @@ export const errors = {
   FLEET_UPSET: "Tu flota está molesta porque abandonaste una batalla demasiado pronto. Puedes volver a atacar después de {{until}} (tu hora local).",
   TARGET_QUIT: "Abandonaste pronto contra este comandante. Puedes volver a atacarle después de {{until}} (tu hora local).",
   TARGET_RAID_LIMIT: "Puedes luchar contra este comandante {{count}} veces como máximo en {{hours}} horas. Puedes volver a atacarle después de {{until}} (tu hora local).",
+  FRIENDLY_LIMIT: "Puedes empezar 10 batallas amistosas por hora. La siguiente se abre después de {{until}} (tu hora local).",
+  TARGET_FRIENDLY: "Libraste una batalla amistosa en esta base y conoces sus secretos. Puedes atacarla después de {{until}} (tu hora local).",
   MAINTENANCE_LANDING: "Esta flota llegaría durante el mantenimiento, {{from}}–{{to}} (tu hora local). Envíala después del mantenimiento.",
   MAINTENANCE_IN_FLIGHT: "Esta arma seguiría en vuelo durante el mantenimiento, {{from}}–{{to}} (tu hora local). Lánzala después del mantenimiento.",
   PERSONAL_RAID_PENDING: "Ya tienes un ataque en camino hacia este comandante. Espera o retíralo.",

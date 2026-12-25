@@ -3,11 +3,16 @@ import type { HullId, MobileHullId } from './types.js';
 
 export const COSMETIC_CATEGORIES = ['PLANET', 'RING', 'SHIP', 'PROBE', 'MINER', 'ENGINE', 'FLAG'] as const;
 export type CosmeticCategory = typeof COSMETIC_CATEGORIES[number];
-export const SHIP_SKIN_IDS = ['ship-red-dragon', 'ship-scorpion', 'ship-shark', 'ship-stingray'] as const;
+export const SHIP_SKIN_IDS = ['ship-red-dragon', 'ship-scorpion', 'ship-shark', 'ship-stingray', 'ship-skull'] as const;
 export type ShipSkinId = typeof SHIP_SKIN_IDS[number];
 export type ShipCosmeticEquipment = Partial<Record<MobileHullId, ShipSkinId>>;
 export type CosmeticEquipment = Partial<Record<Exclude<CosmeticCategory, 'SHIP'>, CosmeticId>> & { SHIP?: ShipCosmeticEquipment };
-export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy',
+/** Rings that are bodies, not light: a dragon, a land, a clock. Bought only: no signal gives one away. */
+export const LEGEND_RING_IDS = ['ring-dragon', 'ring-arcadia', 'ring-chronos', 'ring-whales', 'ring-blades', 'ring-sakura'] as const;
+export type LegendRingId = typeof LEGEND_RING_IDS[number];
+export type LegendRingWorld = LegendRingId extends `ring-${infer World}` ? World : never;
+export const isLegendRing = (id: string): id is LegendRingId => LEGEND_RING_IDS.some(legend => legend === id);
+export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy', ...LEGEND_RING_IDS,
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan', 'engine-tempest', 'engine-prism',
   'engine-mach', 'engine-pulsar', 'engine-ion',
   'flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian', 'flag-aurora', 'flag-helios', 'flag-singularity', 'flag-reaper', 'flag-ravager', 'flag-serpent', 'flag-phoenix', 'flag-ironfang',
@@ -20,7 +25,7 @@ export type EffectSkinId = typeof EFFECT_SKIN_IDS[number];
 export type CosmeticStyle = 'aurora' | 'helios' | 'singularity' | 'titan' | 'vanguard' | 'orbit' | 'ufo' | 'reaper' | 'ravager' | 'serpent' | 'phoenix' | 'ironfang'
   | 'saturn' | 'prism' | 'inferno' | 'nebula' | 'tempest' | 'bastion' | 'meridian'
   | 'sovereign' | 'kraken' | 'oni' | 'voideye' | 'valkyrie' | 'scarab' | 'stag' | 'horizon' | 'tiger' | 'scorpion'
-  | 'mach' | 'pulsar' | 'ion' | 'envoy';
+  | 'mach' | 'pulsar' | 'ion' | 'envoy' | LegendRingWorld;
 export interface CosmeticDefinition {
   readonly id: CosmeticId;
   readonly category: CosmeticCategory;
@@ -58,6 +63,12 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('ring-inferno', 'RING', 'inferno', '#ff7a3d'),
   effect('ring-nebula', 'RING', 'nebula', '#ff8fd8'),
   { ...effect('ring-envoy', 'RING', 'envoy', '#4fd8ff'), retired: true },
+  effect('ring-dragon', 'RING', 'dragon', '#ff5a45'),
+  effect('ring-arcadia', 'RING', 'arcadia', '#8fd6a0'),
+  effect('ring-chronos', 'RING', 'chronos', '#e6b455'),
+  effect('ring-whales', 'RING', 'whales', '#45bfe0'),
+  effect('ring-blades', 'RING', 'blades', '#dbe8f6'),
+  effect('ring-sakura', 'RING', 'sakura', '#ffa6c8'),
   effect('engine-aurora', 'ENGINE', 'aurora', '#68f5d0'),
   effect('engine-helios', 'ENGINE', 'helios', '#ffc56b'),
   effect('engine-singularity', 'ENGINE', 'singularity', '#b8a4ff'),
@@ -92,6 +103,8 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   { ...effect('probe-ufo', 'PROBE', 'ufo', '#84e7ff'), model: '/assets/models/probes/probe_ufo.glb', previewModel: '/assets/models/probes/probe_ufo_preview.glb' },
   // 2026-12-16 (owner): the Korsan is retired; the renewed dragon (white neon eyes) is now the Nişancı's look.
   ship('ship-red-dragon', 'red-dragon', 'SNIPER', '#ff675d', 'f7242a2c21'),
+  // 2026-12-24 (owner): the skull ship, the Bombacı's look.
+  ship('ship-skull', 'skull', 'BOMBER', '#e8dcc2', '3abc635551'),
   // 2026-12-19 (owner): only the dragon stays on sale; the other three ship looks are retired.
   { ...ship('ship-scorpion', 'scorpion', 'VIPER', '#e6b55b'), retired: true },
   { ...ship('ship-shark', 'shark', 'CITADEL', '#6ae2ff'), retired: true },

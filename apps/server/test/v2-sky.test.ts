@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ArmyShip } from '@astera/rules/base2d';
-import { planets, v2Raids } from '../src/db/schema.js';
+import { missions, planets, v2Raids } from '../src/db/schema.js';
 import { galaxyTraffic } from '../src/services/traffic.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -81,5 +81,44 @@ describe('v2 a fleet over a base, in the galaxy', () => {
     expect(fight?.engagement).toMatchObject({ arriveAt: from, endsAt: to });
     await t.db.update(v2Raids).set({ status: 'SCOUTING', committedAt: null });
     expect((await contacts()).some((c) => c.engagement)).toBe(false);
+  });
+
+  /** Owner 2026-12-24: another commander's fleet over a base wears its state, and its cargo rocket is drawn. */
+  describe('what the others are told about the fleet they see', () => {
+    /** The keeper's own eyes, on the world the fleet comes to. */
+    const inSight = async () => galaxyTraffic(t.db, seasonId, (await t.row(def)).planetId, t.clock.now());
+    const seen = async () => (await inSight()).filter((c) => c.kind === 'fleet');
+
+    it('on the way it carries the capsule and is not in orbit', async () => {
+      t.clock.set(new Date(arriveAt.getTime() - 5000));
+      const [flying] = await seen();
+      expect(flying).toMatchObject({ kind: 'fleet', capsule: true });
+      expect(flying?.orbiting).toBeUndefined();
+    });
+
+    it('waiting over the base it is in orbit, and fighting it is not', async () => {
+      t.clock.set(new Date(arriveAt.getTime() + 1));
+      await t.tick();
+      const [waiting] = await seen();
+      expect(waiting).toMatchObject({ capsule: true, orbiting: true });
+      const from = new Date(arriveAt.getTime() + 60_000);
+      await t.db.update(v2Raids).set({ status: 'ACTIVE', committedAt: from, ttlAt: new Date(from.getTime() + 180_000), lastHeartbeatAt: from });
+      t.clock.set(new Date(from.getTime() + 5000));
+      const [fighting] = await seen();
+      expect(fighting).toMatchObject({ capsule: true, engagement: { arriveAt: from } });
+      expect(fighting?.orbiting).toBeUndefined();
+    });
+
+    it('a capsule going home with no ships left is still seen', async () => {
+      const [out] = await t.db.select().from(missions).where(eq(missions.kind, 'attack'));
+      if (!out) throw new Error('no attack');
+      const departAt = new Date(arriveAt.getTime() + 60_000);
+      await t.db.update(missions).set({ status: 'resolved' }).where(eq(missions.id, out.id));
+      await t.db.insert(missions).values({ fuelPaid: 0, seasonId, kind: 'return', status: 'in_flight', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId,
+        targetPlanetId: out.originPlanetId, fleet: {}, distance: out.distance, pace: out.pace, departAt, arriveAt: new Date(departAt.getTime() + 600_000) });
+      t.clock.set(new Date(departAt.getTime() + 60_000));
+      const [alone] = await seen();
+      expect(alone).toMatchObject({ kind: 'fleet', capsule: true, fleet: {} });
+    });
   });
 });

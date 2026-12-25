@@ -6,6 +6,7 @@ import i18n from '../../i18n/index.js';
 import { syncDocumentLanguage } from '../../i18n/document.js';
 import { Api } from '../../api/client.js';
 import { ApiProvider } from '../../api/context.js';
+import { AdWatchProvider } from '../../ui/AdWatch.js';
 import { ToastProvider } from '../../ui/Toast.js';
 import { nativeAds } from '../../platform/ads.js';
 import { Gallery } from './Gallery.js';
@@ -58,9 +59,11 @@ if (root) {
         <QueryClientProvider client={client}>
           <ApiProvider api={api}>
             <ToastProvider>
-              {card === null
-                ? <Gallery view={params.get('view')} />
-                : <PlanetCardRender index={card} size={Number(params.get('size') ?? '350')} />}
+              <AdWatchProvider>
+                {card === null
+                  ? <Gallery view={params.get('view')} />
+                  : <PlanetCardRender index={card} size={Number(params.get('size') ?? '350')} />}
+              </AdWatchProvider>
             </ToastProvider>
           </ApiProvider>
         </QueryClientProvider>

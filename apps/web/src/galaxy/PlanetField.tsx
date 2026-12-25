@@ -316,7 +316,9 @@ const PLANET_GLOW = [
   '#a1acd8', '#b2a6a0', '#6f9bdc', '#ad8779',
   '#b6aa82', '#ad7d9b', '#d4bcb1', '#df7050',
 ] as const;
-const SKIN_GLOW = new Map(Object.entries(PLANET_SKIN_CATALOG).map(([id, skin]) => [id, skin.accent]));
+const SKIN_GLOW = new Map<string, string>(Object.entries(PLANET_SKIN_CATALOG).map(([id, skin]) => [id, skin.accent]));
+/** These bodies are not balls the size of their world, so a limb would hang in empty space round them. Black adds no light. */
+for (const id of ['planet-horizon', 'planet-helios', 'planet-voideye', 'planet-prism']) SKIN_GLOW.set(id, '#000000');
 
 export function planetGlowColor(id: string, skinId?: string): string {
   return (skinId ? SKIN_GLOW.get(skinId) : undefined) ?? PLANET_GLOW[planetLook(id) - 1]!;

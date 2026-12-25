@@ -3,11 +3,13 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { skinGemPrice } from '@astera/rules';
 import { STARTING_GEMS } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import { FixedClock } from '../src/clock.js';
-import { cosmeticEntitlements, revenuecatEvents, v2Bases } from '../src/db/schema.js';
+import { adminActions, cosmeticEntitlements, revenuecatEvents, v2Bases } from '../src/db/schema.js';
+import { buySkinWithGems } from '../src/services/v2/skinGems.js';
 import { makeAccount, testDb, testEnv, truncateAll } from './helpers.js';
 
 const WEBHOOK_SECRET = 'rc-webhook-secret-that-is-at-least-32-chars';
@@ -179,6 +181,58 @@ describe('RevenueCat IAP webhooks, REST sync, and compose guards', () => {
 
     const [after] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
     expect(after!.doc.econ.gems).toBe(-400);
+  });
+
+  describe('the repeat refund alert counts looks and gems together (owner 2026-12-25)', () => {
+    const buy = async (transaction_id: string, product_id: string) => {
+      expect((await postWebhook(rcEvent({ transaction_id, product_id }))).json()).toMatchObject({ status: 'PROCESSED' });
+    };
+    const refund = async (transaction_id: string, product_id: string, type = 'CANCELLATION') => {
+      expect((await postWebhook(rcEvent({ type, transaction_id, product_id }))).json()).toMatchObject({ status: 'REVERSED' });
+    };
+    const alerts = async () => (await db.select().from(adminActions).where(eq(adminActions.targetAccountId, accountId)))
+      .filter((row) => row.action === 'IAP_REPEAT_REFUND_ALERT').map((row) => row.details);
+
+    it('alerts when a gem pack is refunded after a look', async () => {
+      await buy('GPA.LOOK.1', 'astera_cosmetic_planet_lava');
+      await refund('GPA.LOOK.1', 'astera_cosmetic_planet_lava');
+      expect(await alerts()).toEqual([]);
+      await buy('GPA.GEMS.1', 'astera_gems_80');
+      await refund('GPA.GEMS.1', 'astera_gems_80');
+      expect(await alerts()).toEqual([expect.objectContaining({ reason: 'IAP_REFUND', ref: 'GPA.GEMS.1', refundCount: 2 })]);
+    });
+
+    it('alerts when a look is refunded after a gem pack', async () => {
+      await buy('GPA.GEMS.1', 'astera_gems_80');
+      await refund('GPA.GEMS.1', 'astera_gems_80');
+      expect(await alerts()).toEqual([]);
+      await buy('GPA.LOOK.1', 'astera_cosmetic_planet_lava');
+      await refund('GPA.LOOK.1', 'astera_cosmetic_planet_lava');
+      expect(await alerts()).toEqual([expect.objectContaining({ reason: 'IAP_REFUND', ref: 'GPA.LOOK.1', refundCount: 2 })]);
+    });
+
+    it('counts the four-look bundle as one refund, and a second event for the same order as none', async () => {
+      await buy('GPA.SET.1', 'astera_cosmetic_bundle');
+      await refund('GPA.SET.1', 'astera_cosmetic_bundle');
+      await refund('GPA.SET.1', 'astera_cosmetic_bundle', 'EXPIRATION');
+      expect(await alerts()).toEqual([]);
+      await buy('GPA.LOOK.1', 'astera_cosmetic_ship_red_dragon');
+      await refund('GPA.LOOK.1', 'astera_cosmetic_ship_red_dragon');
+      await refund('GPA.LOOK.1', 'astera_cosmetic_ship_red_dragon', 'EXPIRATION');
+      expect(await alerts()).toEqual([expect.objectContaining({ ref: 'GPA.LOOK.1', refundCount: 2 })]);
+    });
+
+    it('does not count a look bought with gems that a gem refund takes back', async () => {
+      await buy('GPA.GEMS.1', 'astera_gems_500');
+      const [row] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+      await buySkinWithGems(db, accountId, clock, 'planet-lava', skinGemPrice('planet-lava')!);
+      await db.update(v2Bases).set({ doc: { ...row!.doc, econ: { ...row!.doc.econ, gems: 0 } } }).where(eq(v2Bases.accountId, accountId));
+      await refund('GPA.GEMS.1', 'astera_gems_500');
+      const [look] = await db.select().from(cosmeticEntitlements).where(eq(cosmeticEntitlements.accountId, accountId));
+      expect(look).toMatchObject({ source: 'GEMS', cosmeticId: 'planet-lava' });
+      expect(look!.revokedAt).not.toBeNull();
+      expect(await alerts()).toEqual([]);
+    });
   });
 
   it('takes back no gems for an undelivered CANCELLATION and ignores a late purchase for that cancelled order', async () => {

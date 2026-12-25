@@ -1,5 +1,5 @@
 import { UNKNOWN_SIGNAL } from './constants.js';
-import { COSMETICS, type CosmeticId } from './cosmeticCatalog.js';
+import { COSMETICS, isLegendRing, type CosmeticId } from './cosmeticCatalog.js';
 import { HULLS, MOBILE_HULLS } from './hulls.js';
 import { radarContactRange } from './intel.js';
 import { seededFrom } from './rng.js';
@@ -28,7 +28,7 @@ const SKIN_CATEGORIES = ['FLAG', 'PLANET_ELEMENT', 'RING'] as const;
 const SKIN_POOLS = {
   FLAG: COSMETICS.filter(item => item.category === 'FLAG' && !item.free).map(item => item.id),
   PLANET_ELEMENT: COSMETICS.filter(item => UNKNOWN_SIGNAL.planetElementSkins.some(id => id === item.id)).map(item => item.id),
-  RING: COSMETICS.filter(item => item.category === 'RING').map(item => item.id),
+  RING: COSMETICS.filter(item => item.category === 'RING' && !isLegendRing(item.id)).map(item => item.id),
 };
 const DERELICT_HULLS = MOBILE_HULLS.filter(id => {
   const hull = HULLS[id];

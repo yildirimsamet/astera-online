@@ -92,7 +92,7 @@ const RESEARCH = zodEnum(RESEARCH_PROJECT_IDS);
 /** Sentez capsules pressed onto a launch (plan 2026-11-24 §3.5); the service checks which may ride. */
 const CAPSULES = z.array(z.enum(CAPSULE_IDS)).max(CAPSULE_IDS.length);
 /** v2 battle capsules carried with a raid fleet (G7): counts per type. */
-const BATTLE_CAPSULES = z.record(z.enum(CAPSULE_TYPES), z.number().int().min(0).max(100));
+export const BATTLE_CAPSULES = z.record(z.enum(CAPSULE_TYPES), z.number().int().min(0).max(100));
 
 const launchBody = z.object({
   capsules: z.union([CAPSULES, BATTLE_CAPSULES]).optional(),

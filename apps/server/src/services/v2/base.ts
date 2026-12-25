@@ -72,7 +72,7 @@ export async function openBase(db: Db, accountId: string, clock: Clock): Promise
 }
 
 /** One look at a base and its world at one instant, without locking either. */
-async function readBase(db: Db, accountId: string): Promise<BaseRow | null> {
+export async function readBase(db: Db, accountId: string): Promise<BaseRow | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
     return row ? { ...row, home: await readHome(tx, row.planetId) } : null;

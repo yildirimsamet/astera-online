@@ -158,3 +158,9 @@ to its white alpha, resized to 256 px and saved as WebP; nothing else was change
 | Cue | Source | Changed |
 | --- | --- | --- |
 | `call` (the fleet over its target, owner 2026-12-18) | Sci-Fi SFX (50) `beep-01.ogg`, from the owner's asset library | first 0.12 s twice with a 75 ms gap, high-passed at 300 Hz, mono, peak -14.8 dBFS, MP3 96 kbps |
+
+## The moon round the base (v2)
+
+All of it is our own: the land, the rocks, the deck's floor and walls, the mine, the solar field, the crystals, the
+trucks and the dead ship are modelled and painted by `tools/moonbase`. The two concept pictures it was drawn after
+(`assets/source/moonbase/concept/`) were generated for this project; no part of them ships.
