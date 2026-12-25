@@ -232,7 +232,8 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
     for (const f of FORMATIONS) {
       const xs = formationPlaces(fleet, f, 'DEFENSE').map((p) => p.x);
       const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
-      expect(Math.abs(mid - MEYDAN.width / 2), f).toBeLessThanOrEqual(1.5);
+      // 1.6 (owner 2026-12-25): a Swarm of three drones takes less room, and the Hook leans 1.52 to its side.
+      expect(Math.abs(mid - MEYDAN.width / 2), f).toBeLessThanOrEqual(1.6);
     }
   });
   it('with no line to meet (a fleet all of Assassins), the home line does not march blind into the far wall (R2-F7)', () => {

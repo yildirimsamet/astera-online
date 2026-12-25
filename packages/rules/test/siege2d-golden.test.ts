@@ -24,6 +24,7 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-22 (docs/gemi-zekasi-incelemesi-2026-12-22.md): a Guardian strikes the building its ship strikes where its dome
   // loses nobody by it, looks the way it flies, and does not wait on a Repair ship: only the raid with one moves.
   // 2026-12-22 (v4.2.1, owner): a Swarm lands as four drones, not five, each with a blow of 11.5, not 11.
+  // 2026-12-25 (v4.5, owner: three drones, never stronger than before): a Swarm is three drones of 78 hull and a blow each 0.75 s.
   // 2026-12-24 (v5.0): the EMP's wider pulse and heavier shot, and the frailer Lancer, move the two raids that bring them.
   km5Mixed: 'c6205278@5030 67% 2★',
   specialsRaid: 'a58d9ab7@1702 22% 0★',

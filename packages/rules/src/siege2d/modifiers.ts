@@ -41,7 +41,7 @@ export const RUN_UP = { tiles: 9, siegeTiles: 4 } as const;
 export const TETHER = { radius: 7, siegeRadius: 4, partners: 2 } as const;
 /** Evade: how far a ship leaps, and how long it takes; it fires nothing on the way, and shots flying at it miss. */
 export const EVADE = { tiles: 8, siegeTiles: 3, seconds: 0.5 } as const;
-/** Avenger: allies that must fall within `radius` of the ship to load its blow (a Swarm's drone counts a quarter). */
+/** Avenger: allies that must fall within `radius` of the ship to load its blow (a Swarm's drones count as one together). */
 export const AVENGE = { pips: 3, radius: 9, siegeRadius: 5 } as const;
 
 /** What a ship's parts have left to spend, alike in both battles: it goes over from the field to the base with the ship. */

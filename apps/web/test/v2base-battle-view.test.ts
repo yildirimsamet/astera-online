@@ -83,9 +83,9 @@ describe('v2 battle view: the fleets on the field', () => {
     expect(Math.hypot(one[0]!.x - at.x, one[0]!.y - at.y)).toBeLessThan(0.01);
     chooseType(s, 'SWARM');
     placeAt(s, 30, FRONT + 4);
-    const five = battleSprites(s);
-    expect(five).toHaveLength(5);
-    expect(five.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
+    const four = battleSprites(s);
+    expect(four).toHaveLength(4);
+    expect(four.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
   });
   it('in the battle both fleets are drawn where the engine has them, the defenders too', () => {
     const s = live('E');
@@ -673,7 +673,8 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
       // No farther out than it must, so the buildings stay readable.
       const near = zoomRange(size.width, size.height).min;
       expect(frame.zoom).toBeLessThanOrEqual(near + 1e-9);
-      expect(frame.zoom).toBeGreaterThanOrEqual(near * 0.8);
+      // 0.8 before engine v4.5 (2026-12-25): this fleet ends its field 3 tiles farther back.
+      expect(frame.zoom).toBeGreaterThanOrEqual(near * 0.7);
     }
   });
 

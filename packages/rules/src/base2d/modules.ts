@@ -52,7 +52,7 @@ export interface ModuleSpec {
   only?: readonly ShipType[];
 }
 
-/** Ships of one hull: a Swarm's four drones carry no part that would play out on each of them (unreadable on a phone). */
+/** Ships of one hull: a Swarm's three drones carry no part that would play out on each of them (unreadable on a phone). */
 const ONE_HULL: readonly ShipType[] = SHIP_TYPES.filter((t) => t !== 'SWARM');
 
 const MID: ModuleSpec['prices'] = [{ cost: 60_000, seconds: 7_200 }, { cost: 120_000, seconds: 21_600 }, { cost: 240_000, seconds: 43_200 }];

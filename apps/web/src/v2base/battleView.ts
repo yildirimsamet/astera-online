@@ -423,7 +423,7 @@ export function lineUpFrame(side: BaseSide, size: Size, clear: Clear = NO_HUD, h
 }
 
 /** The siege may open this much farther out than the base's widest view, to hold the fleet too. */
-const SIEGE_FAR = 0.8;
+const SIEGE_FAR = 0.7;
 /** The middle of the fleet and the Command Center's place stand this far in from the edges (pixels). */
 const SIEGE_ROOM = 44;
 /** Field depth the siege is looked at from: the middle of the base's near half. */

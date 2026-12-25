@@ -117,6 +117,10 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
 //       from the battle's start, the field and the flight used them up. The base owner's Ship Guns and Hull Plate raise the
 //       home fleet as a raider's raise a raid (owner 2026-12-24). The free capsule heals by its thrower's research, 2 to 5 %
 //       a second within 3.5 tiles, not 2.5, and no research brings a lost ship back (owner 2026-12-24). The field takes no Shield Breaker.
+// v4.5: ships no longer crowd into each other (owner 2026-12-25, docs/kalabalik-savas-plani-2026-12-25.md): a ship brakes for
+//       its own side's hulls, one held up goes round or fires at what it reaches, the front moves up and closes ranks for
+//       those behind, and a Standard front of more than three rows opens to 33 tiles. A Swarm is three drones of 78 hit
+//       points firing every 0.75 s, not four of 62 every 0.85 (owner 2026-12-25).
 // v5.0: the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). Three ships (Hook, Mirror, Colossus) and six parts
 //       (Ricochet, Reactive Plates, Run-up, Tether, Evade, Avenger). A lance leaves half its blow in each hull it runs
 //       through, and the Lancer is frailer and slower to reload: no line-up answered it. A Vortex's well pulls harder and

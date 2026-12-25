@@ -99,6 +99,8 @@ Her gemi seviyesi Meydan'da `levelMult = 1 + 0.08 × (level - 1)` ile büyür. D
 `REPAIR`'i KM 5'ten KM 2'ye alırken CoC `Healer`'ın `5.000` Kristal / `450.000` Lab Lv 5 tuzağı aşılır; Faz 5'te Kuşatma birleşene kadar Kuşatma (`units.ts`) dengesi bozulmasın diye geçici `combat` override'ları eklenir:
 
 > **Owner 2026-12-22:** her geminin hangar yeri tablodakinden **1 eksik**, üretim süresi temel sürenin **3 katı** (önce 1,5). Güncel sayılar: `packages/rules/src/base2d/ships.ts`. Bir Sürü artık **4 dron** (önce 5), dron başına 62 can ve **11,5** hasar (önce 11); tank başına kilit sınırı 5 dronda kaldı. Savaş motoru `v4.2.1`.
+>
+> **Owner 2026-12-25:** bir Sürü artık **3 dron** (önce 4), dron başına 78 can (önce 62), 0,75 saniyede bir atış (önce 0,85); hasar 11,5 aynı. Sürü önceki hâlinden güçlü olmayacak, bir tık zayıf olabilir. Savaş motoru `v4.5` (`docs/kalabalik-savas-plani-2026-12-25.md`).
 
 | Gemi | `unlockKm` | `housing` | Üretim Bedeli (`Lv 1 → Lv 5`, `CRYSTAL`) | Temel Süre (`×1.5`) | `maxLevel` | Araştırma Arketipi | Faz 2–4 Geçici Kuşatma `combat` Override'ı |
 | :--- | :---: | :---: | :--- | :---: | :---: | :--- | :--- |

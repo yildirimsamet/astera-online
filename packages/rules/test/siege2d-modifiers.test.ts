@@ -31,12 +31,12 @@ const play = (s: FieldState): FieldState => {
 
 describe('one ship, many bodies: a per-ship effect is split across them (owner 2026-12-14)', () => {
   it('Death Shrapnel works from the whole ship and splits over its bodies', () => {
-    expect(bodiesOf('SWARM')).toBe(4);
-    // A Swarm ship (4 × 62 hp) at 16 %: max(22, 39.68) for the ship, 9.92 per drone; a 22 floor would be 5.5 per drone.
-    expect(deathBlastOf(62, 16, 4)).toBeCloseTo(39.68 / 4, 9);
-    expect(deathBlastOf(20, 16, 4)).toBeCloseTo(22 / 4, 9);
+    expect(bodiesOf('SWARM')).toBe(3);
+    // A Swarm ship (3 × 78 hp) at 16 %: max(22, 37.44) for the ship, 12.48 per drone; a 22 floor would be 7.33 per drone.
+    expect(deathBlastOf(78, 16, 3)).toBeCloseTo(37.44 / 3, 9);
+    expect(deathBlastOf(20, 16, 3)).toBeCloseTo(22 / 3, 9);
     expect(deathBlastOf(475, 24, 1)).toBeCloseTo(114, 9);
-    expect(deathBlastOf(62, 0, 4)).toBe(0);
+    expect(deathBlastOf(78, 0, 3)).toBe(0);
   });
 
   it('the engine asks how many bodies a ship has, never whether it is the Swarm', () => {

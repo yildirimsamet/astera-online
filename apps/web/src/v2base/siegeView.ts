@@ -1,5 +1,5 @@
 import { applyWideHold, destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
-import { AVENGE, RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
+import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -235,7 +235,7 @@ export class SiegeWatcher {
       const plates = this.plates[u.idx], dash = this.dash[u.idx], grief = this.grief[u.idx];
       if (plates !== undefined && u.plates < plates) out.push({ ...me, kind: 'PLATE', to: u.idx });
       if (dash === 0 && u.dash > 0) out.push({ ...me, kind: 'EVADE' });
-      if (grief !== undefined && u.alive && u.avengePct > 0 && grief >= AVENGE.pips && u.grief === 0) out.push({ ...me, kind: 'AVENGE' });
+      if (grief !== undefined && u.alive && avenges({ ...u, grief }) && u.grief === 0) out.push({ ...me, kind: 'AVENGE' });
       this.plates[u.idx] = u.plates;
       this.dash[u.idx] = u.dash;
       this.grief[u.idx] = u.grief;

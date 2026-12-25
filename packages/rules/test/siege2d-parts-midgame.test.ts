@@ -3,7 +3,7 @@ import type { ModuleId } from '../src/base2d/modules.js';
 import { MODULES } from '../src/base2d/modules.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  AVENGE, EVADE, FIELD_ROLE, MEYDAN, RICOCHET, RUN_UP, TETHER, armourDealt, createField, stepField,
+  AVENGE, EVADE, FIELD_ROLE, MEYDAN, RICOCHET, RUN_UP, TETHER, armourDealt, avenges, bodiesOf, createField, stepField,
   type FieldEvent, type FieldShip, type FieldState, type FleetShip,
 } from '../src/siege2d/index.js';
 
@@ -118,6 +118,19 @@ describe('Run-up: the way a ship has flown goes into its next blow', () => {
     expect(near).toBeGreaterThan(plain);
     expect(near).toBeLessThan(far);
   });
+
+  it('moving up for those behind it is no run: only the way to its mark fills it', () => {
+    const s = lab([{ ship: 'HUNTER', x: 24, y: 40, id: 'RUN_UP' }, { ship: 'HUNTER', x: 24, y: 43 }, { ship: 'HUNTER', x: 24, y: 46 }], [{ ship: 'BULWARK', x: 24, y: 20 }]);
+    const u = side(s, 'ATTACK')[0]!, mark = side(s, 'DEFENSE')[0]!;
+    still(mark); mark.maxHp = mark.hp = 1e6;
+    let had = 0, at = u.sy, moved = 0, gained = 0;
+    run(s, 15, () => {
+      if (u.pressed) { moved += Math.abs(u.sy - at); gained += Math.max(0, u.run - had); }
+      had = u.run; at = u.sy;
+    });
+    expect(moved).toBeGreaterThan(0.5);
+    expect(gained).toBe(0);
+  });
 });
 
 describe('Tether: linked ships share what one of them takes', () => {
@@ -168,6 +181,16 @@ describe('Evade: hurt past its mark, a ship leaps back once', () => {
     expect(u.sy - from).toBeGreaterThan(EVADE.tiles * 0.6);
   });
 
+  it('leaps as far with a ship of its own side behind it', () => {
+    const s = lab([{ ship: 'HUNTER', x: 24, y: 44, id: 'EVADE' }, { ship: 'BOMBER', x: 24.4, y: 47.5 }], [{ ship: 'SNIPER', x: 24, y: 20 }]);
+    const u = side(s, 'ATTACK')[0]!, behind = side(s, 'ATTACK')[1]!;
+    still(behind);
+    u.maxHp = 1000; u.hp = 1000 * (MODULES.EVADE.effect.evadeAt![0] / 100) + 1; u.speed = 0;
+    let from = Number.NaN;
+    run(s, 6, (events) => { if (events.some((e) => e.kind === 'EVADE' && e.by === u.idx)) from = u.sy; });
+    expect(u.sy - from).toBeGreaterThan(EVADE.tiles * 0.6);
+  });
+
   it('shots already on their way to it miss as it leaps', () => {
     const s = lab([{ ship: 'HUNTER', x: 24, y: 44, id: 'EVADE' }], [{ ship: 'SNIPER', x: 22, y: 20 }, { ship: 'SNIPER', x: 26, y: 20 }]);
     const u = side(s, 'ATTACK')[0]!;
@@ -207,6 +230,18 @@ describe('Avenger: allies falling near it load one heavy blow', () => {
     const { heavy, plain } = avenge(4, AVENGE.pips);
     const armor = FIELD_ROLE.BULWARK.armor;
     expect(heavy + armor).toBeCloseTo((plain + armor) * (1 + MODULES.AVENGER.effect.avengePct![0] / 100), 6);
+  });
+
+  it('a Swarm’s drones count as one ship together, in whatever order the fallen fall', () => {
+    const drones = bodiesOf('SWARM');
+    const load = (grief: number): boolean => avenges({ plates: 0, evadeAt: 0, runUpPct: 0, run: 0, avengePct: 50, grief });
+    const fall = (whole: number, single: number, grief: number): void => {
+      if (whole === 0 && single === 0) { expect(load(grief)).toBe(true); return; }
+      expect(load(grief)).toBe(false);
+      if (whole > 0) fall(whole - 1, single, grief + 1);
+      if (single > 0) fall(whole, single - 1, grief + 1 / drones);
+    };
+    for (let whole = 0; whole <= AVENGE.pips; whole++) fall(whole, (AVENGE.pips - whole) * drones, 0);
   });
 
   it('too few, or too far off, load nothing', () => {

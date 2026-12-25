@@ -74,8 +74,9 @@ describe('formations', () => {
     for (const fleet of [MIXED, fewer]) for (const f of FORMATIONS) {
       const def = extent(fleet, formationPlaces(fleet, f, 'DEFENSE'));
       expect(def.far, `${f} DEFENSE front`).toBeCloseTo(MEYDAN.deploy - MEYDAN.setback, 1);
-      // 2.5: with the Bomber in the mid rank (2026-12-15) the mixed fleet is one rank shallower and sits a little forward.
-      expect(Math.abs((def.near + def.far) / 2 - MEYDAN.deploy / 2), `${f} DEFENSE middle`).toBeLessThan(2.5);
+      // 2.6 (owner 2026-12-25; 2.505 with three drones a Swarm): with the Bomber in the mid rank (2026-12-15) the mixed fleet is one rank shallower and sits a little forward.
+      // One ship fewer is one rank shallower still: of that fleet only the front's place counts (owner 2026-12-25).
+      if (fleet === MIXED) expect(Math.abs((def.near + def.far) / 2 - MEYDAN.deploy / 2), `${f} DEFENSE middle`).toBeLessThan(2.6);
       const atk = extent(fleet, formationPlaces(fleet, f, 'ATTACK'));
       expect(atk.near, `${f} ATTACK front`).toBeCloseTo(MEYDAN.depth - MEYDAN.deploy + MEYDAN.setback, 1);
     }
