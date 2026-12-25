@@ -9,6 +9,7 @@ import type { Env } from '../env.js';
 import { publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
 import { createPolarCheckoutSession, polarPricingForIp, polarReady, productIdsFor, type PolarItemId } from './polar.js';
+import { alertRepeatRefund } from './refundAlert.js';
 import { creditAccountGems, reverseAccountGems } from './v2/gems.js';
 
 export const polarItemIds = [...COSMETIC_IDS, 'bundle', ...GEM_PACK_IDS] as const;
@@ -161,10 +162,12 @@ export async function processPolarEvent(db: Db, webhookId: string, payload: unkn
       return;
     }
     deferLegacyRefresh(tx, intent.accountId, new Date());
+    const looks: string[] = [];
     for (const skinId of skinsFor(item.data)) {
-      await tx.update(cosmeticEntitlements).set({ revokedAt: new Date() }).where(and(
+      const taken = await tx.update(cosmeticEntitlements).set({ revokedAt: new Date() }).where(and(
         eq(cosmeticEntitlements.source, 'POLAR'), eq(cosmeticEntitlements.orderRef, `${data.id}:${skinId}`),
-        isNull(cosmeticEntitlements.revokedAt)));
+        isNull(cosmeticEntitlements.revokedAt))).returning({ id: cosmeticEntitlements.id });
+      if (taken.length > 0) looks.push(skinId);
       const [active] = await tx.select({ id: cosmeticEntitlements.id }).from(cosmeticEntitlements)
         .where(and(eq(cosmeticEntitlements.accountId, intent.accountId),
           eq(cosmeticEntitlements.cosmeticId, skinId), isNull(cosmeticEntitlements.revokedAt))).limit(1);
@@ -178,5 +181,6 @@ export async function processPolarEvent(db: Db, webhookId: string, payload: unkn
     }
     const ownerSeasons = await tx.select({ id: players.seasonId }).from(players).where(eq(players.accountId, intent.accountId));
     for (const seasonId of new Set(ownerSeasons.map(row => row.id))) await publishShard(tx, seasonId, 'world');
+    if (looks.length > 0) await alertRepeatRefund(tx, intent.accountId, { reason: 'POLAR_REFUND', ref: data.id, looks }, new Date());
   });
 }
