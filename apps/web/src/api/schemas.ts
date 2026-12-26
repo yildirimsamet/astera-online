@@ -2925,6 +2925,8 @@ export const intelSchema = z.object({
         fleet: z.record(z.string(), z.union([z.number().int().nonnegative(), band])),
         /** Its layout was kept: the scout view opens on it (owner 2026-12-16). */
         scouted: z.boolean().optional(),
+        /** A raid of this commander's took the look, not a probe (owner 2026-12-26): its fleet is counted, not a band. */
+        raid: z.boolean().optional(),
         blurred: z.boolean().optional(),
         traps: z.number().int().nonnegative().optional(),
         gates: z.number().int().nonnegative().optional(),

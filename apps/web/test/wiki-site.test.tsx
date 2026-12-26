@@ -70,6 +70,15 @@ describe('the public Wiki', () => {
     }
   });
 
+  it('says who may look at a base without a probe: a clan mate, and whoever raided it (owner 2026-12-26)', () => {
+    for (const [language, words] of [['en', en], ['tr', tr]] as const) {
+      const text = (slug: string) => documentFor(renderWikiPage(sitePages.find((p) => p.slug === slug && p.language === language)!)).querySelector('main')!.textContent;
+      expect(text('attack')).toContain(words.scout.open);
+      expect(text('trophies-and-clans')).toContain(words.scout.open);
+      expect(text('trophies-and-clans')).toMatch(language === 'tr' ? /ayrılınca 12 saat/ : /12 hours after/);
+    }
+  });
+
   it('the first day and the start guides tell of the shield a new base opens under, with the rule\'s hours', () => {
     const { newHours } = rulesFacts();
     for (const [language, guide, says] of [['tr', 'hizli-baslangic-rehberi.html', `ilk ${newHours} saat kalkan`], ['en', 'quick-start-guide.html', `first ${newHours} hours`]] as const) {

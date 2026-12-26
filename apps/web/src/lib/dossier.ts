@@ -265,19 +265,21 @@ export interface DossierInput {
  * guns and the fleet at home (all of it defends), and the battery. The old firepower and shape lines are not a base's.
  */
 function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, age: number, facts: Fact[]): void {
-  const seen = report.detected ? i18n.t('dossier.stockCaught') : i18n.t('dossier.stockClean');
+  // A raid's look (owner 2026-12-26) is the battle's: no probe flew that could have been caught.
+  const source: Source = base.raid ? 'battle' : 'probe';
+  const seen = base.raid ? '' : ` ${i18n.t(report.detected ? 'dossier.stockCaught' : 'dossier.stockClean')}`;
   const pre = base.blurred === true ? '~' : '';
   facts.push({
-    key: 'loot', label: i18n.t('dossier.base.lootLabel'), source: 'probe', ageMinutes: age,
+    key: 'loot', label: i18n.t('dossier.base.lootLabel'), source, ageMinutes: age,
     value: i18n.t('dossier.base.lootValue', {
       alloy: `${pre}${compactNumber(base.loot.ALLOY)}`,
       crystal: `${pre}${compactNumber(base.loot.CRYSTAL)}`,
       deuterium: `${pre}${compactNumber(base.loot.DEUTERIUM)}`,
     }),
-    note: `${i18n.t('dossier.base.lootNote')} ${seen}`,
+    note: `${i18n.t('dossier.base.lootNote')}${seen}`,
   });
   facts.push({
-    key: 'guns', label: i18n.t('dossier.base.gunsLabel'), source: 'probe', ageMinutes: age,
+    key: 'guns', label: i18n.t('dossier.base.gunsLabel'), source, ageMinutes: age,
     value: base.guns.length === 0 ? i18n.t('dossier.base.noGuns')
       : base.guns.map((g) => i18n.t('dossier.base.gun', { name: i18n.t(`base2.items.${itemKey(g.type)}`), level: g.level, count: g.count })).join(' · '),
     note: i18n.t('dossier.base.gunsNote'),
@@ -290,13 +292,13 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
     return read > 0 ? [i18n.t('dossier.base.ship', { name: hullLabelFor(ship, true), count: `${pre}${String(read)}` })] : [];
   });
   facts.push({
-    key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source: 'probe', ageMinutes: age,
+    key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source, ageMinutes: age,
     value: ships.length === 0 ? i18n.t('dossier.base.noFleet') : ships.join(' · '),
     note: i18n.t('dossier.base.fleetNote'),
   });
   if (base.traps !== undefined || base.gates !== undefined) {
     facts.push({
-      key: 'trapsGates', label: i18n.t('dossier.base.trapsGatesLabel'), source: 'probe', ageMinutes: age,
+      key: 'trapsGates', label: i18n.t('dossier.base.trapsGatesLabel'), source, ageMinutes: age,
       value: i18n.t('dossier.base.trapsGatesValue', { traps: base.traps ?? 0, gates: base.gates ?? 0 }),
       note: i18n.t('dossier.base.trapsGatesNote'),
     });
@@ -323,7 +325,7 @@ if (report.probeBattery !== undefined) {
       value: battery === null
         ? i18n.t('dossier.probeBatteryNone')
         : i18n.t('dossier.probeBatteryCount', { ready: battery.ready, capacity: battery.capacity }),
-      source: 'probe',
+      source: report.base?.raid ? 'battle' : 'probe',
       ageMinutes: age,
       note: battery === null
         ? i18n.t('dossier.probeBatteryNoneNote')

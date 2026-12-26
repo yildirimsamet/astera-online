@@ -239,7 +239,7 @@ export const errors = {
   CLAN_APPLICATIONS_FULL: "そのクランにはすでに 5 つの申請が待機中です",
   CLAN_APPLICATION_LIMIT: "申請中のクランは最大{{limit}}件です。新たに申請するには、先に一件取り消してください。",
   CLAN_ATTACK_LIMIT: "このクランが同じ司令官を攻撃できるのは{{hours}}時間に{{limit}}回までです。",
-  CLAN_CEASEFIRE: "24 時間の停戦中は元クランメイトを攻撃することはできません",
+  CLAN_CEASEFIRE: "最近まで同じクランにいた相手です。{{until}}以降に攻撃できます（あなたの現地時間）。",
   CLAN_CHAT_RATE_LIMIT: "{{seconds}} 秒ごとに最大 {{limit}} 個のクラン メッセージを送信します",
   CLAN_CORE_REQUIRED: "先に首都の司令中枢をL{{required}}まで上げてください",
   CLAN_COST_REQUIRED: "首都がクランを設立するには、{{alloy}} 合金と {{crystal}} クリスタルが必要です",

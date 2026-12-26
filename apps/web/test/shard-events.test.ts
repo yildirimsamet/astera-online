@@ -348,6 +348,11 @@ describe('what a private clan event asks the client to read', () => {
     expect(readsForPrivateEvent('private:clan-chat')).toEqual([keys.clanBadge, keys.clanChat]);
   });
 
+  it('a world written down is read on the galaxy; on a base season its report is on the Intel list too (owner 2026-12-26)', () => {
+    expect(readsForPrivateEvent('private:memory')).toEqual([keys.galaxy]);
+    expect(readsForPrivateEvent('private:memory', true)).toEqual([keys.galaxy, keys.intel]);
+  });
+
   it('sends a roster change to every surface that names the roster', () => {
     expect(readsForPrivateEvent('private:clan-membership'))
       .toEqual([

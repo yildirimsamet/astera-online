@@ -601,7 +601,7 @@ function KnownProbe({ report, minutes, aboard, onFocusPlanet }: { report: Probe;
         <span className="gk-ledger__words">
           <span className="gk-ledger__title">{report.targetUsername}</span>
           <span className="gk-ledger__sub">
-            {report.targetName !== report.targetUsername && `${report.targetName} · `}{t('intel.known.probe')} · {t(report.fleetHome ? 'intel.probes.homeTag' : 'intel.probes.outTag')}
+            {report.targetName !== report.targetUsername && `${report.targetName} · `}{t(report.base?.raid ? 'intel.known.raid' : 'intel.known.probe')} · {t(report.fleetHome ? 'intel.probes.homeTag' : 'intel.probes.outTag')}
           </span>
         </span>
         <span className="gk-ledger__side"><AgeStamp minutes={minutes} /></span>
@@ -768,7 +768,8 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
   const open = (): void => { playSound('tap'); haptic('tap'); onOpenDossier?.(report.targetPlanetId); };
   const head = useOwnPress(open);
   const door = useOwnPress(open);
-  const accuracy = t(report.fleetHome ? 'intel.probes.accuracyHome' : 'intel.probes.accuracyOut', {
+  const raid = report.base?.raid === true;
+  const accuracy = raid ? t('intel.probes.raid') : t(report.fleetHome ? 'intel.probes.accuracyHome' : 'intel.probes.accuracyOut', {
     percent: percent(report.accuracy),
   });
   const outpost = hunt !== null && report.outpost === true;
@@ -784,7 +785,7 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
         <span className="gk-probe__accuracy">{accuracy}</span>
       </span>
       <span className="gk-probe__read">
-        <SignalBars accuracy={report.accuracy} label={accuracy} />
+        {!raid && <SignalBars accuracy={report.accuracy} label={accuracy} />}
         <AgeStamp minutes={minutes} />
       </span>
     </>
@@ -859,7 +860,9 @@ const BLURRED: CSSProperties = { backgroundColor: 'color-mix(in srgb, var(--colo
 function RangeRow({ label, low, high, sharp, mine }: { label: string; low: number; high: number; sharp: boolean; mine: number | null }) {
   const { t } = useTranslation();
   const { start, width, you } = probeAxis(low, high, mine);
-  const reading = t('rangeBand.reading', { label, low: compact(Math.max(0, low)), high: compact(high) });
+  // A closed band is a count (a raid's look, owner 2026-12-26), and is written as one.
+  const value = low === high ? compact(high) : `${compact(Math.max(0, low))}–${compact(high)}`;
+  const reading = low === high ? `${label}: ${value}` : t('rangeBand.reading', { label, low: compact(Math.max(0, low)), high: compact(high) });
   return (
     <div data-range-band className="gk-reading">
       <span className="gk-reading__label">{label}</span>
@@ -881,7 +884,7 @@ function RangeRow({ label, low, high, sharp, mine }: { label: string; low: numbe
           />
         )}
       </span>
-      <span className="gk-reading__value gk-num">{`${compact(Math.max(0, low))}–${compact(high)}`}</span>
+      <span className="gk-reading__value gk-num">{value}</span>
     </div>
   );
 }

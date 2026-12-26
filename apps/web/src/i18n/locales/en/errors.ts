@@ -239,7 +239,7 @@ export const errors = {
   CLAN_APPLICATIONS_FULL: 'That clan already has five applications waiting',
   CLAN_APPLICATION_LIMIT: 'You may have {{limit}} applications open. Withdraw one before applying again.',
   CLAN_ATTACK_LIMIT: 'Your clan may launch {{limit}} attacks at one commander in {{hours}} hours',
-  CLAN_CEASEFIRE: 'You cannot attack a former clanmate during the 24-hour ceasefire',
+  CLAN_CEASEFIRE: 'You were in the same clan until lately. You can attack them after {{until}} (your local time).',
   CLAN_CHAT_RATE_LIMIT: 'Send at most {{limit}} clan messages every {{seconds}} seconds',
   CLAN_CORE_REQUIRED: 'Raise the capital Command Core to L{{required}} first',
   CLAN_COST_REQUIRED: 'The capital needs {{alloy}} Alloy and {{crystal}} Crystal to found a clan',

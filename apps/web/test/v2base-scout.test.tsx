@@ -76,6 +76,14 @@ describe('the scout view', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('says a raid took the look, not a probe (owner 2026-12-26)', () => {
+    const view = scoutedBaseSchema.parse({ planetId: 'p1', at: AT.toISOString(), km: 4, raid: true, layout: [{ id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 19, y: 19, level: 4 }] });
+    render(host(view, <ScoutScreen target={{ planetId: 'p1', missionId: 'm1' }} title="Sable · Orrery-8" onClose={vi.fn()} />));
+    const when = staleness((Date.now() - AT.getTime()) / 60_000);
+    expect(screen.getByText(i18n.t('base2.scout.takenRaid', { when }))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('base2.scout.taken', { when }))).not.toBeInTheDocument();
+  });
+
   it('a view the server does not have says so, with a way back', async () => {
     const onClose = vi.fn();
     render(host(undefined, <ScoutScreen target={{ planetId: 'p1', missionId: 'm1' }} title="Sable" onClose={onClose} />));

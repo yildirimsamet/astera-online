@@ -239,7 +239,7 @@ export const errors = {
   CLAN_APPLICATIONS_FULL: 'Ese clan ya tiene cinco solicitudes en espera',
   CLAN_APPLICATION_LIMIT: 'Es posible que tengas aplicaciones {{limit}} abiertas. Retira uno antes de volver a aplicar.',
   CLAN_ATTACK_LIMIT: 'Tu clan puede lanzar ataques {{limit}} a un comandante en {{hours}} horas',
-  CLAN_CEASEFIRE: 'No puedes atacar a un antiguo compañero de clan durante el alto el fuego de 24 horas',
+  CLAN_CEASEFIRE: 'Hasta hace poco estabais en el mismo clan. Puedes atacar después de {{until}} (tu hora local).',
   CLAN_CHAT_RATE_LIMIT: 'Enviar como máximo {{limit}} mensajes del clan cada {{seconds}} segundos',
   CLAN_CORE_REQUIRED: 'Primero eleva el núcleo de comando capital a L{{required}}.',
   CLAN_COST_REQUIRED: 'La capital necesita {{alloy}} Aleación y {{crystal}} Cristal para fundar un clan.',

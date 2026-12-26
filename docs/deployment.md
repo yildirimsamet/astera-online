@@ -679,7 +679,7 @@ Three engines — Mach Diamonds, Pulsar Jet, Ion Wake (`engine-mach`, `engine-pu
 
 ### Skull ship look (2026-12-24)
 
-`ship-skull` (EUR 3.99 or TRY 99, 400 gems) is on sale in every store: Polar production and sandbox (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-2026-12-24`), Shopier (`SHOPIER_PRICES` 9900 and `images/shopier/ship-skull.jpg`; Shopier has no standing product, the server opens one per buyer) and Google Play / RevenueCat (`astera_cosmetic_ship_skull`, made with `tools/play-iap-sync.ts --apply --only …`). No migration.
+`ship-skull` (EUR 3.99 or TRY 129, 400 gems) is on sale in every store: Polar production and sandbox (`config/polar-cosmetics.*.json`, metadata `astera_catalog: cosmetics-2026-12-24`), Shopier (`SHOPIER_PRICES` 12900 and `images/shopier/ship-skull.jpg`; Shopier has no standing product, the server opens one per buyer) and Google Play / RevenueCat (`astera_cosmetic_ship_skull`, made with `tools/play-iap-sync.ts --apply --only …`). No migration.
 
 The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, one new entry each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles. A page opened before this release cannot read a fleet that wears an unknown look until it reloads; later clients draw such a ship in its own hull.
 
@@ -714,6 +714,8 @@ Release order, because a Polar checkout whose total differs from ours is refused
 3. Web and OTA, then `tools/play-iap-sync.ts --apply --only <sku>` for the six gem packs. No look changes on Play.
 
 The ten sandbox products need the same TRY prices before a sandbox purchase in Turkey can work.
+
+One euro price has one lira price and one gem price (owner 2026-12-27): EUR 1.99 = TRY 49 = 200 gems, 2.49 = 69 = 250, 2.99 = 99 = 300, 3.49 = 119 = 350, 3.99 = 129 = 400, 8.49 = 279 = 850; a test holds every look to it. So ships went from TRY 99 to 129, and the UFO from EUR 3.99 to 2.99. Release them in one go: change the three Polar products right as the roles roll, since the image and Polar must name the same total, then sync every look on Play. Looks synced on different days differ by a price step in some countries, so sync them all together, not one by one.
 
 ### Shared battle videos (2026-12-25)
 

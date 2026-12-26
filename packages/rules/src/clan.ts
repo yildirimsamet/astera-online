@@ -19,7 +19,8 @@ export const CLAN = {
   descriptionMaxChars: 160,
   adaptationMinutes: 12 * 60,
   membershipLockMinutes: 24 * 60,
-  ceasefireMinutes: 24 * 60,
+  /** How long former clan mates may not attack each other (owner 2026-12-26; 24 h before). */
+  ceasefireMinutes: 12 * 60,
   requestExpiryMinutes: 24 * 60,
   maxPlayerApplications: 3,
   maxClanApplications: 5,

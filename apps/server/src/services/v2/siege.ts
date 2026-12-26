@@ -12,6 +12,7 @@ import { publish, publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { TTL_MS, addCommands, elapsed, endCommands, heard } from './battleClock.js';
 import { lockRaid, raidSkins, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidSkins, type RaidView } from './raids.js';
+import { assertNoCeasefire } from '../clanCombat.js';
 import { assertNoFriendly, clanMates, neutralPct } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
 
@@ -70,6 +71,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     }
     const def = target.base;
     if (await clanMates(tx, atk.planetId, def.planetId)) throw new GameError('TARGET_CLANMATE', 'That commander is in your clan', 409);
+    await assertNoCeasefire(tx, atk.home.playerId, def.home.playerId, now);
     await assertNoFriendly(tx, accountId, def.accountId, now);
     const doc = await settleRow(tx, def, now);
     const garrisons = defenders(doc);

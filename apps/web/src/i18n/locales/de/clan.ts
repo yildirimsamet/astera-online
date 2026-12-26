@@ -262,7 +262,7 @@ export const clan = {
     remove: 'Entfernen',
     removeName: '{{name}} entfernen',
     removeConfirmTitle: '{{name}} aus dem Clan entfernen?',
-    removeConfirmBody: 'Sie verlieren jetzt den Clanzugang. Beide Seiten erhalten einen 24-stündigen Waffenstillstand und können sich 24 Stunden lang keinem anderen Clan anschließen.',
+    removeConfirmBody: 'Sie verlieren jetzt den Clanzugang. Beide Seiten erhalten einen 12-stündigen Waffenstillstand und können sich 24 Stunden lang keinem anderen Clan anschließen.',
     removeConfirm: 'Ja, {{name}} entfernen',
     transferConfirmTitle: '{{name}} zum Anführer machen?',
     transferConfirmBody: 'Sie kontrollieren Bewerbungen, Entfernungen, Einstellungen und Auflösungen. Du wirst ein normales Mitglied.',
@@ -291,7 +291,7 @@ export const clan = {
   danger: {
     heading: 'Verlassen oder schließen',
     leaderBody: 'Ein Leiter muss die Führung übertragen, bevor er geht. Durch die Auflösung wird der Clan für alle geschlossen.',
-    memberBody: 'Beim Verlassen verlierst du sofort den Zugang. Du und deine alten Clanmitglieder könnt euch 24 Stunden lang nicht gegenseitig angreifen.',
+    memberBody: 'Beim Verlassen verlierst du sofort den Zugang. Du und deine alten Clanmitglieder könnt euch 12 Stunden lang nicht gegenseitig angreifen.',
     leave: 'Clan verlassen',
     leaveTitle: 'Diesen Clan verlassen?',
     leaveConfirmBody: 'Du kannst 24 Stunden lang keinem Clan beitreten, dich bewerben oder einen anderen Clan gründen. Verdiente Beute bleibt dein Eigentum.',

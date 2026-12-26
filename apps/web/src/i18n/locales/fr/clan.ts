@@ -268,7 +268,7 @@ export const clan = {
     removeName: "Exclure {{name}}",
     removeConfirmTitle: "Exclure {{name}} du clan ?",
     removeConfirmBody:
-      "Cette personne perdra immédiatement l’accès au clan. Les deux camps bénéficieront d’une trêve de 24 heures et le joueur exclu ne pourra rejoindre aucun autre clan pendant 24 heures.",
+      "Cette personne perdra immédiatement l’accès au clan. Les deux camps bénéficieront d’une trêve de 12 heures et le joueur exclu ne pourra rejoindre aucun autre clan pendant 24 heures.",
     removeConfirm: "Oui, exclure {{name}}",
     transferConfirmTitle: "Nommer {{name}} chef ?",
     transferConfirmBody:
@@ -302,7 +302,7 @@ export const clan = {
     leaderBody:
       "Le chef doit transférer la direction avant de pouvoir partir. Dissoudre le clan le ferme pour tous ses membres.",
     memberBody:
-      "En quittant le clan, tu perds immédiatement l’accès. Tes anciens coéquipiers et toi ne pourrez pas vous attaquer pendant 24 heures.",
+      "En quittant le clan, tu perds immédiatement l’accès. Tes anciens coéquipiers et toi ne pourrez pas vous attaquer pendant 12 heures.",
     leave: "Quitter le clan",
     leaveTitle: "Quitter ce clan ?",
     leaveConfirmBody:

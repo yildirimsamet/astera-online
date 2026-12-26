@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { starterBase, type BaseDoc } from '../src/base2d/doc.js';
+import { layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/doc.js';
 import { lootTable } from '../src/base2d/loot.js';
-import { fleetReading, probeReport, scoutLayout } from '../src/base2d/probe.js';
+import { fleetReading, probeReport, scoutLayout, visitDoc } from '../src/base2d/probe.js';
 import type { LayoutItem } from '../src/base2d/doc.js';
 
 /**
@@ -63,5 +63,41 @@ describe('base2d scout view', () => {
     const bands = fleetReading({ SWARM: 6, SHIELD: 1, SNIPER: 0 }, (n) => ({ low: n - 1, high: n + 2 }));
     expect(bands).toEqual({ SWARM: { low: 5, high: 8 }, SHIELD: { low: 0, high: 3 } });
     expect(fleetReading({}, () => ({ low: 0, high: 0 }))).toEqual({});
+  });
+});
+
+/** Owner 2026-12-26: a clan mate's base is open without a probe: "üssünü, filosunu, kaynaklarını, araştırmalarını". */
+describe('a clan mate’s base', () => {
+  const NOW = 1_800_000_000_000;
+  const start = starterBase(NOW);
+  const mate: BaseDoc = {
+    ...start,
+    econ: { ...start.econ, gems: 777, resources: { ALLOY: 1200, CRYSTAL: 800, DEUTERIUM: 30 },
+      buildings: [...start.econ.buildings, { id: 'lab', type: 'RESEARCH_LAB', level: 3, upgradeEndsAt: NOW + 60_000 }, { id: 'mine', type: 'PLASMA_MINE', level: 1 }, { id: 'arc', type: 'ARC_PYLON', level: 2 }] },
+    placed: { ...start.placed, lab: { x: 4, y: 4 }, mine: { x: 10, y: 10 }, arc: { x: 12, y: 12 } },
+    army: [{ ship: 'SWARM', level: 2, hpLost: 3 }], away: { SHIELD: 2 }, repair: { endsAt: NOW + 5000, ships: [{ ship: 'SNIPER', level: 1, hpLost: 9 }] },
+    research: { SWARM: 2 }, tree: { ORE_YIELD: 2 }, researching: { node: 'ORE_YIELD', toLevel: 3, endsAt: NOW + 9000 },
+    wrecks: { SWARM: 4 }, capsules: { RAGE: 2 }, modules: { FRACTURE_AMP: 2 }, loadouts: { SWARM: ['FRACTURE_AMP'] }, formation: 'STANDARD', clanHangar: [{ ship: 'SWARM', level: 1, hpLost: 0 }],
+  };
+
+  it('shows the buildings, the ships at home, away and in repair, the stores and the research as they stand', () => {
+    const seen = visitDoc(mate);
+    expect(layoutOf(seen)).toEqual(scoutLayout(layoutOf(mate)));
+    expect(seen.econ.buildings.find((b) => b.id === 'lab')).toEqual({ id: 'lab', type: 'RESEARCH_LAB', level: 3, upgradeEndsAt: NOW + 60_000 });
+    expect(seen).toMatchObject({ army: mate.army, away: mate.away, repair: mate.repair, research: mate.research, tree: mate.tree, researching: mate.researching });
+    expect(seen.econ.resources).toEqual(mate.econ.resources);
+  });
+
+  it('keeps back the traps and hidden guns, and what its commander alone knows', () => {
+    const seen = visitDoc(mate);
+    expect(JSON.stringify(seen)).not.toMatch(/PLASMA_MINE|ARC_PYLON|"mine"|"arc"|RAGE|FRACTURE_AMP|STANDARD|777|wrecks/);
+    expect(seen.econ.gems).toBe(0);
+    expect(seen.clanHangar).toEqual([]);
+  });
+
+  it('settles forward like any base: what is being built and researched there finishes on time', () => {
+    const later = settleDoc(visitDoc(mate), NOW + 61_000);
+    expect(later.econ.buildings.find((b) => b.id === 'lab')?.level).toBe(4);
+    expect(later.tree).toEqual({ ORE_YIELD: 3 });
   });
 });

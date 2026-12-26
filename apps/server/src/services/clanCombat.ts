@@ -62,6 +62,25 @@ export const membershipIsMature = (
 export const canonicalPlayerPair = (a: string, b: string): [string, string] =>
   a < b ? [a, b] : [b, a];
 
+/** Commanders who were in one clan until lately may not attack each other yet (`CLAN.ceasefireMinutes`). */
+export async function assertNoCeasefire(q: Queryable, onePlayerId: string, otherPlayerId: string, now: Date): Promise<void> {
+  const [low, high] = canonicalPlayerPair(onePlayerId, otherPlayerId);
+  const [ceasefire] = await q
+    .select({ endsAt: clanCeasefires.endsAt })
+    .from(clanCeasefires)
+    .where(and(
+      eq(clanCeasefires.playerLowId, low),
+      eq(clanCeasefires.playerHighId, high),
+      gt(clanCeasefires.endsAt, now),
+    ))
+    .limit(1);
+  if (ceasefire) {
+    throw new GameError('CLAN_CEASEFIRE', 'Former clanmates are under ceasefire', 403, {
+      until: ceasefire.endsAt.toISOString(),
+    });
+  }
+}
+
 /** Must be called after both player rows are locked. */
 export async function assertClanHostilityAllowed(
   tx: Tx,
@@ -80,21 +99,7 @@ export async function assertClanHostilityAllowed(
     throw new GameError('CLAN_FRIENDLY_FIRE', 'Clanmates cannot target each other', 403);
   }
 
-  const [low, high] = canonicalPlayerPair(attackerPlayerId, targetPlayerId);
-  const [ceasefire] = await tx
-    .select({ endsAt: clanCeasefires.endsAt })
-    .from(clanCeasefires)
-    .where(and(
-      eq(clanCeasefires.playerLowId, low),
-      eq(clanCeasefires.playerHighId, high),
-      gt(clanCeasefires.endsAt, now),
-    ))
-    .limit(1);
-  if (ceasefire) {
-    throw new GameError('CLAN_CEASEFIRE', 'Former clanmates are under ceasefire', 403, {
-      until: ceasefire.endsAt.toISOString(),
-    });
-  }
+  await assertNoCeasefire(tx, attackerPlayerId, targetPlayerId, now);
 }
 
 export interface PreparedClanAttack {
