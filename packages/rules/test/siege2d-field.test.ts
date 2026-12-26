@@ -133,11 +133,11 @@ describe('the battle on the field', () => {
     expect(a.tick).toBe(b.tick);
   });
   /**
-   * A Shield apart, not a Sniper: one Sniper less of six is within the field's chance (measured 2026-12-09 over 56 one-ship-
-   * apart pairs: the stronger won 75–84 % whatever the formations' set-back), so it cannot pin who wins.
+   * A Bomber apart, not a Shield: with a Shield less the fuller side wins 36 of 40 on engine v5.0 (seeds 1 to 20, both
+   * sides), so it cannot pin who wins; with a Bomber less it wins 40 of 40, on v4.5 too (measured 2026-12-26).
    */
   it('ends with one side gone, inside a minute, for two mid fleets a ship apart', () => {
-    const fewer = MIXED.filter((f, i) => !(f.ship === 'SHIELD' && i === MIXED.findIndex((g) => g.ship === 'SHIELD')));
+    const fewer = MIXED.filter((f, i) => !(f.ship === 'BOMBER' && i === MIXED.findIndex((g) => g.ship === 'BOMBER')));
     for (const seed of [1, 2, 3]) {
       const s = run(field(MIXED, fewer, 'STANDARD', 'STANDARD', seed));
       expect(s.finished).toBe(true);

@@ -106,14 +106,15 @@ describe('what a week holds', () => {
    * A change to a setup or to `templateBase` during a live week mixes two battles in one ranking: these pins say so.
    * Move one only for a base whose week is not running.
    * 2026-12-26 (engine v4.5): nine bases tuned again. OPEN_GATE's week runs until 2026-12-28 06:00 UTC: v4.5 is released after it.
+   * 2026-12-26 (engine v5.0): twelve bases lend a Hook, a Mirror or a Colossus, and those that missed a rule were tuned again.
    */
   it('is the same battle as when it was measured', () => {
     const print = (setup: ChallengeSetup): string => createHash('sha256').update(JSON.stringify(setup)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(setups.map((s) => [s.id, print(s)]))).toEqual({
-      OPEN_GATE: '0403e55eea04075e', GUN_LINE: '0e08cb0770be463a', SWARM_NEST: '662fbf947b5f492b', IRON_WALL: 'd7aad79e24edadb9',
-      BUNKER: '5be9b0dec669f01a', MINEFIELD: 'e3c61016577bf1e3', WIDE_CITY: '616f4f02fa9a427a', LAST_STAND: 'd66a7e6cf35c9449',
-      BACK_DOOR: 'e6bccee9ec76bb91', SHELL_STORM: '571d150cc39b845b', LIGHT_FLEET: 'f9bf8d1574338754', UNDER_DOMES: 'c0e8bea5e38eb4ff',
-      HIDDEN_FIRE: '32297361f36282c7', TWIN_FORTS: '0760cdcd50c1e173', NIGHT_WATCH: '5b4cdfae43a6d8b4', STORM_EYE: '38f62fd6a72c7b0c',
+      OPEN_GATE: '0403e55eea04075e', GUN_LINE: '0e08cb0770be463a', SWARM_NEST: 'fe2b490d4733db7a', IRON_WALL: '35dac0d85b46e38e',
+      BUNKER: 'd2081acc30cbfce0', MINEFIELD: 'bd32d75d12f8d10f', WIDE_CITY: 'c721d5d4ff49af40', LAST_STAND: '368528947f9db274',
+      BACK_DOOR: 'e6c7f929a66d7c8d', SHELL_STORM: '887804941299f066', LIGHT_FLEET: 'f9bf8d1574338754', UNDER_DOMES: '9103e719be411626',
+      HIDDEN_FIRE: 'a426e2fd0d4af4cd', TWIN_FORTS: '2701c894d4d91420', NIGHT_WATCH: 'c0b56c16ce7e9ca4', STORM_EYE: '38f62fd6a72c7b0c',
     });
   });
 });
@@ -181,21 +182,21 @@ describe('every base has two answers, and no single type is one', () => {
   type Plan = readonly [side: BaseSide, pick: ChallengePick];
   const FOUGHT: Readonly<Record<ChallengeId, { wins: Readonly<Record<string, Plan>>; alone: Plan }>> = {
     OPEN_GATE: { wins: { hunters: ['E', { SHIELD: 3, HUNTER: 15 }], shells: ['W', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['N', { SNIPER: 20 }] },
-    GUN_LINE: { wins: { rush: ['W', { GUARDIAN: 3, HUNTER: 15 }], duel: ['W', { SHIELD: 3, SNIPER: 15 }] }, alone: ['W', { GUARDIAN: 12 }] },
-    SWARM_NEST: { wins: { shells: ['W', { BULWARK: 3, BOMBER: 9, VORTEX: 1, REPAIR: 2 }], wall: ['S', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { SHIELD: 12 }] },
-    IRON_WALL: { wins: { lances: ['E', { LANCER: 9, REPAIR: 3 }], snipers: ['S', { BULWARK: 6, SNIPER: 10 }] }, alone: ['E', { LANCER: 12 }] },
-    BUNKER: { wins: { lances: ['N', { SHIELD: 4, LANCER: 8 }], shells: ['N', { SHIELD: 3, BOMBER: 9, EMP: 1, REPAIR: 2 }] }, alone: ['E', { GUARDIAN: 12 }] },
-    MINEFIELD: { wins: { snipers: ['S', { BULWARK: 3, SNIPER: 15 }], mix: ['S', { SWARM: 2, BULWARK: 2, SNIPER: 4, SHREDDER: 4, REPAIR: 2 }] }, alone: ['N', { SWARM: 15 }] },
-    WIDE_CITY: { wins: { hunters: ['N', { GUARDIAN: 6, HUNTER: 10 }], drones: ['N', { SWARM: 5, GUARDIAN: 8 }] }, alone: ['W', { HUNTER: 20 }] },
-    LAST_STAND: { wins: { snipers: ['S', { BULWARK: 6, SNIPER: 10 }], lances: ['N', { BULWARK: 3, LANCER: 6, EMP: 2 }] }, alone: ['S', { GUARDIAN: 12 }] },
-    BACK_DOOR: { wins: { snipers: ['S', { BULWARK: 3, SNIPER: 15 }], wall: ['S', { BULWARK: 6, SNIPER: 10 }] }, alone: ['N', { SWARM: 15 }] },
-    SHELL_STORM: { wins: { hunters: ['N', { SHIELD: 3, HUNTER: 15 }], lances: ['E', { GUARDIAN: 4, LANCER: 8 }] }, alone: ['E', { LANCER: 12 }] },
+    GUN_LINE: { wins: { rush: ['N', { GUARDIAN: 3, HUNTER: 15 }], duel: ['S', { SHIELD: 3, SNIPER: 15 }] }, alone: ['S', { GUARDIAN: 12 }] },
+    SWARM_NEST: { wins: { shells: ['S', { BULWARK: 3, BOMBER: 9, VORTEX: 1, REPAIR: 2 }], wall: ['S', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { SHIELD: 12 }] },
+    IRON_WALL: { wins: { snipers: ['E', { BULWARK: 3, SNIPER: 15 }], wall: ['S', { BULWARK: 6, SNIPER: 10 }] }, alone: ['E', { SNIPER: 20 }] },
+    BUNKER: { wins: { lances: ['N', { SHIELD: 4, LANCER: 8 }], shells: ['N', { BOMBER: 10, LANCER: 2, EMP: 2, REPAIR: 2 }] }, alone: ['W', { EMP: 12 }] },
+    MINEFIELD: { wins: { snipers: ['S', { BULWARK: 3, SNIPER: 15 }], mix: ['S', { SWARM: 3, BULWARK: 2, MIRROR: 3, SNIPER: 3, REPAIR: 2 }] }, alone: ['W', { SWARM: 15 }] },
+    WIDE_CITY: { wins: { hunters: ['N', { GUARDIAN: 6, HUNTER: 10 }], mirrors: ['N', { SWARM: 4, MIRROR: 7 }] }, alone: ['W', { HUNTER: 20 }] },
+    LAST_STAND: { wins: { wall: ['S', { BULWARK: 6, SNIPER: 10 }], snipers: ['S', { GUARDIAN: 3, SNIPER: 15 }] }, alone: ['S', { GUARDIAN: 12 }] },
+    BACK_DOOR: { wins: { snipers: ['S', { MIRROR: 3, SNIPER: 14 }], drones: ['S', { SWARM: 7, MIRROR: 5 }] }, alone: ['E', { SWARM: 15 }] },
+    SHELL_STORM: { wins: { hunters: ['N', { SHIELD: 3, HUNTER: 15 }], domes: ['E', { GUARDIAN: 8, HUNTER: 6 }] }, alone: ['N', { GUARDIAN: 12 }] },
     LIGHT_FLEET: { wins: { hunters: ['W', { HUNTER: 15, REPAIR: 3 }], shells: ['W', { BOMBER: 15, REPAIR: 3 }] }, alone: ['W', { BOMBER: 20 }] },
-    UNDER_DOMES: { wins: { drones: ['W', { SWARM: 11, REPAIR: 3 }], hunters: ['N', { HUNTER: 15, REPAIR: 3 }] }, alone: ['E', { LANCER: 12 }] },
+    UNDER_DOMES: { wins: { drones: ['E', { SWARM: 11, REPAIR: 3 }], hunters: ['S', { HUNTER: 15, REPAIR: 3 }] }, alone: ['S', { HOOK: 12 }] },
     HIDDEN_FIRE: { wins: { snipers: ['E', { SHIELD: 3, SNIPER: 15 }], shells: ['E', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['W', { SNIPER: 20 }] },
-    TWIN_FORTS: { wins: { hunters: ['N', { SHIELD: 6, HUNTER: 10 }], lances: ['E', { SHIELD: 4, LANCER: 8 }] }, alone: ['E', { HUNTER: 20 }] },
+    TWIN_FORTS: { wins: { hunters: ['W', { SHIELD: 3, HUNTER: 15 }], wall: ['N', { SHIELD: 6, HUNTER: 10 }] }, alone: ['E', { HUNTER: 20 }] },
     NIGHT_WATCH: { wins: { drones: ['N', { GUARDIAN: 4, SWARM: 10 }], hunters: ['S', { GUARDIAN: 3, HUNTER: 15 }] }, alone: ['S', { SWARM: 15 }] },
-    STORM_EYE: { wins: { lances: ['E', { SHIELD: 4, LANCER: 8 }], shells: ['E', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { BOMBER: 20 }] },
+    STORM_EYE: { wins: { shells: ['N', { SHIELD: 3, BOMBER: 10, EMP: 3 }], wall: ['E', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { BOMBER: 20 }] },
   };
   const starsOf = (id: ChallengeId, [side, pick]: Plan): number => {
     const setup = challengeSetup(id), made = challengeFleet(setup, pick);

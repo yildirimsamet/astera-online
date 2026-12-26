@@ -172,9 +172,13 @@ Owner 2026-12-25: v4.5 28 Aralık Pazartesi 09:05 TSİ'den sonra çıkar; yeni g
 - **Girdap:** yarıçap 3 → 3,4. Kuyu başına 2,60 gemi (sınır 2,4).
 - Takım kurallarının hepsi geçiyor: yalnız ölüm %9,72, EMP 2,28, mızrak 2,13, Bombacı 2,21 (sınır 2,2, pay az).
 
+**Kapanan (v4.5 son hash `31c1df59` birleşti; Sürü değişmedi):**
+1. Girdap: test artık ön hattın kazancını beş filo boyunda ölçüyor (+0,13 ± 0,03; EMP de aynı), sınır 0,2 → 0,05. Eski test, onlarsız da 0,60 kazanılan bir savaşı tek tohumla ölçüyordu. `crush` 3 ön hattı Nişancı'ya karşı +0,58'e çıkardığı için alınmadı.
+2. "Two mid fleets a ship apart": hata değil. Bir Kalkan eksikken dolu taraf 40 savaşın 36'sını kazanıyor; bir Bombacı eksikken 40/40 (v4.5'te de). Test Bombacı'ya geçti.
+3. Haftalık üsler: 16 üssün hepsi `tools/challenge-difficulty.ts` kurallarını geçiyor. On ikisi yeni bir gemi ödünç veriyor: Çengel IRON_WALL, LAST_STAND, UNDER_DOMES, HIDDEN_FIRE; Ayna MINEFIELD, WIDE_CITY, BACK_DOOR, NIGHT_WATCH; Kolos SWARM_NEST, BUNKER, SHELL_STORM, TWIN_FORTS. OPEN_GATE ve GUN_LINE'a dokunulmadı (v5.0'dan önce oynanıyorlar).
+4. Sekiz altın kayıt yenilendi. Süre testleri boş makinede geçiyor.
+5. En büyük filonun eni artık 31 karo: savaş açılışında karo başına 10,07 piksel (eskiden en az 10,3).
+
 **Açık:**
-1. Girdap dalgıçlara karşı testte 0,06 (sınır 0,2). Ortalama kazanç karma filoda +0,04, ön hatta +0,13. `crush` 3 bunu +0,05 / +0,16 yapıyor ama ön hattı Nişancı'ya karşı +0,58'e çıkarıyor; alınmadı. Test, zaten +0,60 kazanılan bir savaşı tek tohumla ölçüyor.
-2. `siege2d-field` "two mid fleets a ship apart": bir tohumda eksik Kalkanlı taraf kazanıyor. Nedeni incelenmedi.
-3. Yeni sayılarla kırılan üsler: BUNKER, GUN_LINE, IRON_WALL, LAST_STAND, SHELL_STORM, STORM_EYE, SWARM_NEST, TWIN_FORTS, UNDER_DOMES; yeni gemiler henüz ödünç verilmiyor.
-4. Sekiz altın kayıt yenilenecek. Süre testleri (300/400/1000/2500 ms) yük altında kırmızı; boş makinede tekrar koşulacak.
-5. Sürü'nün sayıları v4.5'te yeniden değişebilir (owner 2026-12-26). Üsler, altın kayıtlar ve son denge ölçümü o hash birleşince yapılır.
+1. `power-range` özellik testi rastgele tohumla ara sıra kırılıyor (v1 keşif aralığı; bu dalda dokunulmadı).
+2. Telefonda deneme ve S22 kare süresi.

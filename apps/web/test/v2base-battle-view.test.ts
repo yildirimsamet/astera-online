@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BaseSide, type FleetShip } from '@astera/rules/siege2d';
+import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, WELL, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BaseSide, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
@@ -404,7 +404,7 @@ describe('v2 battle view: what lasts on the field (savaş okunabilirliği R5)', 
     expect(rest).toEqual([]);
     expect(w!.x).toBeCloseTo(at.x, 6);
     expect(w!.y).toBeCloseTo(at.y, 6);
-    expect(w!.radius).toBe(3);
+    expect(w!.radius).toBe(WELL.radius);
     expect(w!.left).toBeCloseTo(1.5, 9);
   });
 });
@@ -587,10 +587,11 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     }
   });
 
-  it('the largest fleets keep their ships readable: in the middle of the free part, never smaller than SHIP_PX a tile', () => {
+  it('the largest fleets keep their ships readable: in the middle of the free part, never under ten pixels a tile', () => {
     const s = fight('E', BIG, HOME);
     const frame = fieldFrame(s.battle!, size, hud)!;
-    expect(frame.zoom).toBeGreaterThanOrEqual(SHIP_PX - 1e-9);
+    // Their depth never takes them under SHIP_PX (10.3); the largest fleet's own width, 31 tiles, asks for 10.07.
+    expect(frame.zoom).toBeGreaterThanOrEqual(10);
     const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose('E'), p).y));
     expect(Math.abs((y.lo + y.hi) / 2 - (hud.top + size.height - hud.bottom) / 2), 'within a pixel, seen from 85°').toBeLessThan(1);
     // What does not fit is less than a ship's row at each end, not half a fleet (a row of the largest, the Colossus: 3 tiles).
