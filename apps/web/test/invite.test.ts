@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFERRAL } from '@astera/rules';
 import { ApiError } from '../src/api/client.js';
-import { captureInvite, forgetInvite, inviteLink, inviteSeal, keepInvite, pendingInvite, redeemInvite } from '../src/lib/invite.js';
+import { arrivalSearch, captureInvite, filmLink, forgetInvite, inviteLink, inviteSeal, keepInvite, pendingInvite, redeemInvite } from '../src/lib/invite.js';
 import { referralsSchema } from '../src/api/referralSchemas.js';
 
 const CODE = 'KH7PQ2XM';
@@ -13,6 +13,18 @@ beforeEach(() => { localStorage.clear(); at('/'); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('an invite link (owner 2026-12-23)', () => {
+  it('keeps where the visitor came from: a link in a shared battle says so', () => {
+    at('/i/ABCD2345?utm_source=newsletter');
+    captureInvite();
+    expect(arrivalSearch()).toBe('?utm_source=newsletter');
+    const film = new URL(filmLink('ABCD2345'));
+    at(film.pathname + film.search);
+    captureInvite();
+    expect(arrivalSearch()).toBe('?utm_source=battle_film');
+    expect(pendingInvite()).toBe('ABCD2345');
+    expect(window.location.search).toBe('');
+  });
+
   it('keeps the code and leaves the address clean', () => {
     at(`/i/${CODE}?utm_source=whatsapp#x`);
     captureInvite();

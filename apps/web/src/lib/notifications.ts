@@ -524,6 +524,7 @@ const galaxyLifecycle = z.discriminatedUnion('eventKind', [
   }),
 ]);
 
+const battleShare = z.object({ paid: z.boolean(), gems: z.number() });
 const synthesisReady = z.object({ capsuleId: z.enum(['OPTIC_VEIL', 'SILENT_THRUST']), quantity: z.number().int().positive() });
 
 /* ── the sentences ──────────────────────────────────────────── */
@@ -1570,6 +1571,12 @@ export function describeNotification(notification: NotificationView, now: number
               : i18n.t('notifications.asteroidShowerEnded');
     }
 
+    /* A shared battle's post had its day (owner 2026-12-25): the gems are in, or it was not found. */
+    case 'battle_share': {
+      const parsed = battleShare.safeParse(notification.payload);
+      return parsed.success ? i18n.t(parsed.data.paid ? 'share.noticePaid' : 'share.noticeLost', { gems: parsed.data.gems }) : null;
+    }
+
     /* SENTEZ LABORATUVARI: a batch is finished and its capsules are in stock. */
     case 'synthesis_ready': {
       const parsed = synthesisReady.safeParse(notification.payload);
@@ -1836,6 +1843,8 @@ export function signalFamily(notification: NotificationView): SignalFamily {
     // A probe shot down is a loss to the commander who sent it.
     case 'probe_report':
       return probeHome.safeParse(notification.payload).data?.shotDown === true ? 'threat' : 'gain';
+    case 'battle_share':
+      return battleShare.safeParse(notification.payload).data?.paid === true ? 'gain' : 'note';
     case 'unlock':
     case 'colony_captured':
     case 'settlement_success':

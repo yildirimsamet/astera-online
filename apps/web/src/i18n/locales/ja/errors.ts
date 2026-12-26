@@ -415,5 +415,11 @@ export const errors = {
   INVITE_NOT_READY: "この招待には、まだ受け取れる報酬がありません。",
   INVITE_CLAIMED: "この報酬は受取済みです。",
   INVITE_FULL: "招待の報酬はすべて受け取りました。",
+  SHARE_LINK_INVALID: "Xの投稿のリンクではありません。投稿のリンクをコピーして、もう一度貼ってください。",
+  SHARE_POST_NOT_FOUND: "このリンクに公開中の投稿がありません。非公開アカウントの投稿は確認できません。",
+  SHARE_NO_LINK: "この投稿に招待リンクがありません。用意されたメッセージを残して、もう一度シェアしてください。",
+  SHARE_OLD: "最近の戦闘の投稿ではありません。直近の勝利をシェアしてください。",
+  SHARE_WEEK_DONE: "今週の投稿はすでに受け付けています。",
+  SHARE_REFUSED: "この投稿は報酬の対象になりません。",
   INVITE_NOT_FOUND: "この招待はもうありません。",
 } as const;

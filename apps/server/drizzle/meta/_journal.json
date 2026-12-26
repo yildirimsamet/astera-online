@@ -2031,6 +2031,13 @@
       "when": 1798101733846,
       "tag": "0289_v2_mock_battles",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1798159536060,
+      "tag": "0290_v2_battle_shares",
+      "breakpoints": true
     }
   ]
 }

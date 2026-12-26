@@ -229,6 +229,9 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
      */
     case 'build_complete':
       return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
+    /** A shared battle's day is over; its own read brings the gem counter along (`useBattleShare`). */
+    case 'battle_share':
+      return [keys.battleShare, keys.notifications];
     case 'research_complete':
       return [keys.planets, keys.pending, keys.rewards, keys.miningStatus];
     case 'death_star_ready':

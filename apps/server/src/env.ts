@@ -144,6 +144,7 @@ const schema = z.object({
   PASSWORD_RECOVERY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   /** Invite a friend (owner 2026-12-23). Off: no code, no invite and no reward is taken; what was earned waits. Needs account email. */
   REFERRALS_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  BATTLE_SHARE_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   MAIL_DELIVERY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   RESEND_API_KEY: z.string().default(''),
   RESEND_WEBHOOK_SECRET: z.string().default(''),
@@ -359,6 +360,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.REFERRALS_ENABLED && (!parsed.data.ACCOUNT_EMAIL_ENABLED || parsed.data.ASTERA_ENGINE_MODE !== 'v2')) {
     throw new Error('REFERRALS_ENABLED needs ACCOUNT_EMAIL_ENABLED and ASTERA_ENGINE_MODE=v2');
+  }
+  if (parsed.data.BATTLE_SHARE_ENABLED && !parsed.data.REFERRALS_ENABLED) {
+    throw new Error('BATTLE_SHARE_ENABLED needs REFERRALS_ENABLED: a shared battle carries the commander\'s invite link');
   }
   return parsed.data;
 }

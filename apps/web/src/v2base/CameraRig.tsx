@@ -58,7 +58,7 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, reach = FIELD, turned, home = 0 }: {
+export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, still = false, reach = FIELD, turned, home = 0 }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
   /** The angle to look from: the base's isometric one, or a field's tactical one in a battle; the camera turns to it (fingers never stop a turn). */
@@ -66,6 +66,8 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   hands: { current: Hands };
   /** On screen. Coming there, the camera comes down from its furthest view. */
   awake?: boolean;
+  /** A clip's camera: it stands at `focus` and `pose` from the first frame, with no landing. */
+  still?: boolean;
   /** How far from the base's centre the view may go (out over the battlefields in a battle). */
   reach?: number;
   /** Told, when a turn is let go, whether the base is turned away from its first facing. */
@@ -77,7 +79,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   const get = useThree((s) => s.get);
   const [opening] = useState(() => zoomRange(size.width, size.height, reach).start);
   const camera = useRef<THREE.PerspectiveCamera>(null);
-  const view = useRef<View>({ x: 0, z: 0, zoom: opening, pose: ISO });
+  const view = useRef<View>({ x: 0, z: 0, zoom: opening, pose: ISO, ...(still ? { ...focus, pose } : {}) });
   const toPose = useRef(pose);
   toPose.current = pose;
   /**
@@ -131,13 +133,13 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
 
   useLayoutEffect(() => { show(view.current); }, [show, size]);
   useLayoutEffect(() => {
-    if (!awake) return;
+    if (!awake || still) return;
     const { min, start } = rangeOf(view.current.pose);
     const to = Math.max(view.current.zoom, start);
     landing.current = { from: min, to, at: performance.now() };
     show({ ...view.current, zoom: min });
     return () => { if (landing.current) { show({ ...view.current, zoom: landing.current.to }); landing.current = null; } };
-  }, [awake, show, rangeOf]);
+  }, [awake, still, show, rangeOf]);
   useEffect(() => { goal.current = focus; fling.current = { x: 0, y: 0, vx: 0, vy: 0 }; }, [focus]);
 
   const local = useCallback((x: number, y: number) => {

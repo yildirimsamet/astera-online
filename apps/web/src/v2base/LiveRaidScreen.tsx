@@ -29,6 +29,9 @@ import {
 import { shieldCost } from './ownShield.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { ComebackOffer } from './ComebackOffer.js';
+import { useBaseGame } from './baseGame.js';
+import { wonField } from './clip.js';
+import { ShareOffer } from './share/ShareOffer.js';
 import { RaidEnd } from './RaidEnd.js';
 import { deedsOf, storyOf } from './fieldStory.js';
 import { raidShowsTrophies } from './raidModel.js';
@@ -77,6 +80,9 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
   const warmed = useCallback(() => { setWarm(true); }, []);
   const { t } = useTranslation();
   const client = useQueryClient();
+  const game = useBaseGame();
+  /** The battle is being shared: its scene is given up for the film's own, a phone holds one. */
+  const [filmed, setFilmed] = useState(false);
   const membership = useClanBadge().data?.membership ?? null;
   const live = useRef<LiveRaid | null>(null);
   const started = useRef(false);
@@ -328,14 +334,14 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
+      {!filmed && <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
         {s && (open || (over && !lifted)) && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} skins={skins} />
           </Suspense>
         )}
         <BattleDropProjector projectorRef={dropProjectorRef} />
-      </BaseScene>
+      </BaseScene>}
       {s && open && (
         <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
           onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
@@ -353,7 +359,10 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
-        room={room} full={filled} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : (result.stars ?? 0) > 0 ? <ComebackOffer raidId={raid.id} /> : undefined} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onRefit={onRefit} onDone={onDone} />}
+        room={room} full={filled} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : <>
+          {(result.stars ?? 0) > 0 && <ComebackOffer raidId={raid.id} />}
+          {game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />}
+        </>} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onRefit={onRefit} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} target={door.target} mock={raid === null} gone={gone} onDone={onDone} />

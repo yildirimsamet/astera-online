@@ -19,6 +19,7 @@ import { DailyQuests } from './DailyQuests.js';
 import { FreeGemsRow } from './FreeGems.js';
 import { useBaseGame } from '../v2base/baseGame.js';
 import type { InviteClaim } from '../api/referralSchemas.js';
+import { ShareBoard } from '../v2base/share/ShareBoard.js';
 import { FriendsTab } from '../v2base/invites/FriendsTab.js';
 import { InviteReward } from '../v2base/invites/InviteReward.js';
 import { useInvitesOpen, useReferrals } from '../v2base/invites/useReferrals.js';
@@ -241,6 +242,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
       </div>
     </dl>
     {!boardFirst && <WelcomeWeek />}
+    {game?.share && <ShareBoard onShare={game.share} onBattle={handleGo && (() => { handleGo({ kind: 'intel' }); })} />}
     <FreeGemsRow />
     {next && nextGate && handleGo && <div data-testid="reward-next">
       <Banner tone="info" variant="strip" glyph={CHAIN_GLYPH[next.chain.id]}

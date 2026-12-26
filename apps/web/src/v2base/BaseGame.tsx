@@ -28,6 +28,10 @@ import { nextRefresh, unfinishedRaid } from './raidModel.js';
 import { refusalOf, type Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
 import { GemPurchases } from './GemPurchases.js';
+import { ShareReward } from './share/ShareReward.js';
+import { ShareStudio } from './share/ShareStudio.js';
+import { useShareReturn } from './share/useShareReturn.js';
+import type { BattleShare } from '../api/battleShareSchemas.js';
 import { useSkins } from '../api/queries.js';
 import { OwnSkins } from './shipSkin.js';
 
@@ -36,13 +40,15 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onInvites, tapped = null, onTapped, children }: {
+export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onInvites, tapped = null, onTapped, commander, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
   warm?: boolean;
   /** The opening screen is gone: what is shown now is seen. */
   uncovered?: boolean;
+  /** The commander's name, for the films they share. */
+  commander: string;
   onOpen: () => void;
   onClose: () => void;
   /** The rewards, on the friends' invites. */
@@ -143,6 +149,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
       if (waiting) setFighting((now) => now ?? waiting);
     });
   }, [tapped, readRaids]);
+  const [sharing, setSharing] = useState<{ battle: BattleShare['battle'] } | null>(null);
+  const share = useCallback((battle: BattleShare['battle']) => { setSharing({ battle }); }, []);
   const [handsOn, setHandsOn] = useState(false);
   const [baseTaken, setBaseTaken] = useState(true);
   const [tutorialLocked, setTutorialLocked] = useState(false);
@@ -153,7 +161,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
   useEffect(() => { if (!open) setOrdersFor(null); }, [open]);
   const value = useMemo<BaseGame>(() => ({
-    raids, attack, abort, aborting, watch, fight: setMock, watchMock, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
+    raids, attack, abort, aborting, watch, fight: setMock, watchMock, share, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     showWorld: (planetId) => { shower.current?.(planetId); },
@@ -162,10 +170,13 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     openInvites: () => { inviter.current?.(); },
     scout,
-  }), [raids, attack, abort, aborting, watch, watchMock, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
+  }), [raids, attack, abort, aborting, watch, watchMock, share, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted base holds a GPU context of its own, as a battle does.
-  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null;
+  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null || sharing !== null;
   const hidden = open || covered;
+  /** Nothing else has the screen: gems may arrive, and a post's link be asked for. */
+  const free = uncovered && !covered && !(open && baseTaken);
+  useShareReturn(free, useCallback(() => { share(null); }, [share]));
   // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.
   const [built, setBuilt] = useState(open);
   if (open && !built) setBuilt(true);
@@ -188,7 +199,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
         {/* Kept mounted (its scene is dear to rebuild); under a battle not painted, not drawn and not reachable. */}
         <div className="v2-under" {...(hidden ? { 'data-covered': covered ? 'battle' : 'base' } : {})}>{children}</div>
       </BaseScreenContext.Provider>
-      <GemPurchases ready={uncovered && !covered && !(open && baseTaken)} />
+      <GemPurchases ready={free} />
+      <ShareReward ready={free} />
       {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
@@ -196,6 +208,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
         {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={() => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk('ATTACK'); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }}
           onRefit={tutorialLocked ? undefined : () => { closeFight(fighting); value.openArmy?.('SHIPYARD'); }} />}
+        {sharing && <ShareStudio battle={sharing.battle} commander={commander} onClose={() => { setSharing(null); }} />}
       </Suspense>
     </BaseGameContext.Provider>
     </OwnSkins.Provider>

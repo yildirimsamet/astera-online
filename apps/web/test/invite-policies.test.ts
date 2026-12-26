@@ -31,3 +31,15 @@ describe('what the policy pages say about invites', () => {
     }
   });
 });
+
+/** Owner 2026-12-25: a battle shared on X for the weekly gems. */
+describe('what the policy pages say about a shared battle', () => {
+  const about = (name: string) => /<p data-battle-share>([\s\S]*?)<\/p>/u.exec(page(name))?.[1] ?? '';
+  it.each(['privacy', 'gizlilik-politikasi', 'kvkk-aydinlatma-metni'])('%s names what is kept of the post and who is asked about it', (name) => {
+    expect(about(name)).toMatch(/link|bağlantı/u);
+    expect(about(name)).toMatch(/X (user|kullanıcı)/u);
+    expect(about(name)).toMatch(/clipboard|pano/iu);
+  });
+  it.each(['terms', 'kullanim-kosullari'])('%s says when the reward is given', (name) => { expect(about(name)).toMatch(/24 (hours|saat)/u); });
+  it.each(['cookies', 'cerez-politikasi'])('%s names what stays on the device', (name) => { expect(about(name)).toMatch(/astera:share:sent/u); expect(about(name)).toMatch(/seven days|yedi gün/u); });
+});

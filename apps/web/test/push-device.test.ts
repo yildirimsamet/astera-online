@@ -198,6 +198,8 @@ describe('tapping an alert', () => {
     // v2 (owner 2026-12-24): a fleet waiting for its order goes to the battle, a battle fought to the log.
     ['raid_over', { panel: 'planet', open: 'battle', missionId: raid, planetId: world }],
     ['raided', { panel: 'planet', open: 'log', missionId: raid, planetId: world }],
+    // Its gems, or the key that takes the link again, are on the Rewards page.
+    ['battle_share', { panel: 'rewards', planetId: world }],
   ])('sends %s to where it is dealt with', async (kind, expected) => {
     const opened = vi.fn();
     onPushOpened(opened);

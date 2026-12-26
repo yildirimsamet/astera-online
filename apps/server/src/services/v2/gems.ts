@@ -25,6 +25,7 @@ export type GemCreditReason =
   | 'REFERRAL'
   | 'REFERRAL_FRIEND'
   | 'CHALLENGE'
+  | 'BATTLE_SHARE'
   | 'ADMIN_GRANT';
 
 export type GemRefundReason = 'IAP_REFUND' | 'POLAR_REFUND' | 'SHOPIER_REFUND';

@@ -383,5 +383,11 @@
   INVITE_NOT_READY: "Cette invitation n’a pas encore de récompense.",
   INVITE_CLAIMED: "Cette récompense a déjà été prise.",
   INVITE_FULL: "Tu as pris toutes les récompenses d’invitation.",
+  SHARE_LINK_INVALID: "Ce n’est pas le lien d’une publication sur X. Copie le lien de ta publication et colle-le à nouveau.",
+  SHARE_POST_NOT_FOUND: "Aucune publication publique à ce lien. Si ton compte est privé, elle ne peut pas être vue.",
+  SHARE_NO_LINK: "Ton lien d’invitation n’est pas dans cette publication. Partage à nouveau en gardant le message.",
+  SHARE_OLD: "Cette publication ne vient pas d’une bataille récente. Partage ta dernière victoire.",
+  SHARE_WEEK_DONE: "Tu as déjà rapporté une publication cette semaine.",
+  SHARE_REFUSED: "Cette publication ne peut pas servir pour la récompense.",
   INVITE_NOT_FOUND: "Cette invitation n’existe plus.",
   } as const;
