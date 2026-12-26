@@ -65,7 +65,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
   const [partInfo, setPartInfo] = useState<{ module: ModuleId; level: number } | null>(null);
   const [fitting, setFitting] = useState<{ ship: ShipType; slot: number } | null>(null);
   const { views } = usePartViews();
-  const slotsOf = (ship: ShipType) => views(partSlots(view.workshop, ship), (module, level) => { setPartInfo({ module, level }); }, (slot) => { setFitting({ ship, slot }); });
+  const slotsOf = (ship: ShipType) => views(partSlots(view.workshop, ship), (_m, _l, slot) => { setFitting({ ship, slot }); }, (slot) => { setFitting({ ship, slot }); });
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   const { cardOf, figures } = useShipCards();
   const running = view.lab.researching;
@@ -260,10 +260,10 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
         )}
         {activeTab === 'WORKSHOP' && (
           <Workshop view={view} now={now} held={held} onCommand={onCommand} onBuild={onBuild} onPartInfo={setPartInfo} onFit={(ship) => { setFitting({ ship, slot: 0 }); }}
-            slotsOf={(ship) => views(partSlots(view.workshop, ship), (_m, _l, slot) => { setFitting({ ship, slot }); }, (slot) => { setFitting({ ship, slot }); })} />
+            slotsOf={slotsOf} />
         )}
       </div>
-      {fitting && <FitDialog view={view} ship={fitting.ship} slot={fitting.slot} onCommand={onCommand} onClose={() => { setFitting(null); }} />}
+      {fitting && <FitDialog view={view} ship={fitting.ship} slot={fitting.slot} onCommand={onCommand} onPartInfo={setPartInfo} onClose={() => { setFitting(null); }} />}
       {partInfo && <PartDialog module={partInfo.module} level={partInfo.level} onClose={() => { setPartInfo(null); }} />}
     </Sheet>
   );
@@ -342,7 +342,7 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, onFit, slot
  * its parts raise, then every part that fits it with its own key. It stays open, so the part is seen going in and the figures
  * rising; a part not made yet stands dark at the end.
  */
-function FitDialog({ view, ship, slot, onCommand, onClose }: { view: ArmyView; ship: ShipType; slot: number; onCommand: (cmd: BaseCommand) => void; onClose: () => void }) {
+function FitDialog({ view, ship, slot, onCommand, onPartInfo, onClose }: { view: ArmyView; ship: ShipType; slot: number; onCommand: (cmd: BaseCommand) => void; onPartInfo: (part: { module: ModuleId; level: number }) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const shipArt = useShipArt();
   const { figures } = useShipCards();
@@ -359,6 +359,7 @@ function FitDialog({ view, ship, slot, onCommand, onClose }: { view: ArmyView; s
   const face = (id: ModuleId) => ({
     part: id, art: PART_ART[id], tint: PART_TINT[id], name: name(id), level: levelOf(id), maxLevel: MODULE_MAX_LEVEL, levelLabel: t('base2.army.levelShort', { level: levelOf(id) }),
     effect: t(`base2.modules.items.${id}.effect`, { value: partEffect(id, Math.max(1, levelOf(id))) }),
+    info: { label: t('base2.info.of', { name: name(id) }), onPress: () => { onPartInfo({ module: id, level: levelOf(id) }); } },
   });
   const wear = (index: number, module: ModuleId | null) => {
     const modules = refit(worn, index, module);

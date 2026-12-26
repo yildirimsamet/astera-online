@@ -267,8 +267,19 @@ describe('v2 army sheet: module workshop', () => {
       open('WORKSHOP', withShop());
       slot('Empty slot');
       const row = screen.getByRole('dialog', { name: /Swarm/ }).querySelector<HTMLElement>('[data-part="FRACTURE_AMP"]')!;
-      expect(within(row).queryByRole('button')).toBeNull();
+      expect(within(row).queryByRole('button', { name: /^(Fit|Swap|Take off)/ })).toBeNull();
       expect(row).toHaveTextContent('Made in the workshop');
+    });
+
+    it('a part\'s picture opens its information over the window, and closing it leaves the window open', () => {
+      open('WORKSHOP', withShop());
+      slot('Empty slot');
+      fireEvent.click(picker().getByRole('button', { name: 'Information: Power Core' }));
+      const about = screen.getByRole('dialog', { name: /Power Core/ });
+      expect(about).toHaveTextContent('Lv 2');
+      fireEvent.click(within(about).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: /Power Core/ })).toBeNull();
+      expect(screen.getByRole('dialog', { name: /Swarm/ })).toBeInTheDocument();
     });
 
     it('the ship stands in the window with its figures, as raised by what it wears', () => {
@@ -306,12 +317,14 @@ describe('v2 army sheet: module workshop', () => {
     expect(locked().querySelector('.gk-shipcard__foot')).toHaveTextContent(/Shipyard \d/);
   });
 
-  it('the Shipyard\'s ship cards show the slots too; a worn part tells what it does', () => {
+  /** Owner 2026-12-27: a worn part on a Shipyard card opens the fitting, not only its information (that is a press further, on its picture). */
+  it('the Shipyard\'s ship cards show the slots too; a worn part opens the fitting, where it comes off or is swapped', () => {
     const doc = withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } });
-    open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    const onCommand = open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Reinforced Hull, level 1' })[0]!);
-    const about = screen.getByRole('dialog', { name: /Reinforced Hull/ });
-    expect(about.textContent).toMatch(/hull/i);
+    expect(screen.queryByRole('dialog', { name: /Reinforced Hull/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Swarm/ })).getByRole('button', { name: 'Take off: Reinforced Hull' }));
+    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
   });
 
 });

@@ -69,6 +69,13 @@ describe('PartRow', () => {
     expect(screen.getByRole('button', { name: 'Take off' })).toBeInTheDocument();
   });
 
+  it('its picture is the way to its information, where there is one', () => {
+    const onPress = vi.fn();
+    render(<PartRow part="POWER_CORE" art="/core.png" name="Power Core" level={1} maxLevel={3} levelLabel="Lv 1" effect="+8% damage" info={{ label: 'About Power Core', onPress }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'About Power Core' }));
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
   it('a part not made yet stands dark, with where it comes from', () => {
     const { container } = render(<PartRow part="FRACTURE_AMP" art="/amp.png" name="Fracture Amp" level={0} maxLevel={3} levelLabel="" effect="+18% damage" missing="Made in the workshop" />);
     expect(container.querySelector('[data-part="FRACTURE_AMP"]')).toHaveAttribute('data-missing');

@@ -104,7 +104,7 @@ export function FitStage({ art, stats, slots, chosen }: { art: string; stats: re
 }
 
 /** A part in the fitting window: what it is, what it does, and its one key. Without an `action` it cannot be worn yet. */
-export function PartRow({ part, art, name, tint, level, maxLevel, levelLabel, effect, worn, missing, action }: {
+export function PartRow({ part, art, name, tint, level, maxLevel, levelLabel, effect, worn, missing, info, action }: {
   part: string; art: string; name: string; tint?: string;
   level: number; maxLevel: number; levelLabel: string;
   effect: string;
@@ -112,11 +112,15 @@ export function PartRow({ part, art, name, tint, level, maxLevel, levelLabel, ef
   worn?: string;
   /** Said on a part not made yet: where it is made. */
   missing?: string;
+  /** Its information, opened from its picture. */
+  info?: { label: string; onPress: () => void };
   action?: ReactNode;
 }) {
   return (
     <div className="gk-partrow" data-part={part} {...(worn === undefined ? {} : { 'data-worn': '' })} {...(missing === undefined ? {} : { 'data-missing': '' })} style={tintOf(tint)}>
-      <span className="gk-partrow__face"><img src={art} alt="" draggable={false} /></span>
+      {info
+        ? <button type="button" className="gk-partrow__face" aria-label={info.label} onClick={() => { playSound('tap'); haptic('tap'); info.onPress(); }}><img src={art} alt="" draggable={false} /><span className="gk-partrow__ask"><Glyph id="help" /></span></button>
+        : <span className="gk-partrow__face"><img src={art} alt="" draggable={false} /></span>}
       <span className="gk-partrow__text">
         <span className="gk-partrow__name">{name}</span>
         {missing === undefined && <span className="gk-partrow__state" role="img" aria-label={levelLabel}><LevelStars level={level} max={maxLevel} /></span>}

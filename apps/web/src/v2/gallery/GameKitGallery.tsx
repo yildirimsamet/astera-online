@@ -996,7 +996,7 @@ function Catalog() {
           </div>
           <FitStage art={shipArt('HUNTER')} chosen={1} stats={[{ glyph: 'heart', value: '272', label: 'Can', lit: true }, { glyph: 'attack', value: '53', label: 'Saniyede hasar' }]}
             slots={[{ kind: 'part', art: PART_ART.REINFORCED_HULL, tint: PART_TINT.REINFORCED_HULL, level: 1, label: 'Takviyeli Gövde, 1. seviye', onPress: () => undefined }, { kind: 'empty', label: 'Boş yuva', onPress: () => undefined }]} />
-          <PartRow part="REINFORCED_HULL" art={PART_ART.REINFORCED_HULL} tint={PART_TINT.REINFORCED_HULL} name="Takviyeli Gövde" level={1} maxLevel={3} levelLabel="Sv 1" effect="+%10 can" worn="Takılı" action={<GameButton size="sm" onPress={() => undefined}>Çıkar</GameButton>} />
+          <PartRow part="REINFORCED_HULL" art={PART_ART.REINFORCED_HULL} tint={PART_TINT.REINFORCED_HULL} name="Takviyeli Gövde" level={1} maxLevel={3} levelLabel="Sv 1" effect="+%10 can" worn="Takılı" info={{ label: 'Takviyeli Gövde bilgisi', onPress: () => undefined }} action={<GameButton size="sm" onPress={() => undefined}>Çıkar</GameButton>} />
           <PartRow part="DEATH_SHRAPNEL" art={PART_ART.DEATH_SHRAPNEL} name="Ölüm Şarapneli" level={0} maxLevel={3} levelLabel="" effect="Yok olurken yakındaki düşmanlara canının %12 kadarı şok hasarı" missing="Atölyede üretilir" />
         </Section>
 
