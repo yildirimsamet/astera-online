@@ -36,7 +36,7 @@ describe('publisher pricing from the live catalog', () => {
     expect(published).toHaveLength(43);
     for (const item of COSMETICS.filter(item => item.retired)) expect(document.querySelector(`[data-offer-price="${item.id}"]`)).toBeNull();
     for (const item of published) {
-      const amount = item.category === 'SHIP' || item.category === 'PROBE' ? '3.99' : item.category === 'ENGINE' ? '2.49' : isLegendRing(item.id) ? '2.99' : '1.99';
+      const amount = item.category === 'SHIP' ? '3.99' : item.category === 'ENGINE' ? '2.49' : isLegendRing(item.id) || item.category === 'PROBE' ? '2.99' : '1.99';
       const price = document.querySelector(`[data-offer-price="${item.id}"]`);
       expect(document.querySelectorAll(`[data-offer-price="${item.id}"]`)).toHaveLength(1);
       expect(price?.textContent.trim()).toBe(`€${amount}`);

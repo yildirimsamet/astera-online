@@ -78,7 +78,7 @@ const BY_ITEM_ID = new Map<string, PlayStoreProduct>(PLAY_STORE_PRODUCTS.map((p)
 
 /** What a look of each category costs in money, in euro cents, for the Play tools and the gem price. Polar's own prices are configured; a test holds them to this table. */
 export const COSMETIC_EUR_CENTS: Readonly<Record<CosmeticCategory, number>> = {
-  PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299,
+  PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 299, SHIP: 399, MINER: 299,
 };
 /** A legendary world costs more than another planet look (3.49 € by the owner, 2026-12-24). */
 const LEGEND_EUR_CENTS = 349;
@@ -91,9 +91,9 @@ export const cosmeticEurCents = (id: CosmeticId): number =>
 /** The four elemental looks together. */
 export const BUNDLE_EUR_CENTS = 849;
 
-/** What a look of each category costs in Turkey, in kuruş: under the price abroad, and the same on Play, Shopier and Polar (owner 2026-12-25). */
+/** What a look of each category costs in Turkey, in kuruş: under the price abroad, and the same on Play, Shopier and Polar (owner 2026-12-25). One euro price has one lira price, so it has one gem price too (owner 2026-12-27). */
 const COSMETIC_TRY_KURUS: Readonly<Record<CosmeticCategory, number>> = {
-  PLANET: 9900, RING: 4900, ENGINE: 6900, FLAG: 4900, PROBE: 9900, SHIP: 9900, MINER: 9900,
+  PLANET: 9900, RING: 4900, ENGINE: 6900, FLAG: 4900, PROBE: 9900, SHIP: 12900, MINER: 9900,
 };
 const LEGEND_TRY_KURUS = 11900;
 const LEGEND_RING_TRY_KURUS = 9900;

@@ -62,7 +62,7 @@ describe('buying a look with gems', () => {
     expect((await looks()).map((l) => l.cosmeticId)).toEqual([...owned].sort());
   };
 
-  it.each([['planet-lava', 300], ['ring-aurora', 200], ['engine-ion', 250], ['flag-kraken', 200], ['probe-ufo', 400], ['ship-red-dragon', 400]] as const)(
+  it.each([['planet-lava', 300], ['ring-aurora', 200], ['engine-ion', 250], ['flag-kraken', 200], ['probe-ufo', 300], ['ship-red-dragon', 400]] as const)(
     '%s takes %i gems, one ledger line, and is owned for good', async (id, price) => {
       await holds(400);
       expect((await buy(id, price)).statusCode).toBe(200);
