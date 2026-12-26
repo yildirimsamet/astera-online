@@ -47,7 +47,7 @@ describe('a clan mate’s base', () => {
   it('stands as it is now under their name, with their stores on the bar', async () => {
     const { fetch } = open({ status: 200, body: wire() });
     expect(await screen.findByText('Sable · Orrery-8')).toBeInTheDocument();
-    expect(String(fetch.mock.calls[0]![0])).toContain('/api/v2/clan-base/mate');
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/v2/clan-base/mate'), expect.anything());
     expect(scenes.at(-1)!.items.map((i) => i.id)).toEqual(expect.arrayContaining(['cc', 'yard', 'lab', 'fh']));
     for (const [id, amount] of [['alloy', '1,234'], ['crystal', '567'], ['deuterium', '89']] as const) {
       expect(document.querySelector(`[data-pill="${id}"]`)?.textContent).toContain(amount);
