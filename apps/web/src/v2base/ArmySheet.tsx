@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
+import { MODULE_MAX_LEVEL, SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PartSlots, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
-  type GlyphId, type PartSlotView,
+  Choices, CostLine, Dialog, EmptyState, FitCard, FitStage, GameButton, GameTabs, Glyph, PartCard, PartRow, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
+  type GlyphId, type PartCardFooter, type PartSlotView,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { cardClock, countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
-import { PART_ART, capsuleArt, itemArt } from './art.js';
+import { PART_ART, PART_TINT, capsuleArt, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { capsuleEffect, partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
+import { capsuleEffect, partEffect, partSlots, refit, type ArmyView, type ModuleRow } from './armyModel.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
@@ -115,6 +115,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                 const short = heldOf(held, s.resource) < s.cost;
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
                 const base = { ...cardOf(s.ship, s.level, figures(s.ship, s.level, 'TRAIN', view.lift(s.ship)), about), time: { value: cardClock(s.seconds), label: t('base2.army.trainTime') }, count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
+                const room = { value: String(s.housing), label: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` };
                 const isTarget = guideShip !== null && s.ship === guideShip;
                 const dimmed = guided && !isTarget;
                 const place = () => {
@@ -123,14 +124,17 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                   else if (!guided) about.onPress();
                 };
                 const wrap = (node: ReactNode) => (
-                  <div key={s.ship} className={dimmed ? 'v2-tutorial-dim' : undefined} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>{node}</div>
+                  <div key={s.ship} className={`grid${dimmed ? ' v2-tutorial-dim' : ''}`} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>{node}</div>
                 );
+                const price = { kind: 'price' as const, art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), room };
+                // Beside cards with slots a locked one keeps their two lines: what it will cost, then its lock where their slots are.
+                if (s.locked !== null && reason !== null && view.workshop.level > 0) return wrap(<ShipCard {...base} state="locked" footer={{ ...price, short: false }} lock={reason} onPress={place} />);
                 if (s.locked !== null && reason !== null) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />);
-                if (s.refusal === 'NO_ROOM' && reason !== null) return wrap(<ShipCard {...base} state="full" footer={{ kind: 'note', text: reason }} onPress={place} />);
+                if (s.refusal === 'NO_ROOM' && reason !== null) return wrap(<ShipCard {...base} state="full" footer={{ kind: 'note', text: t('base2.army.noRoom'), spoken: reason, room }} onPress={place} />);
                 if (reason !== null) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />);
                 return wrap(
                   <ShipCard {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, ...also, room: { value: String(s.housing), label: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` } }}
+                    footer={{ ...price, short, ...also }}
                     onPress={place} />,
                 );
               })}
@@ -255,7 +259,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
           </>
         )}
         {activeTab === 'WORKSHOP' && (
-          <Workshop view={view} now={now} held={held} onCommand={onCommand} onBuild={onBuild} onPartInfo={setPartInfo}
+          <Workshop view={view} now={now} held={held} onCommand={onCommand} onBuild={onBuild} onPartInfo={setPartInfo} onFit={(ship) => { setFitting({ ship, slot: 0 }); }}
             slotsOf={(ship) => views(partSlots(view.workshop, ship), (_m, _l, slot) => { setFitting({ ship, slot }); }, (slot) => { setFitting({ ship, slot }); })} />
         )}
       </div>
@@ -272,13 +276,14 @@ function BuildFirst({ type, title, onBuild }: { type: BaseItemType; title: strin
   return <EmptyState art={itemArt(type)} title={title} body="" action={<GameButton tone="action" glyph="next" onPress={() => { onBuild(type); }}>{t('base2.shop.open')}</GameButton>} />;
 }
 
-function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: {
+function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, onFit, slotsOf }: {
   view: ArmyView;
   now: number;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   onCommand: (cmd: BaseCommand) => void;
   onBuild: (type: BaseItemType) => void;
   onPartInfo: (part: { module: ModuleId; level: number }) => void;
+  onFit: (ship: ShipType) => void;
   slotsOf: (ship: ShipType) => PartSlotView[];
 }) {
   const shipArt = useShipArt();
@@ -287,7 +292,13 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: 
   if (shop.level === 0) return <BuildFirst type="MODULE_WORKSHOP" title={t('base2.modules.noWorkshop')} onBuild={onBuild} />;
   const partName = (id: ModuleId) => t(`base2.modules.items.${id}.name`);
   const running = shop.running;
-  const ships = new Set(view.ships.filter((s) => s.locked === null || s.inArmy > 0).map((s) => s.ship));
+  const ships = new Map(view.ships.filter((s) => s.locked === null || s.inArmy > 0).map((s) => [s.ship, s.inArmy]));
+  const footOf = (r: ModuleRow): PartCardFooter => {
+    if (running?.module === r.module) return { kind: 'running', text: countdown(timeLeft(running.endsAt - now)) };
+    if (r.next === null) return { kind: 'note', text: t('base2.army.maxed') };
+    if (r.refusal !== null && r.refusal !== 'NOT_ENOUGH') return { kind: 'locked', text: t(`base2.refuse.${refusalKey(r.refusal)}`) };
+    return { kind: 'price', verb: t(r.level > 0 ? 'base2.modules.raise' : 'base2.modules.make'), art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost };
+  };
   return (
     <>
       {running && (
@@ -303,64 +314,72 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: 
           )} />
       )}
       <SectionTag>{t('base2.modules.parts')}</SectionTag>
-      <div className="gk-army-grid">
+      <div className="gk-part-grid">
         {shop.rows.map((r) => (
-          <PortraitTile key={r.module} tile={`part-${r.module}`} family="ships" art={PART_ART[r.module]} name={partName(r.module)}
-            {...(r.level > 0 ? { count: t('base2.army.levelShort', { level: r.level }) } : {})}
+          <PartCard key={r.module} part={r.module} art={PART_ART[r.module]} tint={PART_TINT[r.module]} name={partName(r.module)}
+            level={r.level} maxLevel={MODULE_MAX_LEVEL} levelLabel={t('base2.army.levelShort', { level: r.level })} missing={t('base2.modules.missing')}
+            effect={t(`base2.modules.items.${r.module}.short`, { value: partEffect(r.module, Math.max(1, r.level)) })}
+            {...(r.level > 0 && r.nextEffect !== null ? { gain: t('base2.info.percent', { n: r.nextEffect }) } : {})}
+            footer={footOf(r)} {...(r.next ? { time: cardClock(r.next.seconds) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
-            {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}
-            locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
             onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />
         ))}
       </div>
       <SectionTag>{t('base2.modules.fit')}</SectionTag>
-      <div className="grid gap-1">
-        {/* A row a ship type: its slots, one per workshop level; any open slot, worn or empty, opens the parts that fit it (owner 2026-12-15). */}
-        {shop.loadouts.filter((l) => ships.has(l.ship)).map((l) => (
-          <div key={l.ship} className="gk-army-fit" data-fit={l.ship}>
-            <img className="gk-army-fit__art" src={shipArt(l.ship)} alt="" draggable={false} />
-            <span className="gk-army-fit__ship">{t(`base2.ships.${l.ship}`)}</span>
-            <PartSlots slots={slotsOf(l.ship)} />
-          </div>
-        ))}
+      <div className="gk-part-grid">
+        {/* A card a ship type: its slots, one per workshop level; the ship and any open slot, worn or empty, open the parts that fit it (owner 2026-12-15). */}
+        {shop.loadouts.filter((l) => ships.has(l.ship)).map((l) => {
+          const name = t(`base2.ships.${l.ship}`);
+          return <FitCard key={l.ship} ship={l.ship} art={shipArt(l.ship)} name={name} count={ships.get(l.ship) ?? 0} label={`${t('base2.modules.fitPart')}: ${name}`} slots={slotsOf(l.ship)} onPress={() => { onFit(l.ship); }} />;
+        })}
       </div>
     </>
   );
 }
 
-/** The parts that fit a ship type's slot, each with its picture and what it does; the worn one can be taken off. */
+/**
+ * Fitting one ship type (owner 2026-12-27: "ne bir tak çıkar gibi buton var, ne olduğu anlaşılmıyor"): the ship with the figures
+ * its parts raise, then every part that fits it with its own key. It stays open, so the part is seen going in and the figures
+ * rising; a part not made yet stands dark at the end.
+ */
 function FitDialog({ view, ship, slot, onCommand, onClose }: { view: ArmyView; ship: ShipType; slot: number; onCommand: (cmd: BaseCommand) => void; onClose: () => void }) {
   const { t } = useTranslation();
+  const shipArt = useShipArt();
+  const { figures } = useShipCards();
+  const { views, name } = usePartViews();
+  const [at, setAt] = useState(slot);
   const fit = view.workshop.loadouts.find((l) => l.ship === ship);
   if (!fit) return null;
-  const here = fit.worn[slot];
-  const levelOf = (id: ModuleId) => view.workshop.rows.find((r) => r.module === id)?.level ?? 1;
-  const set = (module: ModuleId | null) => { onCommand({ kind: 'SET_LOADOUT', ship, modules: refit(fit.worn, slot, module) }); onClose(); };
+  const { worn } = fit;
+  // The slot the next part goes into: the one pressed, or the first open one before it.
+  const here = Math.min(at, worn.length, view.workshop.slots - 1);
+  const sockets = partSlots(view.workshop, ship);
+  const several = sockets.length > 1;
+  const levelOf = (id: ModuleId) => view.workshop.rows.find((r) => r.module === id)?.level ?? 0;
+  const face = (id: ModuleId) => ({
+    part: id, art: PART_ART[id], tint: PART_TINT[id], name: name(id), level: levelOf(id), maxLevel: MODULE_MAX_LEVEL, levelLabel: t('base2.army.levelShort', { level: levelOf(id) }),
+    effect: t(`base2.modules.items.${id}.effect`, { value: partEffect(id, Math.max(1, levelOf(id))) }),
+  });
+  const wear = (index: number, module: ModuleId | null) => {
+    const modules = refit(worn, index, module);
+    onCommand({ kind: 'SET_LOADOUT', ship, modules });
+    if (module !== null && modules.length < view.workshop.slots) setAt(modules.length);
+  };
+  const key = (action: string, id: ModuleId, tone: 'self' | 'steel', onPress: () => void) => (
+    <GameButton tone={tone} size="sm" heavy spoken={`${action}: ${name(id)}`} onPress={onPress}>{action}</GameButton>
+  );
   return (
-    <Dialog ribbon={t(`base2.ships.${ship}`)} onBack={onClose}
-      actions={<>
-        {here !== undefined && <GameButton tone="danger" wide onPress={() => { set(null); }}>{t('base2.modules.takeOff')}</GameButton>}
-        <GameButton tone="ghost" wide onPress={onClose}>{t('base2.army.close')}</GameButton>
-      </>}>
+    <Dialog ribbon={t(`base2.ships.${ship}`)} onBack={onClose} actions={<GameButton tone="ghost" wide onPress={onClose}>{t('base2.army.close')}</GameButton>}>
       <div className="grid gap-1">
-        {here !== undefined && (
-          <div className="gk-army-fit" data-worn>
-            <img className="gk-army-fit__art" src={PART_ART[here]} alt="" draggable={false} />
-            <span className="gk-army-fit__ship">{t(`base2.modules.items.${here}.name`)}
-              <span className="gk-sub block">{t(`base2.modules.items.${here}.effect`, { value: partEffect(here, levelOf(here)) })}</span>
-            </span>
-            <span className="gk-army-fit__worn">{t('base2.modules.worn')}</span>
-          </div>
-        )}
-        {fit.options.filter((id) => id !== here).map((id) => (
-          <button key={id} type="button" className="gk-army-fit" onClick={() => { set(id); }}>
-            <img className="gk-army-fit__art" src={PART_ART[id]} alt="" draggable={false} />
-            <span className="gk-army-fit__ship">{t(`base2.modules.items.${id}.name`)}
-              <span className="gk-sub block">{t(`base2.modules.items.${id}.effect`, { value: partEffect(id, levelOf(id)) })}</span>
-            </span>
-            <span className="gk-num">{t('base2.army.levelShort', { level: levelOf(id) })}</span>
-          </button>
-        ))}
+        <FitStage art={shipArt(ship)} stats={figures(ship, view.ships.find((s) => s.ship === ship)?.level ?? 1, 'TRAIN', view.lift(ship))} chosen={here}
+          slots={views(sockets, (_m, _l, i) => { setAt(i); }, several ? setAt : undefined)} />
+        {fit.options.map((id) => {
+          const on = worn.indexOf(id);
+          return on >= 0
+            ? <PartRow key={id} {...face(id)} worn={t('base2.modules.worn')} action={key(t('base2.modules.takeOff'), id, 'steel', () => { wear(on, null); })} />
+            : <PartRow key={id} {...face(id)} action={key(t(worn[here] === undefined ? 'base2.modules.putOn' : 'base2.modules.swap'), id, 'self', () => { wear(here, id); })} />;
+        })}
+        {fit.missing.map((id) => <PartRow key={id} {...face(id)} missing={t('base2.modules.madeIn')} />)}
       </div>
     </Dialog>
   );

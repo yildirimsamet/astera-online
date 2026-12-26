@@ -25,6 +25,15 @@ describe('ShipCard', () => {
     expect(screen.queryByText(/×/)).toBeNull();
   });
 
+  /** Owner 2026-12-27: beside cards with slots the lock's line grew to fill the row; the lock takes the slots' own line instead. */
+  it('a locked card beside ones with slots keeps their two lines: its price, then its lock where their slots are', () => {
+    const { container } = render(<ShipCard {...base({ state: 'locked', lock: 'Shipyard 4', count: 0 })} />);
+    expect(container.querySelector('.gk-shipcard__foot')).toHaveTextContent('4K');
+    expect(container.querySelector('.gk-shipcard__lock')).toHaveTextContent('Shipyard 4');
+    expect(container.querySelector('.gk-shipcard__foot + .gk-shipcard__lock')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Hunter.*Shipyard 4$/ })).toBeInTheDocument();
+  });
+
   /** Owner 2026-12-09 M5: "Gemi kartlarında vs. gemilerin seviyeleri Lv: 1 gibi değil yıldızlar ile gösterilmeli". */
   it('shows its level as stars out of the ship\'s most, lit as far as it has come, and says it in words', () => {
     const { container } = render(<ShipCard {...base()} />);
@@ -123,6 +132,15 @@ describe('ShipCard part slots', () => {
     expect(fit).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Opens at Module Workshop 3' })).toBeNull();
     expect(screen.getByLabelText('Opens at Module Workshop 3')).toBeInTheDocument();
+  });
+
+  /** Owner 2026-12-27: one lone chip under the card said nothing; the only slot says in a word what a press does. */
+  it('a single open slot says its word; beside another one only the marks stand', () => {
+    const open = { kind: 'empty' as const, label: 'Empty slot', text: 'Fit part', onPress: vi.fn() };
+    const { container, rerender } = render(<ShipCard {...base({ parts: [open] })} />);
+    expect(within(container.querySelector<HTMLElement>('.gk-parts')!).getByText('Fit part')).toBeInTheDocument();
+    rerender(<ShipCard {...base({ parts: [open, open] })} />);
+    expect(screen.queryByText('Fit part')).toBeNull();
   });
 
   it('a card without slots draws no slot row', () => {

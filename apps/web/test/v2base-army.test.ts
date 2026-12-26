@@ -170,8 +170,8 @@ describe('v2 module workshop view', () => {
 
   it('each ship type shows what it wears and the owned parts it could wear', () => {
     const v = armyView(shop({ modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), T0).workshop;
-    expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'] });
-    expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'] });
+    expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'], missing: ['DEATH_SHRAPNEL'] });
+    expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'], missing: ['DEATH_SHRAPNEL'] });
   });
 
   /** Owner 2026-12-15: "attachment sistemi gibi" — every ship card shows its part slots, what is worn in each. */

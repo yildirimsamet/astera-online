@@ -19942,13 +19942,19 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-drop.gk-skin::before { display: none; }
 
 /* ── THE SHIP CARD (owner 2026-12-05, Army page): a bright bay, what it is for, its figures, one footer ──
-   The wrapper is the border (its clip-path cuts two corners); the button inside is the ground, cut the same, one pixel in. */
+   The wrapper is the border (its clip-path cuts two corners); what stands inside is the ground, cut the same, one pixel in.
+   The pixel is padding, never a child's margin: a margin falls through the wrapper and takes the top and bottom edge with it. */
 .gk-army-grid--cards { gap: 6px; }
 .gk-shipcard {
   --role: var(--gk-hostile-hi);
   --edge: color-mix(in srgb, var(--gk-info) 16%, transparent);
   position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   min-width: 0;
+  padding: 1px;
+  box-sizing: border-box;
   background: var(--edge);
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }
@@ -19957,12 +19963,13 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard[data-family="mobility"] { --role: var(--gk-info); }
 .gk-shipcard[data-family="armour"] { --role: var(--gk-silver); }
 .gk-shipcard[data-state="ready"] { --edge: color-mix(in srgb, var(--gk-info) 70%, transparent); }
-.gk-shipcard[data-state="full"] { --edge: var(--gk-gold); }
+.gk-shipcard[data-state="full"] { --edge: color-mix(in srgb, var(--gk-info) 34%, transparent); }
 .gk-shipcard__go {
   display: flex;
   flex-direction: column;
-  width: calc(100% - 2px);
-  margin: 1px;
+  flex: 1 1 auto;
+  width: 100%;
+  margin: 0;
   padding: 0;
   border: 0;
   color: var(--gk-ink);
@@ -19972,6 +19979,8 @@ html[data-hud-stage="2"] [data-dock] {
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
   -webkit-tap-highlight-color: transparent;
 }
+/* with slots under it the card's lower corner is the strip's, so only the upper one is cut here */
+.gk-shipcard[data-parts] .gk-shipcard__go { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
 .gk-shipcard[data-state="ready"] .gk-shipcard__go { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 18%, transparent); }
 .gk-shipcard__go:active { transform: translateY(1px); }
 .gk-shipcard__bay {
@@ -20036,13 +20045,18 @@ html[data-hud-stage="2"] [data-dock] {
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  height: 24px;
+  flex: 0 0 24px;
+  margin-top: auto;
   padding: 0 6px;
   background: color-mix(in srgb, var(--gk-outline) 35%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 6%, transparent);
   font-size: var(--gk-t-small);
   font-weight: 700;
 }
+/* a locked card in a row of cards with slots: their two lines, quiet — what it will cost, then its lock on the slots' line */
+.gk-shipcard__lock { display: flex; flex: 0 0 33px; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0 6px; border-top: 1px solid color-mix(in srgb, var(--gk-info) 16%, transparent); background: color-mix(in srgb, var(--gk-outline) 35%, transparent); color: var(--gk-silver); font-size: var(--gk-t-floor); font-weight: 700; }
+.gk-shipcard__lock .gk-glyph { flex: none; width: 12px; height: 12px; }
+.gk-shipcard[data-state="locked"] :is(.gk-shipcard__price, .gk-shipcard__room) { opacity: 0.55; }
 .gk-shipcard__price, .gk-shipcard__room, .gk-shipcard__note { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
 .gk-shipcard__price img { width: 14px; height: 14px; object-fit: contain; }
 /* two prices in one foot ("150K 1,5K"): a little less round each, so a gap stays between them at 350 px */
@@ -20092,24 +20106,154 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-force__side[data-side="theirs"][data-low] { background: var(--gk-hostile-lip); }
 .gk-force__mid { position: absolute; top: -1px; bottom: -1px; left: calc(50% - 1px); width: 2px; background: var(--gk-ink); }
 
-/* the workshop's fit row (Faz 4): one plate per ship type — the ship, what it wears, a press opens the choice */
-.gk-army-fit {
+/* ── THE WORKSHOP'S PARTS (owner 2026-12-27): `PartCard`, `FitCard`, `FitStage`, `PartRow`. Two to a row, each on the cards' cut
+   metal. A part's own colour (`--tint`) lights its edge and its bay; one not made yet is the dark outline of a locked ship. ── */
+.gk-part-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gk-part, .gk-fit {
+  --tint: var(--gk-info);
+  --edge: color-mix(in srgb, var(--gk-info) 22%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1px;
+  background: var(--edge);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.gk-part[data-owned] { --edge: color-mix(in srgb, var(--tint) 75%, transparent); }
+.gk-part__go, .gk-fit__go {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--gk-ink);
+  font: inherit;
+  text-align: left;
+  background: linear-gradient(180deg, var(--gk-metal-2) 0%, var(--gk-metal-3) 75%);
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-part__go { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px)); }
+.gk-fit__go { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+.gk-part__go:active, .gk-fit__go:active { transform: translateY(1px); }
+.gk-part__bay, .gk-partrow__face {
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px);
+}
+.gk-part[data-owned] .gk-part__bay, .gk-partrow:not([data-missing]) .gk-partrow__face {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 34%, var(--gk-metal-3)), color-mix(in srgb, var(--tint) 10%, var(--gk-metal-3)));
+}
+.gk-part__bay { position: relative; height: 66px; }
+.gk-part__bay img { width: 60px; height: 60px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
+/* the dark one stands a little lower and smaller, clear of the words in the stars' corner */
+.gk-part:not([data-owned]) .gk-part__bay img { width: 46px; height: 46px; translate: 2px 8px; }
+/* not made yet: the same dark outline as a locked ship and a locked building */
+.gk-part:not([data-owned]) .gk-part__bay img, .gk-partrow[data-missing] .gk-partrow__face img {
+  filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));
+}
+.gk-part__name, .gk-partrow__name { font-family: var(--gk-font-display); font-size: var(--gk-t-small); font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; }
+.gk-part__name { padding: 5px 7px 0; }
+.gk-part:not([data-owned]) .gk-part__name { color: var(--gk-silver); }
+.gk-part__bay .gk-stars { position: absolute; top: 6px; left: 6px; }
+.gk-part__bay .gk-stars__star { width: 12px; height: 12px; }
+.gk-part__missing { position: absolute; top: 7px; left: 7px; color: var(--gk-gold); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; }
+.gk-part__effect { flex: 1 1 auto; padding: 2px 7px 6px; color: var(--gk-ink-2); font-size: var(--gk-t-floor); font-weight: 600; line-height: 1.25; }
+.gk-part__gain { margin-left: 5px; color: var(--gk-self-hi); font-weight: 700; white-space: nowrap; }
+.gk-part__gain .gk-glyph { display: inline-block; width: 9px; height: 9px; margin-right: 2px; vertical-align: -0.5px; }
+.gk-part__foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: var(--gk-hit);
-  padding: 4px 10px 4px 6px;
-  border: 1px solid transparent;
-  border-image: url('/assets/v2base/kit/row.webp') 43 56 43 38 fill / 12px 14px 12px 9px stretch;
-  color: var(--gk-ink);
-  text-align: left;
+  justify-content: space-between;
+  gap: 5px;
+  flex: 0 0 28px;
+  min-width: 0;
+  padding: 0 7px;
+  background: color-mix(in srgb, var(--gk-outline) 35%, transparent);
+  font-size: var(--gk-t-small);
+  font-weight: 700;
+  white-space: nowrap;
 }
-.gk-army-fit__art { flex: none; width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
-.gk-army-fit__ship { flex: 1; min-width: 0; font-size: var(--gk-t-small); }
-.gk-army-fit__part { flex: none; width: 22px; height: 22px; object-fit: contain; }
-.gk-army-fit__worn { font-size: var(--gk-t-small); color: var(--gk-self); }
-.gk-army-fit__worn[data-empty='true'] { color: var(--gk-ink-3); }
-.gk-army-fit[data-worn] { opacity: 0.9; box-shadow: inset 3px 0 0 var(--gk-self); }
+/* the price is the key that makes or raises, so it is drawn as one (as on a ship card, G-06) */
+.gk-part[data-foot='price']:not(:has([data-short])) .gk-part__foot {
+  background: linear-gradient(var(--gk-steel-hi), var(--gk-steel));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 28%, transparent), inset 0 -2px 0 var(--gk-steel-lip);
+}
+.gk-part__go:active .gk-part__foot { box-shadow: inset 0 2px 3px var(--gk-metal-shadow); }
+.gk-part__verb { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.gk-part__price { display: inline-flex; align-items: center; gap: 2px; }
+.gk-part__price img { width: 14px; height: 14px; object-fit: contain; }
+.gk-part__price[data-short] { color: var(--gk-hostile-hi); }
+.gk-part__time { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 2px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; }
+.gk-part__time .gk-glyph, .gk-part__note .gk-glyph { flex: none; width: 11px; height: 11px; }
+.gk-part__time .gk-glyph { color: var(--gk-stat-time); }
+.gk-part__note { display: inline-flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; color: var(--gk-silver-lo); font-size: var(--gk-t-floor); text-overflow: ellipsis; }
+.gk-part[data-foot='running'] .gk-part__note { color: var(--gk-action); }
+.gk-part[data-foot='note'] .gk-part__note { color: var(--gk-gold); }
+
+/* a ship to fit: the ship on its blueprint, its name on the picture's foot, the slot strip under it */
+.gk-fit[data-worn] { --edge: color-mix(in srgb, var(--gk-info) 70%, transparent); }
+.gk-fit__go {
+  height: 64px;
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    linear-gradient(180deg, var(--gk-metal-2) 0%, var(--gk-metal-3) 75%);
+}
+.gk-fit__go img { position: absolute; top: 4px; right: 8px; width: 84px; height: 56px; object-fit: contain; filter: brightness(1.12) drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 65%, transparent)); }
+.gk-fit__name { position: absolute; bottom: 6px; left: 7px; font-family: var(--gk-font-display); font-size: var(--gk-t-small); font-weight: 700; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; }
+.gk-fit__count { position: absolute; top: 7px; left: 7px; color: var(--gk-self-hi); font-size: var(--gk-t-small); font-weight: 700; line-height: 1; }
+
+/* the fitting window: the ship with its figures over its slots, then a row a part */
+.gk-fitstage { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 10px; margin-bottom: 4px; background: color-mix(in srgb, var(--gk-outline) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-info) 30%, transparent); }
+.gk-fitstage__bay {
+  display: grid;
+  place-items: center;
+  height: 70px;
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px);
+}
+.gk-fitstage__bay img { width: 88px; height: 62px; object-fit: contain; filter: brightness(1.12) drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 65%, transparent)); }
+.gk-fitstage__stats { display: grid; align-content: center; gap: 7px; }
+.gk-fitstage__stats .gk-shipcard__stat { gap: 4px; font-size: var(--gk-t-lead); }
+.gk-fitstage__stats .gk-shipcard__stat .gk-glyph { width: 14px; height: 14px; }
+.gk-fitstage__label { overflow: hidden; color: var(--gk-ink-2); font-size: var(--gk-t-floor); font-weight: 500; text-overflow: ellipsis; }
+/* a figure a part has just raised lands with a small knock */
+.gk-fitstage__value { animation: gk-fit-land var(--gk-settle) var(--gk-pop); }
+.gk-fitstage .gk-parts { grid-column: 1 / -1; }
+.gk-fitstage .gk-parts__slot[data-kind="part"] img { animation: gk-fit-land var(--gk-settle) var(--gk-pop); }
+@keyframes gk-fit-land { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.gk-partrow {
+  --tint: var(--gk-info);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 5px 6px;
+  background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-info) 22%, transparent);
+}
+.gk-partrow[data-worn] { box-shadow: inset 0 0 0 1px var(--gk-self), inset 3px 0 0 var(--gk-self); }
+.gk-partrow[data-missing] { background: color-mix(in srgb, var(--gk-outline) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-info) 12%, transparent); }
+.gk-partrow__face { width: 44px; height: 44px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px)); }
+.gk-partrow__face img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 2px 1px var(--gk-metal-shadow)); }
+.gk-partrow__text { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.gk-partrow__state { display: inline-flex; }
+.gk-partrow__state .gk-stars__star { width: 10px; height: 10px; }
+.gk-partrow__effect { color: var(--gk-ink-2); font-size: var(--gk-t-floor); line-height: 1.2; }
+.gk-partrow__worn, .gk-partrow__missing { display: inline-flex; align-items: center; gap: 3px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.1; }
+.gk-partrow__worn { color: var(--gk-self); }
+.gk-partrow__missing { color: var(--gk-silver); }
+.gk-partrow[data-missing] .gk-partrow__name { color: var(--gk-silver); }
+.gk-partrow :is(.gk-partrow__worn, .gk-partrow__missing) .gk-glyph { width: 10px; height: 10px; }
+/* one width for every key, so Fit, Swap and Take off stand in one column */
+.gk-partrow .gk-btn { width: 84px; min-height: var(--gk-hit); padding-inline: var(--gk-s2); font-size: var(--gk-t-small); }
 
 /* A SHIP'S PART SLOTS (owner 2026-12-15, "attachment sistemi gibi"): recessed sockets under a ship card. A worn part sits
    in a rim of its own colour with its level in the corner; an open slot is a socket with a plus; a shut one a lock. */
@@ -20142,8 +20286,28 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-parts__slot[data-kind="locked"] { opacity: 0.55; }
 .gk-parts__slot[data-kind="locked"] .gk-glyph { width: 11px; height: 11px; }
 .gk-parts__level { position: absolute; right: 1px; bottom: 0; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; color: var(--gk-ink); }
-/* under a ship card: a strip of its own beneath the foot */
-.gk-shipcard > .gk-parts { margin: 0 1px 1px; padding: 4px 4px 5px; background: var(--gk-metal-3); }
+/* under a ship card or a ship to fit: the slots are the card's own foot, side by side from edge to edge, so a press is easy to hit */
+.gk-shipcard > .gk-parts, .gk-parts[data-size="lg"] { flex: none; gap: 1px; padding: 1px 0 0; background: color-mix(in srgb, var(--gk-info) 30%, var(--gk-outline)); }
+.gk-shipcard > .gk-parts, .gk-fit > .gk-parts { clip-path: polygon(0 0, 100% 0, 100% 100%, 7px 100%, 0 calc(100% - 7px)); }
+:is(.gk-shipcard > .gk-parts, .gk-parts[data-size="lg"]) .gk-parts__slot { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 0; height: 32px; padding: 0 6px; clip-path: none; box-shadow: inset 0 2px 3px var(--gk-outline); }
+.gk-parts[data-size="lg"] .gk-parts__slot { height: 38px; }
+/* an open slot is a key to press, not a hole: quiet metal under a ship card, where the price is the key; steel in the workshop, where it is the key */
+.gk-shipcard > .gk-parts .gk-parts__slot[data-mark] { background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-2)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 10%, transparent); }
+.gk-fit > .gk-parts .gk-parts__slot[data-mark] { background: linear-gradient(var(--gk-steel-hi), var(--gk-steel)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 28%, transparent), inset 0 -2px 0 var(--gk-steel-lip); }
+.gk-fit > .gk-parts .gk-parts__slot[data-mark] :is(.gk-glyph, .gk-parts__text) { color: var(--gk-ink); }
+:is(.gk-shipcard > .gk-parts, .gk-fit > .gk-parts) .gk-parts__slot[data-mark]:active { box-shadow: inset 0 2px 3px var(--gk-metal-shadow); }
+/* in the fitting window an empty slot waits for a part: a dashed socket */
+.gk-fitstage .gk-parts__slot[data-kind="empty"] { background: var(--gk-metal-3); box-shadow: none; }
+.gk-fitstage .gk-parts__slot[data-kind="empty"]::before { content: ''; position: absolute; inset: 4px; border: 1px dashed color-mix(in srgb, var(--gk-info) 45%, transparent); pointer-events: none; }
+:is(.gk-shipcard > .gk-parts, .gk-parts[data-size="lg"]) .gk-parts__slot[data-kind="part"] { background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 12%, var(--gk-outline)), color-mix(in srgb, var(--tint) 34%, var(--gk-metal-3))); box-shadow: inset 0 -2px 0 var(--tint), inset 0 2px 3px var(--gk-outline); }
+:is(.gk-shipcard > .gk-parts, .gk-parts[data-size="lg"]) .gk-parts__slot img { flex: none; width: 26px; height: 26px; }
+.gk-parts[data-size="lg"] .gk-parts__slot img { width: 34px; height: 34px; }
+:is(.gk-shipcard > .gk-parts, .gk-parts[data-size="lg"]) .gk-parts__level { position: static; font-size: var(--gk-t-small); }
+.gk-parts__text { overflow: hidden; min-width: 0; color: var(--gk-ink); font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.1; text-align: left; }
+.gk-parts__slot[data-kind="empty"][data-mark] .gk-parts__text { color: color-mix(in srgb, var(--gk-info) 75%, var(--gk-ink)); }
+.gk-parts__slot[data-kind="empty"]:not([data-mark]) .gk-parts__text { color: var(--gk-ink-2); }
+.gk-parts__slot .gk-stars__star { width: 11px; height: 11px; }
+.gk-parts__slot[data-chosen] { outline: 2px solid var(--gk-self); outline-offset: -2px; }
 /* in battle: small sockets under the troop card; the hit area is larger than the socket */
 .gk-parts[data-size="sm"] { gap: 2px; margin-top: 2px; }
 .gk-parts[data-size="sm"] .gk-parts__slot { --size: 17px; overflow: visible; clip-path: none; }

@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import type { ShipCosmeticEquipment } from '@astera/rules';
-import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
+import { SHIP_TYPES, applyCommand, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
 import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
@@ -75,10 +75,14 @@ export function V2BaseLab() {
 const LAB_SKINS: Readonly<Record<string, ShipCosmeticEquipment>> = { dragon: { SNIPER: 'ship-red-dragon' }, skull: { BOMBER: 'ship-skull' } };
 const ARMY_LAB_T0 = Date.UTC(2026, 11, 14);
 
-/** The army sheet on a sample doc: every army building at level 1, two of each Early ship, one part in work. */
+/**
+ * The army sheet on a sample doc: every army building at level 1, two of each Early ship, one part in work. `&early=1`: a first
+ * workshop (one slot a ship), the hangar full, one part not owned yet. Its orders are played on the doc, so a flow can be tried.
+ */
 function ArmyLab({ tab: first }: { tab: ArmyTab }) {
   const [tab, setTab] = useState(first);
-  const doc = useMemo((): BaseDoc => {
+  const [doc, setDoc] = useState((): BaseDoc => {
+    if (new URLSearchParams(window.location.search).get('early') === '1') return earlyArmyDoc();
     const d = starterBase(ARMY_LAB_T0);
     const built = (['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'CAPSULE_LAB', 'MODULE_WORKSHOP'] as const).map((type) => ({ id: type, type, level: type === 'MODULE_WORKSHOP' ? 2 : 1 }));
     return settleDoc({
@@ -88,11 +92,23 @@ function ArmyLab({ tab: first }: { tab: ArmyTab }) {
       modules: { POWER_CORE: 1, REINFORCED_HULL: 2, FRACTURE_AMP: 1 }, loadouts: { SWARM: ['REINFORCED_HULL', 'POWER_CORE'], SNIPER: ['FRACTURE_AMP'] },
       moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: ARMY_LAB_T0 + 9 * 60_000 },
     }, ARMY_LAB_T0);
-  }, []);
+  });
   return (
     <ArmySheet view={armyView(doc, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
-      onTab={setTab} onOpenTree={() => undefined} onBuild={() => undefined} onCommand={() => undefined} onClose={() => undefined} />
+      onTab={setTab} onOpenTree={() => undefined} onBuild={() => undefined} onCommand={(cmd) => { const r = applyCommand(doc, cmd, ARMY_LAB_T0); if (r.ok) setDoc(r.doc); }} onClose={() => undefined} />
   );
+}
+
+function earlyArmyDoc(): BaseDoc {
+  const d = starterBase(ARMY_LAB_T0);
+  const built = (['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'CAPSULE_LAB', 'MODULE_WORKSHOP'] as const).map((type) => ({ id: type, type, level: 1 }));
+  const doc = settleDoc({
+    ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, ...built] },
+    army: (['SWARM', 'SWARM', 'BULWARK', 'SNIPER'] as const).map((ship) => ({ ship, level: 1, hpLost: 0 })),
+    modules: { DEATH_SHRAPNEL: 1 },
+  }, ARMY_LAB_T0);
+  const { used, cap } = armyView(doc, ARMY_LAB_T0).room;
+  return { ...doc, army: [...doc.army, ...Array.from({ length: Math.max(0, cap - used) }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 }))] };
 }
 
 /** A home fleet near the size of the attack, so the meydan can be judged; `&def=PINCER|HOOK|FORTRESS` lines it up. */

@@ -17,6 +17,7 @@ export {
   type TimerTone,
 } from './readouts.js';
 export { ShipCard, type ShipCardFamily, type ShipCardProps, type ShipCardState } from './ShipCard.js';
+export { FitCard, FitStage, PartCard, PartRow, type PartCardFooter } from './PartCard.js';
 export { PartSlots, type PartSlotView } from './PartSlots.js';
 export { ShipPick, type ShipPickProps } from './ShipPick.js';
 export { Banner, CoachMark, ContextCard, ContextStrip, CutPlate, Dialog, EmptyState, Fold, Plate, SectionTag, SheetFrame, StrikeFold, Well, longTitle } from './surfaces.js';
