@@ -63,7 +63,7 @@ import {
   probeRetargetMinutes,
   BASE_PROBE_RETARGET_MINUTES,
 } from '@astera/rules';
-import { SHIP_TYPES, fleetReading, probeSpeedMult, settleDoc } from '@astera/rules/base2d';
+import { SHIP_TYPES, fleetReading, probeSpeedMult, settleDoc, type BaseReading } from '@astera/rules/base2d';
 import { clanLevelOf } from './clanPerks.js';
 import { addMinutes, minutesSince, type Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
@@ -1011,16 +1011,11 @@ export async function standingAt(tx: Tx, target: typeof planets.$inferSelect, no
   ).state;
 }
 
-/** Snapshot the target and write both sides of the event. Called by the worker. */
-export async function resolveProbe(
-  tx: Tx,
-  mission: typeof missions.$inferSelect,
-  now: Date,
-  rng: () => number,
-): Promise<{ detected: boolean; bearing: Bearing }> {
+/** The two worlds of a flight that looks at the far one, and what it reads it with. */
+async function lookAlong(tx: Tx, mission: typeof missions.$inferSelect) {
   const [origin] = await tx.select().from(planets).where(eq(planets.id, mission.originPlanetId));
   const [target] = await tx.select().from(planets).where(eq(planets.id, mission.targetPlanetId));
-  if (!origin || !target) throw new Error('probe references a missing planet');
+  if (!origin || !target) throw new Error('a look references a missing planet');
 
   const levels = await instrumentLevels(tx, [target.id]);
   const veil = levelOf(levels, target.id, 'VEIL');
@@ -1029,18 +1024,73 @@ export async function resolveProbe(
   // Shipyard level supplies both probe accuracy and probe stealth.
   const originBuildings = await buildingLevelsOf(tx, mission.originPlanetId);
   const shipyard = originBuildings.SHIPYARD;
+  // The battery is read at the ARRIVAL for the report, so a late worker changes nothing.
+  const battery = await probeBatteryAt(tx, target, radar, mission.arriveAt);
+  return { mission, origin, target, radar, shipyard, battery, accuracy: probeAccuracy(shipyard, veil) };
+}
+type Look = Awaited<ReturnType<typeof lookAlong>>;
+
+/** Snapshot the target and write both sides of the event. Called by the worker. */
+export async function resolveProbe(
+  tx: Tx,
+  mission: typeof missions.$inferSelect,
+  now: Date,
+  rng: () => number,
+): Promise<{ detected: boolean; bearing: Bearing }> {
+  const look = await lookAlong(tx, mission);
+  const { origin, target, radar, shipyard } = look;
 
   /*
     ONE ROLL PER MISSION (`probeCatchRoll`, a stream of its own). A probe battery has
     already had its shot out on the approach (`interceptProbe`): a probe that reached the
     world got past it, and the same roll now meets today's detection. Caught by an armed
-    battery there meant shot down; here it only means seen. The battery is read at the
-    ARRIVAL for the report, so a late worker changes nothing.
+    battery there meant shot down; here it only means seen.
   */
-  const battery = await probeBatteryAt(tx, target, radar, mission.arriveAt);
   const detected = probeCatchRoll(mission.id) < detectChance(radar, shipyard);
   const bearing = bearingBetween(target, origin);
+  await writeLook(tx, look, now, rng, { by: 'PROBE', detected });
 
+  // The target's radar log always gets a row; what the target may READ from it is
+  // decided at read time by their radar level, never here.
+  await tx.insert(scanEvents).values({
+    targetPlanetId: target.id,
+    originPlanetId: origin.id,
+    detected,
+    bearing,
+    createdAt: now,
+  });
+
+  return { detected, bearing };
+}
+
+/**
+ * A RAID IS A LOOK TOO (owner 2026-12-26): the fleet stood over the base, so its commander is left with what a probe
+ * would have brought home, as the base stood when the raid ended (`now`). It is theirs at once (nothing has to fly it
+ * back), no radar logs a probe, and the ships left at home are counted: they were on the field, not read by an instrument.
+ */
+export async function recordRaidLook(tx: Tx, missionId: string, now: Date): Promise<void> {
+  const [mission] = await tx.select().from(missions).where(eq(missions.id, missionId));
+  if (!mission) throw new Error(`raid flight ${missionId} is missing`);
+  const report = await writeLook(tx, await lookAlong(tx, mission), now, seededFrom(mission.id, 0x4a1d_100), { by: 'RAID' });
+  await rememberWorld(tx, {
+    observerPlayerId: mission.ownerPlayerId,
+    targetPlanetId: mission.targetPlanetId,
+    seasonId: mission.seasonId,
+    seenAt: now,
+    source: 'BATTLE',
+    reportId: report.id,
+    ...(report.silhouette ? { silhouette: report.silhouette } : {}),
+  });
+}
+
+/** Read the target as it stands and write the report. A probe's waits for the craft to come home; a raid's is delivered at once. */
+async function writeLook(
+  tx: Tx,
+  { mission, target, battery, accuracy }: Look,
+  now: Date,
+  rng: () => number,
+  taken: { by: 'PROBE'; detected: boolean } | { by: 'RAID' },
+) {
   const unitRows = await tx.select().from(units).where(eq(units.planetId, target.id));
   const home: Record<string, number> = {};
   let presentCount = 0;
@@ -1059,7 +1109,6 @@ export async function resolveProbe(
   }
   const homeFleet = home as Partial<Record<HullId, number>>;
 
-  const accuracy = probeAccuracy(shipyard, veil);
   // The ore and the charge as they stand at this instant, not as the row lay. D199.
   const standing = await standingAt(tx, target, now);
   /**
@@ -1113,7 +1162,9 @@ export async function resolveProbe(
     uncappedLoot = scaleNeutralDeuteriumLoot(uncappedLoot, state.tier);
   }
   const raidable = uncappedLoot.alloy + uncappedLoot.crystal + uncappedLoot.deuterium;
-  const stock = fuzzBand(raidable, accuracy, rng);
+  // A raid stood over what a probe estimates (owner 2026-12-26): its bands are closed on the count.
+  const band = (value: number, draw: () => number) => (taken.by === 'RAID' ? { low: Math.round(value), high: Math.round(value) } : fuzzBand(value, accuracy, draw));
+  const stock = band(raidable, rng);
   /**
    * THE DEUTERIUM SHARE OF THE SAME FIGURE, FOR EVERY COMMANDER. D166.
    *
@@ -1135,11 +1186,7 @@ export async function resolveProbe(
    * or the detection roll, exactly as it did while it was gated.
    */
   const raidableDeuterium = uncappedLoot.deuterium;
-  const deuteriumStock = fuzzBand(
-    raidableDeuterium,
-    accuracy,
-    seededFrom(mission.id, 0x1d50_70e),
-  );
+  const deuteriumStock = band(raidableDeuterium, seededFrom(mission.id, 0x1d50_70e));
   /*
     THE DEFENCE BAND IS THE FORCE, NOT THE FURNITURE. D183, owner report against the
     launch sheet's own comparison: *"Yük gemisi ekliyorum gücüm artıyor ama yük
@@ -1158,8 +1205,8 @@ export async function resolveProbe(
     rather than pricing them.
   */
   const ready = partitionCombatFleet(homeFleet, unitRows.filter(row => row.location === PLANET_LOCATION).flatMap(row => row.damage)).eligible;
-  const defence = fuzzBand(combatValue(ready), accuracy, rng);
-  const size = fuzzBand(presentCount, accuracy, rng);
+  const defence = band(combatValue(ready), rng);
+  const size = band(presentCount, rng);
   /*
     THE THREE READINGS THAT TURN A FIREPOWER FIGURE INTO A FIGHT. D199.
 
@@ -1336,11 +1383,13 @@ export async function resolveProbe(
   // A base season's world is a base (G6b): the probe reads it as one. Its fleet at home is read as a band per ship type,
   // as uncertain as the readings above (owner 2026-12-16: "tahmini çalışmalı"), and its layout is kept for the scout view.
   const scouted = await probeBase(tx, target.id, mission.originPlanetId, now);
-  const base = scouted && {
+  const base: BaseReading | undefined = scouted && {
     ...scouted.report,
-    fleet: fleetReading(scouted.report.fleet, (count, ship) => {
-      const read = fuzzBand(count, accuracy, seededFrom(mission.id, 0xf1ee_700 + SHIP_TYPES.indexOf(ship)));
-      return { low: read.low, high: read.high };
+    ...(taken.by === 'RAID' ? { raid: true as const } : {
+      fleet: fleetReading(scouted.report.fleet, (count, ship) => {
+        const read = fuzzBand(count, accuracy, seededFrom(mission.id, 0xf1ee_700 + SHIP_TYPES.indexOf(ship)));
+        return { low: read.low, high: read.high };
+      }),
     }),
     scouted: true as const,
   };
@@ -1392,26 +1441,16 @@ export async function resolveProbe(
      * looks like.
      */
     silhouette,
-    detected,
+    detected: taken.by === 'PROBE' && taken.detected,
     createdAt: now,
     // Written, but not readable until the craft is home. The snapshot is of this
     // instant — that is what was measured, and it is what the target's radar had
     // its chance against — but the observer learns none of it yet.
-    deliveredAt: null,
-  }).returning({ id: probeReports.id });
-  if (scouted && written) await tx.insert(v2ProbeLayouts).values({ reportId: written.id, layout: scouted.layout });
-
-  // The target's radar log always gets a row; what the target may READ from it is
-  // decided at read time by their radar level, never here.
-  await tx.insert(scanEvents).values({
-    targetPlanetId: target.id,
-    originPlanetId: origin.id,
-    detected,
-    bearing,
-    createdAt: now,
-  });
-
-  return { detected, bearing };
+    deliveredAt: taken.by === 'PROBE' ? null : now,
+  }).returning({ id: probeReports.id, silhouette: probeReports.silhouette });
+  if (!written) throw new Error('report insert returned nothing');
+  if (scouted) await tx.insert(v2ProbeLayouts).values({ reportId: written.id, layout: scouted.layout });
+  return written;
 }
 
 /**

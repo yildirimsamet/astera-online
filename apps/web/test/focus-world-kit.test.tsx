@@ -79,6 +79,35 @@ describe('a foreign world’s commitments on the kit', () => {
     expect(screen.getByTestId('peek-value').querySelector('.gk-label')).not.toBeNull();
   });
 
+  /** Owner 2026-12-26: "Klan dostlarımın gezegenini inceleyebilmeliyim. Sonda yollamama gerek yok." */
+  it.each([true, false])('a clan mate’s base opens as it stands now, no probe asked for (card open: %s)', async (open) => {
+    const visit = vi.fn();
+    const scout = vi.fn();
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(),
+      handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(), scout, visit };
+    const Wrapper = harness();
+    const focus = (over: Partial<GalaxyPlanet>, on: typeof game | null) => (
+      <Wrapper>
+        <BaseGameContext.Provider value={on}>
+          <PlanetFocus target={world(over)} planet={mine} intel={intel} reports={[]} now={0}
+            onClose={vi.fn()} onAttack={vi.fn()} onInstallTelescope={vi.fn()} onLaunched={vi.fn()} open={open} onToggle={vi.fn()} />
+        </BaseGameContext.Provider>
+      </Wrapper>
+    );
+    const { rerender } = render(focus({ clanmate: true, clan: { id: 'c1', name: 'Nova', tag: 'NVA' } }, game));
+    const name = new RegExp(i18n.t('base2.scout.open'));
+    const door = within(rail()).getByRole('button', { name });
+    expect(door).toBeEnabled();
+    await userEvent.click(door);
+    expect(visit).toHaveBeenCalledWith({ planetId: 'p2', title: 'Sable · Grimhold' });
+    expect(scout).not.toHaveBeenCalled();
+    // A stranger's base still asks for a look first; off a base season there is no base to open.
+    rerender(focus({}, game));
+    expect(within(rail()).getByRole('button', { name })).toBeDisabled();
+    rerender(focus({ clanmate: true, clan: { id: 'c1', name: 'Nova', tag: 'NVA' } }, null));
+    expect(within(rail()).queryByRole('button', { name })).toBeNull();
+  });
+
   it('displays the server-provided intel.probeCost on the probe button instead of hardcoded defaults', () => {
     const Wrapper = harness();
     const scaled: IntelView = { ...intel, probeCost: { alloy: 1_500, crystal: 1_000, deuterium: 0 } };

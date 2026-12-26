@@ -481,7 +481,7 @@ describe('ruleset-v3 clans', () => {
     }))).resolves.toMatchObject({ personalRecent: 0, quotaClanId: result.clanId });
   });
 
-  it('applies the leave lock and ceasefire immediately, then releases both at 24 hours', async () => {
+  it('applies the leave lock and ceasefire immediately, then releases the ceasefire at 12 hours and the lock at 24', async () => {
     const f = await setup(3);
     const { result } = await foundClan(f);
     await joinClan(f, result.clanId, 0, 1);
@@ -500,7 +500,12 @@ describe('ruleset-v3 clans', () => {
       f.playerIds[1],
     )).rejects.toMatchObject({ code: 'CLAN_CEASEFIRE' });
 
-    f.clock.advance(CLAN.membershipLockMinutes);
+    f.clock.advance(12 * 60);
+    await expect(f.db.transaction((tx) => applyToClan(tx, { actor: member, clanId: result.clanId, now: f.clock.now() })))
+      .rejects.toMatchObject({ code: 'CLAN_MEMBERSHIP_LOCKED' });
+    await expect(launchProbe(f.db, f.planetIds[1]!, f.planetIds[0]!, f.clock, f.playerIds[1])).resolves.toHaveProperty('missionId');
+
+    f.clock.advance(CLAN.membershipLockMinutes - 12 * 60);
     await expect(f.db.transaction((tx) => applyToClan(tx, {
       actor: member,
       clanId: result.clanId,

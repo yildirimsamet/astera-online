@@ -261,7 +261,7 @@ export const clan = {
     remove: "除名する",
     removeName: "{{name}}を除名",
     removeConfirmTitle: "{{name}}をクランから除名しますか？",
-    removeConfirmBody: "対象者は直ちにクラン機能を使えなくなります。双方に24時間の停戦期間が設けられ、対象者は24時間ほかのクランに加入できません。",
+    removeConfirmBody: "対象者は直ちにクラン機能を使えなくなります。双方に12時間の停戦期間が設けられ、対象者は24時間ほかのクランに加入できません。",
     removeConfirm: "{{name}}を除名する",
     transferConfirmTitle: "{{name}}をリーダーにしますか？",
     transferConfirmBody: "新しいリーダーが加入申請、除名、設定、解散を管理します。あなたは通常のメンバーになります。",
@@ -290,7 +290,7 @@ export const clan = {
   danger: {
     heading: "脱退と解散",
     leaderBody: "リーダーが脱退するには、先にリーダーを譲る必要があります。解散すると全員のクランが終了します。",
-    memberBody: "脱退するとクラン機能をすぐに使えなくなります。元のメンバーとは24時間互いに攻撃できません。",
+    memberBody: "脱退するとクラン機能をすぐに使えなくなります。元のメンバーとは12時間互いに攻撃できません。",
     leave: "クランを脱退する",
     leaveTitle: "このクランを脱退しますか？",
     leaveConfirmBody: "24時間は別のクランへの加入、申請、設立ができません。獲得済みの戦利品はそのまま受け取れます。",

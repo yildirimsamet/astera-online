@@ -195,16 +195,18 @@ export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, 
         {report && probedAgo !== null ? (
           <>
             <Glyph id="eye" />
-            <span className="gk-dossier__lookname">{t('dossier.page.lookProbe')}</span>
+            <span className="gk-dossier__lookname">{t(report.base?.raid ? 'dossier.page.lookRaid' : 'dossier.page.lookProbe')}</span>
             <AgeStamp minutes={probedAgo} className="gk-num gk-dossier__age" />
-            <span className="gk-dossier__bars">
-              <SignalBars
-                accuracy={report.accuracy}
-                label={t(report.fleetHome ? 'intel.probes.accuracyHome' : 'intel.probes.accuracyOut', {
-                  percent: percent(report.accuracy),
-                })}
-              />
-            </span>
+            {!report.base?.raid && (
+              <span className="gk-dossier__bars">
+                <SignalBars
+                  accuracy={report.accuracy}
+                  label={t(report.fleetHome ? 'intel.probes.accuracyHome' : 'intel.probes.accuracyOut', {
+                    percent: percent(report.accuracy),
+                  })}
+                />
+              </span>
+            )}
           </>
         ) : (
           <>

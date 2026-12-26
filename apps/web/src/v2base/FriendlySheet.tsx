@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
-import { GameButton, Glyph, LevelStars, SectionTag, type GlyphId } from '../game-ui/index.js';
+import { GameButton, Glyph, SectionTag, type GlyphId } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { hangarFleet } from './armyModel.js';
 import { useBaseGame } from './baseGame.js';
 import { useV2Base } from './baseQuery.js';
 import { CapsulePicks, capsulesGoing } from './CapsulePicks.js';
-import { useShipArt } from './shipSkin.js';
+import { ShipChips } from './ShipChips.js';
 
 /** Whoever starts a friendly battle has seen the base's traps: no raid on it for this long (the server's `FRIENDLY_BLOCK_MS`). */
 const BLOCK_HOURS = 24;
@@ -16,7 +16,6 @@ const BLOCK_HOURS = 24;
 /** A FRIENDLY BATTLE over a clan mate's base (C3): the whole home fleet as it will fly, capsules to take as copies, and what it costs. */
 export function FriendlySheet({ mate, onClose }: { mate: { playerId: string; name: string }; onClose: () => void }) {
   const { t } = useTranslation();
-  const shipArt = useShipArt();
   const game = useBaseGame();
   const base = useV2Base().data;
   const doc = base && settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt));
@@ -38,13 +37,7 @@ export function FriendlySheet({ mate, onClose }: { mate: { playerId: string; nam
         {fleet.length > 0 && (
           <>
             <SectionTag>{t('base2.friendly.fleet')}</SectionTag>
-            <ul className="v2-friendly__fleet">
-              {fleet.map(({ ship, level, count }) => (
-                <li key={ship} aria-label={`${t(`base2.ships.${ship}`)} ×${String(count)}`}>
-                  <img src={shipArt(ship)} alt="" draggable={false} /><b className="gk-num">{`×${String(count)}`}</b><LevelStars level={level} />
-                </li>
-              ))}
-            </ul>
+            <ShipChips label={t('base2.friendly.fleet')} ships={fleet} />
           </>
         )}
         <ul className="v2-friendly__facts">

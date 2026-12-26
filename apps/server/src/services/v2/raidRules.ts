@@ -3,6 +3,7 @@ import { EARLY_QUIT, NEUTRAL_HAULS, PAIR_RAIDS, belowReach, isHaul, neutralShare
 import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { assertNoCeasefire } from '../clanCombat.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
@@ -64,6 +65,12 @@ export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId
   return shared !== undefined;
 }
 
+/** A clan mate's base is open to the clan (`visitClanBase`), so nobody raids on what they saw there right after leaving (owner 2026-12-26). */
+async function assertNotLatelyMates(tx: Tx, onePlanetId: string, otherPlanetId: string, now: Date): Promise<void> {
+  const [one, other] = await tx.select({ playerId: planets.controllerPlayerId }).from(planets).where(inArray(planets.id, [onePlanetId, otherPlanetId]));
+  if (one?.playerId && other?.playerId) await assertNoCeasefire(tx, one.playerId, other.playerId, now);
+}
+
 /** How long a friendly battle closes the base it was fought on to its attacker's raids. */
 const FRIENDLY_BLOCK_MS = FRIENDLY.blockHours * 3_600_000;
 /** A friendly battle opens a base's traps to its attacker (C2): whoever started one there may not raid it for a day. The host may raid them. */
@@ -91,6 +98,7 @@ export async function assertBaseRaid(
     // A base in Silent Space is off the galaxy (owner 2026-12-09, `silentSpace.ts`): there is nothing there to raid.
     if (them.silentSince !== null) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
     if (await clanMates(tx, originPlanetId, targetPlanetId)) throw new GameError('TARGET_CLANMATE', 'That commander is in your clan', 409);
+    await assertNotLatelyMates(tx, originPlanetId, targetPlanetId, now);
     await assertNoFriendly(tx, me.accountId, them.accountId, now);
     const block = raidBlock(me, them, now);
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);

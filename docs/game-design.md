@@ -1564,7 +1564,7 @@ The depot is likewise not a leader-owned treasury: every share belongs to a name
 is purse-capped against their economy and is manually claimed into their capital.
 
 Clanmates cannot launch Attack, Probe or Death Star missions against each other. Former
-clanmates receive a 24-hour ceasefire, while missions already in the air always finish. The
+clanmates receive a 12-hour ceasefire (owner, 2026-12-26; also binding on v2 raids and strategic weapons), while missions already in the air always finish. The
 normal personal three-attacks-per-target limit remains; a current clan also has a five-launch
 aggregate limit per target commander per 12 hours. Both are launch commitments, so changing
 worlds or membership cannot erase them.
@@ -1757,6 +1757,17 @@ changes and the War, Consolidation and Sunset act boundaries. It never names who
 records probes, research, cargo, composition, loot or launch intent. An entry may lead back
 to a world only while that world still exists; an exhausted asteroid is history, not a dead
 action button.
+
+### Astera v2: looking at a base (owner, 2026-12-16 and 2026-12-26)
+
+Code: `services/intel.ts` (`writeLook`), `services/v2/scout.ts`, `apps/web/src/v2base/ScoutScreen.tsx`, `VisitScreen.tsx`.
+
+- **A probe** leaves a dated look: the layout, and estimated ranges for resources and ships.
+- **A raid** leaves one too, as the base stood when the raid ended, with exact numbers. A fleet that scouted the base and
+  turned home counts; one recalled from orbit before it scouted does not. No radar logs it.
+- **A clan mate's base** opens live, without a probe: layout, fleet, resources, research. It shuts when either leaves the clan,
+  and the two may not raid each other for 12 hours after that (`CLAN.ceasefireMinutes`).
+- Traps and hidden towers show in none of the three. A visit also keeps back gems, capsules, ship parts and the line-up.
 
 ### Astera v2: notifications (owner, 2026-12-24)
 

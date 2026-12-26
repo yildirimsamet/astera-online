@@ -213,7 +213,7 @@ export const errors = {
   CLAN_APPLICATIONS_FULL: 'Bu klanın bekleyen beş başvurusu zaten var',
   CLAN_APPLICATION_LIMIT: 'Aynı anda {{limit}} başvurun açık olabilir. Yenisi için birini geri çek.',
   CLAN_ATTACK_LIMIT: 'Klanın bir komutana {{hours}} saatte en fazla {{limit}} saldırı gönderebilir',
-  CLAN_CEASEFIRE: 'Eski klan üyesine 24 saatlik ateşkes sırasında saldıramazsın',
+  CLAN_CEASEFIRE: 'Yakın zamana kadar aynı klandaydınız. Ona {{until}} sonrasında saldırabilirsin (yerel saatin).',
   CLAN_CHAT_RATE_LIMIT: '{{seconds}} saniyede en fazla {{limit}} klan mesajı gönderebilirsin',
   CLAN_CORE_REQUIRED: 'Önce ana gezegendeki Komuta Çekirdeğini {{required}}. seviyeye yükselt',
   CLAN_COST_REQUIRED: 'Klan kurmak için ana gezegende {{alloy}} alaşım ve {{crystal}} kristal bulunmalı',

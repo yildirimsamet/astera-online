@@ -314,9 +314,11 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
      * its owner with `raid_result`, and that wake is unrouted and therefore refetches
      * everything; this arrives on the same commit and is precise about the one
      * payload the record actually moves.
+     *
+     * On a base season a raid leaves a report as a probe does (owner 2026-12-26), and this is its only word of it.
      */
     case 'memory':
-      return [keys.galaxy];
+      return hasBase ? [keys.galaxy, keys.intel] : [keys.galaxy];
     /** A run launched on another tab/device moved this commander's own state. */
     case 'mining':
       return hasBase ? [keys.miningStatus, keys.pending, keys.planet, keys.v2Base] : [keys.miningStatus, keys.pending, keys.planet];

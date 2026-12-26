@@ -2,6 +2,7 @@ import {
   MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
   limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
+import { CLAN } from '@astera/rules';
 import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { base2 as en } from '../i18n/locales/en/base2.js';
 import { base2 as tr } from '../i18n/locales/tr/base2.js';
@@ -102,7 +103,8 @@ function turkish(): SiteArticle[] {
         `Filo varınca yörüngede saldırı emrini ${String(minutes)} dakika bekler. Emir gelmezse eve döner.`,
         'Üssün dört yanından birini seç, gemilerini diz ve savaşı başlat.',
         'Önce meydanda savunan filoyla, sonra üssün kendisiyle savaşırsın.',
-        'Ganimet kargo roketiyle, filonla birlikte eve gelir.')),
+        'Ganimet kargo roketiyle, filonla birlikte eve gelir.',
+        `Saldırıdan sonra üssün son hâli sende kalır: gezegene dokunup “${w.scout.open}” düğmesine bas.`)),
       section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.', `Hiçbir şey kaybetmeden saldırmak istersen ${CHALLENGE_PAGE.tr} sayfasına bak.`)),
       section('quit', 'Erken çekilmek', p(w.live.quitNote)),
     ] },
@@ -134,7 +136,7 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
       section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', 'Aynı klandaki oyuncular birbirine saldıramaz.', `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', `Aynı klandaki oyuncular birbirine saldıramaz. Biri klandan ayrılınca ${String(CLAN.ceasefireMinutes / 60)} saat daha saldıramazlar.`, `Klan arkadaşının üssünü, filosunu, kaynaklarını ve araştırmasını sonda göndermeden görebilirsin: gezegenine dokunup “${w.scout.open}” düğmesine bas.`, `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.tr, description: 'Kaybetmeden savaşmanın iki yolu: herkesin aynı üsse saldırdığı haftalık yarış ve klan arkadaşının üssünde dost savaşı.', sections: [
       section('challenge', w.challenge.title, p(`Her hafta bütün komutanlar aynı üsse, aynı ödünç gemilerle saldırır. Hangi gemiden kaç tane alacağını sen seçersin; filon ${String(CHALLENGE.room)} hangar yerine sığmalıdır. İlk derslerini bitirince üssünde ${w.challenge.title} düğmesi görünür.`), list(
@@ -201,7 +203,8 @@ function english(): SiteArticle[] {
         `When the fleet arrives, it waits ${String(minutes)} minutes in orbit for your order. Without one it flies home.`,
         'Choose one of the four sides of the base, line up your ships and start the battle.',
         'You fight the defending fleet on the field first, then the base itself.',
-        'The loot comes home in the cargo rocket together with your fleet.')),
+        'The loot comes home in the cargo rocket together with your fleet.',
+        `After the attack you keep a look at the base as it stood at the end: tap the planet and press “${w.scout.open}”.`)),
       section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.', `To attack with nothing to lose, see the page ${CHALLENGE_PAGE.en}.`)),
       section('quit', 'Leaving early', p(w.live.quitNote)),
     ] },
@@ -233,7 +236,7 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
       section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Your clan', list('A clan has its own chat.', 'Members of a clan cannot attack each other.', `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
+      section('clan', 'Your clan', list('A clan has its own chat.', `Members of a clan cannot attack each other, nor for ${String(CLAN.ceasefireMinutes / 60)} hours after one of them leaves.`, `You can see a clan mate’s base, fleet, resources and research without a probe: tap their planet and press “${w.scout.open}”.`, `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.en, description: 'Two ways to fight with nothing to lose: the weekly contest over one base for everyone, and a friendly battle over a clan mate’s base.', sections: [
       section('challenge', w.challenge.title, p(`Every week all commanders attack the same base with the same ships on loan. You choose how many of each ship to take; the fleet must fit in ${String(CHALLENGE.room)} hangar room. Once you finish your first lessons, the ${w.challenge.title} button stands on your base.`), list(

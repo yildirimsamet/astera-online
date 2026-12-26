@@ -14,6 +14,7 @@ import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { ScoutScreen, type ScoutTarget } from './ScoutScreen.js';
+import { VisitScreen, type VisitTarget } from './VisitScreen.js';
 import { MockBattle } from './MockBattle.js';
 import { refusalKey } from './names.js';
 import { timedRefusal } from '../i18n/errors.js';
@@ -156,6 +157,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const [tutorialLocked, setTutorialLocked] = useState(false);
   const [scouting, setScouting] = useState<(ScoutTarget & { title: string }) | null>(null);
   const scout = useCallback((target: ScoutTarget & { title: string }) => { setScouting(target); }, []);
+  const [visiting, setVisiting] = useState<VisitTarget | null>(null);
   const [ordersFor, setOrdersFor] = useState<string | null>(null);
   const openOrders = useCallback((raidId: string) => { setOrdersFor(raidId); }, []);
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
@@ -169,10 +171,10 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     openInvites: () => { inviter.current?.(); },
-    scout,
+    scout, visit: setVisiting,
   }), [raids, attack, abort, aborting, watch, watchMock, share, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
-  // A scouted base holds a GPU context of its own, as a battle does.
-  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null || sharing !== null;
+  // A scouted or visited base holds a GPU context of its own, as a battle does.
+  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null || visiting !== null || sharing !== null;
   const hidden = open || covered;
   /** Nothing else has the screen: gems may arrive, and a post's link be asked for. */
   const free = uncovered && !covered && !(open && baseTaken);
@@ -204,6 +206,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
       {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
+        {visiting !== null && <VisitScreen target={visiting} onClose={() => { setVisiting(null); }} />}
         {watching !== null && <ReplayScreen raidId={watching.id} mock={watching.mock !== undefined} onClose={() => { setWatching(null); setChallengeAsk(watching.mock?.back ?? null); }} />}
         {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={() => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk('ATTACK'); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }}
