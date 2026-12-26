@@ -448,6 +448,10 @@ async function strandedState(
 }> {
   const cutoff = new Date(now.getTime() - STRANDED_GRACE_MINUTES * 60_000).toISOString();
 
+  /**
+   * A v2 fleet over its target has spent its arrival event and stays `in_flight` until its raid ends (`v2_raids`): it is
+   * stranded only past the raid's own deadline, the end of its orbit or of its battle.
+   */
   const missionRows = await db.execute<{ id: string }>(sql`
     select m.id from missions m
     where m.status = 'in_flight'
@@ -456,6 +460,10 @@ async function strandedState(
         select 1 from scheduled_events e
         where e.ref_id = m.id and e.kind = 'mission_arrival'
           and e.status in ('pending', 'processing'))
+      and not exists (
+        select 1 from v2_raids r
+        where r.mission_id = m.id and r.status in ('ORBIT_READY', 'SCOUTING', 'ACTIVE')
+          and greatest(r.orbit_expires_at, r.ttl_at) >= ${cutoff}::timestamptz)
   `);
 
   /**
