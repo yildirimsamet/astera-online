@@ -162,3 +162,19 @@ Owner 2026-12-25: v4.5 28 Aralık Pazartesi 09:05 TSİ'den sonra çıkar; yeni g
 - Denge o düzeltmeden sonra ölçülür; Suikastçı'yı da etkilediği için önceki sayılar geçici. Tek tohumlu `tools/battle-balance.ts` hücreleri çok oynak (aynı parça +0,3 ve −0,99): karar beş filo boyu ve iki tarafın ortalamasıyla verilir.
 - Geçici sayılarla kırmızı: Suikastçı artık Mızraklı'yı yenmiyor (0,20), Ayna'nın Mızraklı'ya karşı katkısı 0,16 (eşik 0,2), Girdap'ın dalanlara karşı katkısı −0,21 (eşik 0,2), altı haftalık üs (IRON_WALL, BUNKER, LAST_STAND, TWIN_FORTS, SHELL_STORM, UNDER_DOMES).
 - Haftalık üslerde yeni üç gemi hiç ödünç verilmiyor; "her tür sekiz haftada en az iki kez" testi kırmızı.
+
+## 12. Denge ayarı (2026-12-26, v4.5 `f3c95deb` üstünde)
+
+Ölçüm: beş filo boyu, iki taraf, iki diziliş ortalaması; takım kuralları (`siege2d-fleet-craft`) tohum 1–3 ve ayrıca 4–6.
+
+- **Mızraklı:** can 160 → 130, vuruş 95 → 85, atış arası 4,4 → 4,8 sn; mızrak eni 0,35 → 0,5, delip geçen pay 0,5 → 0,6. Suikastçı'ya −0,21, Nişancı'ya −0,28, Muhafız'a −0,88 kaybeder; Avcı, Bombacı, Kale ve Kolos'u yener.
+- **Ayna:** kalkan 340 → 430, vuruş 17 → 22. Mızraklı'ya (karma +0,54, ön hat +0,77) ve Kolos'a (+0,85 / +0,33) karşı kazandırır; dalgıçlara karşı zarar (−0,35 / −0,45).
+- **Girdap:** yarıçap 3 → 3,4. Kuyu başına 2,60 gemi (sınır 2,4).
+- Takım kurallarının hepsi geçiyor: yalnız ölüm %9,72, EMP 2,28, mızrak 2,13, Bombacı 2,21 (sınır 2,2, pay az).
+
+**Açık:**
+1. Girdap dalgıçlara karşı testte 0,06 (sınır 0,2). Ortalama kazanç karma filoda +0,04, ön hatta +0,13. `crush` 3 bunu +0,05 / +0,16 yapıyor ama ön hattı Nişancı'ya karşı +0,58'e çıkarıyor; alınmadı. Test, zaten +0,60 kazanılan bir savaşı tek tohumla ölçüyor.
+2. `siege2d-field` "two mid fleets a ship apart": bir tohumda eksik Kalkanlı taraf kazanıyor. Nedeni incelenmedi.
+3. Yeni sayılarla kırılan üsler: BUNKER, GUN_LINE, IRON_WALL, LAST_STAND, SHELL_STORM, STORM_EYE, SWARM_NEST, TWIN_FORTS, UNDER_DOMES; yeni gemiler henüz ödünç verilmiyor.
+4. Sekiz altın kayıt yenilenecek. Süre testleri (300/400/1000/2500 ms) yük altında kırmızı; boş makinede tekrar koşulacak.
+5. Sürü'nün sayıları v4.5'te yeniden değişebilir (owner 2026-12-26). Üsler, altın kayıtlar ve son denge ölçümü o hash birleşince yapılır.

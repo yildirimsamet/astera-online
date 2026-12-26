@@ -51,11 +51,11 @@ export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 44,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
   // Mid band (owner 2026-12-15: "orta mesafeye çek"): it lobs from behind the line, not from across the field.
   BOMBER:   { range: 16.0, near: 8.5,  speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
-  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 160, blow: 95,  every: 4.40, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
+  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 130, blow: 85,  every: 4.80, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
   SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
   // The mid and end game ships (docs/orta-son-oyun-savas-plani-2026-12-24.md §4): `CABLE`, `MIRROR`, `SWEEP`.
   HOOK:     { range: 18.0, near: 8.0,  speed: 2.3,  move: 'KITE',    pick: 'BACKLINE', hp: 330, blow: 80,  every: 5.00, aim: 0.50, fly: 34, armor: 0, turnRate: 3.5, taunts: false },
-  MIRROR:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 340, blow: 17,  every: 1.80, aim: 0.20, fly: 24, armor: 1, turnRate: 1.6, taunts: false, barrier: 340 },
+  MIRROR:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 340, blow: 22,  every: 1.80, aim: 0.20, fly: 24, armor: 1, turnRate: 1.6, taunts: false, barrier: 430 },
   COLOSSUS: { range: 17.0, near: 0,    speed: 1.4,  move: 'KITE',    pick: 'DENSEST',  hp: 620, blow: 60,  every: 6.50, aim: 1.80, fly: 40, armor: 6, turnRate: 0.7, taunts: false },
 };
 
@@ -90,7 +90,7 @@ export const FIRST_STRIKE = 1.75;
  * A Vortex well and an EMP pulse, round the mark of the blow, in both battles. On the field the well slows and pulls
  * ships, then closes on them and strikes those still in it with `crush` times the blow, and the pulse jams them; at a base the well slows the guns' reload and the pulse locks them.
  */
-export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 2, crush: 2 } as const;
+export const WELL = { radius: 3.4, ticks: 75, slow: 0.45, pull: 2, crush: 2 } as const;
 export const PULSE = { radius: 3.4, ticks: 90, damage: 0.5 } as const;
 /** A Bomber's shell bursts over this radius. */
 export const SHELL_RADIUS = 1.8;
@@ -104,7 +104,7 @@ export const SHRED_RADIUS = 3.4;
  * runs through leaves it `share` of its blow, so a ship in front covers the ones behind it. Before 2026-12-24 the mark took
  * it whole wherever it stood and every other ship 0.7: no line-up answered a Lancer fleet (plan 2026-12-24 §7).
  */
-export const LANCE = { past: 1.5, wide: 0.35, share: 0.5 } as const;
+export const LANCE = { past: 1.5, wide: 0.5, share: 0.6 } as const;
 /**
  * A Hook's cable takes the first hull squarely on its way (its line within `wide` of a hull's radius from the middle: it
  * slips past the edge of a hull, through the gaps of a line) and drags it to the Hook at `pull` tiles a
