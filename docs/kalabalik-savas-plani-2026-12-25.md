@@ -62,8 +62,20 @@ El kitabı: `GF-15` (okunurluk önce gelir), `PT-04` (ölç, sonra söyle), `EN-
 | Karışık | %81,1 → %88,7 | |
 
 Sürü'nün gücü canlıya göre: saha savaşlarında 6 filo boyunda −0,086 (sonuç payı, −1..1), KM 5 üs baskınında 15 Sürü %60,9 → %53,0, 12 Sürü + 6 Zırhlı %47,4 → %45,5, 15 Sürü + 5 Zırhlı + 3 Onarım %76,5 → %67,5; 25 ve 35 Sürü %100 aynı.
-15 filo boyunda (36–200 oda) ortalama −0,082. Ama 140 oda ve üstü **karma** Sürü filoları canlıdan iyi: canlıda −0,31..−0,46 kaybediyordu, şimdi −0,04..−0,14.
-Neden dronların gücü değil, sıkışmanın bitmesi: canlıda arkadaki dronlar ateşe yetişemiyordu. Yalnız Sürü'den oluşan büyük filo canlıyla aynı veya biraz zayıf.
+15 filo boyunda (36–200 oda) canlıya göre ortalama fark −0,082; 140 oda ve üstü karma filoda da −0,04..−0,14, yani canlıdan zayıf.
+
+**Owner, 2026-12-26:** Sürü canlıdan iyi olmasın, birazcık kötü olabilir; tüm filonun onunla doldurulduğu tercih edilen gemi olmasın, işe yaramaz da olmasın.
+Ölçüldü, sayılar bu isteği karşılıyor, değişmedi (canlı → v4.5; saha değeri +1 tam galibiyet, −1 tam yenilgi):
+
+| Ölçüm | 60 oda | 120 oda | 200 oda |
+| --- | --- | --- | --- |
+| Bütün filo Sürü, sekiz karma filoya karşı | −0,21 → −0,44 | −0,47 → −0,55 | −0,46 → −0,59 |
+| Filonun yarısı Sürü | −0,10 → −0,26 | −0,26 → −0,40 | −0,27 → −0,39 |
+| 12 gemi içindeki sırası, v4.5 (bütün / yarım filo) | 8 / 8 | 8 / 8 | 7 / 8 |
+
+Üs baskını, kendi seviyesindeki hazır üsse yarı dolu filo (yıkım, yalnız Sürü): KM3 evde filoyla %42 → %23; KM4 boş %54 → %50, evde filoyla %30 → %17;
+KM5 boş %62 → %42, evde filoyla %14 → %6. Hiçbirinde en iyi filo yalnız Sürü değil; önde hep bir tankla bir silah var (Nişancı + Kalkan, Avcı + Muhafız).
+Tam dolu filoda KM5'e kadar çoğu gemi 3★ alıyor; KM7'de evde filo varken yalnız Sürü yıldız alamıyor (%13).
 
 ### Üç craft eşiği (owner, 2026-12-25)
 
