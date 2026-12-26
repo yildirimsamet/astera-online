@@ -415,5 +415,11 @@ export const errors = {
   INVITE_NOT_READY: "Esta invitación aún no tiene recompensa.",
   INVITE_CLAIMED: "Esta recompensa ya se recogió.",
   INVITE_FULL: "Has recogido todas las recompensas de invitación.",
+  SHARE_LINK_INVALID: "Eso no es un enlace a una publicación de X. Copia el enlace de tu publicación y pégalo otra vez.",
+  SHARE_POST_NOT_FOUND: "No hay ninguna publicación pública en ese enlace. Si tu cuenta es privada, no se puede ver.",
+  SHARE_NO_LINK: "Tu enlace de invitación no está en esta publicación. Comparte otra vez sin borrar el mensaje.",
+  SHARE_OLD: "Esta publicación no es de una batalla reciente. Comparte tu última victoria.",
+  SHARE_WEEK_DONE: "Ya trajiste una publicación esta semana.",
+  SHARE_REFUSED: "Esta publicación no sirve para el premio.",
   INVITE_NOT_FOUND: "Esta invitación ya no existe.",
 } as const;

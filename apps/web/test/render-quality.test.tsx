@@ -141,7 +141,7 @@ describe('the canvas spends what the preset says', () => {
     const baseScene = readFileSync('src/v2base/BaseScene.tsx', 'utf8');
     expect(baseScene).toMatch(/useRenderQuality\(\)/);
     expect(baseScene).toMatch(/useScaledDprCap\(preset\.dprCap\)/);
-    expect(baseScene).toMatch(/dpr=\{\[1, dprCap\]\}/);
+    expect(baseScene).toMatch(/dpr=\{film \? CLIP\.dpr : \[1, dprCap\]\}/);
   });
 
   it('takes its multisampling from the same preset', () => {

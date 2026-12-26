@@ -96,6 +96,9 @@ export const LOGO = {
   mark: `${BASE}/logos/a4607a0fdbc3/logo-mark.svg`,
 } as const;
 
+/** The drone that films a battle to share (owner 2026-12-25). */
+export const SHARE_ART = { drone: '/assets/v2base/share/camera-drone-v1.webp' } as const;
+
 /** The painted key art behind the app's front door, in layers: the world, three hulls and their exhaust. */
 export const FRONT_DOOR_ART = {
   world: `${BASE}/frontdoor/world-v1.webp`,

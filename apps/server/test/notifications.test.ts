@@ -793,6 +793,7 @@ describe('the kinds of news the server can send', () => {
       'arena_sortie_end',
       // A team's Yarık flight ended: each member's share waits in the hangar.
       'arena_team_share',
+      'battle_share',
       // F2 Klan Alarmı: a clanmate's radar warning, copied to the clan.
       'clan_alarm',
       // Klan Savunma Desteği (ruleset 15): who is coming, who left, what the ships did.

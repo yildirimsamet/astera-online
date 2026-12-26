@@ -4,7 +4,7 @@ Owner, 2026-12-25: "Kalabalık savaşlarda gemiler birbirinin içine sıkışıy
 sıkışanların bir çoğu ortada sıkışık kalıyor ateş bile edemiyor… Gemilerin birbirinin içine girmesini istemiyorum
 (birazcık daha yakınlaştırabiliriz)." Öneri sunuldu, cevap: "Tamam yap ve en son bana göster."
 
-Dal: `feat/battle-crowd` (master `fe5adff2` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
+Dal: `feat/battle-crowd` (master `51bf60b5` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
 Owner kararları (2026-12-25): ön sıra en çok 33 kare; Sürü 3 dron, canlıdan güçlü olmayacak, bir tık zayıf olabilir; Bombacı
 takılması ayrı iş (`fix/bomber-stall`, 2026-12-25'te canlıya çıktı). Alan (48×64), gemi boyu ve `SHIP_PX` değişmedi.
 

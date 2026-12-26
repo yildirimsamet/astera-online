@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Capacitor's file chooser writes camera captures here; nothing else is shared. -->
+    <!-- Capacitor's file chooser writes camera captures here. -->
     <external-files-path name="my_images" path="Pictures/" />
+    <!-- A battle's film on its way to another app (AsteraSharePlugin). Nothing else is shared. -->
+    <cache-path name="battle_film" path="share/" />
 </paths>

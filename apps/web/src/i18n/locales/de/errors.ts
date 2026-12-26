@@ -415,5 +415,11 @@ export const errors = {
   INVITE_NOT_READY: "Für diese Einladung gibt es noch keine Belohnung.",
   INVITE_CLAIMED: "Diese Belohnung wurde schon abgeholt.",
   INVITE_FULL: "Du hast alle Einladungsbelohnungen abgeholt.",
+  SHARE_LINK_INVALID: "Das ist kein Link zu einem Beitrag auf X. Kopiere den Link deines Beitrags und füge ihn noch einmal ein.",
+  SHARE_POST_NOT_FOUND: "Unter diesem Link gibt es keinen öffentlichen Beitrag. Ist dein Konto privat, ist er nicht zu sehen.",
+  SHARE_NO_LINK: "In diesem Beitrag fehlt dein Einladungslink. Teile noch einmal und lass die fertige Nachricht stehen.",
+  SHARE_OLD: "Dieser Beitrag gehört zu keiner aktuellen Schlacht. Teile deinen letzten Sieg.",
+  SHARE_WEEK_DONE: "Du hast diese Woche schon einen Beitrag gebracht.",
+  SHARE_REFUSED: "Dieser Beitrag kann nicht für die Belohnung genutzt werden.",
   INVITE_NOT_FOUND: "Diese Einladung gibt es nicht mehr.",
 } as const;

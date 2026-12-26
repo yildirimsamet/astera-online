@@ -84,7 +84,8 @@ describe('enum values, appended last', () => {
   it('names the new lifecycle moments', () => {
     // v2 appended its own after it: the base's due moment and the rewarded ad's settlement.
     expect(eventKind.enumValues.slice(-3)).toEqual(['synthesis_complete', 'base_due', 'ad_settle']);
-    expect(notificationKind.enumValues.at(-1)).toBe('synthesis_ready');
+    // The shared battle's news (owner 2026-12-25) was appended after it.
+    expect(notificationKind.enumValues.slice(-2)).toEqual(['synthesis_ready', 'battle_share']);
     // The Yarık Saati (owner 2026-11-27) was appended after it.
     expect(galaxyEventOccurrenceKind.enumValues.slice(-2)).toEqual(['ASTERIUM_STORM', 'RIFT_HOUR']);
   });

@@ -1,5 +1,6 @@
 import { PlayerAnalytics } from './client.js';
 import { analyticsAvailable, analyticsChoice, ANALYTICS_CHOICE_EVENT } from './preference.js';
+import { arrivalSearch } from '../invite.js';
 import { analyticsCampaignSchema, type AnalyticsEvent, type AnalyticsName, type AnalyticsProperties } from '../../api/analyticsSchemas.js';
 import { isAppActive, watchAppActivity } from '../../platform/activity.js';
 import { runtime } from '../../platform/runtime.js';
@@ -85,7 +86,7 @@ export function startPlayerAnalytics(): () => void {
     const own = client;
     own.identity(identity.accountId, identity.token);
     // Capture only the campaign allowlist, never a full URL, query or referrer.
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(location.search || arrivalSearch());
     const campaign = analyticsCampaignSchema.safeParse(Object.fromEntries(
       ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']
         .flatMap(key => params.has(key) ? [[key, params.get(key)]] : [])));

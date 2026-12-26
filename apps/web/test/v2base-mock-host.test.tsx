@@ -33,7 +33,7 @@ function Galaxy() {
   </div>;
 }
 const mount = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
-const host = () => mount(<BaseGameHost open onOpen={() => undefined} onClose={() => undefined}><Galaxy /></BaseGameHost>);
+const host = () => mount(<BaseGameHost commander="Vega" open onOpen={() => undefined} onClose={() => undefined}><Galaxy /></BaseGameHost>);
 const press = (name: string) => { act(() => { screen.getByText(name).click(); }); };
 
 beforeEach(() => { vi.clearAllMocks(); });

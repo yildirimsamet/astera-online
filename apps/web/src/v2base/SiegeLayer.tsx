@@ -3,12 +3,11 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import * as THREE from 'three';
 import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
-import { haptic } from '../lib/haptics.js';
 import { battleHaptic, landHaptic } from './battleHaptics.js';
 import { BATTLE_LIGHT, flashesOf, litSlots, type Lit } from './battleLight.js';
-import { battleBed, playSound } from '../lib/sound.js';
 import { BattleBed } from './battleBed.js';
 import { battleCues } from './battleSound.js';
+import { PHONE_VOICE, type BattleVoice } from './clipSound.js';
 import { SlowMotion, lastKill } from './battleTime.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
@@ -67,7 +66,7 @@ const SMOKE_FRAMES = 64;
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skins }: {
+export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skins, voice = PHONE_VOICE }: {
   live: LiveRaid;
   /** Each side's ship skins (owner 2026-12-16); none, every hull its own. */
   skins?: SideSkins;
@@ -77,6 +76,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   motion: SiegeMotion;
   /** A replay plays at 1×, 2× or 4×. */
   speed?: number;
+  /** Where its sounds and knocks go: the phone, or a clip being filmed. */
+  voice?: BattleVoice;
   /** After each frame that moved the battle: the ticks stepped and what happened. */
   onFrame: (moments: readonly SiegeMoment[]) => void;
 }) {
@@ -174,19 +175,18 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   };
 
   /** The view is knocked about and settles; put straight when the battle's screen goes. */
-  const knock = (seconds: number) => {
+  const knock = (seconds: number, t: number) => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const was = shake.current;
     shake.current = Math.max(0, was - seconds * 2.6);
     const force = shake.current * shake.current * 9;
     if (was === 0) return;
-    const t = performance.now() / 1000;
     if (force < 0.2) { camera.clearViewOffset(); shake.current = 0; return; }
     camera.setViewOffset(size.width, size.height, Math.sin(t * 61) * force, Math.cos(t * 47) * force, size.width, size.height);
   };
   useLayoutEffect(() => () => { if (camera instanceof THREE.PerspectiveCamera) camera.clearViewOffset(); }, [camera]);
   // The deck goes dark and the bed quiet when the battle leaves.
-  useLayoutEffect(() => () => { BATTLE_LIGHT.count.value = 0; battleBed(0); }, []);
+  useLayoutEffect(() => () => { BATTLE_LIGHT.count.value = 0; voice.bed(0); }, [voice]);
 
   useFrame(({ clock }, real) => {
     pace.current = slow.rate(real);
@@ -229,9 +229,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     }
     // What the hand feels this frame (review E3): a fall, one of my losses now and then.
     const felt = battleHaptic(moments, clock.elapsedTime - lossFelt.current);
-    if (felt) { haptic(felt); if (felt === 'tap' && moments.some((m) => m.kind === 'LOSS')) lossFelt.current = clock.elapsedTime; }
+    if (felt) { voice.feel(felt); if (felt === 'tap' && moments.some((m) => m.kind === 'LOSS')) lossFelt.current = clock.elapsedTime; }
     if (landHaptic(moments, clock.elapsedTime - landFelt.current)) { landFelt.current = clock.elapsedTime; touchDown.current = clock.elapsedTime + LANDING_S * 0.7; }
-    if (touchDown.current !== null && clock.elapsedTime >= touchDown.current) { touchDown.current = null; haptic('thunk'); }
+    if (touchDown.current !== null && clock.elapsedTime >= touchDown.current) { touchDown.current = null; voice.feel('thunk'); }
     for (const m of moments) {
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
       // The numbers (R4): a ship's mends, and a big moment's damage, where it struck.
@@ -257,16 +257,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       shake.current = Math.max(shake.current, k.power);
       return false;
     });
-    knock(real);
+    knock(real, clock.elapsedTime);
     for (const l of lights.current) l.age += Math.min(delta, 0.1);
     const { slots, kept } = litSlots(lights.current);
     lights.current = kept;
     slots.forEach((l, i) => { BATTLE_LIGHT.at.value[i]?.set(l.x - HALF, l.h, l.y - HALF, l.reach); BATTLE_LIGHT.color.value[i]?.set(...l.color); });
     BATTLE_LIGHT.count.value = slots.length;
     const across = (x: number, y: number) => world(x, y, 0).project(camera).x;
-    for (const c of battleCues(moments, across)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate, delay: c.delay });
-    if (battle && !battle.finished) battleBed(bed.level(moments, real));
-    else battleBed(0);
+    for (const c of battleCues(moments, across)) voice.sound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate, delay: c.delay });
+    if (battle && !battle.finished) voice.bed(bed.level(moments, real));
+    else voice.bed(0);
     if (battle && steps > 0) onFrame(moments);
     if (battle && onField) {
       for (const u of battle.field.ships) {
@@ -409,7 +409,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       <Hulls ref={hulls} skins={skins} />
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
-      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
+      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} sound={voice.sound} /></Suspense>
       <Chunks ref={chunks} pace={pace} />
       <Wrecks ref={wrecks} pace={pace} />
       <CapsuleZones live={live} />
