@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseDoc, BaseItemType } from '@astera/rules/base2d';
-import { CostLine, GameTabs, ShopTile, type ShopFamily } from '../game-ui/index.js';
+import { CostLine, GameTabs, ShopTile, type GlyphId, type ShopFamily } from '../game-ui/index.js';
 import { cardClock } from '../lib/time.js';
 import { V2_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -19,6 +19,8 @@ import { SHOP_TABS, shopEntries, type ShopTab } from './shopModel.js';
 const TABS = Object.keys(SHOP_TABS).filter((k): k is ShopTab => k in SHOP_TABS);
 /** Each shelf's colour on its cards' floor line. */
 const FAMILY: Readonly<Record<ShopTab, ShopFamily>> = { RESOURCES: 'resource', DEFENSE: 'defense', ARMY: 'army', TRAPS: 'trap' };
+/** Each shelf's mark over its name, as the Army's tabs wear theirs (owner 2026-12-27). */
+const TAB_GLYPH: Readonly<Record<ShopTab, GlyphId>> = { RESOURCES: 'mine', DEFENSE: 'shield', ARMY: 'rocket', TRAPS: 'trap' };
 
 export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = null, onChoose, onClose }: {
   doc: BaseDoc;
@@ -39,8 +41,8 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = n
     <Sheet kit={{ tone: 'self', art: V2_ART.build }} title={t('base2.shop.title')} detents={['fit']} placement="page" hideClose={guideTarget !== null} onClose={guideTarget ? () => undefined : onClose}>
       <div className="v2-shop__body grid gap-3">
         <div className={guideTarget ? 'v2-tutorial-dim' : undefined}>
-          <GameTabs label={t('base2.shop.title')} value={activeTab} onChange={(next) => { if (!guideTarget) setTab(next); }}
-            tabs={TABS.map((id) => ({ id, label: t(`base2.shop.tabs.${id}`) }))} />
+          <GameTabs stacked label={t('base2.shop.title')} value={activeTab} onChange={(next) => { if (!guideTarget) setTab(next); }}
+            tabs={TABS.map((id) => ({ id, label: t(`base2.shop.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
         </div>
         <div role="group" className="gk-bshop-grid" aria-label={t(`base2.shop.tabs.${activeTab}`)}>
           {shopEntries(doc, activeTab).map((e) => {

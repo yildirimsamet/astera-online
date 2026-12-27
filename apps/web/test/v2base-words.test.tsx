@@ -44,7 +44,8 @@ describe('one word for one thing', () => {
     const doc = workshop();
     render(<ArmySheet view={armyView(doc, T0)} now={T0} tab="WORKSHOP" held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }}
       onTab={vi.fn()} onOpenTree={vi.fn()} onBuild={() => undefined} onCommand={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getAllByText(i18n.t('base2.army.levelShort', { level: 1 })).length).toBeGreaterThan(0);
+    // the part's card shows its level as stars (owner 2026-12-09 M5) and says it in the game's words
+    expect(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.modules.items.POWER_CORE.name')}\\. ${i18n.t('base2.army.levelShort', { level: 1 }).replace('.', '\\.')}\\.`) })).toBeInTheDocument();
     cleanup();
     render(<PartDialog module="POWER_CORE" level={1} onClose={vi.fn()} />);
     expect(screen.getByText(new RegExp(`^${i18n.t('base2.army.levelShort', { level: 2 }).replace('.', '\\.')}:`))).toBeInTheDocument();

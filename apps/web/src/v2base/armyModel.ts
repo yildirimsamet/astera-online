@@ -54,8 +54,8 @@ export interface ModuleRow {
   next: { cost: number; resource: StoredResource; seconds: number } | null;
   refusal: string | null;
 }
-/** What a ship type wears, and the owned parts it could wear. */
-export interface LoadoutRow { ship: ShipType; worn: ModuleId[]; options: ModuleId[] }
+/** What a ship type wears, the owned parts it could wear, and those that would fit it once made. */
+export interface LoadoutRow { ship: ShipType; worn: ModuleId[]; options: ModuleId[]; missing: ModuleId[] }
 export interface WorkshopView {
   level: number;
   slots: number;
@@ -114,6 +114,7 @@ function workshopOf(doc: BaseDoc, now: number): WorkshopView {
       ship,
       worn: (doc.loadouts?.[ship] ?? []).filter((id) => owned(id) > 0),
       options: MODULE_IDS.filter((id) => wornModules(ship, [id], owned, 1).length > 0),
+      missing: MODULE_IDS.filter((id) => owned(id) === 0 && wornModules(ship, [id], () => 1, 1).length > 0),
     })),
   };
 }

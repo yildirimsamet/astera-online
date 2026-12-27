@@ -15,12 +15,12 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  GemDelivery, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
+  GemDelivery, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
-import { CAPSULE_ART } from '../../v2base/art.js';
+import { CAPSULE_ART, PART_ART, PART_TINT } from '../../v2base/art.js';
 import { pillIcon } from '../../v2base/flyResource.js';
 import { holdGems, releaseGems, useLandedGems } from '../../v2base/gemsLanding.js';
 import { shipArt } from '../../v2base/kitModels.js';
@@ -978,14 +978,26 @@ function Catalog() {
               footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: true, room: { value: '4', label: 'Hangar yeri 4' } }} state="short" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="SHIELD" art={shipArt('SHIELD')} name="Kalkan" role={{ label: 'Ağır zırh', family: 'armour' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
               stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
-              footer={{ kind: 'note', text: 'Hangarda yer yok' }} state="full" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+              footer={{ kind: 'note', text: 'Yer yok', spoken: 'Hangarda yer yok', room: { value: '4', label: 'Hangar yeri 4' } }} state="full" parts={[{ kind: 'empty', label: 'Boş yuva', text: 'Parça tak', onPress: () => undefined }]} info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="EMP" art={shipArt('EMP')} name="EMP" role={{ label: 'Savunmayı susturur', family: 'control' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={0}
               stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
-              footer={{ kind: 'locked', text: 'Tersane 8' }} state="locked" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '3K', short: false, room: { value: '3', label: 'Hangar yeri 3' } }} state="locked" lock="Tersane 8" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
             <ShipCard ship="REPAIR" art={shipArt('REPAIR')} name="Tamirci" role={{ label: 'Onarır', family: 'support' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
               stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }]} time={{ value: '0:30', label: 'Eğitim süresi' }}
               footer={{ kind: 'running', text: '3:12' }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
           </div>
+          <div className="gk-part-grid">
+            <PartCard part="POWER_CORE" art={PART_ART.POWER_CORE} tint={PART_TINT.POWER_CORE} name="Güç Çekirdeği" level={1} maxLevel={3} levelLabel="Sv 1" missing="Üretilmedi" effect="+%8 hasar" gain="%11"
+              footer={{ kind: 'price', verb: 'Yükselt', art: RESOURCE_ART.crystal, amount: '12K', short: false }} time="30 dk" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <PartCard part="FRACTURE_AMP" art={PART_ART.FRACTURE_AMP} tint={PART_TINT.FRACTURE_AMP} name="Çatlak Yükseltici" level={0} maxLevel={3} levelLabel="" missing="Üretilmedi" effect="Zırhı kırık hedefe +%18 hasar"
+              footer={{ kind: 'price', verb: 'Üret', art: RESOURCE_ART.crystal, amount: '8K', short: false }} time="15 dk" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <FitCard ship="BOMBER" art={shipArt('BOMBER')} name="Bombacı" count={2} label="Parça tak: Bombacı" onPress={() => undefined} slots={[{ kind: 'empty', label: 'Boş yuva', text: 'Parça tak', onPress: () => undefined }]} />
+            <FitCard ship="HUNTER" art={shipArt('HUNTER')} name="Avcı" count={3} label="Parça tak: Avcı" onPress={() => undefined} slots={[{ kind: 'part', art: PART_ART.POWER_CORE, tint: PART_TINT.POWER_CORE, level: 2, label: 'Güç Çekirdeği, 2. seviye', text: 'Güç Çekirdeği', onPress: () => undefined }]} />
+          </div>
+          <FitStage art={shipArt('HUNTER')} chosen={1} stats={[{ glyph: 'heart', value: '272', label: 'Can', lit: true }, { glyph: 'attack', value: '53', label: 'Saniyede hasar' }]}
+            slots={[{ kind: 'part', art: PART_ART.REINFORCED_HULL, tint: PART_TINT.REINFORCED_HULL, level: 1, label: 'Takviyeli Gövde, 1. seviye', onPress: () => undefined }, { kind: 'empty', label: 'Boş yuva', onPress: () => undefined }]} />
+          <PartRow part="REINFORCED_HULL" art={PART_ART.REINFORCED_HULL} tint={PART_TINT.REINFORCED_HULL} name="Takviyeli Gövde" level={1} maxLevel={3} levelLabel="Sv 1" effect="+%10 can" worn="Takılı" info={{ label: 'Takviyeli Gövde bilgisi', onPress: () => undefined }} action={<GameButton size="sm" onPress={() => undefined}>Çıkar</GameButton>} />
+          <PartRow part="DEATH_SHRAPNEL" art={PART_ART.DEATH_SHRAPNEL} name="Ölüm Şarapneli" level={0} maxLevel={3} levelLabel="" effect="Yok olurken yakındaki düşmanlara canının %12 kadarı şok hasarı" missing="Atölyede üretilir" />
         </Section>
 
         <Section title="Rozetler">

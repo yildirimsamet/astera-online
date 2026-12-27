@@ -29,7 +29,8 @@ describe('v2 army sheet', () => {
     const rich = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 6 } : b)), { id: 'mw', type: 'MODULE_WORKSHOP' as const, level: 1 }, { id: 'sy', type: 'SHIPYARD' as const, level: 1 }, { id: 'fh', type: 'FLEET_HANGAR' as const, level: 1 }] } };
     for (const tab of ['SHIPYARD', 'LAB'] as const) {
       open(tab, rich);
-      const cards = [...document.querySelectorAll('.gk-shipcard')].filter((c) => c.querySelector('[data-price]'));
+      // a locked ship says its price ahead of time, and nothing of a time it cannot start
+      const cards = [...document.querySelectorAll('.gk-shipcard:not([data-state="locked"])')].filter((c) => c.querySelector('[data-price]'));
       expect(cards.length, tab).toBeGreaterThan(0);
       for (const c of cards) {
         expect(c.querySelector('.gk-shipcard__bay .gk-shipcard__time')?.textContent, tab).toMatch(/\d/);
@@ -41,9 +42,19 @@ describe('v2 army sheet', () => {
     expect(document.querySelector('.gk-shipcard__foot[data-kind="price"] .gk-shipcard__room')).toBeNull();
     cleanup();
     open('WORKSHOP', rich);
-    const times = [...document.querySelectorAll('.gk-portrait__time')].map((n) => n.textContent);
+    const times = [...document.querySelectorAll('.gk-part__time')].map((n) => n.textContent);
     expect(times.length).toBeGreaterThan(0);
     for (const time of times) expect(time).not.toMatch(/\b00/);
+  });
+
+  /** Owner 2026-12-27: five cards shouted the same cut-off line in gold; a full card says it short, beside the room it asks for. */
+  it('a ship with no room for it says so in two words beside the room it takes', () => {
+    const doc = base();
+    open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    const foot = document.querySelector('.gk-shipcard[data-ship="SWARM"][data-state="full"] .gk-shipcard__foot')!;
+    expect(foot).toHaveTextContent('No room');
+    expect(foot.querySelector('.gk-shipcard__room')).toHaveTextContent(/^\d+$/);
+    expect(screen.getByRole('button', { name: /^Swarm.*No room in the hangars/ })).toBeInTheDocument();
   });
 
   it('the repair key wears its price and time; what the store cannot pay is marked before the press (owner 2026-12-22, D12-3)', () => {
@@ -186,7 +197,7 @@ describe('v2 army sheet: module workshop', () => {
 
   it('the part in work shows its clock, not a lock', () => {
     open('WORKSHOP', withShop({ moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: T0 + 60_000 } }));
-    const tile = document.querySelector('[data-tile="part-DEATH_SHRAPNEL"]')!;
+    const tile = document.querySelector('[data-part="DEATH_SHRAPNEL"]')!;
     expect(tile.textContent).not.toMatch(/Already working/);
     expect(tile.textContent).not.toMatch(/15m/); // the next level's 15-minute price stays hidden while one is in work
   });
@@ -204,19 +215,86 @@ describe('v2 army sheet: module workshop', () => {
     expect(onCommand).toHaveBeenCalledWith({ kind: 'FINISH_MODULE' });
   });
 
-  /** Owner 2026-12-15, "attachment sistemi gibi": every ship row has its slots; a slot opens a picker of parts with their pictures. */
-  it('a ship type wears an owned part from its slot, and takes it off from the same slot', () => {
-    const onCommand = open('WORKSHOP', withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }));
-    const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
-    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
-    const picker = screen.getByRole('dialog', { name: /Swarm/ });
-    fireEvent.click(within(picker).getByRole('button', { name: /^Power Core/ }));
-    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: ['POWER_CORE'] });
-    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: /Swarm/ })).getByRole('button', { name: 'Take off' }));
-    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
-    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
-    expect(within(screen.getByRole('dialog', { name: /Swarm/ })).queryByRole('button', { name: /^Fracture Amp/ })).toBeNull();
+  /** Owner 2026-12-27: "elimde olmayan parçalar ile elimde olanlar görsel olarak ayrışmıyor". */
+  it('a part not made yet stands apart from an owned one: it says so, and its key makes it where the other raises', () => {
+    open('WORKSHOP', withShop());
+    const owned = document.querySelector<HTMLElement>('[data-part="POWER_CORE"]')!;
+    const missing = document.querySelector<HTMLElement>('[data-part="FRACTURE_AMP"]')!;
+    expect(owned).toHaveAttribute('data-owned');
+    expect(owned).toHaveTextContent('Upgrade');
+    expect(within(owned).queryByText('Not made')).toBeNull();
+    expect(missing).not.toHaveAttribute('data-owned');
+    expect(missing).toHaveTextContent('Make');
+    expect(within(missing).getByText('Not made')).toBeInTheDocument();
+    expect(within(missing).getByRole('button', { name: /^Fracture Amp\. Not made/ })).toBeInTheDocument();
+  });
+
+  it('a part says what it does on its face, and what the next level gives', () => {
+    open('WORKSHOP', withShop());
+    const owned = document.querySelector<HTMLElement>('[data-part="POWER_CORE"]')!;
+    expect(owned).toHaveTextContent('+8% damage');
+    expect(owned.querySelector('[data-gain]')).toHaveTextContent('11%');
+    const missing = document.querySelector<HTMLElement>('[data-part="FRACTURE_AMP"]')!;
+    expect(missing).toHaveTextContent('+18%');
+    expect(missing.querySelector('[data-gain]')).toBeNull();
+  });
+
+  /** Owner 2026-12-27: "ne bir tak çıkar gibi buton var, ne olduğu anlaşılmıyor". Every part has its own key, and the window stays to show the change. */
+  describe('fitting a ship', () => {
+    const slot = (name: string) => { fireEvent.click(within(document.querySelector<HTMLElement>('[data-fit="SWARM"]')!).getByRole('button', { name })); };
+    const picker = () => within(screen.getByRole('dialog', { name: /Swarm/ }));
+
+    it('an empty slot offers a Fit key on each owned part and no way to take off', () => {
+      const onCommand = open('WORKSHOP', withShop());
+      slot('Empty slot');
+      expect(picker().queryByRole('button', { name: /^Take off/ })).toBeNull();
+      fireEvent.click(picker().getByRole('button', { name: 'Fit: Power Core' }));
+      expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: ['POWER_CORE'] });
+      expect(screen.getByRole('dialog', { name: /Swarm/ })).toBeInTheDocument();
+    });
+
+    it('a full slot offers Take off on the worn part and Swap on the others', () => {
+      const onCommand = open('WORKSHOP', withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }));
+      slot('Reinforced Hull, level 1');
+      expect(picker().queryByRole('button', { name: /^Fit:/ })).toBeNull();
+      fireEvent.click(picker().getByRole('button', { name: 'Swap: Power Core' }));
+      expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: ['POWER_CORE'] });
+      fireEvent.click(picker().getByRole('button', { name: 'Take off: Reinforced Hull' }));
+      expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
+    });
+
+    it('a part not made yet is shown without a key, and says where it is made', () => {
+      open('WORKSHOP', withShop());
+      slot('Empty slot');
+      const row = screen.getByRole('dialog', { name: /Swarm/ }).querySelector<HTMLElement>('[data-part="FRACTURE_AMP"]')!;
+      expect(within(row).queryByRole('button', { name: /^(Fit|Swap|Take off)/ })).toBeNull();
+      expect(row).toHaveTextContent('Made in the workshop');
+    });
+
+    it('a part\'s picture opens its information over the window, and closing it leaves the window open', () => {
+      open('WORKSHOP', withShop());
+      slot('Empty slot');
+      fireEvent.click(picker().getByRole('button', { name: 'Information: Power Core' }));
+      const about = screen.getByRole('dialog', { name: /Power Core/ });
+      expect(about).toHaveTextContent('Lv 2');
+      fireEvent.click(within(about).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: /Power Core/ })).toBeNull();
+      expect(screen.getByRole('dialog', { name: /Swarm/ })).toBeInTheDocument();
+    });
+
+    it('the ship stands in the window with its figures, as raised by what it wears', () => {
+      open('WORKSHOP', withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }));
+      slot('Reinforced Hull, level 1');
+      const hull = armyView(withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }), T0).lift('SWARM');
+      expect(hull.worn).toEqual([{ id: 'REINFORCED_HULL', level: 1 }]);
+      expect(screen.getByRole('dialog', { name: /Swarm/ }).querySelector('[data-stat="heart"]')).toHaveAttribute('data-lit');
+    });
+  });
+
+  it('the parts that fit a ship but are not made yet are named apart from the owned ones', () => {
+    const rows = armyView(withShop(), T0).workshop.loadouts;
+    expect(rows.find((l) => l.ship === 'SWARM')).toMatchObject({ options: ['POWER_CORE', 'REINFORCED_HULL'], missing: ['FRACTURE_AMP', 'DEATH_SHRAPNEL'] });
+    expect(rows.find((l) => l.ship === 'REPAIR')?.missing).toEqual(['DEATH_SHRAPNEL']); // no gun, no Fracture Amp
   });
 
   it('a ship shows only the slots a workshop level opens: no lock promises a level that cannot be built (owner 2026-12-22)', () => {
@@ -226,12 +304,27 @@ describe('v2 army sheet: module workshop', () => {
     expect(within(row).queryByLabelText(/^Opens at/)).toBeNull();
   });
 
-  it('the Shipyard\'s ship cards show the slots too; a worn part tells what it does', () => {
+  /** Owner 2026-12-27: "kilitli olan gemide Parça tak alanı olmadığı için Tersane seviyesini yazan yer dikey olarak büyüyor". */
+  it('with a workshop a locked ship keeps the same two lines as the open ones; without one it is the lock alone', () => {
+    const yard = (doc: BaseDoc): BaseDoc => ({ ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    const locked = () => document.querySelector('.gk-shipcard[data-state="locked"]')!;
+    open('SHIPYARD', yard(withShop()));
+    expect(locked().querySelector('.gk-shipcard__lock')).toHaveTextContent(/Shipyard \d/);
+    expect(locked().querySelector('.gk-shipcard__foot [data-price]')).not.toHaveAttribute('data-short');
+    cleanup();
+    open('SHIPYARD', yard(base()));
+    expect(locked().querySelector('.gk-shipcard__lock')).toBeNull();
+    expect(locked().querySelector('.gk-shipcard__foot')).toHaveTextContent(/Shipyard \d/);
+  });
+
+  /** Owner 2026-12-27: a worn part on a Shipyard card opens the fitting, not only its information (that is a press further, on its picture). */
+  it('the Shipyard\'s ship cards show the slots too; a worn part opens the fitting, where it comes off or is swapped', () => {
     const doc = withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } });
-    open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    const onCommand = open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Reinforced Hull, level 1' })[0]!);
-    const about = screen.getByRole('dialog', { name: /Reinforced Hull/ });
-    expect(about.textContent).toMatch(/hull/i);
+    expect(screen.queryByRole('dialog', { name: /Reinforced Hull/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Swarm/ })).getByRole('button', { name: 'Take off: Reinforced Hull' }));
+    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
   });
 
 });

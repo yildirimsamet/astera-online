@@ -125,7 +125,11 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Haberler | `NewsList`, `NewsRow` |
 | Menü karoları | `TileGrid`, `MenuTile` |
 | Laboratuvar gibi resim duvarı | `PortraitTile`: aileye göre zemin (`ships`, `defence`, `economy`, dal renkleri), seviye sol üstte, fiyat altta (yetmezse kırmızı), kilitliyken gri resim ve üstünde açan şey, çalışırken süre bandı. Kilitliyken de basılınca bilgisini açar |
-| Gemi kartı (Ordu, Laboratuvar gemileri) | `ShipCard`: parlak resim yuvası (seviye, ×adet, `?` anahtarı, surların üstünden uçma rozeti), ad, rol satırı (`roleOf`, aile rengi), en çok üç rakam, tek alt satır (fiyat+hangar yeri, kilit, süre ya da not). Durumlar `ready`/`short`/`full`/`locked`; kart tek düğme, `?` ayrı düğmedir |
+| Gemi kartı (Ordu, Laboratuvar gemileri) | `ShipCard`: parlak resim yuvası (seviye, ×adet, `?` anahtarı, surların üstünden uçma rozeti), ad, rol satırı (`roleOf`, aile rengi), en çok üç rakam, tek alt satır (fiyat+hangar yeri, kilit, süre ya da not). Durumlar `ready`/`short`/`full`/`locked`; kart tek düğme, `?` ayrı düğmedir. Yuvalı kartların yanındaki kilitli kart `lock` alır: üstte soluk fiyat, altta yuvaların satırında kilit; satır büyümez |
+| Atölye parçası (üret, yükselt) | `PartCard`: parça kendi renginde (`tint`), yıldızla seviye, ne yaptığı ve sonraki seviyenin değeri; altta fiiliyle fiyat (`Üret` / `Yükselt`). Seviye 0 = elde yok: kilitli gemi gibi koyu siluet ve yazıyla söylenir (owner, 2026-12-27) |
+| Parça takılan gemi | `FitCard`: gemi, adedi, altında yuva şeridi; kartın tamamı takma penceresini açar |
+| Parça takma penceresi | `Dialog` içinde `FitStage` (gemi, parçaların yükselttiği değerler, yuvalar) ve parça başına bir `PartRow`: tek düğmesi Tak, Değiştir ya da Çıkar, resmi (`info`) parça bilgisini açar; pencere açık kalır, değerin arttığı görülür. Ordu'da boş ya da dolu her yuva bu pencereyi açar |
+| Yuva şeridi | `PartSlots`: `md` gemi kartının altında, `lg` atölyede kenardan kenara; `sm` savaşta küçük yuva. Tek boş yuva ne yapacağını yazıyla söyler |
 | Savaşın gidişi (saat altı) | `ForceBalance`: ortadan iki yana büyüyen ince çubuk, solda filonun, sağda savunmanın kalan gücü (başlangıcına oranla); çeyreğin altında koyu tona geçer; rakam yok, `aria-label` söyler |
 
 **Kimlik ve ödül**
