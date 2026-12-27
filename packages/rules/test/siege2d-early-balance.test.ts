@@ -44,7 +44,7 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     expect(SHIPS.SHREDDER.housing).toBe(5);
 
     // REPAIR must be trainable at KM 2 (storage cap 3,000) and researchable at KM 3 (Lab Lv 1).
-    expect(SHIPS.REPAIR.trainCost[0]).toBeLessThanOrEqual(1000);
+    expect(SHIPS.REPAIR.trainCost[0]!.CRYSTAL).toBeLessThanOrEqual(1000);
     expect(researchStep('REPAIR', 1)?.lab).toBe(1);
     expect(researchStep('SHREDDER', 1)?.lab).toBe(1);
   });

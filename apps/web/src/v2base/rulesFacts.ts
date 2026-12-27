@@ -1,5 +1,5 @@
 import {
-  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, FREE_CAPSULE, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
+  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, FREE_CAPSULE, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
   capsuleHeal, kmPenaltyPercent, protectionAfterDefence, shieldAfterOwnAttack, starsOf, treeNodeSpec,
 } from '@astera/rules/base2d';
 import type { GlyphId } from '../game-ui/index.js';
@@ -7,7 +7,7 @@ import type { GlyphId } from '../game-ui/index.js';
 /** The rules page's headings and their lines (`base2.rules.<id>.<line>`), in reading order (owner 2026-12-22, D12-1). */
 export const RULE_TOPICS = [
   { id: 'shield', glyph: 'shield', lines: ['fresh', 'small', 'big', 'hold', 'own'] },
-  { id: 'loot', glyph: 'crate', lines: ['from', 'storage', 'collectors', 'km', 'rocket', 'neutral'] },
+  { id: 'loot', glyph: 'crate', lines: ['from', 'storage', 'collectors', 'km', 'rocket'] },
   { id: 'trophies', glyph: 'ranking', lines: ['stars', 'gain', 'none', 'neutral', 'pair', 'reach'] },
   { id: 'repair', glyph: 'repair', lines: ['light', 'heavy', 'lost', 'defence'] },
   { id: 'offline', glyph: 'clock', lines: ['makes', 'stop', 'queues'] },
@@ -37,7 +37,6 @@ export function rulesFacts() {
     storageMax: Math.max(...perKm.map((r) => r.storagePercent)), deuteriumMax: Math.max(...perKm.map((r) => r.deuteriumPercent)),
     collectorPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE, drillPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE_DARK_ELIXIR,
     km1: kmPenaltyPercent(2, 1), km2: kmPenaltyPercent(3, 1),
-    neutralFull: NEUTRAL_HAULS.full, neutral1: NEUTRAL_HAULS.laterPct[0], neutral2: NEUTRAL_HAULS.laterPct[1], neutral3: NEUTRAL_HAULS.laterPct[2],
     starPct: firstPercent((p) => starsOf(p, false) > 0),
     pairLimit: PAIR_RAIDS.limit, pairHours: hours(PAIR_RAIDS.windowMs), reach: KM_REACH,
     // The free capsule's rate, from none of its research to all of it.

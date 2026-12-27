@@ -532,7 +532,6 @@ export const base2 = {
       collectors: "La producción sin recoger da más: el {{collectorPct}} % en aleación y cristal, y el {{drillPct}} % en deuterio.",
       km: "Si tu Centro de Mando está 1 nivel por encima del rival, el botín baja al {{km1}} %; con 2 niveles, al {{km2}} %.",
       rocket: "El cohete de carga también pone un límite. Lleva más al subir la Plataforma de lanzamiento.",
-      neutral: "En las bases abandonadas, los primeros {{neutralFull}} botines en 24 horas son completos. Los siguientes dan el {{neutral1}} %, el {{neutral2}} % y el {{neutral3}} %.",
     },
     trophies: {
       title: "Trofeos",
@@ -661,7 +660,6 @@ export const base2 = {
     name: "Base abandonada {{n}}",
     summary: "CM {{km}}",
     resting: "Saqueada. Se recupera en {{time}}.",
-    day: "Ya hiciste tus {{count}} saqueos completos de las últimas 24 horas: este da un {{pct}} %. Completo otra vez en {{time}}.",
   },
   stopped: {
     title: "Producción detenida",

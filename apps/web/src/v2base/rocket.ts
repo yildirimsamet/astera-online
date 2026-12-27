@@ -56,8 +56,10 @@ export function rocketSpot(drop: { x: number; y: number }): { x: number; y: numb
   return { x: clamp(drop.x, 4, 38), y: far };
 }
 
-/** Where it lands in a raid: at the middle of the side the fleet came from (meydan plan 2026-12-06). */
-export const rocketSpotOf = (side: BaseSide): { x: number; y: number } => rocketSpot(fieldToWorld(side, MEYDAN.width / 2, 0));
+/** How far to the attacker's left of the bridge it stands (tiles): the bridge is in the middle of the side, and the whole fleet comes over it. */
+const BESIDE_BRIDGE = 6;
+/** Where it lands in a raid: on the side the fleet came from (meydan plan 2026-12-06), to the left of its bridge, never in front of it (owner 2026-12-27). */
+export const rocketSpotOf = (side: BaseSide): { x: number; y: number } => rocketSpot(fieldToWorld(side, MEYDAN.width / 2 - BESIDE_BRIDGE, 0));
 
 /** `t` seconds since the descent began. */
 export function descentAt(t: number): { h: number; burn: boolean; legs: number; landed: boolean } {

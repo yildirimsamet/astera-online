@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { BASE_SIDES, createSiege, sampleKm5Base } from '@astera/rules/siege2d';
+import { BASE_SIDES, MEYDAN, createSiege, sampleKm5Base, worldToField } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, FLAME_TOP, HATCH_H, IGNITION_S, ROCKET_H, SCALE,
@@ -44,6 +44,18 @@ describe('where the rocket lands', () => {
       }
     }
     for (const side of BASE_SIDES) expect(outOf(rocketSpotOf(side))).toBeCloseTo(18.6, 6);
+  });
+});
+
+describe('the bridge the fleet comes over', () => {
+  /** Owner 2026-12-27: "kaynak kapsülü köprünün tam önüne iniş yapmasın, birazcık daha sola kaysın; hangi yönden saldırıyorsak ona göre". */
+  it('stays open: the rocket and its legs stand clear of it, to the attacker\'s left, whichever side they come from', () => {
+    for (const side of BASE_SIDES) {
+      const f = worldToField(side, rocketSpotOf(side).x, rocketSpotOf(side).y);
+      const left = MEYDAN.width / 2 - f.x;
+      expect(left - shadowRadius(SCALE), side).toBeGreaterThan(LAND.bridge);
+      expect(left, side).toBeLessThanOrEqual(6);
+    }
   });
 });
 

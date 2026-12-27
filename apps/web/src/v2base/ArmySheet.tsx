@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MODULE_MAX_LEVEL, SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
+import { MODULE_MAX_LEVEL, SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipPrice, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import {
   Choices, CostLine, Dialog, EmptyState, FitCard, FitStage, GameButton, GameTabs, Glyph, PartCard, PartRow, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
   type GlyphId, type PartCardFooter, type PartSlotView,
@@ -36,6 +36,10 @@ const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
+/** A price as the ship card shows it: a tag for each resource it asks, marked where the store is short. */
+const priceTags = (cost: ShipPrice, held: Parameters<typeof heldOf>[0]) => (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const)
+  .filter((r) => cost[r] > 0).map((r) => ({ art: PRICE_ART[r]!, amount: compact(cost[r]), short: heldOf(held, r) < cost[r] }));
+
 export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting = false, onTab, onOpenTree, onBuild, onCommand, onClose }: {
   view: ArmyView;
   now: number;
@@ -112,8 +116,7 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
               {view.ships.map((s) => {
                 const reason = s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal);
                 const about = info(s.ship, s.level);
-                const short = heldOf(held, s.resource) < s.cost;
-                const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
+                const prices = priceTags(s.cost, held);
                 const base = { ...cardOf(s.ship, s.level, figures(s.ship, s.level, 'TRAIN', view.lift(s.ship)), about), time: { value: cardClock(s.seconds), label: t('base2.army.trainTime') }, count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
                 const room = { value: String(s.housing), label: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` };
                 const isTarget = guideShip !== null && s.ship === guideShip;
@@ -126,15 +129,14 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                 const wrap = (node: ReactNode) => (
                   <div key={s.ship} className={`grid${dimmed ? ' v2-tutorial-dim' : ''}`} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>{node}</div>
                 );
-                const price = { kind: 'price' as const, art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), room };
                 // Beside cards with slots a locked one keeps their two lines: what it will cost, then its lock where their slots are.
-                if (s.locked !== null && reason !== null && view.workshop.level > 0) return wrap(<ShipCard {...base} state="locked" footer={{ ...price, short: false }} lock={reason} onPress={place} />);
+                if (s.locked !== null && reason !== null && view.workshop.level > 0) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'price', prices: prices.map((p) => ({ ...p, short: false })), room }} lock={reason} onPress={place} />);
                 if (s.locked !== null && reason !== null) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />);
                 if (s.refusal === 'NO_ROOM' && reason !== null) return wrap(<ShipCard {...base} state="full" footer={{ kind: 'note', text: t('base2.army.noRoom'), spoken: reason, room }} onPress={place} />);
                 if (reason !== null) return wrap(<ShipCard {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />);
                 return wrap(
-                  <ShipCard {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                    footer={{ ...price, short, ...also }}
+                  <ShipCard {...base} state={prices.some((p) => p.short) ? 'short' : 'ready'}
+                    footer={{ kind: 'price', prices, room }}
                     onPress={place} />,
                 );
               })}
@@ -166,12 +168,12 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                     if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
                     if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
                     if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
-                    const short = heldOf(held, r.next.resource) < r.next.cost;
                     // A crystal step's deuterium beside it (owner 2026-12-18), as a ship's training shows it.
-                    const also = r.next.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(r.next.deuterium), short: held.deuterium < r.next.deuterium } } : {};
+                    const price = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: r.next.deuterium };
+                    const prices = priceTags(r.next.resource === 'GEMS' ? price : { ...price, [r.next.resource]: r.next.cost }, held);
                     return (
-                      <ShipCard key={r.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                        footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
+                      <ShipCard key={r.ship} {...base} state={prices.some((p) => p.short) ? 'short' : 'ready'}
+                        footer={{ kind: 'price', prices }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
                     );
                   })}
                 </div>
@@ -207,12 +209,18 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                   <Running art={artOf(view.rebuild.queue[0].ship)} title={`${t('base2.army.rebuilding')}: ${name(view.rebuild.queue[0].ship)}${view.rebuild.queue.length > 1 ? ` +${String(view.rebuild.queue.length - 1)}` : ''}`}
                     left={countdown(Math.max(0, view.rebuild.queue[0].readyAt - now))} />
                 )}
-                <div className="gk-army-grid">
-                  {view.rebuild.wrecks.map((w) => (
-                    <PortraitTile key={w.ship} tile={`wreck-${w.ship}`} family="ships" art={artOf(w.ship)} name={name(w.ship)} count={t('base2.army.wrecks', { count: w.count })}
-                      locked={why(w.refusal)} price={{ art: PRICE_ART[w.resource] ?? RESOURCE_ART.crystal, amount: compact(w.cost), short: heldOf(held, w.resource) < w.cost }}
-                      onPress={() => { onCommand({ kind: 'REBUILD', ship: w.ship, count: 1 }); }} />
-                  ))}
+                <div className="gk-army-grid gk-army-grid--cards">
+                  {view.rebuild.wrecks.map((w) => {
+                    const level = view.ships.find((s) => s.ship === w.ship)?.level ?? 1;
+                    const card = cardOf(w.ship, level, figures(w.ship, level, 'TRAIN', view.lift(w.ship)), info(w.ship, level));
+                    const prices = priceTags(w.cost, held);
+                    const refused = why(w.refusal);
+                    return (
+                      <ShipCard key={w.ship} {...card} role={{ ...card.role, label: t('base2.army.wrecks', { count: w.count }) }}
+                        state={refused !== null ? 'full' : prices.some((p) => p.short) ? 'short' : 'ready'} footer={refused === null ? { kind: 'price', prices } : { kind: 'note', text: refused }}
+                        onPress={() => { onCommand({ kind: 'REBUILD', ship: w.ship, count: 1 }); }} />
+                    );
+                  })}
                 </div>
               </>
             )}

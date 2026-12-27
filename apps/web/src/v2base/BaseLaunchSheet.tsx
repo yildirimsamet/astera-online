@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
 import {
-  NEUTRAL_HAULS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts,
+  SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts,
 } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -14,7 +14,7 @@ import { serverNow } from '../lib/clock.js';
 import { useV2Base } from './baseQuery.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
-import { clockTime, countdown, duration, durationPrecise } from '../lib/time.js';
+import { clockTime, duration, durationPrecise } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PaceRow } from '../ui/PaceRow.js';
 import { SpendBar } from '../ui/SpendBar.js';
@@ -26,7 +26,6 @@ import { CapsulePicks, capsulesGoing } from './CapsulePicks.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { shieldCost, shieldLine } from './ownShield.js';
-import { neutralDay } from './raidModel.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
 import { shipLiftOf } from './armyModel.js';
 import { shipStats } from './shipInfo.js';
@@ -76,8 +75,6 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const flying = plan.minutes > 0;
   // A neutral base costs no shield; a shield over before the fleet arrives has nothing to lose.
   const shield = neutral ? null : shieldCost(base?.shieldUntil, serverNow(), serverNow() + plan.minutes * 60_000);
-  const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: neutral, staleTime: 60_000 }).data;
-  const day = neutral ? neutralDay(log ?? [], serverNow() + plan.minutes * 60_000) : null;
   const at = (minutes: number) => clockTime(new Date(serverNow() + minutes * 60_000));
   const commit = () => {
     const caps = capsulesGoing(readyCapsules, chosenCapsules);
@@ -96,11 +93,6 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
       footer={(
         <div className="gk gk-launch__commit">
           {shield && <p data-own-shield className="gk-inote" data-tone="warn"><Glyph id="shield" />{shieldLine(shield, t)}</p>}
-          {day?.fullAt && (
-            <p data-neutral-day className="gk-inote" data-tone="warn">
-              <Glyph id="crate" />{t('base2.neutral.day', { count: NEUTRAL_HAULS.full, pct: day.pct, time: countdown(day.fullAt - serverNow()) })}
-            </p>
-          )}
           <SpendBar inline stock={planet.planet.deuterium} spend={plan.fuel} tone="deuterium" label={t('launch.fuel')} />
           <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total })}
             disabledReason={launch.isPending ? t('launch.launching') : plan.refusal && t(`base2.launch.${plan.refusal}`)} onCommit={commit} />

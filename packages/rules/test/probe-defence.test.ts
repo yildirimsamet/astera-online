@@ -35,7 +35,7 @@ describe('probe defence figures (owner, 2026-11-24, levels after the first playt
       { alloy: 15_000, crystal: 9_000, deuterium: 800 },
     ]);
     expect(PROBE_DEFENCE.levels.map((level) => level.buildMinutes)).toEqual([20, 40, 60, 90]);
-    expect(PROBE_DEFENCE.catchBase).toBe(0.5);
+    expect(PROBE_DEFENCE.catchBase).toBe(0.65);
     expect(PROBE_DEFENCE.catchPerLevel).toBe(0.03);
     expect(PROBE_DEFENCE.catchMax).toBe(0.9);
     expect(PROBE_DEFENCE.noticeWindowMinutes).toBe(10);
@@ -59,12 +59,12 @@ describe('probeCatchChance', () => {
     }
   });
 
-  it('raises the base to 50% at level 1, three points more per level, same slope', () => {
-    expect(probeCatchChance(4, 4, 1)).toBeCloseTo(0.5, 10);
-    expect(probeCatchChance(4, 4, 2)).toBeCloseTo(0.53, 10);
-    expect(probeCatchChance(4, 4, 4)).toBeCloseTo(0.59, 10);
-    expect(probeCatchChance(6, 3, 1)).toBeCloseTo(0.89, 10);
-    expect(probeCatchChance(3, 6, 1)).toBeCloseTo(0.11, 10);
+  it('raises the base to 65% at level 1 (owner 2026-12-27), three points more per level, same slope', () => {
+    expect(probeCatchChance(4, 4, 1)).toBeCloseTo(0.65, 10);
+    expect(probeCatchChance(4, 4, 2)).toBeCloseTo(0.68, 10);
+    expect(probeCatchChance(4, 4, 4)).toBeCloseTo(0.74, 10);
+    expect(probeCatchChance(3, 5, 1)).toBeCloseTo(0.39, 10);
+    expect(probeCatchChance(3, 6, 1)).toBeCloseTo(0.26, 10);
   });
 
   it('keeps the floor and stops at 90% at every level, so a probe always has a way through', () => {

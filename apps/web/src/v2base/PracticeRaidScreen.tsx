@@ -38,7 +38,7 @@ const threw = (s: LiveRaid): boolean => s.commands.some((c) => 'capsule' in c);
  *  2. Mid-field freeze: select Sniper card -> focus-target Enemy Sniper
  *  3. Mid-siege freeze: select a Capsule -> drop onto the attacking army
  */
-export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, onAgain, onDone, clan = null }: {
+export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, onAgain, onDone, clanFlag = null }: {
   session?: () => LiveRaid;
   /** "Attack": begins the battle on the phone (the first battle outpost by default). */
   start?: (s: LiveRaid) => void;
@@ -47,8 +47,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   /** "Try again" at the end, with the battle just fought (its fleet and line-up). */
   onAgain?: (fought: LiveRaid) => void;
   onDone: () => void;
-  /** The practising commander's clan, for its flag. The lab mounts this outside the providers, so it is handed in, not queried. */
-  clan?: { tag: string } | null;
+  /** The practising commander's clan's standard. The lab mounts this outside the providers, so it is handed in, not queried. */
+  clanFlag?: string | null;
 }) {
   const [warm, setWarm] = useState(false);
   const warmed = useCallback(() => { setWarm(true); }, []);
@@ -203,7 +203,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
         {!ended && (
           <Suspense fallback={<ScenePending />}>
-            <SiegeLayer motion={siegeMotion} live={live} speed={frozen ? 0 : 1} onFrame={onFrame} clan={clan} skins={skins} />
+            <SiegeLayer motion={siegeMotion} live={live} speed={frozen ? 0 : 1} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />
           </Suspense>
         )}
         <BattleTargetProjector live={live} mode={projectorMode} rectRef={projectedRef} />

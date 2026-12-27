@@ -533,7 +533,6 @@ export const base2 = {
       collectors: "Uncollected production gives more: {{collectorPct}}% of the alloy and crystal, {{drillPct}}% of the deuterium.",
       km: "If your Command Center is 1 level above the target’s, loot falls to {{km1}}%; at 2 levels, to {{km2}}%.",
       rocket: "The cargo rocket sets a limit too. It carries more as the Launch Pad goes up.",
-      neutral: "At abandoned bases the first {{neutralFull}} hauls in 24 hours are full. The next ones bring {{neutral1}}%, {{neutral2}}% and {{neutral3}}%.",
     },
     trophies: {
       title: "Trophies",
@@ -663,7 +662,6 @@ export const base2 = {
     name: "Abandoned base {{n}}",
     summary: "CC {{km}}",
     resting: "Raided. Recovers in {{time}}.",
-    day: "You took your {{count}} full hauls of the last 24 hours: this raid brings {{pct}}%. Full again in {{time}}.",
   },
   stopped: {
     title: "Production stopped",

@@ -47,6 +47,17 @@ describe('v2 army sheet', () => {
     for (const time of times) expect(time).not.toMatch(/\b00/);
   });
 
+  /** Owner 2026-12-27: a ship asks up to three resources; the card names each and marks the ones the store is short of. */
+  it('a ship card shows alloy, crystal and deuterium, only those it asks, each marked when short', () => {
+    const doc = base();
+    const yard: BaseDoc = { ...doc, econ: { ...doc.econ, resources: { ALLOY: 9_000, CRYSTAL: 100, DEUTERIUM: 0 }, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 4 } : b)),
+      { id: 'sy', type: 'SHIPYARD', level: 4 }, { id: 'fh', type: 'FLEET_HANGAR', level: 5 }] } };
+    render(<ArmySheet view={armyView(yard, T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab="SHIPYARD" held={{ alloy: 9_000, crystal: 100, deuterium: 0, gem: 0 }} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+    const prices = (ship: string) => [...document.querySelectorAll(`.gk-shipcard[data-ship="${ship}"] [data-price]`)].map((e) => [e.textContent, e.hasAttribute('data-short')]);
+    expect(prices('SWARM')).toEqual([['120', false], ['200', true]]);
+    expect(prices('BOMBER')).toEqual([['850', false], ['850', true], ['4', true]]);
+  });
+
   /** Owner 2026-12-27: five cards shouted the same cut-off line in gold; a full card says it short, beside the room it asks for. */
   it('a ship with no room for it says so in two words beside the room it takes', () => {
     const doc = base();
@@ -62,8 +73,9 @@ describe('v2 army sheet', () => {
     open('REPAIR', doc);
     const key = screen.getByRole('button', { name: /Repair the wounded/ });
     const { cost, seconds } = repairQuote(doc);
-    expect(key.querySelector('.gk-cost__part')?.textContent).toContain(String(cost.CRYSTAL));
-    expect(key.querySelector('.gk-cost__part')).toHaveAttribute('data-short');
+    const parts = [...key.querySelectorAll('.gk-cost__part')];
+    expect(parts.slice(0, 2).map((p) => /\d+/.exec(p.textContent)?.[0])).toEqual([String(cost.ALLOY), String(cost.CRYSTAL)]);
+    for (const part of parts) expect(part).toHaveAttribute('data-short');
     expect(key.querySelector('.gk-cost__time')?.textContent).toContain(countdown(seconds * 1000));
   });
 
@@ -111,7 +123,9 @@ describe('v2 army sheet', () => {
       buildings: [...doc.econ.buildings, { id: 'fh', type: 'FLEET_HANGAR', level: 3 }] } });
     expect(screen.getByText('No wounded ships')).toBeInTheDocument();
     expect(screen.getByText(/Shot down · 2/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Sniper/ }));
+    // A wreck asks what a new ship does, in every resource, at half (owner 2026-12-27).
+    expect([...document.querySelectorAll('[data-ship="SNIPER"] [data-price]')].map((e) => e.textContent)).toEqual(['110', '180']);
+    fireEvent.click(screen.getByRole('button', { name: /^Sniper/ }));
     expect(onCommand).toHaveBeenLastCalledWith({ kind: 'REBUILD', ship: 'SNIPER', count: 1 });
   });
 
@@ -154,6 +168,18 @@ describe('v2 army sheet', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel it' }));
       expect(onCommand).toHaveBeenLastCalledWith({ kind: 'CANCEL_TRAIN', index: 1 });
       expect(screen.queryByRole('dialog', { name: 'Cancel training' })).toBeNull();
+    });
+
+    it('names every resource paid, and the price of the order it takes out: the last of the card (owner 2026-12-27)', () => {
+      const doc = base();
+      open('SHIPYARD', { ...doc, training: [
+        { ship: 'SWARM', paid: 200, seconds: 2, readyAt: T0 + 2_000 },
+        { ship: 'SWARM', paid: 200, paidAlloy: 120, paidDeuterium: 5, seconds: 20, readyAt: T0 + 22_000 },
+      ] });
+      fireEvent.click(screen.getByRole('button', { name: 'Take Swarm out of the queue' }));
+      const text = screen.getByRole('dialog', { name: 'Cancel training' }).textContent;
+      expect(text).toMatch(/120 alloy, 200 crystal,? and 5 deuterium/i);
+      expect(text).toMatch(/60 alloy, 100 crystal,? and 2 deuterium/i);
     });
 
     it('backing out of the question cancels nothing', () => {

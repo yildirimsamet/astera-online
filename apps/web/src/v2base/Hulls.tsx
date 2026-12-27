@@ -12,7 +12,7 @@ import { uploadFirst } from './instanceUpload.js';
 import { shipDress, type ShipDress } from './shipSkin.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
-import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, TEAM_SHAPE, bobOf, cloakMaterial, cloakTint, flashOf, hullDim, hullTint, knockOf, BATTLE_HULL, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { BARRED, HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, TEAM_SHAPE, bobOf, cloakMaterial, cloakTint, flashOf, hullDim, hullTint, knockOf, BATTLE_HULL, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /** A hull drawn too small to see (its slot kept, nothing shown). */
@@ -262,8 +262,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         hull.cloak.setColorAt(i, cloakTint(u.team));
         hull.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         hull.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
-        hull.body.setColorAt(i, hullTint(u.team, flash, hullDim(u.ship, flying)));
-        hull.rim.setColorAt(i, outlineOf(u.ship));
+        hull.body.setColorAt(i, u.barred ? BARRED.hull : hullTint(u.team, flash, hullDim(u.ship, flying)));
+        hull.rim.setColorAt(i, u.barred ? BARRED.rim : outlineOf(u.ship));
         if (!u.faded && flying && marked < built.marks.instanceMatrix.count) {
           built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, markHeight(height, u.ship), u.y - HALF));
           built.marks.setColorAt(marked, state.tone[u.team]);

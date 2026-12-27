@@ -57,7 +57,7 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
     const after = live.fleet.reduce((n, f) => n + bodiesOf(f.ship), 0);
     const home = seen ? homeFleet(seen).map((u) => ({ ...fieldSprite(u), idx: after + u.idx, ...fieldToWorld(live.side, u.x, u.y) })) : [];
     // Only the ships placed by hand, each body numbered as in the whole fleet so a sprite keeps its number as more land.
-    const placed = live.fleet.flatMap((f, k) => { const p = live.places[k]; return p ? [{ f, k, p }] : []; });
+    const placed = live.fleet.flatMap((f, k) => { const p = live.places[k]; return p && !live.dragged?.some((d) => d.k === k) ? [{ f, k, p }] : []; });
     const first = live.fleet.reduce<number[]>((a, f, k) => [...a, (a[k - 1] ?? 0) + (k > 0 ? bodiesOf(live.fleet[k - 1]!.ship) : 0)], []);
     const plan = createField({ seed: 0, attack: { fleet: placed.map((x) => x.f), places: placed.map((x) => x.p) }, defence: { fleet: [], formation: 'STANDARD' } });
     const lead = new Map<number, number>();
@@ -65,7 +65,7 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
     return [...plan.ships.map((u) => {
       const k = placed[u.fleetIdx]!.k;
       return { ...fieldSprite(u), idx: first[k]! + u.idx - lead.get(u.fleetIdx)!, ...fieldToWorld(live.side, u.x, u.y) };
-    }), ...heldSprites(live, first), ...home];
+    }), ...heldSprites(live, first), ...(live.dragged ?? []).flatMap((d) => aloneSprites(live, first, d.k, d).map(barredSprite)), ...home];
   }
   if (b.phase === 'SIEGE') return unitSprites(b.siege);
   const at = shipsAt(b);
@@ -75,13 +75,21 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
   });
 }
 
-/** The ship in the player's hand, on a field of its own so it pushes no placed ship; numbered as it will be once set down. */
+/** Fleet ship `k` at a field point, on a field of its own so it pushes no placed ship; numbered as it is once set down. */
+function aloneSprites(live: LiveRaid, first: readonly number[], k: number, at: { x: number; y: number }): UnitSprite[] {
+  const alone = createField({ seed: 0, attack: { fleet: [live.fleet[k]!], places: [{ x: at.x, y: at.y }] }, defence: { fleet: [], formation: 'STANDARD' } });
+  return alone.ships.map((u) => ({ ...fieldSprite(u), idx: first[k]! + u.idx, ...fieldToWorld(live.side, u.x, u.y) }));
+}
+
+/** A ship in the hand where it cannot stand: red, and out of its cloak, which would hide the red. */
+const barredSprite = (u: UnitSprite): UnitSprite => ({ ...u, held: true, barred: true, faded: false });
+
+/** The card's ship in the player's hand; red where it cannot stand. */
 function heldSprites(live: LiveRaid, first: readonly number[]): UnitSprite[] {
   const held = live.held;
   const k = held ? live.fleet.findIndex((f, j) => f.ship === held.ship && live.places[j] === null) : -1;
   if (!held || k < 0) return [];
-  const alone = createField({ seed: 0, attack: { fleet: [live.fleet[k]!], places: [{ x: held.x, y: held.y }] }, defence: { fleet: [], formation: 'STANDARD' } });
-  return alone.ships.map((u) => ({ ...fieldSprite(u), idx: first[k]! + u.idx, ...fieldToWorld(live.side, u.x, u.y), held: true, faded: !held.ok }));
+  return aloneSprites(live, first, k, held).map((u) => (held.ok ? { ...u, held: true } : barredSprite(u)));
 }
 
 /** How high a ship in the hand is carried, as a share of the height a tapped one falls from: it is set down, not dropped. */
@@ -672,7 +680,7 @@ export function chosenRings(live: LiveRaid): ChosenRing[] {
   const held = !live.battle && live.held?.ok ? live.held : null;
   if (held) return [{ k: -1, ...fieldToWorld(live.side, held.x, held.y), radius: roomOf(held.ship) + 0.25 }];
   return live.chosen.flatMap((k) => {
-    const at = fleetShipAt(live, k);
+    const at = live.dragged?.some((d) => d.k === k) ? null : fleetShipAt(live, k);
     return at ? [{ k, ...at, radius: roomOf(live.fleet[k]!.ship) + 0.25 }] : [];
   });
 }

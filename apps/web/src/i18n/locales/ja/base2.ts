@@ -532,7 +532,6 @@ export const base2 = {
       collectors: "未回収の生産分はさらに多く、合金とクリスタルは{{collectorPct}}%、重水素は{{drillPct}}%です。",
       km: "自分の司令センターが相手より1レベル高いと戦利品は{{km1}}%、2レベル高いと{{km2}}%になります。",
       rocket: "貨物ロケットの積載量も上限です。発射台のレベルが上がると多く運べます。",
-      neutral: "放棄された基地では、24時間で最初の{{neutralFull}}回が満額です。その後は{{neutral1}}%、{{neutral2}}%、{{neutral3}}%になります。",
     },
     trophies: {
       title: "トロフィー",
@@ -661,7 +660,6 @@ export const base2 = {
     name: "放棄された基地{{n}}",
     summary: "司令センター{{km}}",
     resting: "略奪済み。{{time}}後に回復します。",
-    day: "24時間以内の満額の略奪{{count}}回を使い切りました。今回は{{pct}}%です。{{time}}後に満額へ戻ります。",
   },
   stopped: {
     title: "生産停止中",

@@ -103,6 +103,7 @@ const ALL_ITEM_TYPES: readonly BaseItemType[] = [
 ];
 
 type Res3 = Record<StoredResource, number>;
+const STORED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const zeroRes = (): Res3 => ({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
 const scaleRes = (r: Res3, k: number): Res3 => ({
   ALLOY: r.ALLOY * k,
@@ -489,7 +490,7 @@ function buildArmyForCapacity(km: number, cap: number): BuiltArmy {
     const lv = shipLevelAtKm(ship, km);
     levels[ship] = lv;
     const spec = SHIPS[ship];
-    cost[spec.trainResource] += spec.trainCost[lv - 1]! * n;
+    for (const r of STORED) cost[r] += spec.trainCost[lv - 1]![r] * n;
     trainSec += spec.trainSeconds * n;
     trainSecTech += trainSeconds(ship) * n;
     for (let i = 0; i < n; i++) ships.push({ ship, level: lv, hpLost: 0 });
@@ -714,7 +715,7 @@ function runSingleSide(input: {
     shipsLost += dead;
     const lv = attackerArmy.levels[ship] ?? 1;
     const spec = SHIPS[ship];
-    lossCost[spec.trainResource] += spec.trainCost[lv - 1]! * dead;
+    for (const r of STORED) lossCost[r] += spec.trainCost[lv - 1]![r] * dead;
     replaceTrainSec += spec.trainSeconds * dead;
   }
 
@@ -725,7 +726,7 @@ function runSingleSide(input: {
   for (const s of wounded) {
     const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level));
     const spec = SHIPS[s.ship];
-    repairCost[spec.trainResource] += Math.ceil(spec.trainCost[s.level - 1]! * share);
+    for (const r of STORED) repairCost[r] += Math.ceil(spec.trainCost[s.level - 1]![r] * share);
     repairSec += spec.trainSeconds * share;
   }
   const yardLevel = topLevelAt('REPAIR_YARD', attackerKm);

@@ -14,13 +14,13 @@ import { chooseSide, placeAt, type LiveRaid } from '../src/v2base/liveRaid.js';
  * handed is played by hand, and the screen's own keys and words are what is looked at.
  */
 const api = vi.hoisted(() => ({
-  clanBadge: vi.fn(() => Promise.resolve({ membership: null })), v2Base: vi.fn(() => Promise.reject(new Error('no base'))),
+  clanBadge: vi.fn(() => Promise.resolve({ membership: null })), skins: vi.fn((): Promise<{ clanFlagId: string | null }> => Promise.resolve({ clanFlagId: null })), v2Base: vi.fn(() => Promise.reject(new Error('no base'))),
   v2ScoutRaid: vi.fn(), v2AbortRaid: vi.fn(() => Promise.resolve({})), v2Challenge: vi.fn(), v2StartChallenge: vi.fn(), v2OpenFriendly: vi.fn(), v2FinishMock: vi.fn(),
 }));
-const scene = vi.hoisted((): { live: unknown; onFrame: null | ((moments: readonly never[]) => void) } => ({ live: null, onFrame: null }));
+const scene = vi.hoisted((): { live: unknown; flag?: string | null; onFrame: null | ((moments: readonly never[]) => void) } => ({ live: null, onFrame: null }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/v2base/BaseScene.js', () => ({ BaseScene: ({ children }: { children?: ReactNode }) => <>{children}</> }));
-vi.mock('../src/v2base/SiegeLayer.js', () => ({ SiegeLayer: (p: { live: LiveRaid; onFrame: (moments: readonly never[]) => void }) => { scene.live = p.live; scene.onFrame = p.onFrame; return null; } }));
+vi.mock('../src/v2base/SiegeLayer.js', () => ({ SiegeLayer: (p: { live: LiveRaid; clanFlag?: string | null; onFrame: (moments: readonly never[]) => void }) => { scene.live = p.live; scene.flag = p.clanFlag; scene.onFrame = p.onFrame; return null; } }));
 vi.mock('../src/v2base/PracticeBattleCoach.js', () => ({ BattleTargetProjector: () => null, PracticeBattleCoach: ({ phase }: { phase: string | null }) => <p>{`coach ${String(phase)}`}</p> }));
 vi.mock('../src/v2base/formationDrag.js', async (original) => ({ ...(await original<object>()), BattleDropProjector: () => null, FormationDragGhost: () => null }));
 vi.mock('../src/lib/battleMusic.js', async (original) => ({ ...(await original<object>()), useBattleMusic: () => undefined }));
@@ -61,6 +61,21 @@ async function lineUp() {
 
 beforeEach(() => { vi.clearAllMocks(); scene.live = null; api.v2Challenge.mockResolvedValue(view); });
 afterEach(cleanup);
+
+/** Owner 2026-12-27: beside the rocket flies the standard the clan flies in the galaxy, its default one too; no clan, no flag. */
+describe('the clan flag of a battle', () => {
+  it('is the clan\'s own standard, fought or practised, and none without a clan', async () => {
+    for (const kind of ['CHALLENGE', 'PRACTICE'] as const) {
+      api.skins.mockResolvedValueOnce({ clanFlagId: 'flag-tiger' });
+      fight({ kind, view, pick });
+      await waitFor(() => { expect(scene.flag, kind).toBe('flag-tiger'); }, soon);
+      cleanup();
+      fight({ kind, view, pick });
+      await waitFor(() => { expect(scene.flag, kind).toBeNull(); }, soon);
+      cleanup();
+    }
+  });
+});
 
 describe('an attack on the week\'s base', () => {
   it('opens at the side with no request and no clock, says which attack the press spends, and keeps the line-up when refused', async () => {
@@ -144,7 +159,7 @@ describe('practice over the week\'s base', () => {
     expect(screen.getByRole('button', { name: t('base2.live.attack') })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: t('base2.mock.back') }));
     expect(onDone).toHaveBeenCalledOnce();
-    for (const [name, call] of Object.entries(api)) if (name !== 'clanBadge') expect(call, name).not.toHaveBeenCalled();
+    for (const [name, call] of Object.entries(api)) if (name !== 'clanBadge' && name !== 'skins') expect(call, name).not.toHaveBeenCalled();
   });
 });
 

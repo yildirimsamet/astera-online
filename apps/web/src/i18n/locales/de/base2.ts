@@ -532,7 +532,6 @@ export const base2 = {
       collectors: "Nicht eingesammelte Produktion bringt mehr: {{collectorPct}} % bei Legierung und Kristall, {{drillPct}} % bei Deuterium.",
       km: "Liegt deine Kommandozentrale 1 Stufe über der des Ziels, sinkt die Beute auf {{km1}} %, bei 2 Stufen auf {{km2}} %.",
       rocket: "Auch die Frachtrakete setzt eine Grenze. Mit jeder Stufe der Startrampe trägt sie mehr.",
-      neutral: "Bei verlassenen Basen sind die ersten {{neutralFull}} Beutezüge in 24 Stunden voll. Die nächsten bringen {{neutral1}} %, {{neutral2}} % und {{neutral3}} %.",
     },
     trophies: {
       title: "Trophäen",
@@ -661,7 +660,6 @@ export const base2 = {
     name: "Verlassene Basis {{n}}",
     summary: "KZ {{km}}",
     resting: "Geplündert. Erholt sich in {{time}}.",
-    day: "Deine {{count}} vollen Beutezüge der letzten 24 Stunden sind weg: Dieser Raubzug bringt {{pct}} %. Wieder voll in {{time}}.",
   },
   stopped: {
     title: "Produktion gestoppt",

@@ -1,5 +1,5 @@
 import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { EARLY_QUIT, NEUTRAL_HAULS, PAIR_RAIDS, belowReach, isHaul, neutralShare, pairOpensAt, settleDoc } from '@astera/rules/base2d';
+import { EARLY_QUIT, PAIR_RAIDS, belowReach, pairOpensAt, settleDoc } from '@astera/rules/base2d';
 import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
@@ -37,10 +37,10 @@ async function assertNotQuit(tx: Tx, attackerId: string, defenderId: string | nu
   if (fled?.at) throw new GameError('TARGET_QUIT', 'That player is off limits for now', 409, { until: new Date(fled.at.getTime() + EARLY_QUIT.targetMs).toISOString() });
 }
 
-/** The fights a commander had in the last 24 hours: the rows `pairOpensAt` and `neutralShare` count, for the log too. */
+/** The fights a commander had in the last 24 hours: the rows `pairOpensAt` counts, for the log too. */
 export const dayFights = (attackerId: string, now: Date) => and(
   eq(v2Raids.attackerAccountId, attackerId), eq(v2Raids.status, 'RESOLVED'),
-  gt(v2Raids.resolvedAt, new Date(now.getTime() - Math.max(PAIR_RAIDS.windowMs, NEUTRAL_HAULS.windowMs))),
+  gt(v2Raids.resolvedAt, new Date(now.getTime() - PAIR_RAIDS.windowMs)),
 );
 
 /** At most three fights with one player in a day (owner 2026-12-22). A commander's fleet is out once at a time, so none slips by. */
@@ -48,12 +48,6 @@ async function assertPairOpen(tx: Tx, attackerId: string, defenderId: string, no
   const fights = await tx.select({ at: v2Raids.resolvedAt }).from(v2Raids).where(and(dayFights(attackerId, now), eq(v2Raids.defenderAccountId, defenderId)));
   const until = pairOpensAt(fights.flatMap((f) => (f.at ? [f.at.getTime()] : [])), now.getTime());
   if (until !== null) throw new GameError('TARGET_RAID_LIMIT', 'That player was raided enough for today', 409, { until: new Date(until).toISOString() });
-}
-
-/** The share of a neutral base's stores this commander may take now (owner 2026-12-22). One fleet flies at a time, so no haul slips by. */
-export async function neutralPct(tx: Tx, attackerId: string, now: Date): Promise<number> {
-  const fights = await tx.select({ at: v2Raids.resolvedAt, result: v2Raids.result }).from(v2Raids).where(and(dayFights(attackerId, now), isNull(v2Raids.defenderAccountId)));
-  return neutralShare(fights.flatMap((f) => (f.at && isHaul(f.result?.loot) ? [f.at.getTime()] : [])), now.getTime()).pct;
 }
 
 /** Both worlds' commanders are in one clan now: clan mates do not raid each other (owner 2026-12-22). */

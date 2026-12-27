@@ -274,7 +274,7 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect((await launch(atk, { SNIPER: 1 })).json()).toMatchObject({ error: 'FLEET_UPSET' });
   });
 
-  it('pays a commander\'s fourth haul of the day half the stores, in the scout, the probe and the log; empty-handed fights do not count (owner 2026-12-22)', async () => {
+  it('pays every haul of a day in full, however many came before it: in the scout and the probe (owner 2026-12-27)', async () => {
     const orbit = async () => {
       const launched = await launch(atk, { SNIPER: 1 });
       expect(launched.statusCode, launched.body).toBe(200);
@@ -295,32 +295,24 @@ describe('v2 neutral ready bases (PvE)', () => {
       await t.db.insert(v2Raids).values({ ...turned!, id: randomUUID(), missionId, status: 'RESOLVED', arrivesAt: at, resolvedAt: at,
         result: { stars: 0, percent: 40, survivors: [], loot: { ALLOY: alloy, CRYSTAL: 0, DEUTERIUM: 0 } } });
     };
-    // Two hauls, one long ago and two fights that took nothing: the next is the third, still in full.
-    for (const [hoursAgo, alloy] of [[3, 900], [5, 10], [30, 900], [1, 0], [2, 0]] as const) await haul(hoursAgo, alloy);
-    const third = await orbit();
+    for (const hoursAgo of [1, 2, 3, 4, 5]) await haul(hoursAgo, 900);
     const offer = async (id: string) => scoutSchema.parse((await atk.call('POST', `/api/v2/raids/${id}/scout`)).json()).base.loot;
-    expect(await offer(third.id)).toEqual(neutralLoot(layout, 2, 5).total);
-    expect((await atk.call('POST', `/api/v2/raids/${third.id}/abort`)).statusCode).toBe(200);
-    t.later(2 * HOUR);
-    await t.tick();
-
-    await haul(0.5, 900);
     const probed = await atk.call('POST', '/api/intel/probe', { originPlanetId: (await t.row(atk)).planetId, targetPlanetId: neutralId });
     t.clock.set(new Date(Date.parse(probed.json<{ arriveAt: string }>().arriveAt) + SEC));
     await t.tick();
     t.later(60 * MIN);
     await t.tick();
     const intel = (await atk.call('GET', '/api/intel')).json<{ probeReports: { targetPlanetId: string; base?: { loot: unknown } }[] }>();
-    expect(intel.probeReports.find((r) => r.targetPlanetId === neutralId)?.base?.loot).toEqual(neutralLoot(layout, 2, 5, 50).total);
-    expect(await offer((await orbit()).id)).toEqual(neutralLoot(layout, 2, 5, 50).total);
+    expect(intel.probeReports.find((r) => r.targetPlanetId === neutralId)?.base?.loot).toEqual(neutralLoot(layout, 2, 5).total);
+    expect(await offer((await orbit()).id)).toEqual(neutralLoot(layout, 2, 5).total);
 
     // Another commander's day is their own.
     const theirs = await other.call('GET', '/api/v2/raids/log');
     expect(theirs.json()).toEqual([]);
-    // The galaxy reads the share from the log: every fight of the day is in it, however long the log grows.
+    // The galaxy counts the day's fights with one player from the log: every one is in it, however long the log grows.
     for (let i = 0; i < 25; i++) await haul(0.1, 0);
     const log = z.array(raidSchema).parse((await atk.call('GET', '/api/v2/raids/log')).json());
-    expect(log.filter((r) => r.neutral && (r.result?.loot?.ALLOY ?? 0) > 0)).toHaveLength(3);
+    expect(log.filter((r) => r.neutral && (r.result?.loot?.ALLOY ?? 0) > 0)).toHaveLength(5);
   });
 
   it('two attackers launching at once: exactly one fleet leaves and the other gets TARGET_UNDER_ATTACK (owner 2026-12-08)', async () => {

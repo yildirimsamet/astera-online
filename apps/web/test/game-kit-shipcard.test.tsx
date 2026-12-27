@@ -12,7 +12,7 @@ const base = (over: Partial<Props> = {}): Props => ({
   ship: 'HUNTER', art: '/x.png', name: 'Hunter', role: { label: 'Ship hunter', family: 'offence' },
   overWalls: false, overWallsLabel: 'Flies over walls', level: 3, maxLevel: 5, levelLabel: 'Lv 3', count: 2,
   stats: [{ glyph: 'hull', value: '120', label: 'Hit points' }, { glyph: 'attack', value: '14', label: 'Damage per second', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Training time' }],
-  footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, room: { value: '2', label: 'Hangar room 2' } },
+  footer: { kind: 'price', prices: [{ art: '/c.png', amount: '4K', short: false }], room: { value: '2', label: 'Hangar room 2' } },
   state: 'ready', info: { label: 'Information: Hunter', onPress: vi.fn() }, onPress: vi.fn(), ...over,
 });
 
@@ -45,21 +45,22 @@ describe('ShipCard', () => {
   });
 
   it('a card the player cannot pay marks its price as short', () => {
-    const { container } = render(<ShipCard {...base({ state: 'short', footer: { kind: 'price', art: '/c.png', amount: '4K', short: true, room: { value: '2', label: 'Hangar room 2' } } })} />);
+    const { container } = render(<ShipCard {...base({ state: 'short', footer: { kind: 'price', prices: [{ art: '/c.png', amount: '4K', short: true }], room: { value: '2', label: 'Hangar room 2' } } })} />);
     expect(container.querySelector('[data-price]')).toHaveAttribute('data-short');
     cleanup();
     const ready = render(<ShipCard {...base()} />);
     expect(ready.container.querySelector('[data-price]')).not.toHaveAttribute('data-short');
   });
 
-  it('a ship with a second price shows it beside the first, short on its own (owner 2026-12-09: KM 4+ ships ask deuterium)', () => {
-    const { container } = render(<ShipCard {...base({ footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, also: { art: '/d.png', amount: '7', short: true }, room: { value: '2', label: 'Hangar room 2' } } })} />);
-    const prices = container.querySelectorAll('[data-price]');
-    expect(prices).toHaveLength(2);
-    expect(prices[0]).not.toHaveAttribute('data-short');
-    expect(prices[1]).toHaveAttribute('data-short');
-    expect(prices[1]).toHaveTextContent('7');
-    expect(prices[1]!.querySelector('img')).toHaveAttribute('src', '/d.png');
+  /** Owner 2026-12-27: a ship asks up to three resources. The room it takes shares the prices' grid, always its last cell. */
+  it('shows every price of up to three, each short on its own, the hangar room after them, and says them all', () => {
+    const prices = [{ art: '/a.png', amount: '1.1K', short: false }, { art: '/c.png', amount: '4K', short: false }, { art: '/d.png', amount: '7', short: true }];
+    const { container } = render(<ShipCard {...base({ footer: { kind: 'price', prices, room: { value: '2', label: 'Hangar room 2' } } })} />);
+    const shown = [...container.querySelectorAll('.gk-shipcard__foot [data-price]')];
+    expect(shown.map((p) => [p.querySelector('img')?.getAttribute('src'), p.textContent, p.hasAttribute('data-short')])).toEqual([['/a.png', '1.1K', false], ['/c.png', '4K', false], ['/d.png', '7', true]]);
+    expect(container.querySelector('.gk-shipcard__foot')).toHaveAttribute('data-prices', '3');
+    expect(container.querySelector('.gk-shipcard__foot > :last-child')).toHaveClass('gk-shipcard__room');
+    expect(screen.getByRole('button', { name: /1\.1K \+ 4K \+ 7\. Hangar room 2$/ })).toBeInTheDocument();
   });
 
   it('the over-walls badge is there only for a ship that flies over walls', () => {

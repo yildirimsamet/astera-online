@@ -27,7 +27,7 @@ const building = z.object({
   upgradeEndsAt: z.number().optional(),
   stockUnits: z.number().optional(),
 });
-const training = z.object({ ship, paid: z.number(), seconds: z.number(), readyAt: z.number() });
+const training = z.object({ ship, paid: z.number(), paidAlloy: z.number().optional(), paidDeuterium: z.number().optional(), seconds: z.number(), readyAt: z.number() });
 /** Typed as the rules' `BaseDoc`, so what the wire brings goes straight into the rules (and back). */
 export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(), collectedAt: z.number().optional(),

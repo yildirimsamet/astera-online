@@ -1,5 +1,5 @@
 import {
-  MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
+  MODULE_MAX_LEVEL, NEUTRAL_REST_MS, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
   limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
 import { CLAN } from '@astera/rules';
@@ -32,6 +32,10 @@ const fill = (text: string): string => text.replace(/\{\{(\w+)\}\}/g, (_, key: s
   if (value === undefined) throw new Error(`No rule figure for ${key}`);
   return String(value);
 });
+
+/** The ships that ask no deuterium, by name. */
+const firstShips = (language: WikiLanguage): string => new Intl.ListFormat(language, { type: 'conjunction' })
+  .format(SHIP_TYPES.filter((ship) => SHIPS[ship].trainCost[0]!.DEUTERIUM === 0).map((ship) => WORDS[language].ships[ship]));
 
 /** A heading of the game's own rules page, word for word. */
 function rule(language: WikiLanguage, id: (typeof RULE_TOPICS)[number]['id']): WikiSection {
@@ -80,7 +84,7 @@ function turkish(): SiteArticle[] {
       section('night', 'Oyunu kapatırken', list(`Üssün ilk ${rulesFacts().newHours} saat kalkan altındadır: hiçbir oyuncu saldıramaz.`, 'İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Kaynaklar', description: 'Alaşım, kristal ve döteryum nereden gelir, neye harcanır ve sen yokken üretim ne kadar sürer?', sections: [
-      section('three', 'Üç kaynak', list('Alaşım: Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır, ileri gemiler ve yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
+      section('three', 'Üç kaynak', list('Alaşım: gemiler, Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır. ${firstShips('tr')} dışındaki bütün gemiler ve ileri yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
       section('collect', 'Toplama', p('Üretim binası ürettiğini kendi içinde tutar. Üstündeki işarete dokununca depona geçer. Yeri dolarsa üretim bekler.')),
       rule('tr', 'offline'),
       section('more', 'Başka kaynak yolları', list('Oyunculara ve terk edilmiş üslere saldırmak.', 'Kazı Rıhtımından asteroitlere kazıcı göndermek.', 'Üssündeki enkazı temizlemek ve ödülleri almak.')),
@@ -127,7 +131,7 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Terk edilmiş üsler', description: 'Sahibi olmayan üsler: ne kadar güçlüler, ne kadar kaynak verirler ve ne zaman gidilir?', sections: [
       section('strength', 'Güçleri', p(`Üç güçte bulunurlar: Komuta Merkezi ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. Güçlü olanın deposu daha doludur. Kartında seviyesi yazar.`)),
-      section('day', 'Günlük ganimet', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('loot', 'Ganimet', list(`En az bir yıldız alınan üs ${String(NEUTRAL_REST_MS / 3_600_000)} saat toparlanır. Bu sürede kimse saldıramaz.`, 'Kaç üs yağmalarsan yağmala, ganimetin azalmaz.', w.rules.trophies.neutral)),
       section('use', 'Ne zaman gidilir?', list('Yeni bir filo dizilişini denemek için.', 'Dengin bir oyuncu bulamadığında.', 'Kupa kaybetmeden kaynak toplamak için.')),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Araştırma ve parçalar', description: 'Araştırma Laboratuvarı, araştırma ağacı ve Modül Atölyesinde yapılan gemi parçaları.', sections: [
@@ -180,7 +184,7 @@ function english(): SiteArticle[] {
       section('night', 'Before you close the game', list(`Your base is under a shield for its first ${rulesFacts().newHours} hours: no player can attack it.`, 'Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Resources', description: 'Where alloy, crystal and deuterium come from, what they pay for and how long production runs without you.', sections: [
-      section('three', 'Three resources', list('Alloy pays for the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel, and advanced ships and upgrades need it too. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
+      section('three', 'Three resources', list('Alloy pays for ships, the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel. Every ship but ${firstShips('en')} needs it too, and so do advanced upgrades. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
       section('collect', 'Collecting', p('A production building keeps what it makes. Tap the mark above it to move it into storage. When its own room is full, it waits.')),
       rule('en', 'offline'),
       section('more', 'Other ways to get resources', list('Attack players and abandoned bases.', 'Send miners to asteroids from the Mining Dock.', 'Clear the debris on your base and claim your rewards.')),
@@ -227,7 +231,7 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Abandoned bases', description: 'Bases that belong to nobody: how strong they are, what they hold and when to go there.', sections: [
       section('strength', 'How strong they are', p(`They come in three strengths: Command Center ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. A stronger one holds more. Its card shows its level.`)),
-      section('day', 'Loot in a day', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('loot', 'Loot', list(`A base that lost at least one star recovers for ${String(NEUTRAL_REST_MS / 3_600_000)} hours. Nobody can attack it in that time.`, 'Your loot does not shrink, however many bases you raid.', w.rules.trophies.neutral)),
       section('use', 'When to go there', list('To try out a new line-up.', 'When you find no player of your strength.', 'To gather resources without risking trophies.')),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Research and parts', description: 'The Research Lab, the research tree and the ship parts made in the Module Workshop.', sections: [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  REBUILD_SHARE, SHIPS, SHIP_TYPES, cancelTraining, landFleet, rebuildCost, repairQuote, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
+  REBUILD_SHARE, SHIPS, SHIP_TYPES, cancelTraining, landFleet, rebuildCost, repairQuote, researchStep, settleDoc, shipCanFight, shipMaxHp, shipPrice, startRepair,
   startResearch, starterBase, trainShips, type BaseDoc, type BaseBuilding,
 } from '../src/base2d/index.js';
 
@@ -46,7 +46,7 @@ describe('base2d army', () => {
 
   it('trains ships one after another into the hangar room, paid up front', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
+    expect(r.doc.econ.resources).toEqual({ ALLOY: 1e6 - 240, CRYSTAL: 1e6 - 400, DEUTERIUM: 1e6 });
     expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 60_000, T0 + 120_000]);
     expect(trainShips(r.doc, 'SWARM', 6, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 30 room (A1), 4 each
     expect(trainShips(base([], 2), 'REPAIR', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
@@ -84,9 +84,26 @@ describe('base2d army', () => {
     expect(settleDoc(r.doc, T0 + 120_000).army).toHaveLength(2);
   });
 
+  it('the onboarding\'s own ships ask no alloy: a new commander needs it for the Command Center (owner 2026-12-27)', () => {
+    const poor = (alloy: number) => { const d = base([], 1); return { ...d, econ: { ...d.econ, resources: { ...d.econ.resources, ALLOY: alloy } } }; };
+    const three = ok(trainShips(poor(0), 'SWARM', 3, T0));
+    expect(three.doc.econ.resources).toMatchObject({ ALLOY: 0, CRYSTAL: 1e6 - 600 });
+    expect(three.doc.training[0]?.paidAlloy).toBeUndefined();
+    // The fourth is a ship like any other, in the same order too.
+    expect(trainShips(three.doc, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    expect(trainShips(poor(119), 'SWARM', 4, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    const four = ok(trainShips(poor(120), 'SWARM', 4, T0));
+    expect(four.doc.econ.resources.ALLOY).toBe(0);
+    expect(four.doc.training.map((q) => q.paidAlloy)).toEqual([undefined, undefined, undefined, 120]);
+    // What a card shows is what the next ship costs.
+    expect(shipPrice(poor(0), 'SWARM').ALLOY).toBe(0);
+    expect(shipPrice(three.doc, 'SWARM').ALLOY).toBe(120);
+    expect(shipPrice(base([], 2), 'SWARM')).toEqual({ ALLOY: 120, CRYSTAL: 200, DEUTERIUM: 0 });
+  });
+
   it('cancelling a queued ship refunds half its price and pulls the later ones forward', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 3, T0));
-    const paid = SHIPS.SWARM.trainCost[0]!;
+    const paid = SHIPS.SWARM.trainCost[0]!.CRYSTAL;
     const c = ok(cancelTraining(r.doc, 0, T0 + 5_000));
     expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 3 * paid + Math.floor(paid / 2));
     expect(c.doc.training.map((q) => q.readyAt)).toEqual([T0 + 65_000, T0 + 125_000]);
@@ -137,7 +154,7 @@ describe('base2d army', () => {
     const max = shipMaxHp('SHIELD', 1);
     const doc = { ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), army: [{ ship: 'SHIELD' as const, level: 1, hpLost: max / 2 }, { ship: 'SWARM' as const, level: 1, hpLost: 0 }] };
     const r = ok(startRepair(doc, T0));
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - Math.ceil(SHIPS.SHIELD.trainCost[0]! / 4));
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - Math.ceil(SHIPS.SHIELD.trainCost[0]!.CRYSTAL / 4));
     expect(r.doc.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
     expect(r.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 4) * 1000);
     expect(startRepair(r.doc, T0)).toEqual({ ok: false, code: 'BUSY' });
@@ -154,7 +171,7 @@ describe('base2d army', () => {
     for (const ship of SHIP_TYPES) for (const level of SHIPS[ship].trainCost.map((_, i) => i + 1)) {
       const doc = { ...base([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), research: { [ship]: level }, army: [{ ship, level, hpLost: shipMaxHp(ship, level) - 1 }] };
       const mend = repairQuote(doc);
-      expect(mend.cost[SHIPS[ship].trainResource], `${ship} ${String(level)}`).toBeLessThanOrEqual(rebuildCost(doc, ship));
+      for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) expect(mend.cost[r], `${ship} ${String(level)} ${r}`).toBeLessThanOrEqual(rebuildCost(doc, ship)[r]);
       expect(mend.seconds, ship).toBeLessThanOrEqual(Math.ceil(SHIPS[ship].trainSeconds * REBUILD_SHARE));
     }
   });

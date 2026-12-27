@@ -143,7 +143,7 @@ describe('a ship set down in the line-up lands', () => {
 });
 
 describe('the card dragged over the field is the ship itself', () => {
-  it('flies over the finger with the number it will land with, see-through where it cannot stand', () => {
+  it('flies over the finger with the number it will land with, red where it cannot stand', () => {
     const s = lineUp();
     s.held = { ship: 'BULWARK', x: 21, y: Y, ok: true };
     const at = fieldToWorld('S', 21, Y);
@@ -151,7 +151,7 @@ describe('the card dragged over the field is the ship itself', () => {
     expect(more).toEqual([]);
     expect(held).toMatchObject({ ship: 'BULWARK', team: 'ATTACK', held: true, faded: false, x: at.x, y: at.y });
     s.held = { ...s.held, ok: false };
-    expect(battleSprites(s)[0]).toMatchObject({ faded: true });
+    expect(battleSprites(s)[0], 'red, as solid as a placed one').toMatchObject({ barred: true, faded: false });
     s.held = null;
     s.chosenType = 'BULWARK';
     placeAt(s, 21, Y);

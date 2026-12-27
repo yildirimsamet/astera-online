@@ -13,7 +13,7 @@ import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { TTL_MS, addCommands, elapsed, endCommands, heard } from './battleClock.js';
 import { lockRaid, raidSkins, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidSkins, type RaidView } from './raids.js';
 import { assertNoCeasefire } from '../clanCombat.js';
-import { assertNoFriendly, clanMates, neutralPct } from './raidRules.js';
+import { assertNoFriendly, clanMates } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
 
 /**
@@ -60,7 +60,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       const seed = neutralSeed(target.planetId);
       const layout = templateBase(km, seed);
       const garrisons = neutralFleet(km, seed, layout);
-      const loot = neutralLoot(layout, km, atk.km, await neutralPct(tx, accountId, now));
+      const loot = neutralLoot(layout, km, atk.km);
       const silenced = false;
       // A pirate outpost lines up one of the four ways, the same each time (its seed).
       const formation = FORMATIONS[seed % FORMATIONS.length]!;
