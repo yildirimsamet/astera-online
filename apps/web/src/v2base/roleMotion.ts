@@ -37,16 +37,17 @@ export function roleMotion(ship: ShipType, idx: number, seconds: number, sinceAc
     case 'VORTEX':
     case 'EMP':
     case 'SHREDDER':
+    case 'COLOSSUS':
       return NONE;
     case 'BOMBER': {
       const dive = pulse(sinceAct, DIVE_S, DIVE_BACK_S);
       return { ...NONE, dh: 0 - 0.9 * dive, pitch: 0.35 * dive };
     }
-    case 'SNIPER': case 'LANCER': {
+    case 'SNIPER': case 'LANCER': case 'HOOK': {
       const back = 0.25 * pulse(sinceAct, RECOIL_S, RECOIL_BACK_S);
       return { ...NONE, dx: 0 - Math.sin(yaw) * back, dz: 0 - Math.cos(yaw) * back };
     }
-    case 'SHIELD': case 'BULWARK': case 'GUARDIAN':
+    case 'SHIELD': case 'BULWARK': case 'GUARDIAN': case 'MIRROR':
       // The usual bob is in the drawn height already: hold the line with 0.6 of it.
       return { ...NONE, dh: -0.4 * bobOf(idx, seconds) };
   }

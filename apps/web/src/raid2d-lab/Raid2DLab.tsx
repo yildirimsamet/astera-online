@@ -13,7 +13,7 @@ import './raid2dLab.css';
  */
 const NAMES: Record<ShipType, string> = {
   SWARM: 'Sürü', BULWARK: 'Zırhlı', SNIPER: 'Nişancı', SHIELD: 'Kalkan', REPAIR: 'Tamirci', SHREDDER: 'Aşındırıcı',
-  BOMBER: 'Bombacı', HUNTER: 'Avcı', GUARDIAN: 'Muhafız', ASSASSIN: 'Suikastçı', LANCER: 'Mızrakçı', VORTEX: 'Girdap', EMP: 'EMP',
+  BOMBER: 'Bombacı', HUNTER: 'Avcı', GUARDIAN: 'Muhafız', ASSASSIN: 'Suikastçı', LANCER: 'Mızrakçı', VORTEX: 'Girdap', EMP: 'EMP', HOOK: 'Çengel', MIRROR: 'Ayna', COLOSSUS: 'Kolos',
 };
 const REFUSAL: Record<string, string> = {
   RED_ZONE: 'Binaların dibine bırakılamaz', NO_SHIP_CHOSEN: 'Önce bir gemi seç', NO_SHIP_LEFT: 'Bu gemiden kalmadı',

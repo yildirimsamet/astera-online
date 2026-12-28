@@ -24,6 +24,8 @@ CARDS = {
     'SNIPER': 'talon', 'BOMBER': 'viper', 'ASSASSIN': 'pike', 'LANCER': 'ballista', 'SHREDDER': 'nullifier', 'GUARDIAN': 'paladin',
     # 2026-12-16 (owner): Girdap and EMP on their own new hulls.
     'VORTEX': 'warden', 'EMP': 'sentinel',
+    # 2026-12-24: the mid and end game ships, on hulls no v2 ship flew yet.
+    'HOOK': 'cataclysm', 'MIRROR': 'praetorian', 'COLOSSUS': 'leviathan',
     # A skin worn on a type (owner 2026-12-16), `<TYPE>.<skin>` from tools/v2-base-fleet.mjs.
     'SNIPER.red-dragon': 'skins/red-dragon',
     'BOMBER.skull': 'skins/skull',

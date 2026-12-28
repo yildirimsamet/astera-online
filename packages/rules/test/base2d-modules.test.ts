@@ -25,6 +25,10 @@ function base(workshop: number, resources = { ALLOY: 1_000_000, CRYSTAL: 1_000_0
   };
 }
 
+/** What the stores of a Command Center level hold when all of them stand at its top level. */
+const storeRoom = (type: 'ALLOY_STORAGE' | 'CRYSTAL_STORAGE', km: number): number =>
+  limitAt(type, km) * Math.max(...levelsOf(type).filter((l) => l.km <= km).map((l) => Object.values(l.storage ?? {})[0] ?? 0));
+
 const run = (doc: BaseDoc, cmd: Parameters<typeof applyCommand>[1], now = T0): BaseDoc => {
   const r = applyCommand(doc, cmd, now);
   if (!r.ok) throw new Error(`${cmd.kind} refused: ${r.code}`);
@@ -36,7 +40,19 @@ describe('the Module Workshop building', () => {
     expect(isAsteraBuilding('MODULE_WORKSHOP')).toBe(true);
     expect(spanOf('MODULE_WORKSHOP')).toEqual({ w: 3, h: 3 });
     expect(ASTERA_BUILDINGS.MODULE_WORKSHOP.footprint).toBe(3);
-    expect(MODULE_WORKSHOP_LEVELS).toEqual([{ level: 1, km: 3, cost: 6_000, resource: 'ALLOY', seconds: 600, hp: 500 }]);
+    expect(MODULE_WORKSHOP_LEVELS).toEqual([
+      { level: 1, km: 3, cost: 6_000, resource: 'ALLOY', seconds: 600, hp: 500 },
+      { level: 2, km: 5, cost: 200_000, resource: 'ALLOY', seconds: 21_600, hp: 700 },
+      { level: 3, km: 7, cost: 900_000, resource: 'ALLOY', seconds: 86_400, hp: 900 },
+    ]);
+    // each level opens parts of its own, at prices a store of its Command Center level can hold
+    for (const l of MODULE_WORKSHOP_LEVELS) {
+      const opens = MODULE_IDS.filter((id) => MODULES[id].workshopLevel === l.level);
+      expect(opens.length, `level ${String(l.level)}`).toBeGreaterThanOrEqual(3);
+      const room = { ALLOY: storeRoom('ALLOY_STORAGE', l.km), CRYSTAL: storeRoom('CRYSTAL_STORAGE', l.km) };
+      expect(l.cost).toBeLessThan(room.ALLOY);
+      for (const id of opens) for (const p of MODULES[id].prices) expect(p?.cost ?? 0, id).toBeLessThan(room[MODULES[id].resource as 'ALLOY' | 'CRYSTAL']);
+    }
     expect(levelsOf('MODULE_WORKSHOP')).toBe(MODULE_WORKSHOP_LEVELS);
     expect([2, 3, 10].map((km) => limitAt('MODULE_WORKSHOP', km))).toEqual([0, 1, 1]);
     expect(templateBase(2, 7).filter((i) => i.type === 'MODULE_WORKSHOP')).toHaveLength(0);
@@ -50,7 +66,7 @@ describe('the Module Workshop building', () => {
 
 describe('the first four parts', () => {
   it('lists the locked table: prices, times, effects and prerequisites', () => {
-    expect(MODULE_IDS).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
+    expect(MODULE_IDS.filter((m) => MODULES[m].workshopLevel === 1)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
     expect(MODULES.POWER_CORE).toMatchObject({
       workshopLevel: 1, resource: 'CRYSTAL', prices: [null, { cost: 12_000, seconds: 1_800 }, { cost: 32_000, seconds: 7_200 }],
       effect: { dmgPct: [8, 11, 14] },
@@ -74,9 +90,9 @@ describe('the first four parts', () => {
 
   it('owns nothing without a workshop; a workshop brings Power Core and Reinforced Hull at level 1', () => {
     const none = base(0);
-    expect(MODULE_IDS.map((m) => moduleLevel(none, m))).toEqual([0, 0, 0, 0]);
+    expect(MODULE_IDS.every((m) => moduleLevel(none, m) === 0)).toBe(true);
     const shop = base(1);
-    expect(MODULE_IDS.map((m) => moduleLevel(shop, m))).toEqual([1, 1, 0, 0]);
+    expect(MODULE_IDS.filter((m) => moduleLevel(shop, m) > 0)).toEqual(['POWER_CORE', 'REINFORCED_HULL']);
     expect(moduleLevel({ ...shop, modules: { POWER_CORE: 3, FRACTURE_AMP: 2 } }, 'POWER_CORE')).toBe(3);
     expect(moduleLevel({ ...shop, modules: { POWER_CORE: 3, FRACTURE_AMP: 2 } }, 'FRACTURE_AMP')).toBe(2);
   });

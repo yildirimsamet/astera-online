@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, createBattle, focusShips, formationPlaces, hashBattle, isFocusCommand, runBattle,
-  sampleKm5Base, sampleShips, stepBattle, validateBattle, type BattleCommand, type BattleState, type FieldShip, type FleetShip, type FocusCommand,
+  sampleKm5Base, sampleShips, stepBattle, validateBattle, type BattleCommand, type BattleState, type FieldShip, type FleetShip, type FocusCommand, type Formation,
 } from '../src/siege2d/index.js';
 
 /**
@@ -12,7 +12,7 @@ import {
 const FLEET: FleetShip[] = [...sampleShips('HUNTER', 3, 4), ...sampleShips('SNIPER', 3, 3), ...sampleShips('BULWARK', 3, 2)];
 const HELD = [{ buildingId: 'fh1', ships: [...sampleShips('REPAIR', 3, 2), ...sampleShips('BULWARK', 3, 3), ...sampleShips('SNIPER', 3, 2)] }];
 const plan = { tick: 0 as const, side: 'S' as const, places: formationPlaces(FLEET, 'STANDARD', 'ATTACK') };
-const battle = (): BattleState => createBattle({ layout: sampleKm5Base(), seed: 4, fleet: FLEET, plan, held: HELD, formation: 'STANDARD' });
+const battle = (formation: Formation = 'STANDARD'): BattleState => createBattle({ layout: sampleKm5Base(), seed: 4, fleet: FLEET, plan, held: HELD, formation });
 const HUNTERS = [0, 1, 2, 3];
 const REPAIRERS = [0, 1];
 const second = MEYDAN.tickRate;
@@ -103,9 +103,10 @@ describe('the focus order on the field (R3, R4)', () => {
 
   it('kills the named group faster than the fleet\'s mind alone', () => {
     const until = (b: BattleState) => { let t = 0; while (!b.finished && b.phase === 'FIELD' && foeBodies(b, REPAIRERS).some((u) => u.alive)) { stepBattle(b); t++; } return t; };
-    const told = battle();
+    // Against a Hook, whose menders stand off to one side: in the Standard line they are in the fleet's own way (v4.5).
+    const told = battle('HOOK');
     focusShips(told, focus(0));
-    expect(until(told)).toBeLessThan(until(battle()));
+    expect(until(told)).toBeLessThan(until(battle('HOOK')));
   });
 
   it('once the named group is dead the ships go back to their own minds', () => {

@@ -74,8 +74,9 @@ describe('formations', () => {
     for (const fleet of [MIXED, fewer]) for (const f of FORMATIONS) {
       const def = extent(fleet, formationPlaces(fleet, f, 'DEFENSE'));
       expect(def.far, `${f} DEFENSE front`).toBeCloseTo(MEYDAN.deploy - MEYDAN.setback, 1);
-      // 2.5: with the Bomber in the mid rank (2026-12-15) the mixed fleet is one rank shallower and sits a little forward.
-      expect(Math.abs((def.near + def.far) / 2 - MEYDAN.deploy / 2), `${f} DEFENSE middle`).toBeLessThan(2.5);
+      // 2.6 (owner 2026-12-25; 2.505 with three drones a Swarm): with the Bomber in the mid rank (2026-12-15) the mixed fleet is one rank shallower and sits a little forward.
+      // One ship fewer is one rank shallower still: of that fleet only the front's place counts (owner 2026-12-25).
+      if (fleet === MIXED) expect(Math.abs((def.near + def.far) / 2 - MEYDAN.deploy / 2), `${f} DEFENSE middle`).toBeLessThan(2.6);
       const atk = extent(fleet, formationPlaces(fleet, f, 'ATTACK'));
       expect(atk.near, `${f} ATTACK front`).toBeCloseTo(MEYDAN.depth - MEYDAN.deploy + MEYDAN.setback, 1);
     }
@@ -132,11 +133,11 @@ describe('the battle on the field', () => {
     expect(a.tick).toBe(b.tick);
   });
   /**
-   * A Shield apart, not a Sniper: one Sniper less of six is within the field's chance (measured 2026-12-09 over 56 one-ship-
-   * apart pairs: the stronger won 75–84 % whatever the formations' set-back), so it cannot pin who wins.
+   * A Bomber apart, not a Shield: with a Shield less the fuller side wins 36 of 40 on engine v5.0 (seeds 1 to 20, both
+   * sides), so it cannot pin who wins; with a Bomber less it wins 40 of 40, on v4.5 too (measured 2026-12-26).
    */
   it('ends with one side gone, inside a minute, for two mid fleets a ship apart', () => {
-    const fewer = MIXED.filter((f, i) => !(f.ship === 'SHIELD' && i === MIXED.findIndex((g) => g.ship === 'SHIELD')));
+    const fewer = MIXED.filter((f, i) => !(f.ship === 'BOMBER' && i === MIXED.findIndex((g) => g.ship === 'BOMBER')));
     for (const seed of [1, 2, 3]) {
       const s = run(field(MIXED, fewer, 'STANDARD', 'STANDARD', seed));
       expect(s.finished).toBe(true);

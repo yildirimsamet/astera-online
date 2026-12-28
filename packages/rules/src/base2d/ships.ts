@@ -14,7 +14,7 @@ import { FIELD_ROLE, levelMult } from '../siege2d/roles.js';
  */
 export const SHIP_TYPES = [
   'SWARM', 'BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER',
-  'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
+  'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'HOOK', 'EMP', 'MIRROR', 'COLOSSUS',
 ] as const;
 export type ShipType = (typeof SHIP_TYPES)[number];
 
@@ -60,7 +60,11 @@ const PLAN: Readonly<Record<ShipType, PlanRow>> = {
     archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 5, unlockKm: 6, crystal: [1500, 3300], alloy: [1500, 3300], deuterium: [90, 165], seconds: 45, maxLevel: 4,
   },
   VORTEX: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 7, unlockKm: 7, crystal: [2100, 4500], alloy: [2100, 4500], deuterium: [65, 140], seconds: 50, maxLevel: 3 },
-  EMP: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 7, unlockKm: 8, crystal: [2400, 5200], alloy: [2400, 5200], deuterium: [75, 160], seconds: 50, maxLevel: 3 },
+  EMP: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 5, unlockKm: 8, crystal: [2400, 5200], alloy: [2400, 5200], deuterium: [75, 160], seconds: 50, maxLevel: 3 },
+  // The mid and end game ships (docs/orta-son-oyun-savas-plani-2026-12-24.md §4); prices go on from the Vortex and the EMP.
+  HOOK: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 5, unlockKm: 7, crystal: [2200, 4700], alloy: [2200, 4700], deuterium: [70, 150], seconds: 50, maxLevel: 3 },
+  MIRROR: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 6, unlockKm: 9, crystal: [2700, 5800], alloy: [2700, 5800], deuterium: [85, 175], seconds: 55, maxLevel: 3 },
+  COLOSSUS: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 10, unlockKm: 10, crystal: [5000, 10400], alloy: [5000, 10400], deuterium: [160, 320], seconds: 90, maxLevel: 3 },
 };
 
 export type ShipPrice = Readonly<Record<StoredResource, number>>;
@@ -100,11 +104,13 @@ function spec(t: ShipType): ShipSpec {
  */
 export const SHIP_SIZE: Readonly<Record<ShipType, number>> = {
   SWARM: 1.45, HUNTER: 1.8, SNIPER: 1.85, ASSASSIN: 1.85, LANCER: 1.95, SHREDDER: 1.95, BOMBER: 2, REPAIR: 2, VORTEX: 2.05, EMP: 2.05, GUARDIAN: 2.15, BULWARK: 2.25, SHIELD: 2.3,
+  HOOK: 2.1, MIRROR: 2.2, COLOSSUS: 2.28,
 };
 
 export const SHIPS: Readonly<Record<ShipType, ShipSpec>> = {
   SWARM: spec('SWARM'), BULWARK: spec('BULWARK'), SNIPER: spec('SNIPER'), SHIELD: spec('SHIELD'), REPAIR: spec('REPAIR'), SHREDDER: spec('SHREDDER'),
   BOMBER: spec('BOMBER'), HUNTER: spec('HUNTER'), GUARDIAN: spec('GUARDIAN'), ASSASSIN: spec('ASSASSIN'), LANCER: spec('LANCER'), VORTEX: spec('VORTEX'), EMP: spec('EMP'),
+  HOOK: spec('HOOK'), MIRROR: spec('MIRROR'), COLOSSUS: spec('COLOSSUS'),
 };
 
 const rows = (t: ShipType) => COC_TROOPS[PLAN[t].archetype]!;

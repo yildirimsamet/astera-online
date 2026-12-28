@@ -134,6 +134,30 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'e149baf5@4386 ATTACK 100% 3★',
     homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
   },
+  // 2026-12-25: ships keep off their own side's hulls, and a Swarm is three drones: the fleet that meets an empty sky brings
+  // one drone a ship less down on the base and runs out of time at 96 %.
+  'v4.5': {
+    fieldAndSiege: '9401a372@4211 ATTACK 100% 3★',
+    emptySky: '8abe90bd@5400 ATTACK 96% 2★',
+    homeHolds: '1873f1e1@386 DEFENSE 0% 0★',
+  },
+  // 2026-12-24: v5.0 — the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). `lateGame` is new: the three new
+  // ships and the six new parts. The other pins move by the Lancer alone (each hull a lance runs through leaves it 0.6
+  // of its blow; hp 130, blow 85, 4.8 s) and, in homeHolds, the Vortex's stronger, closing well.
+  'v5.0': {
+    fieldAndSiege: 'de3a9d33@5236 ATTACK 100% 3★',
+    emptySky: '8a5d53ce@5400 ATTACK 96% 2★',
+    homeHolds: 'e7acab42@419 DEFENSE 0% 0★',
+    lateGame: 'd8bdd1bb@5400 ATTACK 87% 2★',
+  },
+  // 2026-12-28: v5.1 — Commander Ship v2 (Akıncı, Hisar, Kılavuz + HERO_ABILITY command + XP).
+  // Non-commander battles stay bit-identical to v5.0; version bumps so stale v5.0 clients update cleanly.
+  'v5.1': {
+    fieldAndSiege: 'de3a9d33@5236 ATTACK 100% 3★',
+    emptySky: '8a5d53ce@5400 ATTACK 96% 2★',
+    homeHolds: 'e7acab42@419 DEFENSE 0% 0★',
+    lateGame: 'd8bdd1bb@5400 ATTACK 87% 2★',
+  },
 };
 
 describe('siege2d golden battles', () => {

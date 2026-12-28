@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import type { ShipCosmeticEquipment } from '@astera/rules';
-import { SHIP_TYPES, applyCommand, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
+import { SHIP_TYPES, applyCommand, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable, type ShipType } from '@astera/rules/base2d';
 import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
@@ -34,7 +34,7 @@ import './v2base.css';
  * `&army=TAB` (SHIPYARD, LAB, REPAIR, CAPSULES, WORKSHOP): the army sheet on a starter base with every army building,
  * six ship types and a part in work, to photograph a tab without a server;
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km3` the KM 3 playtest (six Early ships, four parts a side), `&practice=km5` a whole fleet on the sample base: a siege
- * without a raid's waits. `&clip=km3|km5`: that battle filmed as its clip (`BattleClip`), then shown with how long it took. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
+ * without a raid's waits (`&ships=HOOK,MIRROR`: eight of each of those alone, with no fleet at home). `&clip=km3|km5`: that battle filmed as its clip (`BattleClip`), then shown with how long it took. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
  * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
@@ -72,6 +72,9 @@ export function V2BaseLab() {
   if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
 }
+
+/** `&ships=HOOK,COLOSSUS`: the kinds a siege is photographed with; empty: every kind. */
+const askedShips = (): ShipType[] => { const asked = (new URLSearchParams(window.location.search).get('ships') ?? '').split(','); return SHIP_TYPES.filter((ship) => asked.includes(ship)); };
 
 const LAB_SKINS: Readonly<Record<string, ShipCosmeticEquipment>> = { dragon: { SNIPER: 'ship-red-dragon' }, skull: { BOMBER: 'ship-skull' } };
 const ARMY_LAB_T0 = Date.UTC(2026, 11, 14);
@@ -114,14 +117,15 @@ function earlyArmyDoc(): BaseDoc {
 
 /** A home fleet near the size of the attack, so the meydan can be judged; `&def=PINCER|HOOK|FORTRESS` lines it up. */
 function km5Home(): { garrisons: ReturnType<typeof sampleKm5Garrisons>; formation: Formation } {
-  const home = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 8 : 3));
+  const home = askedShips().length > 0 ? [] : SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 8 : 3));
   const def = new URLSearchParams(window.location.search).get('def');
   return { garrisons: [...sampleKm5Garrisons(), { buildingId: 'fh1', ships: home }], formation: FORMATIONS.find((f) => f === def) ?? 'STANDARD' };
 }
 
 /** The sample KM 5 base with its held ships, against a fleet of every kind; its home fleet is seen once a field is touched. */
 function km5Raid(): LiveRaid {
-  const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
+  const asked = askedShips();
+  const fleet = asked.length > 0 ? asked.flatMap((ship) => sampleShips(ship, 1, 8)) : SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
   const { garrisons, formation } = km5Home();
   // One of every capsule, so their beats can be seen (Faz 5 step 5.8b).
   const capsules = { RAGE: 1, MEND: 1, PLASMA: 1, BLIGHT: 1, BREAKER: 1, SMOKE: 1, FIELD_MEND: 1 };

@@ -78,8 +78,8 @@ describe('what the clip shows of a battle', () => {
 
   it('counts both fleets for the bar over the fight: whole at first, never growing, the beaten one at none', () => {
     const { live } = play(rout);
-    // A Swarm flies as four.
-    expect(fieldCount(rout())).toMatchObject({ ours: { ships: 80 }, theirs: { ships: 2 } });
+    // A Swarm flies as three.
+    expect(fieldCount(rout())).toMatchObject({ ours: { ships: 60 }, theirs: { ships: 2 } });
     expect(fieldCount(live).theirs).toEqual({ ships: 0, hp: 0 });
     const plan = planClip(even())!, moving = even();
     seekClip(moving, plan);

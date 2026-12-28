@@ -442,6 +442,27 @@ export const vocabulary = {
       pitch: "Kalkan, Muhafız, Girdap ve EMP gemilerini kırar. Hafif sürülere ve Avcılara karşı zayıftır.",
       detail: "Mızrakçı uzun menzilden yavaş ama delici atışlar yapar. Zırhlı gemileri ve kuleleri yıkar; hızlı hafif gemiler onu bunaltır.",
     },
+    HOOK: {
+      name: "Çengel",
+      tag: "Hedefini kendi hattına çeker",
+      role: "Kablosuyla bir gemiyi yakalayıp kendi hattına çeken avcıdır.",
+      pitch: "Arkadaki Nişancı ve Tamirciyi önüne getirir. Kalabalık ön hat ve Sürü, kabloyu boşa harcatır.",
+      detail: "Kablo, yoluna çıkan ilk gövdeyi tutar. Tutulan gemi ateş etmeyi sürdürür. Çengel düşerse kablo kopar.",
+    },
+    MIRROR: {
+      name: "Ayna",
+      tag: "Atışı atana geri yollar",
+      role: "Ön kalkanıyla uzun menzilli düz atışları geri yollayan dayanıklı gemidir.",
+      pitch: "Nişancı ve Mızrakçıya karşı güçlüdür. Yandan gelen Avcı, Suikastçı ve Bombacıya karşı zayıftır.",
+      detail: "Yalnız önünü korur. Yakın atışlar, patlamalar ve darbeler yansımaz, kalkanı aşındırır.",
+    },
+    COLOSSUS: {
+      name: "Kolos",
+      tag: "Işınıyla önündeki yayı tarar",
+      role: "Uzun şarjdan sonra önündeki geniş yayı ışınla tarayan en büyük gemidir.",
+      pitch: "Sık duran filoları ve binaları yakar. Yakına giren hızlı gemilere yetişemez.",
+      detail: "Şarj sırasında tarayacağı yay görünür. Yayın dışına çıkan gemi vurulmaz.",
+    },
   },
 
   resource: {

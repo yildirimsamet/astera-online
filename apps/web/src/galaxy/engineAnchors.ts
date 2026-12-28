@@ -32,10 +32,12 @@ const ANCHORS: Readonly<Record<string, readonly Vec3Tuple[]>> = {
   '/assets/models/ships/courier.glb': [[0.214, 0.1958, -0.486], [-0.214, 0.1958, -0.486]],
   '/assets/models/ships/wayfarer.glb': [[0.1408, 0.1312, -0.493], [-0.1435, 0.1312, -0.493]],
   '/assets/models/ships/tempest.glb': [[0.1435, 0.0675, -0.48], [-0.1435, 0.0675, -0.48]],
-  '/assets/models/ships/leviathan.glb': [[0.1219, 0.0594, -0.5], [-0.1246, 0.0594, -0.5]],
-  '/assets/models/ships/praetorian.glb': [[0.3683, -0.0029, -0.42], [-0.3656, -0.0029, -0.42]],
+  // 2026-12-24 (owner): the Colossus's row of four drives, the Mirror's two behind its broad shield and the Hook's two
+  // over two, off a ray from behind.
+  [FLEET_V2_ASSET_MANIFEST.LEVIATHAN.model]: [[0.1674, 0.081, -0.462], [0.0563, 0.081, -0.462], [-0.0563, 0.081, -0.462], [-0.1674, 0.081, -0.462]],
+  [FLEET_V2_ASSET_MANIFEST.PRAETORIAN.model]: [[0.0875, 0.0865, -0.305], [-0.0875, 0.0865, -0.305]],
   '/assets/models/ships/atlas.glb': [[0.3223, 0.1512, -0.515], [-0.3223, 0.1512, -0.515]],
-  '/assets/models/ships/cataclysm.glb': [[0.0027, 0.1192, -0.494]],
+  [FLEET_V2_ASSET_MANIFEST.CATACLYSM.model]: [[0.0932, 0.0646, -0.481], [0.0958, -0.025, -0.414], [-0.0958, -0.025, -0.414], [-0.0932, 0.0646, -0.481]],
   '/assets/models/ships/argosy.glb': [[0.0894, 0.0419, -0.48], [-0.0894, 0.0419, -0.48]],
   '/assets/models/drills/drill.glb': [[-0.005, -0.003, -0.5]],
   '/assets/models/ships/explorer_ship.glb': [[0, 0.0027, -0.31]],

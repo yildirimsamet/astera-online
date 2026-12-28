@@ -99,6 +99,40 @@ export const SIM_PRESETS: readonly SimPreset[] = [
       fieldOnly: true,
     },
   },
+  // The mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md): one a new ship, with the parts that go with it.
+  {
+    id: 'hook-vs-backline',
+    label: 'Çengel vs arka hat',
+    note: 'KM 7 — Çengel, Kalkanların arkasındaki Nişancıları öne çeker; savunan Bağ ve Kaçış takar',
+    config: {
+      attack: { counts: { HOOK: 6, HUNTER: 6, SHIELD: 2 }, level: 2, formation: 'STANDARD', loadouts: { HUNTER: ['RUN_UP'], SHIELD: ['REACTIVE_PLATES'] }, partLevel: 2 },
+      defense: { counts: { SHIELD: 3, SNIPER: 10, REPAIR: 2 }, level: 2, formation: 'STANDARD', loadouts: { SNIPER: ['EVADE'], SHIELD: ['TETHER'] }, partLevel: 2 },
+      seed: 1,
+      fieldOnly: true,
+    },
+  },
+  {
+    id: 'mirror-vs-long-guns',
+    label: 'Ayna vs uzun menzil',
+    note: 'KM 9 — Ayna, önden gelen Nişancı ve Mızrakçı atışını geri yollar; yandan giren Bombacıya dayanamaz',
+    config: {
+      attack: { counts: { MIRROR: 5, SHREDDER: 5, REPAIR: 2 }, level: 2, formation: 'STANDARD', loadouts: { SHREDDER: ['RICOCHET'] }, partLevel: 2 },
+      defense: { counts: { SNIPER: 8, LANCER: 4, BULWARK: 4 }, level: 2, formation: 'STANDARD', loadouts: { SNIPER: ['AVENGER'], BULWARK: ['REACTIVE_PLATES'] }, partLevel: 2 },
+      seed: 1,
+      fieldOnly: true,
+    },
+  },
+  {
+    id: 'colossus-vs-pack',
+    label: 'Kolos vs sıkı blok',
+    note: 'KM 10 — Kolos’un ışını sıkı duran filoyu yakar; Girdap toplar, ışın tarar. Hızlı kanat gemileri Kolos’a yetişir',
+    config: {
+      attack: { counts: { COLOSSUS: 3, VORTEX: 3, SHIELD: 2 }, level: 2, formation: 'STANDARD', loadouts: { COLOSSUS: ['AVENGER'] }, partLevel: 2 },
+      defense: { counts: { SHIELD: 3, SNIPER: 8, REPAIR: 3, BULWARK: 4 }, level: 2, formation: 'FORTRESS', loadouts: { SNIPER: ['RICOCHET'] }, partLevel: 2 },
+      seed: 1,
+      fieldOnly: true,
+    },
+  },
 ];
 
 export function presetConfig(id: string): SimConfig {

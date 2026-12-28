@@ -10,11 +10,13 @@ import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { posedCraft } from '../src/galaxy/model.js';
 import { nativeEngineAnchors } from '../src/galaxy/engineAnchors.js';
 
-/** The hulls renewed on 2026-12-15 and 2026-12-16 (owner picks), with the exhausts each one's stern shows. */
+/** The hulls renewed on 2026-12-15, 2026-12-16 and 2026-12-24 (owner picks), with the exhausts each one's stern shows. */
 const RENEWED = {
   DART: 2, CORSAIR: 2, STRONGHOLD: 4, CITADEL: 4, GARBAGE_COLLECTOR: 2, TALON: 4, VIPER: 3, PIKE: 1, BALLISTA: 2, NULLIFIER: 2, PALADIN: 3,
   // 2026-12-16 (owner): Girdap and EMP get their own new hulls.
   WARDEN: 2, SENTINEL: 2,
+  // 2026-12-24 (owner): the Hook's four drives (two over two), the Mirror's two, the Colossus's row of four.
+  CATACLYSM: 4, PRAETORIAN: 2, LEVIATHAN: 4,
 } as const;
 type Renewed = keyof typeof RENEWED;
 const HULLS = Object.keys(RENEWED) as Renewed[];

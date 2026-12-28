@@ -39,11 +39,12 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('names the engine in play (v4.4: ships break through to a building closed in on every side, owner 2026-12-24) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v4.4');
+  it('names the engine in play (v5.1: Commander Ship v2 on top of v5.0 mid/end game, 2026-12-28) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v5.1');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
-    expect([bodiesOf('SWARM'), FIELD_ROLE.SWARM.hp, FIELD_ROLE.SWARM.blow]).toEqual([4, 62, 11.5]);
+    // three drones, a touch weaker together than the four before (owner 2026-12-25)
+    expect([bodiesOf('SWARM'), FIELD_ROLE.SWARM.hp, FIELD_ROLE.SWARM.blow, FIELD_ROLE.SWARM.every]).toEqual([3, 78, 11.5, 0.75]);
   });
 
   it('produces 10/10 bit-exact mirror draws across all 4 formations', () => {
@@ -238,7 +239,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
 
   it('spreads Sniper shots across multiple targets via overkill tracking (incomingDmg)', () => {
     const atk = fleetOf({ SNIPER: 8 });
-    const def = fleetOf({ SWARM: 2 }); // 8 low-HP drones
+    const def = fleetOf({ SWARM: 3 }); // 9 low-HP drones
     const s = createField({
       seed: 1,
       attack: { fleet: atk, places: formationPlaces(atk, 'STANDARD', 'ATTACK') },
@@ -260,7 +261,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
   // The budget is for those battles, so the engine warms up on one before the timed one (owner 2026-12-17: 300 ms,
   // ~350 ms at a stretch).
   it('keeps a 100-drone Swarm vs Sniper battle under 300 ms CPU via spatial grid, once the engine is warm', () => {
-    const atk = fleetOf({ SWARM: 25 }); // 100 drones
+    const atk = fleetOf({ SWARM: 34 }); // 102 drones
     const def = fleetOf({ SNIPER: 50 }); // 50 snipers
     runMatch(atk, def, 'STANDARD', 'STANDARD', 1);
     // Measured 2026-12-23: ~170 ms, as on v4.2; the better of two runs, as for the heavy battle below.

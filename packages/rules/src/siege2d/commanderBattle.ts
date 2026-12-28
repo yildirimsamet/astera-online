@@ -9,7 +9,7 @@ import {
 import type { ShipType } from '../base2d/ships.js';
 import { MEYDAN, SIEGE_PACE, SIEGE_REACH, armourDealt, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
-import { damageBuilding } from './units.js';
+import { damageBuilding } from './defenses.js';
 import type { FieldPlace, FieldShip, FieldState } from './field.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 import { ownWay } from './ways.js';
@@ -139,10 +139,12 @@ export function injectFieldCommander(
     radius: spec.radius, range: spec.range, near: spec.near, speed: spec.speed, move, pick,
     attackTicks, hitDamage: blow, heal: 0,
     cooldown: 0, target: -1, stealth: 0, struck: false,
-    group: -1, leg: 0, jammed: 0, barred: 0, bar: -1,
+    group: -1, leg: 0, jammed: 0, barred: 0, bar: -1, queued: false, wayX: 0, waySy: 0, pressed: false, crowded: 0,
     aiming: 0, aimAt: -1, aimTicks: cmdr.hull === 'AKINCI' ? 2 : 5, fly: 32, aimToll: 0,
     barrier: 0, barrierMax: 0, down: 0, calm: 0, dome: 0,
     vsBrokenPct: 0, deathBlast: 0,
+    ricochetPct: 0, plates: 0, runUpPct: 0, run: 0, tetherPct: 0, evadeAt: 0,
+    dash: 0, dashX: 0, dashSy: 0, avengePct: 0, grief: 0, mourned: false,
   };
   state.ships.push(unit);
 
@@ -406,6 +408,8 @@ export function handoffSiegeCommander(
     aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0,
     placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1,
     dropX: worldX, dropY: worldY, dropTick: siege.tick, deathBlast: 0,
+    ricochetPct: 0, plates: 0, runUpPct: 0, run: 0, tetherPct: 0, evadeAt: 0, dash: 0,
+    avengePct: 0, grief: 0, mourned: false, hop: null, sentBack: null, swept: null,
     target: null, order: -1, inWay: -1,
   };
   siege.units.push(unit);

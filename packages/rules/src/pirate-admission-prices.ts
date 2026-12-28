@@ -48,4 +48,7 @@ export const PIRATE_ADMISSION_PRICES: Readonly<Record<HullId, Readonly<Resources
   HUNTER: { alloy: 440, crystal: 280, deuterium: 0 },
   GUARDIAN: { alloy: 600, crystal: 520, deuterium: 5 },
   LANCER: { alloy: 420, crystal: 220, deuterium: 5 },
+  HOOK: { alloy: 300, crystal: 320, deuterium: 8 },
+  MIRROR: { alloy: 420, crystal: 460, deuterium: 10 },
+  COLOSSUS: { alloy: 900, crystal: 700, deuterium: 20 },
 };

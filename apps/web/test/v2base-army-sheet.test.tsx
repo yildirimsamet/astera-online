@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { repairQuote, settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { countdown } from '../src/lib/time.js';
-import { armyView } from '../src/v2base/armyModel.js';
+import { armyView, partEffect } from '../src/v2base/armyModel.js';
 
 /**
  * THE ARMY SHEET (buyer's pass, owner 2026-12-03). A ship the Laboratory cannot raise yet says once which Laboratory it needs.
@@ -319,15 +319,32 @@ describe('v2 army sheet: module workshop', () => {
 
   it('the parts that fit a ship but are not made yet are named apart from the owned ones', () => {
     const rows = armyView(withShop(), T0).workshop.loadouts;
-    expect(rows.find((l) => l.ship === 'SWARM')).toMatchObject({ options: ['POWER_CORE', 'REINFORCED_HULL'], missing: ['FRACTURE_AMP', 'DEATH_SHRAPNEL'] });
-    expect(rows.find((l) => l.ship === 'REPAIR')?.missing).toEqual(['DEATH_SHRAPNEL']); // no gun, no Fracture Amp
+    expect(rows.find((l) => l.ship === 'SWARM')).toMatchObject({ options: ['POWER_CORE', 'REINFORCED_HULL'], missing: ['FRACTURE_AMP', 'DEATH_SHRAPNEL', 'RUN_UP'] });
+    expect(rows.find((l) => l.ship === 'REPAIR')?.missing).toEqual(['DEATH_SHRAPNEL', 'REACTIVE_PLATES', 'TETHER', 'EVADE']); // no gun, no Fracture Amp
   });
 
   it('a ship shows only the slots a workshop level opens: no lock promises a level that cannot be built (owner 2026-12-22)', () => {
     open('WORKSHOP', withShop());
     const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
     expect(within(row).getByRole('button', { name: 'Empty slot' })).toBeInTheDocument();
-    expect(within(row).queryByLabelText(/^Opens at/)).toBeNull();
+    // Levels 2 and 3 can be built since 2026-12-24: a lock names each, and no more than they are.
+    expect(within(row).getAllByLabelText(/^Opens at/).map((x) => x.getAttribute('aria-label'))).toEqual(['Opens at Module Workshop 2', 'Opens at Module Workshop 3']);
+  });
+
+  it('a part a higher workshop level sells says which level opens it, not a bare refusal', () => {
+    open('WORKSHOP', withShop());
+    const tile = (id: string) => document.querySelector(`.gk-part[data-part="${id}"]`)?.textContent;
+    expect(tile('RICOCHET')).toContain('Opens at Module Workshop 2');
+    expect(tile('AVENGER')).toContain('Opens at Module Workshop 3');
+    expect(tile('FRACTURE_AMP')).not.toContain('Opens at');
+  });
+
+  it('a next level is a share of a hundred, but Reactive Plates count plates', () => {
+    const doc = base();
+    open('WORKSHOP', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'mw', type: 'MODULE_WORKSHOP', level: 3 }] }, modules: { POWER_CORE: 1, REACTIVE_PLATES: 1 } });
+    const gain = (part: string) => document.querySelector(`.gk-part[data-part="${part}"] [data-gain]`)?.textContent;
+    expect(gain('POWER_CORE')).toBe('11%');
+    expect(gain('REACTIVE_PLATES')).toBe(String(partEffect('REACTIVE_PLATES', 2)));
   });
 
   /** Owner 2026-12-27: "kilitli olan gemide Parça tak alanı olmadığı için Tersane seviyesini yazan yer dikey olarak büyüyor". */

@@ -4,7 +4,7 @@
  * abuse is not written here: that stays in the server (`services/v2/battleShare.ts`).
  */
 export const BATTLE_SHARE = {
-  gems: 50,
+  gems: 30,
   /** How long the post has to stand, counted from when it was written. */
   standsMs: 24 * 3_600_000,
 } as const;

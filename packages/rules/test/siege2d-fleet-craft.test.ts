@@ -378,13 +378,17 @@ describe('F3 gates: each ship does its own job', () => {
 
   // Owner 2026-12-17 (question 4): the best a pulse or a well can take, aiming at the best centre in its reach as it
   // aims, is 3.1 (EMP, radius 2.8) and 3.6 (Vortex, radius 3); the foes move in the aim and the flight. Each gate is
-  // 70 % of that best: a pulse takes a group, not a ship.
-  it('an EMP pulse jams at least 2.2 foes afresh', () => {
-    expect(m.pulseNew / Math.max(1, m.pulses)).toBeGreaterThanOrEqual(2.2);
+  // 70 % of that best: a pulse takes a group, not a ship. Both count bodies: since a Swarm is three drones, not four, the
+  // field holds fewer of them, and the engine before it with three drones takes 2.14 and 2.46.
+  // Owner 2026-12-25: an EMP at 2 (it was 2.2), and NEVER LOWER: under two foes a pulse takes a ship, not a group. When this
+  // turns red, mend the EMP or its aim, not the limit.
+  it('an EMP pulse jams at least 2 foes afresh', () => {
+    expect(m.pulseNew / Math.max(1, m.pulses)).toBeGreaterThanOrEqual(2);
   });
 
-  it('a Vortex well takes at least 2.5 foes', () => {
-    expect(m.wellIn / Math.max(1, m.wells)).toBeGreaterThanOrEqual(2.5);
+  // Owner 2026-12-25: 2.4 (it was 2.5).
+  it('a Vortex well takes at least 2.4 foes', () => {
+    expect(m.wellIn / Math.max(1, m.wells)).toBeGreaterThanOrEqual(2.4);
   });
 
   // Owner 2026-12-17 (question 8): 2.3 a burst is enough. A shell flies at least 0.7 s so a ship that turns sometimes
@@ -421,13 +425,14 @@ describe('F4 gates: each ship stands where its job wants it, the fleet together'
 
   // Owner 2026-12-18 (question 16): no leash on the front; what is left is a front ship dying 8–12 tiles ahead in its
   // charge. Its side's last ship that fights (owner 2026-12-23) and the flankers are not counted (fleetMetrics.ts).
-  it('at most 8 % of the ships that die die alone', () => {
-    expect(pct(m.lonelyDeaths)).toBeLessThanOrEqual(8);
+  // Owner 2026-12-25: 10 % (it was 8): a Swarm of three drones, not four, leaves fewer deaths to take the share of.
+  it('at most 10 % of the ships that die die alone', () => {
+    expect(pct(m.lonelyDeaths)).toBeLessThanOrEqual(10);
   });
 });
 
 describe('F4 crowd: a ship keeps its room from its own ships as it goes (Reynolds separation), not by being shoved', () => {
-  it('four drones on one still tank stand round it side by side: none turns its way to and fro, none pushed into another', () => {
+  it('three drones on one still tank stand round it side by side: none turns its way to and fro, none pushed into another', () => {
     const s = createField({
       seed: 1,
       attack: { fleet: fleet(['SWARM', 0]), places: [{ x: 24, y: 46 }] },
@@ -438,7 +443,7 @@ describe('F4 crowd: a ship keeps its room from its own ships as it goes (Reynold
     tank.speed = 0;
     tank.hitDamage = 1e-6; // the tank only stands there: the drones live to show how they stand
     const drones = s.ships.filter((u) => u.team === 'ATTACK');
-    expect(drones).toHaveLength(4);
+    expect(drones).toHaveLength(3);
     let reached = false;
     const lastX = drones.map((u) => u.x), lastSide = drones.map(() => 0), flips = drones.map(() => 0);
     let overlap = 0;

@@ -1,15 +1,15 @@
 import { CAPSULES, GRID, capsuleHeal, type CapsuleType, type SiegeBoosts } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, SIEGE, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue,
+  BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, RUN_UP, SIEGE, SIEGE_REACH, SWEEP, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue, placed,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, NO_HUD, framed, framedWith, tacticalPose, type Clear, type Pose } from './cameraView.js';
 import { rocketSpotOf } from './rocket.js';
-import { DROP_S, LANDING_S, SHIP_H, type MendField } from './siegeFx.js';
+import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
-import { barrierLeft, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
+import { barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
  * THE MEYDAN ON SCREEN (meydan plan 2026-12-06). Before the battle the fleet hovers where it will line up on the
@@ -137,6 +137,7 @@ function fieldSprite(u: FieldShip, zones: readonly FieldZone[] = []): UnitSprite
     idx: u.idx, ship: u.ship, ...(u.commander ? { commander: u.commander } : {}), team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
     ...(u.jammed > 0 ? { jammed: true } : {}), ...(u.jammed === 0 && u.shredTicks > 0 ? { shredded: true } : {}), ...(raged ? { raged: true } : {}),
   };
+  if (loadedBlow(u, RUN_UP.tiles)) sprite.charged = true;
   if (u.barrierMax <= 0) return sprite;
   return { ...sprite, guard: guardOf(u), ...(u.down > 0 ? { back: 1 - u.down / (barrierClock(u.dome).downSeconds * MEYDAN.tickRate) } : {}) };
 }
@@ -168,9 +169,18 @@ export function fieldYaw(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'face'>)
   return Math.atan2(c.x - a.x, c.y - a.y);
 }
 
-/** A hit's big moment (R4), by what made it: a Lancer's pierce, a Bomber's burst, or a ship gone (its wreck's shrapnel). */
-const bigMoment = (by: FieldShip): { an?: 'LANCE' | 'BOMB' | 'WRECK' } =>
-  (!by.alive ? { an: 'WRECK' } : by.ship === 'LANCER' ? { an: 'LANCE' } : by.ship === 'BOMBER' ? { an: 'BOMB' } : {});
+/** The ground angles (base tiles, x to y) a Colossus's beam runs between, in the order the rules strike (`field.ts` `sweep`). */
+function arcOf(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'team'>, face: number): [number, number] {
+  const a = fieldToWorld(b.side, u.x, u.y);
+  const seen = (angle: number): number => { const p = fieldToWorld(b.side, u.x + Math.cos(angle), u.y + Math.sin(angle)); return Math.atan2(p.y - a.y, p.x - a.x); };
+  const half = ((u.team === 'ATTACK' ? 1 : -1) * SWEEP.arc) / 2;
+  const from = seen(face - half), turn = seen(face + half) - from;
+  return [from, from + Math.atan2(Math.sin(turn), Math.cos(turn))];
+}
+
+/** A hit's big moment (R4), by what made it: a Lancer's pierce, a Bomber's burst, a Colossus's sweep, or a ship gone (its wreck's shrapnel). */
+const bigMoment = (by: FieldShip): { an?: 'LANCE' | 'BOMB' | 'WRECK' | 'SWEEP' } =>
+  (!by.alive ? { an: 'WRECK' } : by.ship === 'LANCER' ? { an: 'LANCE' } : by.ship === 'BOMBER' ? { an: 'BOMB' } : by.ship === 'COLOSSUS' ? { an: 'SWEEP' } : {});
 
 /**
  * An Assassin's first strike (savaş okunabilirliği R8): the rules strike it harder once, on its first release, and tell
@@ -251,10 +261,32 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
     }
     // A shell's burst, a well and a pulse are drawn by the shot that made them; the ships they hurt by their own HITs.
     if (e.kind === 'BURST' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
+    if (e.kind === 'TETHER' || e.kind === 'RICOCHET') {
+      // Out of the hull the blow came on, not the gun.
+      const a = ships[e.from], b = ships[e.to];
+      if (!a || !b) continue;
+      const p = world(a.x, a.y), q = world(b.x, b.y);
+      const way = { from: a.idx, to: b.idx, x0: p.x, y0: p.y, x1: q.x, y1: q.y };
+      if (e.kind === 'RICOCHET') out.push({ kind: 'BOUNCE', by: ships[e.by]?.ship ?? a.ship, ...way, flight: e.flight / MEYDAN.tickRate, foe: a.team === 'ATTACK' });
+      else if (!out.some((m) => m.kind === 'SHARE' && m.from === a.idx && m.to === b.idx)) out.push({ kind: 'SHARE', by: a.ship, ...way, foe: a.team === 'DEFENSE' });
+      continue;
+    }
     const by = ships[e.by];
     if (!by) continue;
     const from = world(by.x, by.y);
-    const kind = e.kind === 'HEAL' ? 'HEAL' : by.team === 'ATTACK' ? 'BLOW' : 'SHOT';
+    const foe = by.team === 'DEFENSE';
+    if (e.kind === 'CRUSH') {
+      const p = world(e.x, e.y);
+      out.push({ kind: 'CRUSH', by: by.ship, x0: p.x, y0: p.y, x1: p.x, y1: p.y, foe });
+      continue;
+    }
+    if (e.kind === 'EVADE') { out.push({ kind: 'EVADE', by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: from.x, y1: from.y, foe }); continue; }
+    if (e.kind === 'SWEEP') {
+      const end = world(by.x + Math.cos(e.face) * e.reach, by.y + Math.sin(e.face) * e.reach);
+      out.push({ kind: 'SWEEP', by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: end.x, y1: end.y, reach: e.reach, arc: arcOf(b, by, e.face), flight: e.ticks / MEYDAN.tickRate, foe });
+      continue;
+    }
+    const kind = e.kind === 'HEAL' ? 'HEAL' : foe ? 'SHOT' : 'BLOW';
     if (e.kind === 'LANCE') {
       const end = world(e.x, e.y);
       const run = Math.hypot(end.x - from.x, end.y - from.y) || 1, flight = e.flight / MEYDAN.tickRate;
@@ -277,7 +309,9 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
     if (!to) continue;
     const p = world(to.x, to.y);
     const at = { by: by.ship, from: by.idx, to: to.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y };
-    if (e.kind === 'BLOCK') {
+    if (e.kind === 'HOOKED' || e.kind === 'PLATE' || e.kind === 'AVENGE') out.push({ kind: e.kind, ...at, foe });
+    else if (e.kind === 'REFLECT') out.push({ kind: 'REFLECT', ...at, flight: e.flight / MEYDAN.tickRate, foe });
+    else if (e.kind === 'BLOCK') {
       const stopped = { by: to.ship, flight: e.flight / MEYDAN.tickRate, foe: to.team === 'DEFENSE' };
       // A Guardian's dome stops it at its edge, where the rules say (G3): drawn there, not moved with the Guardian (no `to`).
       if (to.dome > 0) { const edge = world(e.x, e.y); out.push({ kind: 'GUARD', from: by.idx, x0: from.x, y0: from.y, x1: edge.x, y1: edge.y, ...stopped, dome: to.dome }); }
@@ -397,7 +431,7 @@ export function lineUpFrame(side: BaseSide, size: Size, clear: Clear = NO_HUD, h
 }
 
 /** The siege may open this much farther out than the base's widest view, to hold the fleet too. */
-const SIEGE_FAR = 0.8;
+const SIEGE_FAR = 0.7;
 /** The middle of the fleet and the Command Center's place stand this far in from the edges (pixels). */
 const SIEGE_ROOM = 44;
 /** Field depth the siege is looked at from: the middle of the base's near half. */
@@ -493,6 +527,31 @@ export function battleWells(live: LiveRaid): { x: number; y: number; radius: num
   const b = live.battle;
   if (b?.phase !== 'FIELD') return [];
   return b.field.wells.filter((w) => w.until > b.field.tick).map((w) => ({ ...fieldToWorld(b.side, w.x, w.y), radius: WELL.radius, left: (w.until - b.field.tick) / MEYDAN.tickRate }));
+}
+
+/** Each cable now: from its Hook to the ship on it, or at the base to the gun it holds. */
+export function battleCables(live: LiveRaid): Cable[] {
+  const b = live.battle;
+  if (!b) return [];
+  if (b.phase === 'SIEGE') return b.siege.buildings.flatMap((g) => (g.held && g.alive ? [{ by: g.held.by, at: { x: g.cx, y: g.cy }, foe: false }] : []));
+  return b.field.cables.map((c) => ({ by: c.by, to: c.to, foe: b.field.ships[c.by]!.team === 'DEFENSE' }));
+}
+
+/** Each Colossus charging now: the arc it will sweep, where it stands, and how far through its charge it is (0–1). */
+export function battleCharges(live: LiveRaid): Charge[] {
+  const b = live.battle;
+  if (!b) return [];
+  const whole = FIELD_ROLE.COLOSSUS.aim * MEYDAN.tickRate;
+  const done = (left: number): number => Math.min(1, Math.max(0, 1 - left / whole));
+  if (b.phase === 'SIEGE') {
+    // Over the base it charges between two sweeps, once it stands in its place.
+    return b.siege.units.filter((u) => u.alive && u.ship === 'COLOSSUS' && placed(u) && u.cooldown < whole).map((u) => ({
+      idx: u.idx, x: u.x, y: u.y, reach: u.range + SWEEP.past * SIEGE_REACH, arc: [u.face - SWEEP.arc / 2, u.face + SWEEP.arc / 2], done: done(u.cooldown), foe: u.team === 'DEFENSE',
+    }));
+  }
+  return b.field.ships.filter((u) => u.alive && u.ship === 'COLOSSUS' && u.aiming > 0).map((u) => ({
+    idx: u.idx, ...fieldToWorld(b.side, u.x, u.y), reach: u.range + u.radius + SWEEP.past, arc: arcOf(b, u, u.face), done: done(u.aiming), foe: u.team === 'DEFENSE',
+  }));
 }
 
 /** Field zones are numbered from here (`battleZones`): their ticks are the field's, not the siege's. */

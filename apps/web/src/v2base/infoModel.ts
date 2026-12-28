@@ -4,9 +4,9 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
-  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, nodeCost, raisedBy as raised, raisedHp, rampCharges, repairSpeed, researchStep, siegeBoosts,
-  treeNodeMaxLevel, weaponsOf, type BaseItemType, type LabCapsuleType, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
+  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, moduleSlots, needsFor, nodeCost, raisedBy as raised, raisedHp, rampCharges, repairSpeed, researchStep, siegeBoosts,
+  treeNodeMaxLevel, weaponsOf, type BaseItemType, type LabCapsuleType, type ModuleId, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 
 /**
@@ -14,16 +14,17 @@ import {
  * (`next` null: nothing changes, or there is no next level), and what a Command Center level unlocks.
  * Distances are in tiles.
  */
-export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | 'capsuleSlots' | `storage.${StoredResource}` | `cargo.${StoredResource}`;
+export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | 'capsuleSlots' | 'partSlots' | `storage.${StoredResource}` | `cargo.${StoredResource}`;
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
 export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar' | 'padCarries'; level?: number; params?: Record<string, number> }
-/** A thing the next level brings: a building and how many more, a ship (the Lab: the level it may be raised to), a capsule, a research. */
+/** A thing the next level brings: a building and how many more, a ship (the Lab: the level it may be raised to), a capsule, a ship part, a research. */
 export type Unlock =
   | { kind: 'BUILDING'; type: BaseItemType; more: number }
   | { kind: 'SHIP'; ship: ShipType; level?: number }
   | { kind: 'CAPSULE'; capsule: LabCapsuleType }
+  | { kind: 'PART'; part: ModuleId }
   | { kind: 'NODE'; node: TreeNodeId; level: number };
 export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: Unlock[] }
 
@@ -44,6 +45,8 @@ function unlocksOf(type: BaseItemType, level: number): Unlock[] {
       return SHIP_TYPES.filter((ship) => SHIPS[ship].shipyardLevel === level).map((ship) => ({ kind: 'SHIP', ship }));
     case 'CAPSULE_LAB':
       return LAB_CAPSULES.filter((capsule) => CAPSULES[capsule].labLevel === level).map((capsule) => ({ kind: 'CAPSULE', capsule }));
+    case 'MODULE_WORKSHOP':
+      return MODULE_IDS.filter((part) => MODULES[part].workshopLevel === level).map((part) => ({ kind: 'PART', part }));
     case 'RESEARCH_LAB':
       return [
         ...SHIP_TYPES.flatMap((ship): Unlock[] => { const to = raisedBy(SHIPS[ship].maxLevel, level, (l) => researchStep(ship, l - 1)?.lab); return to > 0 ? [{ kind: 'SHIP', ship, level: to }] : []; }),
@@ -139,11 +142,12 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
     const slots = (l: number) => capsuleCapacity([{ type, level: l }], tree);
     add('capsuleSlots', slots(level), next ? slots(level + 1) : undefined, slots(top));
   }
+  if (type === 'MODULE_WORKSHOP') add('partSlots', moduleSlots(level), next ? moduleSlots(level + 1) : undefined, moduleSlots(top));
   return { level, nextLevel: next ? level + 1 : null, stats, notes, unlocks: next ? unlocksOf(type, level + 1) : [] };
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
-const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'holds', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'partSlots', 'holds', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
 export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels): Stat | null {
@@ -156,7 +160,7 @@ export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels)
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'heart', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', holds: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'heart', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', partSlots: 'bay', holds: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */

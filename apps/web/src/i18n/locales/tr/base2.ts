@@ -10,8 +10,8 @@ export const base2 = {
   info: {
     open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}", fleet: "Hangardaki filo", fleetRoom: "{{n}} yer", fleetEmpty: "Hangar boş", fleetEmptyBody: "Tersanede gemi üret; buraya park eder.", fleetHurt: "{{count}} hasarlı", fleetReady: "Hazır", buildFirst: "Önce bunları kur", noWayOut: "Filo çıkamıyor: sur kapalı. Bir sur parçasını kapı yap.",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
-    short: { hp: "can", dps: "hasar", damage: "hasar", perHour: "üretim", holds: "depo", housing: "yer", capsuleSlots_one: "kapsül", capsuleSlots_other: "kapsül", radarRange: "menzil", charges_one: "atış", charges_other: "atış", refill: "dolum", miners_one: "kazıcı", miners_other: "kazıcı", mendSpeed: "onarım", storage: "depo", cargo: "kargo" },
-    stats: { hp: "Can", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", capsuleSlots: "Kapsül yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" }, cargo: { ALLOY: "Kargo: Alaşım", CRYSTAL: "Kargo: Kristal", DEUTERIUM: "Kargo: Döteryum" } },
+    short: { hp: "can", dps: "hasar", damage: "hasar", perHour: "üretim", holds: "depo", housing: "yer", capsuleSlots_one: "kapsül", capsuleSlots_other: "kapsül", partSlots_one: "yuva", partSlots_other: "yuva", radarRange: "menzil", charges_one: "atış", charges_other: "atış", refill: "dolum", miners_one: "kazıcı", miners_other: "kazıcı", mendSpeed: "onarım", storage: "depo", cargo: "kargo" },
+    stats: { hp: "Can", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", capsuleSlots: "Kapsül yeri", partSlots: "Gemi başına parça yuvası", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" }, cargo: { ALLOY: "Kargo: Alaşım", CRYSTAL: "Kargo: Kristal", DEUTERIUM: "Kargo: Döteryum" } },
     notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcı yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar", padCarries: "Kargo roketinin evi. Roket saldırıya filoyla gider, ganimeti taşır; seviyesi taşıyabileceğini belirler." },
   },
   site: { cleared: "Temizlendi", won: "+{{count}} elmas", idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
@@ -239,6 +239,9 @@ export const base2 = {
     LANCER: "Mızrakçı",
     VORTEX: "Girdap",
     EMP: "EMP",
+    HOOK: "Çengel",
+    MIRROR: "Ayna",
+    COLOSSUS: "Kolos",
   },
   shipInfo: {
     role: {
@@ -253,8 +256,11 @@ export const base2 = {
       GUARDIAN: "Ağır refakatçi. Dostlarının yanında durur; kubbesi dışarıdan gelen atışları tutar.",
       ASSASSIN: "Bariyerin üstünden geçer, doğrudan kulelere dalar.",
       LANCER: "Uzun menzilli delici. Ağır gemileri ve savunma kulelerini yarar.",
-      VORTEX: "Çevresindeki her şeye vurur, yakınındaki kuleleri yavaşlatır.",
+      VORTEX: "Attığı kuyu gemileri içine çeker ve kapanınca vurur. Üste kuleleri yavaşlatır.",
       EMP: "Kuleleri kısa süre susturur, bariyeri deler.",
+      HOOK: "Kablosunu fırlatır, tuttuğu gemiyi kendi hattına çeker. Üste bir kuleyi kilitler.",
+      MIRROR: "Önüne gelen uzun menzilli düz atışları atana geri yollar. Arkası açıktır.",
+      COLOSSUS: "Uzun şarjdan sonra ışınıyla önündeki yayı tarar. Şarj sırasında yayın dışına çıkan gemiyi vuramaz.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -272,6 +278,12 @@ export const base2 = {
       huntsShips: "Binalardan önce yakındaki gemileri avlar",
       armor: "{{n}} zırh: ona gelen her vuruştan {{n}} hasar düşer", shield: "Önden gelen atışları tutan {{n}} puanlık enerji kalkanı açar",
       dome: "Çevresine {{n}} puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur",
+      crush: "Kuyusu kapanınca içinde kalan gemilere vuruşunun {{n}} katı hasar verir",
+      lance: "Mızrağı hattaki bütün gemilerden geçer; geçtiği her gövdede hasarı yarıya iner",
+      hook: "Kablosu yoluna çıkan ilk gemiyi çeker. Üste bir kuleyi {{n}} saniye tutar: kule yalnız Çengel’e ateş eder",
+      mirror: "Kalkanı önden gelen uzun menzilli düz atışı atana geri yollar",
+      sweep: "Ateşten önce {{n}} saniye şarj olur; tarayacağı yay yerde görünür",
+      burns: "Binalara vuruşunun {{n}} katı hasar verir",
     },
   },
   ramp: {
@@ -324,6 +336,9 @@ export const base2 = {
       escort: "Eskort",
       emp: "Silah susturur",
       vortex: "Atışı yavaşlatır",
+      hook: "Gemi çeker",
+      mirror: "Atış yansıtır",
+      sweep: "Işınla tarar",
       stealth: "Gizli vurur",
       shipHunter: "Gemi avcısı",
       wallBreaker: "Sur kırıcı",
@@ -786,6 +801,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Takviyeli Gövde", effect: "+%{{value}} can", short: "+%{{value}} can" },
       FRACTURE_AMP: { name: "Çatlak Yükseltici", effect: "Zırhı kırık ya da bariyeri düşmüş hedefe +%{{value}} hasar", short: "Zırhı kırık hedefe +%{{value}} hasar" },
       DEATH_SHRAPNEL: { name: "Ölüm Şarapneli", effect: "Yok olurken yakındaki düşmanlara canının %{{value}} kadarı şok hasarı", short: "Yok olurken çevreye %{{value}} şok" },
+      RICOCHET: { name: "Sekme Namlusu", effect: "Atışı, hedefin yanındaki düşmana da seker: hasarın %{{value}} kadarı", short: "Yandaki düşmana %{{value}} hasar" },
+      REACTIVE_PLATES: { name: "Reaktif Plaka", effect: "Plaka sayısı: {{value}}. Her plaka bir vuruşu bütünüyle yutar", short: "{{value}} vuruşu yutar" },
+      RUN_UP: { name: "Hız Bobini", effect: "Uzun bir uçuştan sonraki ilk vuruşu +%{{value}} hasar verir", short: "Uzun uçuş sonrası +%{{value}} hasar" },
+      TETHER: { name: "Yük Bağı", effect: "Hasarının %{{value}} kadarını yakındaki en fazla 2 bağlı gemi paylaşır. En az iki gemide takılı olmalı", short: "Hasarın %{{value}} kadarı paylaşılır" },
+      EVADE: { name: "Kaçış İticisi", effect: "Canı %{{value}} altına inince geri sıçrar; bu sırada atışlar ıskalar. Savaşta bir kez", short: "Can %{{value}} altında geri sıçrar" },
+      AVENGER: { name: "İntikam Çekirdeği", effect: "Yakınında üç dost gemi düşünce sonraki vuruşu +%{{value}} hasar verir", short: "Üç dost düşünce +%{{value}} hasar" },
     },
   },
   capsules: {

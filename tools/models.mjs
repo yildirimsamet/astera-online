@@ -215,6 +215,16 @@ const FLEET_V2_MODEL_PATHS = new Set([
   'garbage-collector', 'cataclysm', 'corsair', 'citadel', 'paladin', 'argosy',
 ].map((name) => `ships/${name}.glb`));
 
+/**
+ * THE MERCHANT IS EXEMPT BY INSTRUCTION. It is the one craft in the game nobody
+ * owns and everybody watches arrive — a public event with its own arrival window —
+ * so it is looked at differently from a hull in a formation.
+ *
+ * So are the Hook (cataclysm), Mirror (praetorian) and Colossus (leviathan) hulls the owner gave on 2026-12-24 with
+ * "poligon sayıları iyi, düşürme": near they keep every triangle, far their `_lod` file is cut like any other.
+ */
+const UNCAPPED_CRAFT = new Set(['ships/trade_ship.glb', 'ships/cataclysm.glb', 'ships/praetorian.glb', 'ships/leviathan.glb']);
+
 /** Derived variants: planet mid-detail assets and one low hull for every mobile craft. */
 const LOD_VARIANTS = {
   'test_planet_modal.glb': {
@@ -227,20 +237,14 @@ const LOD_VARIANTS = {
     output: path.replace(/\.glb$/, '_lod.glb'),
     texture: 256,
     simplify: true,
-    triangleCeiling: SHIP_LOD_TRIANGLE_CEILING,
+    // The hulls kept whole are full of texture seams, which the cut never closes: the Hook stops at 3.9k.
+    triangleCeiling: UNCAPPED_CRAFT.has(path) ? 4_000 : SHIP_LOD_TRIANGLE_CEILING,
     // These variants take over only once a hull is roughly sub-60px on mobile.
     // A looser geometric error is required for thin fins and claws to reach the
     // actual triangle ceiling; the post-build assertion below is authoritative.
     error: 0.1,
   }])),
 };
-
-/**
- * THE MERCHANT IS EXEMPT BY INSTRUCTION. It is the one craft in the game nobody
- * owns and everybody watches arrive — a public event with its own arrival window —
- * so it is looked at differently from a hull in a formation.
- */
-const UNCAPPED_CRAFT = new Set(['ships/trade_ship.glb']);
 
 const PATH_POLICY = {
   // UFO's dense UV seams stop ordinary simplification above 10k triangles.
@@ -274,10 +278,6 @@ const PATH_POLICY = {
   // sphere spends 17k triangles and a 4K plate on grooves that collapse below a
   // pixel in flight. Keep the silhouette and a 512px plate; simplify the surface.
   'ships/death_star.glb': { texture: 512, simplify: true, ratio: 0.35, error: 0.01 },
-  // Fleet V2 uses a 768px detail plate by default. This source texture encodes at
-  // the far end of the content range, so keep it inside the owner's approximately
-  // 200–300 KB visual-quality envelope without changing geometry.
-  'ships/praetorian.glb': { texture: 736, simplify: false },
   // This one already shipped with a 512px plate. Keep that approved VRAM and
   // transfer footprint while applying the geometry ceiling; regenerating it at
   // the roster default would make the file larger for no flight-size gain.
@@ -286,7 +286,9 @@ const PATH_POLICY = {
   // back inside the 300 KB transfer budget (the Pike's denser geometry needs 448px), finer than a pixel still at the
   // battle's and the galaxy's closest zoom.
   // The Girdap (warden) and EMP (sentinel) hulls renewed 2026-12-16 encode at 347/372 KB at 768px: the same 512px plate.
-  ...Object.fromEntries(['stronghold', 'citadel', 'garbage-collector', 'talon', 'viper', 'ballista', 'nullifier', 'paladin', 'warden', 'sentinel']
+  // The Hook, Mirror and Colossus hulls of 2026-12-24 wear the other ships' 512px plate too (owner).
+  ...Object.fromEntries(['stronghold', 'citadel', 'garbage-collector', 'talon', 'viper', 'ballista', 'nullifier', 'paladin', 'warden', 'sentinel',
+    'cataclysm', 'praetorian', 'leviathan']
     .map((id) => [`ships/${id}.glb`, { texture: 512, simplify: false }])),
   'ships/pike.glb': { texture: 448, simplify: false },
 };
@@ -481,7 +483,7 @@ for (const source of sources) {
     }
     const ceiling = base.triangleCeiling ?? (monument
       ? MONUMENT_TRIANGLE_CEILING
-      : FLEET_V2_MODEL_PATHS.has(rel) ? SHIP_TRIANGLE_CEILING : undefined);
+      : FLEET_V2_MODEL_PATHS.has(rel) && !UNCAPPED_CRAFT.has(rel) ? SHIP_TRIANGLE_CEILING : undefined);
     let after;
     if (monument || base.rebake) {
       const { prepareMonumentModel } = await import('./monument-models.mjs');

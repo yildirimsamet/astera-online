@@ -259,6 +259,11 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(hue('REPAIR')).toBeLessThan(55);
     expect(hue('BULWARK')).toBeGreaterThan(195);
     expect(hue('BULWARK')).toBeLessThan(230);
+    // The owner's hulls of 2026-12-24: acid lime, ice-blue glass, gold.
+    for (const [ship, from, to] of [['HOOK', 62, 82], ['MIRROR', 198, 212], ['COLOSSUS', 38, 50]] as const) {
+      expect(hue(ship), ship).toBeGreaterThan(from);
+      expect(hue(ship), ship).toBeLessThan(to);
+    }
     for (const ship of ['SHIELD', 'SHREDDER'] as const) { expect(hue(ship), ship).toBeGreaterThan(175); expect(hue(ship), ship).toBeLessThan(200); }
   });
 

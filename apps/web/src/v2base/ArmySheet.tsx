@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MODULE_MAX_LEVEL, SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipPrice, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
+import { MODULES, MODULE_MAX_LEVEL, SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipPrice, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import {
   Choices, CostLine, Dialog, EmptyState, FitCard, FitStage, GameButton, GameTabs, Glyph, PartCard, PartRow, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
   type GlyphId, type PartCardFooter, type PartSlotView,
@@ -304,7 +304,7 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, onFit, slot
   const footOf = (r: ModuleRow): PartCardFooter => {
     if (running?.module === r.module) return { kind: 'running', text: countdown(timeLeft(running.endsAt - now)) };
     if (r.next === null) return { kind: 'note', text: t('base2.army.maxed') };
-    if (r.refusal !== null && r.refusal !== 'NOT_ENOUGH') return { kind: 'locked', text: t(`base2.refuse.${refusalKey(r.refusal)}`) };
+    if (r.refusal !== null && r.refusal !== 'NOT_ENOUGH') return { kind: 'locked', text: r.refusal === 'WORKSHOP_TOO_LOW' ? t('base2.modules.slotLocked', { level: r.opensAt }) : t(`base2.refuse.${refusalKey(r.refusal)}`) };
     return { kind: 'price', verb: t(r.level > 0 ? 'base2.modules.raise' : 'base2.modules.make'), art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost };
   };
   return (
@@ -327,7 +327,7 @@ function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, onFit, slot
           <PartCard key={r.module} part={r.module} art={PART_ART[r.module]} tint={PART_TINT[r.module]} name={partName(r.module)}
             level={r.level} maxLevel={MODULE_MAX_LEVEL} levelLabel={t('base2.army.levelShort', { level: r.level })} missing={t('base2.modules.missing')}
             effect={t(`base2.modules.items.${r.module}.short`, { value: partEffect(r.module, Math.max(1, r.level)) })}
-            {...(r.level > 0 && r.nextEffect !== null ? { gain: t('base2.info.percent', { n: r.nextEffect }) } : {})}
+            {...(r.level > 0 && r.nextEffect !== null ? { gain: MODULES[r.module].effect.plates ? String(r.nextEffect) : t('base2.info.percent', { n: r.nextEffect }) } : {})}
             footer={footOf(r)} {...(r.next ? { time: cardClock(r.next.seconds) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />

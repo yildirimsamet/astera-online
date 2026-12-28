@@ -11,8 +11,8 @@ export const base2 = {
   info: {
     open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", fleet: "Fleet in the hangars", fleetRoom: "{{n}} room", fleetEmpty: "Hangars empty", fleetEmptyBody: "Train ships at the Shipyard; they park here.", fleetHurt: "{{count}} damaged", fleetReady: "Ready", buildFirst: "Build these first", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
-    short: { hp: "HP", dps: "damage", damage: "damage", perHour: "output", holds: "storage", housing: "room", capsuleSlots_one: "capsule", capsuleSlots_other: "capsules", radarRange: "range", charges_one: "shot", charges_other: "shots", refill: "refill", miners_one: "miner", miners_other: "miners", mendSpeed: "repair", storage: "storage", cargo: "cargo" },
-    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" }, cargo: { ALLOY: "Cargo: Alloy", CRYSTAL: "Cargo: Crystal", DEUTERIUM: "Cargo: Deuterium" } },
+    short: { hp: "HP", dps: "damage", damage: "damage", perHour: "output", holds: "storage", housing: "room", capsuleSlots_one: "capsule", capsuleSlots_other: "capsules", partSlots_one: "slot", partSlots_other: "slots", radarRange: "range", charges_one: "shot", charges_other: "shots", refill: "refill", miners_one: "miner", miners_other: "miners", mendSpeed: "repair", storage: "storage", cargo: "cargo" },
+    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", partSlots: "Part slots per ship", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" }, cargo: { ALLOY: "Cargo: Alloy", CRYSTAL: "Cargo: Crystal", DEUTERIUM: "Cargo: Deuterium" } },
     notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Your Prospector flies half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars", padCarries: "Home of the cargo rocket. It flies with every raid and carries the loot home; its level sets how much." },
   },
   site: { cleared: "Cleared", won: "+{{count}} gems", idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
@@ -240,6 +240,9 @@ export const base2 = {
     LANCER: "Lancer",
     VORTEX: "Vortex",
     EMP: "EMP",
+    HOOK: "Grappler",
+    MIRROR: "Mirror",
+    COLOSSUS: "Colossus",
   },
   shipInfo: {
     role: {
@@ -254,8 +257,11 @@ export const base2 = {
       GUARDIAN: "Heavy escort. Stays beside allies; its dome stops shots coming in from outside.",
       ASSASSIN: "Passes over the barrier and dives straight at the towers.",
       LANCER: "Long-range piercer that breaks heavy ships and defense towers.",
-      VORTEX: "Strikes everything around it and slows the towers near it.",
+      VORTEX: "Its well pulls ships in and strikes when it closes. At a base it slows the towers.",
       EMP: "Silences towers for a moment and breaches the barrier.",
+      HOOK: "Fires a cable and drags the ship it catches into your line. At a base it pins a tower.",
+      MIRROR: "Sends straight long-range shots from the front back at the ship that fired. Its back is open.",
+      COLOSSUS: "After a long charge its beam sweeps the arc in front. A ship that leaves the arc during the charge is not hit.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -273,6 +279,12 @@ export const base2 = {
       huntsShips: "Hunts nearby ships before buildings",
       armor: "Armour {{n}}: every hit on it loses {{n}} damage", shield: "Raises a {{n}}-point energy shield that stops shots from the front",
       dome: "Raises a {{n}}-point dome around itself: shots from outside stop on it",
+      crush: "When its well closes, ships still inside take {{n}}× its blow",
+      lance: "Its lance runs through every ship in line; each hull it passes halves its damage",
+      hook: "Its cable drags the first ship in its way. At a base it holds a tower for {{n}} seconds: the tower can fire only at the Grappler",
+      mirror: "Its shield sends a straight long-range shot from the front back at the ship that fired",
+      sweep: "Charges for {{n}} seconds before it fires; the arc it will sweep shows on the ground",
+      burns: "Deals {{n}}× its blow to buildings",
     },
   },
   ramp: {
@@ -325,6 +337,9 @@ export const base2 = {
       escort: "Escort",
       emp: "Silences guns",
       vortex: "Slows guns",
+      hook: "Pulls ships",
+      mirror: "Sends shots back",
+      sweep: "Sweeping beam",
       stealth: "Strikes unseen",
       shipHunter: "Ship hunter",
       wallBreaker: "Wall breaker",
@@ -788,6 +803,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Reinforced Hull", effect: "+{{value}}% HP", short: "+{{value}}% HP" },
       FRACTURE_AMP: { name: "Fracture Amp", effect: "+{{value}}% damage to a target with broken armour or a downed barrier", short: "+{{value}}% against broken armour" },
       DEATH_SHRAPNEL: { name: "Death Shrapnel", effect: "On death, shock to nearby foes worth {{value}}% of its HP", short: "{{value}}% shock around it on death" },
+      RICOCHET: { name: "Ricochet Barrel", effect: "Its shot bounces to the foe beside the target for {{value}}% of the damage", short: "{{value}}% damage to a second foe" },
+      REACTIVE_PLATES: { name: "Reactive Plates", effect: "Plates: {{value}}. Each plate swallows one whole hit", short: "Hits swallowed: {{value}}" },
+      RUN_UP: { name: "Run-up Coil", effect: "Its first blow after a long flight deals +{{value}}% damage", short: "+{{value}}% damage after a long flight" },
+      TETHER: { name: "Load Tether", effect: "Up to 2 linked ships nearby take {{value}}% of its damage for it. At least two ships must wear it", short: "{{value}}% of its damage is shared" },
+      EVADE: { name: "Escape Thruster", effect: "Below {{value}}% hull it leaps back, and shots miss it on the way. Once a battle", short: "Leaps back below {{value}}% HP" },
+      AVENGER: { name: "Avenger Core", effect: "Once three allies fall near it, its next blow deals +{{value}}% damage", short: "+{{value}}% damage after three losses" },
     },
   },
   capsules: {

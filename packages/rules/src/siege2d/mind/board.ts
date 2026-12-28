@@ -1,6 +1,7 @@
 import type { FieldGroup, FieldNote, FieldShip, FieldState } from '../field.js';
-import { BARRIER_REACH, HISAR_AEGIS_COS, LANCE, PULSE, armourDealt, domeEntry, facesFrom } from '../roles.js';
+import { BARRIER_REACH, CABLE, CLOSE_BAND, HISAR_AEGIS_COS, LANCE, PULSE, SWEEP, armourDealt, domeEntry, facesFrom, frontOf, returnable } from '../roles.js';
 import type { SiegeTeam } from '../types.js';
+import { detAtan2 } from '../../combat2d/detMath.js';
 
 /**
  * THE FLEET'S BOARD (docs/savas-zekasi-plani-2026-12-16.md §5.1): what every mind on the field reads alike — distances,
@@ -36,9 +37,7 @@ export const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 
 
 /** `w`'s barrier, round its true nose (`face`, which turns at `turnRate`), faces `from`. */
 export const facesByNose = (w: FieldShip, from: { x: number; sy: number }): boolean =>
-  w.commander === 'HISAR'
-    ? facesFrom(w.face, from.x - w.x, from.sy - w.sy, HISAR_AEGIS_COS)
-    : facesFrom(w.face, from.x - w.x, from.sy - w.sy);
+  facesFrom(w.face, from.x - w.x, from.sy - w.sy, w.commander === 'HISAR' ? HISAR_AEGIS_COS : frontOf(w.ship));
 
 /** A Shield's front: a barrier round the nose (a dome is a barrier too, all round its ship; `FieldShip.dome`). */
 export const hasFront = (u: FieldShip): boolean => u.barrierMax > 0 && u.dome === 0;
@@ -47,7 +46,7 @@ export const hasFront = (u: FieldShip): boolean => u.barrierMax > 0 && u.dome ==
 export interface Wall { readonly by: FieldShip; readonly x: number; readonly sy: number }
 
 /** The nearest standing front of `barriers` (not `mark`'s own) facing `u` across its line of fire at `mark`, and how far along the line. */
-function frontInWay(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): { w: FieldShip; t: number } | undefined {
+function frontInWay(u: { x: number; sy: number }, mark: FieldShip, barriers: readonly FieldShip[]): { w: FieldShip; t: number } | undefined {
   const lx = mark.x - u.x, ly = mark.sy - u.sy, len2 = lx * lx + ly * ly;
   if (len2 < 1e-9) return undefined;
   let best: FieldShip | undefined, bestT = 1;
@@ -79,7 +78,7 @@ export function domeInWay(u: { x: number; sy: number }, at: { x: number; sy: num
  * Where `u`'s shot at `mark` is stopped: by the first barrier on its way — a front facing it across the line, or a dome it
  * comes into — else by `mark`'s own front facing `u`; none, the shot goes home.
  */
-export function wallFor(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): Wall | undefined {
+export function wallFor(u: { x: number; sy: number }, mark: FieldShip, barriers: readonly FieldShip[]): Wall | undefined {
   const front = frontInWay(u, mark, barriers), dome = domeInWay(u, mark, barriers);
   if (dome && (!front || dome.t < front.t)) return { by: dome.w, x: u.x + (mark.x - u.x) * dome.t, sy: u.sy + (mark.sy - u.sy) * dome.t };
   if (front) return { by: front.w, x: front.w.x, sy: front.w.sy };
@@ -98,12 +97,42 @@ export function lanceStop(u: FieldShip, v: FieldShip, barriers: readonly FieldSh
   return undefined;
 }
 
-/** The ships of `foes` a lance from `u` at `mark` runs through, nearest first (it passes barriers; `LANCE`). */
+/** A Mirror whose raised front faces `u`: a lance or a beam that comes on it goes no further. */
+const mirrors = (w: FieldShip, u: FieldShip): boolean => w.ship === 'MIRROR' && barrierUp(w) && facesByNose(w, u);
+
+/** The ships of `foes` a Colossus's beam from `u` strikes, swept `SWEEP.arc` round `heading`: all but those behind a Mirror facing it. */
+export function sweptBy(u: FieldShip, heading: number, foes: readonly FieldShip[]): { v: FieldShip; off: number }[] {
+  const reach = u.range + u.radius + SWEEP.past;
+  const faces = foes.filter((w) => mirrors(w, u));
+  return foes.flatMap((v) => {
+    const dx = v.x - u.x, dy = v.sy - u.sy, d = span(dx, dy);
+    if (d > reach + v.radius) return [];
+    const off = d < 1e-6 ? 0 : wrapAngle(detAtan2(dy, dx) - heading);
+    return Math.abs(off) > SWEEP.arc / 2 || (faces.length > 0 && frontInWay(u, v, faces)) ? [] : [{ v, off }];
+  });
+}
+
+/** The hull a Hook's cable from `u` at `mark` takes: the first foe on its way, else `mark` itself. */
+export function cableTakes(u: FieldShip, mark: FieldShip, foes: readonly FieldShip[]): FieldShip {
+  const lx = mark.x - u.x, ly = mark.sy - u.sy, len2 = lx * lx + ly * ly;
+  let best = mark, bestT = 1;
+  if (len2 < 1e-9) return mark;
+  for (const w of foes) {
+    if (w === mark) continue;
+    const t = ((w.x - u.x) * lx + (w.sy - u.sy) * ly) / len2;
+    if (t <= 0 || t > bestT + EPS_TIE || (Math.abs(t - bestT) <= EPS_TIE && best.localId < w.localId)) continue;
+    const px = u.x + lx * t - w.x, py = u.sy + ly * t - w.sy, reach = w.radius * CABLE.wide;
+    if (px * px + py * py <= reach * reach) { best = w; bestT = t; }
+  }
+  return best;
+}
+
+/** The ships of `foes` a lance from `u` at `mark` runs through, nearest first (it passes barriers but a Mirror's; `LANCE`). */
 export function lanceThrough(u: FieldShip, mark: FieldShip, foes: readonly FieldShip[]): FieldShip[] {
   const len = span(mark.x - u.x, mark.sy - u.sy) || 1;
   const dx = (mark.x - u.x) / len, dy = (mark.sy - u.sy) / len;
   const reach = u.range + u.radius + LANCE.past;
-  return foes
+  const line = foes
     .map((v) => ({ v, t: (v.x - u.x) * dx + (v.sy - u.sy) * dy }))
     .filter(({ v, t }) => {
       if (t <= 0 || t > reach + v.radius) return false;
@@ -112,13 +141,18 @@ export function lanceThrough(u: FieldShip, mark: FieldShip, foes: readonly Field
     })
     .sort((a, b) => (Math.abs(a.t - b.t) > EPS_TIE ? a.t - b.t : a.v.localId - b.v.localId))
     .map(({ v }) => v);
+  const end = line.findIndex((v) => mirrors(v, u));
+  return end < 0 ? line : line.slice(0, end + 1);
 }
 
 /** A diver: a seen foe with a short gun (this reach at most)… */
-export const DIVER_REACH = 7;
-/** A far gun whose shot a barrier stops (`field.ts` `release`): not a Bomber's shell (it falls from above), not a lance
- *  (it runs through); a gun beyond `DIVER_REACH`. What a Shield screens its side from. */
-export const farStoppable = (f: FieldShip): boolean => f.range > DIVER_REACH && f.ship !== 'BOMBER' && f.ship !== 'LANCER';
+export const DIVER_REACH = CLOSE_BAND;
+/** A far gun whose shot a barrier stops (`field.ts` `release`): not a Bomber's shell (it falls from above), not a lance or
+ *  a Colossus's beam (they run through), not a Hook's cable; a gun beyond `DIVER_REACH`. What a Shield screens its side from. */
+export const farStoppable = (f: FieldShip): boolean =>
+  f.range > DIVER_REACH && f.ship !== 'BOMBER' && f.ship !== 'LANCER' && f.ship !== 'COLOSSUS' && f.ship !== 'HOOK';
+/** What `w` screens its side from: a Shield from the far guns a barrier stops, a Mirror from those it sends back. */
+export const screensFrom = (w: FieldShip): ((f: FieldShip) => boolean) => (w.ship === 'MIRROR' ? (f) => returnable(f.ship) : farStoppable);
 /** …within reach of a ship of the back line `back`. */
 export const isDiver = (d: FieldShip, back: readonly FieldShip[]): boolean =>
   d.alive && d.stealth === 0 && d.hitDamage > 0 && d.range <= DIVER_REACH && back.some((b) => gapOf(d, b) <= d.range + STRIKE_SLACK);
@@ -164,6 +198,8 @@ export function tollOf(by: FieldShip, to: FieldShip, blow: number, blocked: bool
 
 /** The ledger finishes `o`: the blows on their way to it — in flight, and aimed unless `inFlightOnly` — take all it has (5 % to spare). */
 export function finished(o: FieldShip, inFlightOnly = false): boolean {
+  // Plates swallow blows whole, however heavy: what is on its way may take nothing off it.
+  if (o.plates > 0) return false;
   return (o.incomingDmg + (inFlightOnly ? 0 : o.aimedDmg)) * 0.95 >= o.hp + (o.down === 0 ? o.barrier : 0);
 }
 

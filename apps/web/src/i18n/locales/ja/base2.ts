@@ -10,8 +10,8 @@ export const base2 = {
   info: {
     open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}", fleet: "格納庫の艦隊", fleetRoom: "{{n}}枠", fleetEmpty: "格納庫は空です", fleetEmptyBody: "造船所で艦を建造すると、ここに停泊します。", fleetHurt: "{{count}}隻損傷", fleetReady: "出撃可能", buildFirst: "先にこれらを建設", noWayOut: "艦隊が出撃できません：壁が閉じています。壁をゲートにしてください。",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
-    short: { hp: "耐久", dps: "火力", damage: "威力", perHour: "産出", holds: "貯蔵", housing: "枠", capsuleSlots_one: "枠", capsuleSlots_other: "枠", radarRange: "射程", charges_one: "発", charges_other: "発", refill: "補充", miners_one: "採掘機", miners_other: "採掘機", mendSpeed: "速度", storage: "貯蔵", cargo: "積荷" },
-    stats: { hp: "耐久", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
+    short: { hp: "耐久", dps: "火力", damage: "威力", perHour: "産出", holds: "貯蔵", housing: "枠", capsuleSlots_one: "枠", capsuleSlots_other: "枠", partSlots_one: "スロット", partSlots_other: "スロット", radarRange: "射程", charges_one: "発", charges_other: "発", refill: "補充", miners_one: "採掘機", miners_other: "採掘機", mendSpeed: "速度", storage: "貯蔵", cargo: "積荷" },
+    stats: { hp: "耐久", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", partSlots: "艦ごとのパーツ枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
     notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの飛行速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる", padCarries: "貨物ロケットの発射場。ロケットは攻撃に同行して戦利品を運ぶ。レベルで運べる量が決まる。" },
   },
   site: { cleared: "撤去完了", won: "ジェム +{{count}}", idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
@@ -239,6 +239,9 @@ export const base2 = {
     LANCER: "ランサー",
     VORTEX: "ボルテックス",
     EMP: "EMP",
+    HOOK: "グラップラー",
+    MIRROR: "ミラー",
+    COLOSSUS: "コロッサス",
   },
   shipInfo: {
     role: {
@@ -253,8 +256,11 @@ export const base2 = {
       GUARDIAN: "重護衛艦。味方のそばに留まり、ドームが外からの射撃を止める。",
       ASSASSIN: "バリアを飛び越え、砲塔へ直行する。",
       LANCER: "長射程の貫通射撃。重量艦と防衛砲塔を打ち抜く。",
-      VORTEX: "周囲すべてを攻撃し、近くの砲塔を遅くする。",
+      VORTEX: "放った渦が艦を引き込み、閉じるときに打撃を与える。基地では砲塔を遅くする。",
       EMP: "砲塔を短時間止め、バリアを破る。",
+      HOOK: "ケーブルを撃ち、捕まえた艦を味方の列へ引き寄せる。基地では砲塔を1基押さえる。",
+      MIRROR: "正面から来る長射程の直射を撃った相手へ返す。後ろは無防備。",
+      COLOSSUS: "長いチャージの後、ビームで前方の扇形をなぎ払う。チャージ中に扇形から出た艦には当たらない。",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -272,6 +278,12 @@ export const base2 = {
       huntsShips: "建物より近くの艦を先に狙う",
       armor: "装甲{{n}}：受ける攻撃のダメージを{{n}}減らす", shield: "前方の射撃を防ぐ{{n}}ポイントのエネルギーシールドを張る",
       dome: "周囲に{{n}}ポイントのドームを張る：外からの射撃はドームで止まる",
+      crush: "渦が閉じるとき、中に残る艦に攻撃の{{n}}倍のダメージを与える",
+      lance: "槍は列上のすべての艦を貫く。艦体を1つ貫くたびにダメージが半分になる",
+      hook: "ケーブルは進路上の最初の艦を引き寄せる。基地では砲塔を{{n}}秒押さえ、その砲塔はグラップラーしか撃てない",
+      mirror: "シールドが、正面から来る長射程の直射を撃った相手へ返す",
+      sweep: "発射前に{{n}}秒チャージする。なぎ払う範囲は地面に表示される",
+      burns: "建物に攻撃の{{n}}倍のダメージを与える",
     },
   },
   ramp: {
@@ -324,6 +336,9 @@ export const base2 = {
       escort: "護衛",
       emp: "砲を沈黙させる",
       vortex: "砲撃を遅らせる",
+      hook: "艦を引き寄せる",
+      mirror: "射撃を返す",
+      sweep: "なぎ払うビーム",
       stealth: "姿を隠して攻撃",
       shipHunter: "艦船ハンター",
       wallBreaker: "壁破壊",
@@ -786,6 +801,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "強化装甲", effect: "耐久+{{value}}%", short: "耐久+{{value}}%" },
       FRACTURE_AMP: { name: "破砕増幅器", effect: "装甲破損・バリア停止中の敵へダメージ+{{value}}%", short: "装甲破損の敵へ+{{value}}%" },
       DEATH_SHRAPNEL: { name: "死の破片", effect: "撃沈時、近くの敵に耐久の{{value}}%の衝撃ダメージ", short: "撃沈時、周囲に{{value}}%の衝撃" },
+      RICOCHET: { name: "跳弾バレル", effect: "射撃が標的の隣の敵へ跳ね、ダメージの{{value}}%を与える", short: "隣の敵にも{{value}}%のダメージ" },
+      REACTIVE_PLATES: { name: "反応装甲板", effect: "装甲板：{{value}}枚。1枚が攻撃1回を完全に受け止める", short: "攻撃を{{value}}回受け止める" },
+      RUN_UP: { name: "助走コイル", effect: "長く飛んだ後の最初の攻撃がダメージ+{{value}}%", short: "長い飛行の後、ダメージ+{{value}}%" },
+      TETHER: { name: "負荷リンク", effect: "受けるダメージの{{value}}%を近くのリンク艦（最大2隻）が分担する。2隻以上に装着が必要", short: "ダメージの{{value}}%を分担" },
+      EVADE: { name: "脱出スラスター", effect: "耐久が{{value}}%を下回ると後方へ跳び、その間の射撃は外れる。戦闘中1回", short: "耐久{{value}}%未満で後方へ跳ぶ" },
+      AVENGER: { name: "報復コア", effect: "近くで味方が3隻落ちると、次の攻撃がダメージ+{{value}}%", short: "味方3隻の撃沈後、ダメージ+{{value}}%" },
     },
   },
   capsules: {

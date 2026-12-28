@@ -1,11 +1,12 @@
 import {
-  MODULE_MAX_LEVEL, NEUTRAL_REST_MS, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
+  MODULES, MODULE_IDS, MODULE_MAX_LEVEL, NEUTRAL_REST_MS, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
   limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
 import { CLAN } from '@astera/rules';
 import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { base2 as en } from '../i18n/locales/en/base2.js';
 import { base2 as tr } from '../i18n/locales/tr/base2.js';
+import { partEffect } from '../v2base/armyModel.js';
 import { RULE_TOPICS, rulesFacts } from '../v2base/rulesFacts.js';
 import { shipDress } from '../v2base/shipSkin.js';
 import type { WikiBlock, WikiLanguage, WikiSection } from './model.js';
@@ -63,6 +64,16 @@ function shipSection(language: WikiLanguage, ship: ShipType): WikiSection {
     { kind: 'stats', items: [[l[0], spec.shipyardLevel], [l[1], spec.housing], [l[2], spec.maxLevel]].map(([label, value]) => ({ key: String(label), label: String(label), value: String(value) })) });
 }
 
+/** Every part, the workshop level that sells it and its line with the figures of its three levels. */
+function partTable(language: WikiLanguage): WikiBlock {
+  const words = WORDS[language].modules.items;
+  const columns = language === 'tr' ? ['Parça', 'Atölye seviyesi', 'Etkisi (1 / 2 / 3. seviye)'] : ['Part', 'Workshop level', 'What it does (level 1 / 2 / 3)'];
+  return {
+    kind: 'table', caption: language === 'tr' ? 'Parçalar' : 'Parts', columns,
+    rows: MODULE_IDS.map((id) => [words[id].name, String(MODULES[id].workshopLevel), words[id].effect.replace('{{value}}', [1, 2, 3].map((level) => partEffect(id, level)).join(' / '))]),
+  };
+}
+
 const minutes = ORBIT_MS / 60_000;
 
 /** The moment the challenge's week turns, on the clock of one zone. */
@@ -99,7 +110,7 @@ function turkish(): SiteArticle[] {
       section('traps', 'Tuzaklar', p('Plazma Mayını, İtici Tuzak ve EMP Tuzağı saldırana görünmez. Gemi üstüne gelince çalışır.')),
       section('plan', 'Yerleşim', list('Depoları ve Komuta Merkezini ortaya, kuleleri çevresine koy.', 'Bir kulenin kör noktasını öbürünün menzili kapatsın.', 'Evde kalan gemiler saldırıyı üssünün önündeki meydanda karşılar.')),
     ] },
-    { slug: 'ships', image: shipDress('SWARM').card, title: 'Gemiler', description: 'On üç gemi türünün görevi, açıldığı Tersane seviyesi ve hangarda kapladığı yer.', sections: SHIP_TYPES.map((ship) => shipSection('tr', ship)) },
+    { slug: 'ships', image: shipDress('SWARM').card, title: 'Gemiler', description: `${String(SHIP_TYPES.length)} gemi türünün görevi, açıldığı Tersane seviyesi ve hangarda kapladığı yer.`, sections: SHIP_TYPES.map((ship) => shipSection('tr', ship)) },
     { slug: 'attack', image: model('LAUNCH_PAD'), title: 'Saldırı adım adım', description: 'Hedef seçmekten filonun dönüşüne kadar bir saldırının bütün adımları.', sections: [
       section('steps', 'Adımlar', list(
         'Galakside bir hedef seç. Üsse sonda gönderirsen yerleşimini ve savunmasını önceden görürsün.',
@@ -114,6 +125,12 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Savaş ve yıldızlar', description: 'Meydan savaşı, kuşatma, savaş kapsülleri ve yıldızların nasıl kazanıldığı.', sections: [
       section('phases', 'İki aşama', p('Meydan: savunan filo seni üssün önünde karşılar. Kuşatma: meydanı kazanan gemilerin üsse girer ve yapıları yıkar.'), p('Dayanıklı gemileri öne, uzaktan vuranları arkaya diz. Savaş sırasında bir gemi grubuna hedef gösterebilir veya onu yönlendirebilirsin.')),
+      section('shape', 'Sık mı, açık mı dizmeli?', list(
+        `Sık diziliş: ${w.ships.GUARDIAN} kubbesi ve ${parca.TETHER.name} birbirine yakın gemileri korur.`,
+        `Sık dizilişin karşılığı alan vuruşudur: ${w.ships.BOMBER}, ${w.ships.VORTEX}, ${w.ships.EMP} ve ${w.ships.COLOSSUS} yan yana duran gemilerin hepsine vurur.`,
+        `Açık diziliş alan vuruşunu boşa çıkarır. Karşılığı tek gemiyi seçenlerdir: ${w.ships.HUNTER}, ${w.ships.ASSASSIN} ve ${w.ships.HOOK}.`,
+        `${w.ships.MIRROR} yalnız önünü korur. Ona yandan gel veya patlayan vuruş kullan.`,
+        `${w.ships.LANCER} atışı geçtiği her gövdede yarıya iner. Öne dayanıklı gemi koymak arkadakileri korur.`)),
       rule('tr', 'trophies'),
       section('capsules', 'Savaş kapsülleri', p('Kapsülü savaş alanında istediğin yere bırakırsın.'), { kind: 'table', caption: 'Kapsüller', columns: ['Kapsül', 'Etkisi'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [kapsul[id].name, fill(kapsul[id].effect)]).concat([[kapsul.BREAKER.name, kapsul.BREAKER.effectNoWalls]]) }),
     ] },
@@ -136,7 +153,7 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Araştırma ve parçalar', description: 'Araştırma Laboratuvarı, araştırma ağacı ve Modül Atölyesinde yapılan gemi parçaları.', sections: [
       section('lab', 'Araştırma Laboratuvarı', p('Laboratuvar iki işi yapar: gemi türlerinin seviyesini yükseltir ve araştırma ağacını ilerletir. Aynı anda bir araştırma sürer.'), p('Ağacın gövdesi herkes içindir. Saldırı ve Savunma dalları oradan ayrılır.')),
-      section('parts', 'Gemi parçaları', p(`Modül Atölyesi parça üretir ve ${String(MODULE_MAX_LEVEL)}. seviyeye kadar geliştirir. Parça bir gemi türüne takılır ve o türün bütün gemilerinde çalışır.`), list(parca.POWER_CORE.name + ': daha çok hasar.', parca.REINFORCED_HULL.name + ': daha çok gövde.', parca.FRACTURE_AMP.name + ': zırhı kırılmış hedefe daha çok hasar.', parca.DEATH_SHRAPNEL.name + ': düşerken yakındaki düşmana hasar.')),
+      section('parts', 'Gemi parçaları', p(`Modül Atölyesi parça üretir ve ${String(MODULE_MAX_LEVEL)}. seviyeye kadar geliştirir. Parça bir gemi türüne takılır ve o türün bütün gemilerinde çalışır.`), p('Atölyenin her seviyesi gemi türü başına bir yuva ve yeni parçalar açar. Her parça her gemiye uymaz.'), partTable('tr')),
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
       section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
@@ -199,7 +216,7 @@ function english(): SiteArticle[] {
       section('traps', 'Traps', p('The mine, the spring and the EMP trap are hidden from the attacker. They go off when a ship passes over them.')),
       section('plan', 'Where to put things', list('Keep the storages and the Command Center in the middle, with the towers round them.', 'Let the range of one tower cover the blind spot of another.', 'Ships you leave at home meet an attack on the field in front of your base.')),
     ] },
-    { slug: 'ships', image: shipDress('SWARM').card, title: 'Ships', description: 'What each of the thirteen ship types is for, the Shipyard level that opens it and the hangar room it takes.', sections: SHIP_TYPES.map((ship) => shipSection('en', ship)) },
+    { slug: 'ships', image: shipDress('SWARM').card, title: 'Ships', description: `What each of the ${String(SHIP_TYPES.length)} ship types is for, the Shipyard level that opens it and the hangar room it takes.`, sections: SHIP_TYPES.map((ship) => shipSection('en', ship)) },
     { slug: 'attack', image: model('LAUNCH_PAD'), title: 'An attack, step by step', description: 'Every step of an attack, from choosing a target to the moment your fleet comes home.', sections: [
       section('steps', 'The steps', list(
         'Choose a target in the galaxy. A probe shows you the base’s layout and defences beforehand.',
@@ -214,6 +231,12 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Battle and stars', description: 'The battle on the field, the siege, battle capsules and how stars are won.', sections: [
       section('phases', 'Two stages', p('The field: the defending fleet meets you in front of the base. The siege: the ships that won the field enter the base and destroy its buildings.'), p('Line up tough ships in front and long-range ships behind. During the battle you can point a group of ships at a target or move it.')),
+      section('shape', 'Close together or spread out?', list(
+        `Close together: the ${w.ships.GUARDIAN}'s dome and the ${part.TETHER.name} protect ships that stand near one another.`,
+        `The answer to that is area damage: ${w.ships.BOMBER}, ${w.ships.VORTEX}, ${w.ships.EMP} and ${w.ships.COLOSSUS} strike every ship standing side by side.`,
+        `Spread out: area damage finds little to hit. The answer to that is a ship that picks one target: ${w.ships.HUNTER}, ${w.ships.ASSASSIN} and ${w.ships.HOOK}.`,
+        `The ${w.ships.MIRROR} guards only its front. Come from the side, or use blows that burst.`,
+        `A ${w.ships.LANCER}'s shot halves with each hull it passes. A tough ship in front covers the ones behind it.`)),
       rule('en', 'trophies'),
       section('capsules', 'Battle capsules', p('You drop a capsule anywhere you like on the battlefield.'), { kind: 'table', caption: 'Capsules', columns: ['Capsule', 'Effect'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [capsule[id].name, fill(capsule[id].effect)]).concat([[capsule.BREAKER.name, capsule.BREAKER.effectNoWalls]]) }),
     ] },
@@ -236,7 +259,7 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Research and parts', description: 'The Research Lab, the research tree and the ship parts made in the Module Workshop.', sections: [
       section('lab', 'The Research Lab', p('The lab does two things: it raises the level of your ship types and it moves the research tree forward. One research runs at a time.'), p('The trunk of the tree is for everyone. The Attack and Defence branches grow out of it.')),
-      section('parts', 'Ship parts', p(`The Module Workshop makes parts and improves them up to level ${String(MODULE_MAX_LEVEL)}. A part is fitted to a ship type and works on every ship of that type.`), list(part.POWER_CORE.name + ': more damage.', part.REINFORCED_HULL.name + ': a stronger hull.', part.FRACTURE_AMP.name + ': more damage to a target whose armour is broken.', part.DEATH_SHRAPNEL.name + ': damages enemies close by as the ship goes down.')),
+      section('parts', 'Ship parts', p(`The Module Workshop makes parts and improves them up to level ${String(MODULE_MAX_LEVEL)}. A part is fitted to a ship type and works on every ship of that type.`), p('Each workshop level opens one slot a ship type and new parts. Not every part fits every ship.'), partTable('en')),
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
       section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),

@@ -12,7 +12,7 @@ export type HullId =
   | BaseExtraHullId;
 
 /** Base-season warships added beyond `PhysicalHullId` (G9 + Early Game Faz 2). */
-export type BaseExtraHullId = 'BULWARK' | 'SHREDDER' | 'HUNTER' | 'GUARDIAN' | 'LANCER';
+export type BaseExtraHullId = 'BULWARK' | 'SHREDDER' | 'HUNTER' | 'GUARDIAN' | 'LANCER' | 'HOOK' | 'MIRROR' | 'COLOSSUS';
 
 /**
  * THE EIGHT WARSHIPS OF THE PHYSICAL COMBAT SEASON. Owner plan 2026-11-27

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
+  CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
 } from '@astera/rules/base2d';
 import { SIEGE, createSiege, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
@@ -89,6 +89,19 @@ describe('v2 building info', () => {
     for (let l = 1; l < levelsOf('CAPSULE_LAB').length; l++) {
       expect(infoOf('CAPSULE_LAB', l).unlocks).toEqual(LAB_CAPSULES.filter((c) => CAPSULES[c].labLevel === l + 1).map((capsule) => ({ kind: 'CAPSULE', capsule })));
     }
+  });
+
+  it('the Module Workshop names the parts its next level sells, and the slot it gives every ship type', () => {
+    const top = levelsOf('MODULE_WORKSHOP').length;
+    for (let l = 1; l < top; l++) {
+      const parts = MODULE_IDS.filter((id) => MODULES[id].workshopLevel === l + 1);
+      expect(parts.length).toBeGreaterThan(0);
+      const info = infoOf('MODULE_WORKSHOP', l);
+      expect(info.unlocks).toEqual(parts.map((part) => ({ kind: 'PART', part })));
+      expect(stat(info, 'partSlots')).toMatchObject({ now: l, next: l + 1, max: top });
+    }
+    expect(infoOf('MODULE_WORKSHOP', top).unlocks).toEqual([]);
+    expect(stat(infoOf('MODULE_WORKSHOP', top), 'partSlots')).toMatchObject({ now: top, next: null });
   });
 
   it('the Research Lab names each ship and each research its next level raises, once, at the highest level it opens', () => {

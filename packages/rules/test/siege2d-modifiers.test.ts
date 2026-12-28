@@ -31,12 +31,12 @@ const play = (s: FieldState): FieldState => {
 
 describe('one ship, many bodies: a per-ship effect is split across them (owner 2026-12-14)', () => {
   it('Death Shrapnel works from the whole ship and splits over its bodies', () => {
-    expect(bodiesOf('SWARM')).toBe(4);
-    // A Swarm ship (4 × 62 hp) at 16 %: max(22, 39.68) for the ship, 9.92 per drone; a 22 floor would be 5.5 per drone.
-    expect(deathBlastOf(62, 16, 4)).toBeCloseTo(39.68 / 4, 9);
-    expect(deathBlastOf(20, 16, 4)).toBeCloseTo(22 / 4, 9);
+    expect(bodiesOf('SWARM')).toBe(3);
+    // A Swarm ship (3 × 78 hp) at 16 %: max(22, 37.44) for the ship, 12.48 per drone; a 22 floor would be 7.33 per drone.
+    expect(deathBlastOf(78, 16, 3)).toBeCloseTo(37.44 / 3, 9);
+    expect(deathBlastOf(20, 16, 3)).toBeCloseTo(22 / 3, 9);
     expect(deathBlastOf(475, 24, 1)).toBeCloseTo(114, 9);
-    expect(deathBlastOf(62, 0, 4)).toBe(0);
+    expect(deathBlastOf(78, 0, 3)).toBe(0);
   });
 
   it('the engine asks how many bodies a ship has, never whether it is the Swarm', () => {
@@ -53,9 +53,11 @@ describe('moduleEffects: parts sum into buckets', () => {
     expect(DEATH_BLAST).toEqual({ radius: 6, siegeRadius: 1.2, min: 22, armorIgnore: 0.5 });
   });
   it('reads each part’s level from the table and adds same buckets together', () => {
-    expect(moduleEffects(undefined)).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 0, deathBlastPct: 0 });
-    expect(moduleEffects([{ id: 'POWER_CORE', level: 2 }, { id: 'REINFORCED_HULL', level: 3 }])).toEqual({ dmgPct: 11, hpPct: 18, vsBrokenPct: 0, deathBlastPct: 0 });
-    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 18, deathBlastPct: 18 });
+    const none = moduleEffects(undefined);
+    expect(Object.values(none).every((v) => v === 0)).toBe(true);
+    expect(moduleEffects([{ id: 'POWER_CORE', level: 2 }, { id: 'REINFORCED_HULL', level: 3 }])).toEqual({ ...none, dmgPct: 11, hpPct: 18 });
+    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ ...none, vsBrokenPct: 18, deathBlastPct: 18 });
+    expect(moduleEffects([{ id: 'RICOCHET', level: 1 }, { id: 'REACTIVE_PLATES', level: 3 }])).toEqual({ ...none, ricochetPct: 25, plates: 3 });
   });
 });
 

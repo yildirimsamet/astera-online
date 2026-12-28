@@ -10,8 +10,8 @@ export const base2 = {
   info: {
     open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", fleet: "Flotte im Hangar", fleetRoom: "{{n}} Platz", fleetEmpty: "Hangar leer", fleetEmptyBody: "Bau Schiffe in der Werft; sie parken hier.", fleetHurt: "{{count}} beschädigt", fleetReady: "Bereit", buildFirst: "Erst diese bauen", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
     /** One word after each figure on a shop card (owner 2026-12-22, D10-2). */
-    short: { hp: "HP", dps: "Schaden", damage: "Schaden", perHour: "Ertrag", holds: "Lager", housing: "Platz", capsuleSlots_one: "Kapsel", capsuleSlots_other: "Kapseln", radarRange: "Weite", charges_one: "Schuss", charges_other: "Schuss", refill: "Ladezeit", miners_one: "Bohrer", miners_other: "Bohrer", mendSpeed: "Tempo", storage: "Lager", cargo: "Fracht" },
-    stats: { hp: "Trefferpunkte", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
+    short: { hp: "HP", dps: "Schaden", damage: "Schaden", perHour: "Ertrag", holds: "Lager", housing: "Platz", capsuleSlots_one: "Kapsel", capsuleSlots_other: "Kapseln", partSlots_one: "Platz", partSlots_other: "Plätze", radarRange: "Weite", charges_one: "Schuss", charges_other: "Schuss", refill: "Ladezeit", miners_one: "Bohrer", miners_other: "Bohrer", mendSpeed: "Tempo", storage: "Lager", cargo: "Fracht" },
+    stats: { hp: "Trefferpunkte", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", partSlots: "Teileplätze pro Schiff", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
     notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Dein Prospektor fliegt anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne", padCarries: "Heimat der Frachtrakete. Sie fliegt mit jedem Angriff und bringt die Beute heim; ihre Stufe bestimmt, wie viel." },
   },
   site: { cleared: "Geräumt", won: "+{{count}} Edelsteine", idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
@@ -239,6 +239,9 @@ export const base2 = {
     LANCER: "Lanzer",
     VORTEX: "Wirbel",
     EMP: "EMP",
+    HOOK: "Greifer",
+    MIRROR: "Spiegel",
+    COLOSSUS: "Koloss",
   },
   shipInfo: {
     role: {
@@ -253,8 +256,11 @@ export const base2 = {
       GUARDIAN: "Schwere Eskorte. Bleibt bei Verbündeten; ihre Kuppel fängt Schüsse von außen ab.",
       ASSASSIN: "Fliegt über die Barriere und stürzt sich direkt auf die Türme.",
       LANCER: "Durchschlag auf lange Distanz gegen schwere Schiffe und Verteidigungstürme.",
-      VORTEX: "Trifft alles um sich herum und bremst nahe Türme.",
+      VORTEX: "Sein Sog zieht Schiffe an und schlägt zu, wenn er sich schließt. In einer Basis bremst er die Türme.",
       EMP: "Legt Türme kurz lahm und durchbricht die Barriere.",
+      HOOK: "Schießt ein Seil ab und zieht das gefangene Schiff in deine Linie. In einer Basis hält es einen Turm fest.",
+      MIRROR: "Wirft gerade Fernschüsse von vorn auf den Schützen zurück. Sein Heck ist offen.",
+      COLOSSUS: "Nach langem Laden streicht sein Strahl über den Bogen vor ihm. Wer den Bogen vorher verlässt, wird nicht getroffen.",
     },
     // While walls are hidden (owner 2026-12-17): the same lines without them.
     roleNoWalls: {
@@ -272,6 +278,12 @@ export const base2 = {
       huntsShips: "Jagt nahe Schiffe vor Gebäuden",
       armor: "Panzerung {{n}}: jeder Treffer verliert {{n}} Schaden", shield: "Baut einen Energieschild mit {{n}} Punkten auf, der Schüsse von vorn abfängt",
       dome: "Baut eine Kuppel mit {{n}} Punkten um sich auf: Schüsse von außen bleiben an ihr hängen",
+      crush: "Schließt sich sein Sog, nehmen Schiffe darin das {{n}}-Fache seines Treffers",
+      lance: "Seine Lanze geht durch jedes Schiff in der Linie; jeder Rumpf halbiert ihren Schaden",
+      hook: "Sein Seil zieht das erste Schiff auf seinem Weg heran. In einer Basis hält es einen Turm {{n}} Sekunden: Er kann nur auf den Greifer schießen",
+      mirror: "Sein Schild wirft gerade Fernschüsse von vorn auf den Schützen zurück",
+      sweep: "Lädt vor dem Schuss {{n}} Sekunden; der Bogen, den er trifft, ist am Boden sichtbar",
+      burns: "Fügt Gebäuden das {{n}}-Fache seines Treffers zu",
     },
   },
   ramp: {
@@ -324,6 +336,9 @@ export const base2 = {
       escort: "Eskorte",
       emp: "Legt Waffen lahm",
       vortex: "Bremst Waffen",
+      hook: "Zieht Schiffe",
+      mirror: "Wirft Feuer zurück",
+      sweep: "Strahl im Bogen",
       stealth: "Schlägt unsichtbar",
       shipHunter: "Schiffsjäger",
       wallBreaker: "Mauerbrecher",
@@ -786,6 +801,12 @@ export const base2 = {
       REINFORCED_HULL: { name: "Verstärkte Hülle", effect: "+{{value}} % HP", short: "+{{value}} % HP" },
       FRACTURE_AMP: { name: "Bruchverstärker", effect: "+{{value}} % Schaden gegen Ziele mit gebrochener Panzerung oder gefallener Barriere", short: "+{{value}} % gegen gebrochene Panzerung" },
       DEATH_SHRAPNEL: { name: "Todessplitter", effect: "Beim Untergang Schockschaden an nahen Feinden: {{value}} % der eigenen HP", short: "{{value}} % Schock ringsum beim Untergang" },
+      RICOCHET: { name: "Prallerlauf", effect: "Sein Schuss springt auf den Feind neben dem Ziel über: {{value}} % des Schadens", short: "{{value}} % Schaden am zweiten Feind" },
+      REACTIVE_PLATES: { name: "Reaktivplatten", effect: "Platten: {{value}}. Jede Platte schluckt einen ganzen Treffer", short: "Geschluckte Treffer: {{value}}" },
+      RUN_UP: { name: "Anlaufspule", effect: "Der erste Treffer nach einem langen Flug macht +{{value}} % Schaden", short: "+{{value}} % Schaden nach langem Flug" },
+      TETHER: { name: "Lastverbund", effect: "Bis zu 2 verbundene Schiffe in der Nähe tragen {{value}} % seines Schadens. Mindestens zwei Schiffe müssen es tragen", short: "{{value}} % des Schadens werden geteilt" },
+      EVADE: { name: "Fluchtdüse", effect: "Unter {{value}} % HP springt es zurück, Schüsse gehen dabei fehl. Einmal pro Kampf", short: "Springt unter {{value}} % HP zurück" },
+      AVENGER: { name: "Rächerkern", effect: "Fallen drei Verbündete in seiner Nähe, macht sein nächster Treffer +{{value}} % Schaden", short: "+{{value}} % Schaden nach drei Verlusten" },
     },
   },
   capsules: {

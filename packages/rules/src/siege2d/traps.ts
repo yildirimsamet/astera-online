@@ -16,7 +16,7 @@ import { bodiesOf } from './units.js';
 const sq = (v: number): number => v * v;
 const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
 /**
- * What one body weighs against the Spring, split over its ship's bodies (a Swarm drone is a quarter of its Swarm). The room a
+ * What one body weighs against the Spring, split over its ship's bodies (a Swarm drone is a third of its Swarm). The room a
  * ship takes in the hangar went down by one (owner 2026-12-22); its weight here did not, so a Spring throws what it threw.
  */
 const bodyWeight = (u: SiegeUnit): number => (SHIPS[u.ship].housing + 1) / bodiesOf(u.ship);
@@ -32,17 +32,17 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
     for (const u of near) {
       if (u.commander) {
         // Commander Ships are never permanently ejected by Pulse Spring: fixed damage + collision-safe push.
-        hurtUnit(u, armourDealt(raisedBy(220 * levelMult(t.level), state.boosts.trapDmg), u.armor));
+        hurtUnit(u, armourDealt(raisedBy(220 * levelMult(t.level), state.boosts.trapDmg), u.armor), state.units);
         if (u.alive) safeSiegeStepBack(state, u, t.cx, t.cy, 1.5);
         continue;
       }
       if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); }
     }
-    for (const u of near) if (u.alive && !u.commander) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
+    for (const u of near) if (u.alive && !u.commander) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units);
     return;
   }
   const r = sq(data.combat.damageRadius / 100);
-  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
+  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units);
 }
 
 export function actTraps(state: SiegeState): void {

@@ -96,8 +96,9 @@ const LEGACY_FLEET_ASSETS = {
 
   TEMPEST: asset('tempest', offensive('+x', 1.85, '#0A75BC', 0.8), calibrated(0, 0, 0, 0.15)),
   BALLISTA: asset('ballista', offensive('-z', 1.50, '#ff5a64', 0.92), calibrated(0, 0, 0, 0.09)),
-  LEVIATHAN: asset('leviathan', defensive('+x', 1.85, '#DAAB51', 1.02), calibrated(0, 0, 0, 0.15)),
-  PRAETORIAN: asset('praetorian', defensive('+z', 1.85, '#59A9C8', 0.94), calibrated(0, 0, 0, 0.16)),
+  // 2026-12-24 (owner): the Hook's, Mirror's and Colossus's own hulls (CATACLYSM, PRAETORIAN, LEVIATHAN).
+  LEVIATHAN: asset('leviathan', defensive('-z', 1.85, '#ffb52e', 1.02), calibrated(0, 0, 0, 0.15)),
+  PRAETORIAN: asset('praetorian', defensive('-z', 1.85, '#7fdcff', 0.94), calibrated(0, 0, 0, 0.16)),
   ATLAS: asset('atlas', cargo('+z', 1.35, 1), calibrated(-15, 0, 0, 0.12)),
   NULLIFIER: asset('nullifier', {
     facing: '-z',
@@ -117,7 +118,7 @@ const LEGACY_FLEET_ASSETS = {
     trail: { color: '#ffc94a', width: 0.96 },
   }, calibrated(0, 0, 0, 0.12)),
 
-  CATACLYSM: asset('cataclysm', offensive('-x', 3, '#ff3f52', 1.12), calibrated(11.5, 0, 90, 0.13)),
+  CATACLYSM: asset('cataclysm', offensive('-z', 3, '#b6f03c', 1.12), calibrated(0, 0, 0, 0.13)),
   /*
     D196'S THREE. Scale sits inside the tier-4 band the two originals already set
     (Cataclysm 3.0, Citadel 2.5) rather than above it, so D165's "no hull is drawn
@@ -154,4 +155,7 @@ export const FLEET_V2_ASSET_MANIFEST = {
   HUNTER: LEGACY_FLEET_ASSETS.CORSAIR,
   GUARDIAN: LEGACY_FLEET_ASSETS.PALADIN,
   LANCER: LEGACY_FLEET_ASSETS.BALLISTA,
+  HOOK: LEGACY_FLEET_ASSETS.CATACLYSM,
+  MIRROR: LEGACY_FLEET_ASSETS.PRAETORIAN,
+  COLOSSUS: LEGACY_FLEET_ASSETS.LEVIATHAN,
 } as const satisfies Record<MobileHullId, FleetV2Asset>;

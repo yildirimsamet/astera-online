@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIPS, SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIPS, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { advanceLive } from '../src/v2base/liveRaid.js';
 import {
   SIM_PRESETS,
@@ -122,12 +122,17 @@ describe('Meydan simulator: parts (Faz 3)', () => {
     expect(withPartLevel(cfg, 'attack', 0).attack.partLevel).toBe(1);
   });
 
-  it('clears a loadout, swaps it with the sides, and a preset starts bare', () => {
+  it('clears a loadout, swaps it with the sides, and an Early preset starts bare; every part a late one wears fits its ship', () => {
     const cfg = withLoadout(presetConfig('mirror-km3'), 'attack', 'SWARM', ['DEATH_SHRAPNEL']);
     expect(swapSides(cfg).defense.loadouts).toEqual({ SWARM: ['DEATH_SHRAPNEL'] });
     expect(swapSides(cfg).attack.loadouts).toEqual({});
     expect(withLoadout(cfg, 'attack', 'SWARM', []).attack.loadouts).toEqual({});
-    for (const p of SIM_PRESETS) expect(presetConfig(p.id).attack.loadouts).toEqual({});
+    for (const p of SIM_PRESETS.slice(0, 4)) expect(presetConfig(p.id).attack.loadouts).toEqual({});
+    const late = SIM_PRESETS.slice(4).flatMap((p) => [presetConfig(p.id).attack, presetConfig(p.id).defense]);
+    for (const side of late) for (const [ship, parts] of Object.entries(side.loadouts)) {
+      expect(side.counts[ship as ShipType], ship).toBeGreaterThan(0);
+      for (const id of parts) expect(partsFor(ship as ShipType), ship).toContain(id);
+    }
   });
 
   it('the parts reach the battle the simulator runs', () => {
@@ -140,7 +145,8 @@ describe('Meydan simulator: parts (Faz 3)', () => {
   });
 
   it('offers each ship only the parts it can wear', () => {
-    expect(partsFor('SNIPER')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
-    expect(partsFor('REPAIR')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'DEATH_SHRAPNEL']);
+    expect(partsFor('SNIPER')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL', 'RICOCHET', 'REACTIVE_PLATES', 'TETHER', 'EVADE', 'AVENGER']);
+    expect(partsFor('REPAIR')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'DEATH_SHRAPNEL', 'REACTIVE_PLATES', 'TETHER', 'EVADE']);
+    expect(partsFor('SWARM')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL', 'RUN_UP']);
   });
 });

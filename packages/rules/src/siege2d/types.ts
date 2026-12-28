@@ -42,8 +42,8 @@ export interface SiegeBuilding {
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
   locked: number;
   slowed: number;
-  /** Optional pin/taunt hold (e.g. Hisar's Aegis Wall in Kuşatma): fires only at `by` until `until`. */
-  held?: { by: number; until: number } | null;
+  /** A Hook's cable or Hisar's Aegis Wall pin on it: till that tick it can fire at nothing but `by`. */
+  held: { by: number; until: number } | null;
 }
 
 export interface SiegeTrap {
@@ -63,7 +63,7 @@ export interface SiegeUnit {
   team: SiegeTeam;
   ship: ShipType;
   level: number;
-  /** Which drop put it here (0, 1, …): a Swarm's four drones share one; −1 for Commander Ship. */
+  /** Which drop put it here (0, 1, …): a Swarm's drones share one; −1 for Commander Ship. */
   drop: number;
   /** Present when this unit is a Commander Ship (first-class discriminant, excluded from regular fleet losses). */
   commander?: CommanderHull;
@@ -138,6 +138,14 @@ export interface SiegeUnit {
   dropTick: number;
   /** Death Shrapnel (Faz 3): the blast still to go off where it dies; 0 = none or spent. */
   deathBlast: number;
+  /** The mid and end game parts, as on the field (`FieldShip`). */
+  ricochetPct: number; plates: number; runUpPct: number; run: number;
+  tetherPct: number; evadeAt: number; dash: number; avengePct: number; grief: number; mourned: boolean;
+  /** Its last blow's Ricochet, building to building (the picture's to tell). */
+  hop: { tick: number; from: number; to: number } | null;
+  /** A Mirror's last shot sent back, and the gun it went to; a Colossus's last sweep and its heading (the picture's to tell). */
+  sentBack: { tick: number; to: number } | null;
+  swept: { tick: number; face: number } | null;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */

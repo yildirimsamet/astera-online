@@ -42,6 +42,12 @@ const PART_LABEL: Readonly<Record<ModuleId, string>> = {
   REINFORCED_HULL: 'Gövde',
   FRACTURE_AMP: 'Çatlak',
   DEATH_SHRAPNEL: 'Şarapnel',
+  RICOCHET: 'Sekme',
+  REACTIVE_PLATES: 'Plaka',
+  RUN_UP: 'Hız',
+  TETHER: 'Bağ',
+  EVADE: 'Kaçış',
+  AVENGER: 'İntikam',
 };
 
 const FORMATION_LABEL: Readonly<Record<Formation, string>> = {
@@ -87,10 +93,11 @@ export function MeydanSimScreen() {
   const { t } = useTranslation();
   const compact = useIsCompactViewport();
 
-  const [presetId, setPresetId] = useState<string>(SIM_PRESETS[0]!.id);
-  const [config, setConfig] = useState<SimConfig>(() => presetConfig(SIM_PRESETS[0]!.id));
+  // `&preset=ID` opens that match-up.
+  const [presetId, setPresetId] = useState<string>(() => new URLSearchParams(window.location.search).get('preset') ?? SIM_PRESETS[0]!.id);
+  const [config, setConfig] = useState<SimConfig>(() => presetConfig(presetId));
   const [runKey, setRunKey] = useState(1);
-  const [live, setLive] = useState(() => createSimSession(presetConfig(SIM_PRESETS[0]!.id)));
+  const [live, setLive] = useState(() => createSimSession(presetConfig(presetId)));
   const [, setTickFrame] = useState(0);
 
   const [paused, setPaused] = useState(false);

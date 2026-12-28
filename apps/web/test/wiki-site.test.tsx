@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SHIPS, SHIP_TYPES } from '@astera/rules/base2d';
+import { MODULES, MODULE_IDS, SHIPS, SHIP_TYPES } from '@astera/rules/base2d';
 import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { base2 as en } from '../src/i18n/locales/en/base2.js';
@@ -72,6 +72,14 @@ describe('the public Wiki', () => {
         expect(text('ships')).toContain(words.ships[ship]);
         expect(SHIPS[ship].shipyardLevel).toBeGreaterThan(0);
       }
+      // Every part, the workshop level that sells it and what it does at its three levels, off the rules.
+      const main = documentFor(renderWikiPage(sitePages.find((x) => x.slug === 'research-and-parts' && x.language === language)!)).querySelector('main')!;
+      const rows = [...main.querySelectorAll('table tbody tr')].map((r) => [...r.children].map((c) => c.textContent));
+      expect(rows.map((r) => r[0])).toEqual(MODULE_IDS.map((id) => words.modules.items[id].name));
+      expect(rows.map((r) => r[1])).toEqual(MODULE_IDS.map((id) => String(MODULES[id].workshopLevel)));
+      expect(rows[MODULE_IDS.indexOf('RICOCHET')]![2]).toContain('25 / 32 / 40');
+      expect(text('battle')).toContain(words.ships.COLOSSUS);
+      expect(siteArticles[language].find((a) => a.slug === 'ships')!.description).toContain(String(SHIP_TYPES.length));
       expect(text('base-buildings')).toContain(words.items.LAUNCH_PAD);
       expect(text('defences')).not.toContain(words.items.ENERGY_WALL);
     }

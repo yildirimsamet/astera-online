@@ -89,7 +89,7 @@ const unlocked = (ship: ShipType, km: number): boolean => SHIPS[ship].unlockKm <
 /**
  * Garrison for a neutral base: ships unlocked at `km` at Research Lab max levels, filling 35 % of
  * the template's FLEET_HANGAR capacity (including HUNTER from KM 4, GUARDIAN from KM 5, LANCER from
- * KM 6), split over the hangars the same way `defenders()` splits a home fleet.
+ * KM 6, HOOK in its place on half of them from KM 7), split over the hangars the same way `defenders()` splits a home fleet.
  */
 export function neutralFleet(km: number, seed: number, existingLayout?: readonly LayoutItem[]): Held[] {
   const layout = existingLayout ?? templateBase(km, seed);
@@ -105,7 +105,8 @@ export function neutralFleet(km: number, seed: number, existingLayout?: readonly
   addShare(unlocked('GUARDIAN', km) ? 'GUARDIAN' : unlocked('SHIELD', km) ? 'SHIELD' : 'SWARM', 15);
   addShare(unlocked('BOMBER', km) ? 'BOMBER' : unlocked('SNIPER', km) ? 'SNIPER' : 'SWARM', 15);
   addShare(unlocked('HUNTER', km) ? 'HUNTER' : unlocked('SNIPER', km) ? 'SNIPER' : 'SWARM', 15);
-  addShare(unlocked('LANCER', km) ? 'LANCER' : 'SWARM', 15);
+  // half the bases bring Hooks in the Lancers' place, once they are open: the next target asks for another fleet
+  addShare(unlocked('HOOK', km) && seed % 2 === 1 ? 'HOOK' : unlocked('LANCER', km) ? 'LANCER' : 'SWARM', 15);
   addShare(unlocked('SNIPER', km) ? 'SNIPER' : 'SWARM', 15);
 
   let remaining = budget;
@@ -114,7 +115,7 @@ export function neutralFleet(km: number, seed: number, existingLayout?: readonly
     const level = shipLevelAtKm(ship, km);
     for (let i = 0; i < count; i++) ships.push({ ship, level, hpLost: 0 });
   };
-  for (const ship of ['SHIELD', 'GUARDIAN', 'LANCER', 'BOMBER', 'HUNTER', 'SNIPER'] as const) {
+  for (const ship of ['SHIELD', 'GUARDIAN', 'LANCER', 'HOOK', 'BOMBER', 'HUNTER', 'SNIPER'] as const) {
     const pct = shares[ship] ?? 0;
     if (pct <= 0) continue;
     const housing = SHIPS[ship].housing;

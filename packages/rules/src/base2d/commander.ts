@@ -294,7 +294,8 @@ export function promoteCommander(doc: BaseDoc): CommanderPromoteResult {
   const km = commandCenterLevel(doc.econ);
   if (km < COMMAND_PAD_SPEC.km) return { ok: false, code: 'KM_TOO_LOW' };
   if (doc.commanderAway === true) return { ok: false, code: 'COMMANDER_AWAY' };
-  const cur = doc.commander ?? defaultCommanderState();
+  const cur = doc.commander;
+  if (!cur) return { ok: false, code: 'NOT_ENOUGH_XP' };
   const cap = maxCommanderLevel(km);
   if (cur.level >= cap) return { ok: false, code: 'MAX_LEVEL' };
   const needXp = xpForNextCommanderLevel(cur.level);

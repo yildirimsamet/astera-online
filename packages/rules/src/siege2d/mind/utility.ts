@@ -1,9 +1,9 @@
 import { detAtan2 } from '../../combat2d/detMath.js';
-import { SHIP_SIZE } from '../../base2d/ships.js';
+import { SHIPS, SHIP_SIZE } from '../../base2d/ships.js';
 import type { FieldShip } from '../field.js';
-import { LANCE, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, TAUNT_RADIUS, WELL, armourDealt } from '../roles.js';
+import { CABLE, LANCE, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, TAUNT_RADIUS, WELL, armourDealt, returnable } from '../roles.js';
 import {
-  EPS_TIE, KEEP, TRAVEL_SECONDS, blowOn, domeInWay, finished, gapOf, isDiver, lanceStop, lanceThrough, rawBlow, rendezvous, span, wallFor, wrapAngle,
+  EPS_TIE, KEEP, TRAVEL_SECONDS, blowOn, cableTakes, domeInWay, finished, gapOf, isBack, isDiver, lanceStop, lanceThrough, rawBlow, rendezvous, span, sweptBy, wallFor, wrapAngle,
 } from './board.js';
 
 // THE SHIP'S MIND (docs/savas-zekasi-plani-2026-12-16.md §5.3–5.4): which foe a gun turns on. Dual Utility (Dill's
@@ -100,10 +100,12 @@ export interface Sight {
   readonly strikers: ReadonlyMap<number, readonly FieldShip[]>;
   /** The side's own back line. */
   readonly back: readonly FieldShip[];
+  /** The foes on a cable (field.ts `FieldState.cables`). */
+  readonly cabled: ReadonlySet<number>;
 }
 
 /** The guns whose job weighs their foes; the front and the drones keep to the foe at hand, the flankers to the back line. */
-export const weighs = (u: FieldShip): boolean => u.pick === 'LIGHT' || u.pick === 'ARMORED' || u.pick === 'DENSEST' || u.pick === 'HEAVIEST';
+export const weighs = (u: FieldShip): boolean => u.ship === 'HOOK' || u.pick === 'LIGHT' || u.pick === 'ARMORED' || u.pick === 'DENSEST' || u.pick === 'HEAVIEST';
 
 /** A light ship: armour 1 at most, and no taunt (the Hunter's prey, with divers). */
 export const isLight = (o: FieldShip): boolean => o.armor <= 1 && !o.taunts;
@@ -118,14 +120,20 @@ const MATTERS = 2;
  */
 const SHRED_SETUP = 1 / 2;
 
+/** A far shot on a Mirror's front comes back at the gun: worth this much of one that does not. */
+const COMES_BACK = 0.5;
 /**
  * The share of `u`'s blow that `o` takes: its barrier takes it whole (`blocked`; a barrier has no armour, and the blows
  * it takes break it, `BARRIER`), its hull what its armour lets by.
  */
 function shareOn(u: FieldShip, o: FieldShip, blocked: boolean): number {
   const blow = blowOn(u, o, rawBlow(u, u.hitDamage));
-  return (blocked ? blow : armourDealt(blow, o.armor - o.shredded)) / u.hitDamage;
+  const back = blocked && o.ship === 'MIRROR' && returnable(u.ship) ? COMES_BACK : 1;
+  return ((blocked ? blow : armourDealt(blow, o.armor - o.shredded)) * back) / u.hitDamage;
 }
+
+/** A front ship on the cable is worth this much of a back-line one: the Hook's job is the back line. */
+const OFF_CATCH = 0.15;
 
 /**
  * The sum of `f` over the foes within `r` (centre to centre) of `at` (a ship, or a dome's edge) when a bolt lands there, `t` seconds on —
@@ -157,10 +165,11 @@ const armourWeight = (o: FieldShip): number => Math.max(0, o.armor - o.shredded)
 /**
  * What `u`'s next shot at `o` is worth to its job — by its weapon, as the field resolves it (a taunt is a rule of the
  * field after the choice, plan §5.3, so a gun weighs the ship it means, not the tank that may draw it):
- * - a lance: what it takes off every ship on its line (the mark whole, the rest `LANCE.share`), each by the Lancer's
+ * - a lance: what it takes off every ship on its line (each hull it runs through leaves it `LANCE.share`), each by the Lancer's
  *   taste for armour (its pick, as the Sniper's; plan §5.4);
  * - a shell: the hull it takes off every foe in its burst, thrown where they will be (`burstAt`); a dome on its way
  *   takes it whole, once, and nothing under it is struck (field.ts `release`);
+ * - a beam: what it takes off every ship in its arc; a cable: the ship it takes (`cableTakes`), one not yet on a cable;
  * - a bolt lands on the barrier in its way, if any — the ship it lands on is the one it weighs — as the ships round it
  *   will stand by then (aim and flight):
  *   - a pulse: the foes it jams afresh, tanks whose taunt or barrier it silences `MATTERS` more;
@@ -172,12 +181,24 @@ const armourWeight = (o: FieldShip): number => Math.max(0, o.armor - o.shredded)
  */
 export function worthOf(u: FieldShip, o: FieldShip, foes: readonly FieldShip[], sight: Sight, tickRate: number): number {
   if (u.ship === 'LANCER') {
-    let n = 0;
+    let n = 0, left = 1;
     for (const v of lanceThrough(u, o, foes)) {
-      if (finished(v)) continue;
-      n += (v === o ? 1 : LANCE.share) * armourWeight(v) * shareOn(u, v, lanceStop(u, v, sight.barriers) !== undefined);
+      if (!finished(v)) n += left * armourWeight(v) * shareOn(u, v, lanceStop(u, v, sight.barriers) !== undefined);
+      left *= LANCE.share;
     }
     return n;
+  }
+  if (u.ship === 'COLOSSUS') {
+    let n = 0;
+    for (const { v } of sweptBy(u, detAtan2(o.sy - u.sy, o.x - u.x), foes)) if (!finished(v)) n += shareOn(u, v, lanceStop(u, v, sight.barriers) !== undefined);
+    return n;
+  }
+  if (u.ship === 'HOOK') {
+    // what the cable takes, not what it is thrown at: the harder that ship hits (or mends) and the lighter it is, the better
+    const caught = cableTakes(u, o, foes);
+    if (sight.cabled.has(caught.idx) || finished(caught)) return 0;
+    const strength = (caught.hitDamage + caught.heal) / caught.attackTicks;
+    return (isBack(caught) ? 1 : OFF_CATCH) * strength * CABLE.pull[SHIPS[caught.ship].armourClass];
   }
   if (u.ship === 'BOMBER') {
     const burst = burstAt(u, o, foes, u.aimTicks / tickRate);

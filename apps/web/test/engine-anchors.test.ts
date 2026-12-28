@@ -8,8 +8,8 @@ import { SHIP_SKIN_DRIVES } from '../src/galaxy/shipSkinDrive.js';
 const APERTURES = {
   DART: 2, PIKE: 1, RAMPART: 1, WARDEN: 2, COURIER: 2,
   VIPER: 3, TALON: 4, STRONGHOLD: 4, SENTINEL: 2, WAYFARER: 2,
-  TEMPEST: 2, BALLISTA: 2, LEVIATHAN: 2, PRAETORIAN: 2, ATLAS: 2,
-  NULLIFIER: 2, GARBAGE_COLLECTOR: 2, CATACLYSM: 1, CORSAIR: 2,
+  TEMPEST: 2, BALLISTA: 2, LEVIATHAN: 4, PRAETORIAN: 2, ATLAS: 2,
+  NULLIFIER: 2, GARBAGE_COLLECTOR: 2, CATACLYSM: 4, CORSAIR: 2,
   CITADEL: 4, PALADIN: 3, ARGOSY: 2, PROSPECTOR: 1,
 } as const;
 
@@ -29,10 +29,12 @@ describe('model-specific engine attachments', () => {
     }
   });
 
-  it('puts Cataclysm’s jet on its raised stern rather than inside the hull', () => {
-    const at = nativeEngineAnchors(HULL_MODEL.CATACLYSM)?.[0];
-    expect(at?.[1]).toBeGreaterThan(0.1);
-    expect(at?.[2]).toBeLessThan(-0.45);
+  it('lights the Hook’s four drives two over two, the upper pair furthest back', () => {
+    const at = nativeEngineAnchors(HULL_MODEL.CATACLYSM) ?? [];
+    const [low, high] = [at.filter((p) => p[1] < 0.02), at.filter((p) => p[1] >= 0.02)];
+    expect([low.length, high.length]).toEqual([2, 2]);
+    for (const pair of [low, high]) expect(pair[0]![0]).toBeCloseTo(-pair[1]![0], 6);
+    expect(high[0]![2]).toBeLessThan(low[0]![2]);
   });
 
   it('covers the probe, strategic missile and merchant without borrowing a fighter’s stern', () => {

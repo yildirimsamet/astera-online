@@ -133,7 +133,16 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
 //       from the battle's start, the field and the flight used them up. The base owner's Ship Guns and Hull Plate raise the
 //       home fleet as a raider's raise a raid (owner 2026-12-24). The free capsule heals by its thrower's research, 2 to 5 %
 //       a second within 3.5 tiles, not 2.5, and no research brings a lost ship back (owner 2026-12-24). The field takes no Shield Breaker.
-export const BATTLE_ENGINE = 'v4.4';
+// v4.5: ships no longer crowd into each other (owner 2026-12-25, docs/kalabalik-savas-plani-2026-12-25.md): a ship brakes for
+//       its own side's hulls, one held up goes round or fires at what it reaches, the front moves up and closes ranks for
+//       those behind, and a Standard front of more than three rows opens to 33 tiles. A Swarm is three drones of 78 hit
+//       points firing every 0.75 s, not four of 62 every 0.85 (owner 2026-12-25).
+// v5.0: the mid and end game (docs/orta-son-oyun-savas-plani-2026-12-24.md). Three ships (Hook, Mirror, Colossus) and six parts
+//       (Ricochet, Reactive Plates, Run-up, Tether, Evade, Avenger). A lance leaves half its blow in each hull it runs
+//       through, and the Lancer is frailer and slower to reload: no line-up answered it. A Vortex's well pulls harder and
+//       strikes what is still in it as it closes; an EMP's pulse is wider and its shot heavier: both cost a fleet more than
+//       they brought.
+export const BATTLE_ENGINE = 'v5.1';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
@@ -277,8 +286,10 @@ function leaveField(state: BattleState): void {
     deployShip(s, { ship: f.ship, level: f.level, x: at[0]!.x, y: at[0]!.y, hpLost: f.hpLost, ...(f.modules ? { modules: f.modules } : {}) }, at);
     for (let i = first; i < s.units.length; i++) {
       const u = s.units[i]!, from = mine[i - first];
-      if (!from?.alive) { u.alive = false; u.hp = 0; u.deathBlast = 0; continue; }
+      if (!from?.alive) { u.alive = false; u.hp = 0; u.deathBlast = 0; u.mourned = true; continue; }
       u.hp = u.maxHp * (from.hp / from.maxHp);
+      // what its parts had left: a plate lost, a leap used, allies mourned
+      u.plates = from.plates; u.evadeAt = from.evadeAt; u.grief = from.grief;
       // its barrier or dome as the field left it, broken or not (owner 2026-12-18: no free refill at the base's edge);
       // an Assassin is unseen again and strikes first again: the towers have not seen it
       if (u.barrierMax > 0) { u.barrier = u.barrierMax * (from.barrier / from.barrierMax); u.down = from.down; u.calm = from.calm; }

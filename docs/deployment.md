@@ -695,6 +695,14 @@ Six planet rings (`ring-dragon`, `-arcadia`, `-chronos`, `-whales`, `-blades`, `
 
 The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHOPIER_PRICES`, six new entries each) go live together: the old parser refuses an id it does not know, so a rollback restores the old `.env` as well as the old image. Publish web and OTA right after the roles.
 
+### A new battle engine (`BATTLE_ENGINE`)
+
+- Release it just after the weekly challenge turns: Monday 06:05 UTC (09:05 in Türkiye), when the week before is final (`CHALLENGE.finalMs`).
+  In mid-week one ranking would hold the scores of two engines. A challenge base may change its setup only with such a release, or in a week that is not its own.
+- Server and app go out together: a page with the old engine is refused a new battle (`426 UPDATE_REQUIRED`) and updates itself.
+- A battle that runs during the release (225 s at most) is settled by the new engine. Replays of older engines close; their results stay.
+- Before it: `tools/challenge-difficulty.ts` for all sixteen bases, and `node tools/combat2d-cross-engine.mjs`.
+
 ### Turkish prices (2026-12-25)
 
 Turkey pays less than abroad, and the same in the app and on the web (owner 2026-12-25). Lira prices live in `packages/rules/src/gemStore.ts` (`GEM_PACKS[].tryKurus`, `cosmeticTryKurus`, `BUNDLE_TRY_KURUS`); tests hold the Polar mapping and both `SHOPIER_PRICES` templates to it. Gem packs rose to TRY 25 / 129 / 279 / 549 / 1399 / 2799. On the web, the Germany, France, Spain and Japan looks are now sold at TRY 99 and the legendary worlds at TRY 119, as in the app. Everything else kept its price.
@@ -711,7 +719,7 @@ One euro price has one lira price and one gem price (owner 2026-12-27): EUR 1.99
 
 ### Shared battle videos (2026-12-25)
 
-`BATTLE_SHARE_ENABLED=true` (needs `REFERRALS_ENABLED=true`) opens the weekly X share that pays 50 gems (`docs/savas-videosu-paylasim-plani-2026-12-25.md`). Migration `0290_v2_battle_shares` only adds a table and a notification kind, so the roles roll one by one. The server must reach `publish.x.com` and `t.co`. The client part is native (`AsteraShare`), so players see it only from the store release that carries it; nothing changes for older apps and the web.
+`BATTLE_SHARE_ENABLED=true` (needs `REFERRALS_ENABLED=true`) opens the weekly X share that pays 30 gems (`docs/savas-videosu-paylasim-plani-2026-12-25.md`). Migration `0290_v2_battle_shares` only adds a table and a notification kind, so the roles roll one by one. The server must reach `publish.x.com` and `t.co`. The client part is native (`AsteraShare`), so players see it only from the store release that carries it; nothing changes for older apps and the web.
 
 To switch it off, set the flag to `false` and recreate the roles: the offer disappears, and the worker still pays the posts that are already waiting.
 

@@ -22,8 +22,8 @@ const CAPSULE_CUE: Readonly<Record<string, { cue: BattleCue; gain: number; rate:
   RAGE: { cue: 'capRage', gain: 1, rate: 1 }, MEND: { cue: 'capMend', gain: 1, rate: 1 }, FIELD_MEND: { cue: 'capMend', gain: 0.7, rate: 1.12 },
   BLIGHT: { cue: 'capBlight', gain: 1, rate: 1 }, BREAKER: { cue: 'capBreaker', gain: 1, rate: 1 }, SMOKE: { cue: 'capSmoke', gain: 1, rate: 1 },
 };
-const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN', 'SHREDDER']);
-const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD', 'BULWARK']);
+const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN', 'SHREDDER', 'MIRROR']);
+const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD', 'BULWARK', 'HOOK']);
 
 const LOSS_CUE: Readonly<Record<Heft, BattleCue>> = { LIGHT: 'boomLight', MIDDLE: 'boomShip', HEAVY: 'boomHeavy' };
 /** The weight class of the ship a moment is about. */
@@ -78,7 +78,17 @@ function soundOf(m: SiegeMoment): Said | null {
     case 'DROP': return m.by === 'PLASMA' ? null : CAPSULE_CUE[m.by ?? ''] ?? null;
     case 'BOLT': return { cue: 'capPlasma', gain: 1, rate: 1 };
     case 'LAND': return { cue: heft(m.by) === 'HEAVY' ? 'landHeavy' : 'landLight', gain: 1, rate: 1 };
-    case 'HURT': case 'OUT': return null;
+    // The mid and end game (2026-12-24): the claw crunches into plate, a shot sent back rings high, the great beam roars
+    // low, a well shuts with a thud, a slug pings on, a plate clangs away, a loaded gun booms. A shared blow is only seen.
+    case 'HOOKED': return { cue: 'crunch', gain: 1, rate: 0.85 };
+    case 'REFLECT': return { cue: 'ping', gain: 1, rate: 0.8 };
+    case 'SWEEP': return { cue: 'beam', gain: 1, rate: 0.6 };
+    case 'CRUSH': return { cue: 'blast', gain: 0.9, rate: 0.75 };
+    case 'BOUNCE': return { cue: 'ping', gain: 0.7, rate: 1.3 };
+    case 'PLATE': return { cue: 'hitMetal', gain: 0.8, rate: 0.9 };
+    case 'AVENGE': return { cue: 'gunHeavy', gain: 1, rate: 0.75 };
+    case 'EVADE': return { cue: 'landLight', gain: 0.7, rate: 1.3 };
+    case 'SHARE': case 'HURT': case 'OUT': return null;
   }
 }
 

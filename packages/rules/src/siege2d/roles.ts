@@ -39,7 +39,7 @@ export interface FieldRoleSpec {
  * - Long (Fragile High-DPS Artillery): 24.0–28.0 tiles
  */
 export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
-  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11.5, every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
+  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 78,  blow: 11.5, every: 0.75, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
   BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
   SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
   GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: false, dome: 220 },
@@ -48,11 +48,15 @@ export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   REPAIR:   { range: 13.5, near: 7.0,  speed: 2.3,  move: 'SUPPORT', pick: 'NEAREST',  hp: 165, blow: -19.5, every: 0.90, aim: 0,    fly: 0,  armor: 1, turnRate: 4.0, taunts: false },
   VORTEX:   { range: 15.0, near: 8.0,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 300, blow: 24,  every: 4.05, aim: 0.45, fly: 22, armor: 2, turnRate: 3.5, taunts: false },
   SHREDDER: { range: 16.0, near: 8.5,  speed: 2.3,  move: 'KITE',    pick: 'ARMORED',  hp: 165, blow: 13,  every: 1.55, aim: 0.22, fly: 32, armor: 1, turnRate: 4.0, taunts: false, shredAmount: 9, shredSecs: 5.5 },
-  EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 22,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
+  EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 44,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
   // Mid band (owner 2026-12-15: "orta mesafeye çek"): it lobs from behind the line, not from across the field.
   BOMBER:   { range: 16.0, near: 8.5,  speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
-  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 200, blow: 95,  every: 3.40, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
+  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 130, blow: 85,  every: 4.80, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
   SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
+  // The mid and end game ships (docs/orta-son-oyun-savas-plani-2026-12-24.md §4): `CABLE`, `MIRROR`, `SWEEP`.
+  HOOK:     { range: 18.0, near: 8.0,  speed: 2.3,  move: 'KITE',    pick: 'BACKLINE', hp: 330, blow: 80,  every: 5.00, aim: 0.50, fly: 34, armor: 0, turnRate: 3.5, taunts: false },
+  MIRROR:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 340, blow: 22,  every: 1.80, aim: 0.20, fly: 24, armor: 1, turnRate: 1.6, taunts: false, barrier: 430 },
+  COLOSSUS: { range: 17.0, near: 0,    speed: 1.4,  move: 'KITE',    pick: 'DENSEST',  hp: 620, blow: 60,  every: 6.50, aim: 1.80, fly: 40, armor: 6, turnRate: 0.7, taunts: false },
 };
 
 /** Whether a ship takes the player's orders, in both battles: they send it to strike, and a Repair ship strikes nothing. */
@@ -84,10 +88,10 @@ export const STEALTH_SECONDS = 10;
 export const FIRST_STRIKE = 1.75;
 /**
  * A Vortex well and an EMP pulse, round the mark of the blow, in both battles. On the field the well slows and pulls
- * ships and the pulse jams them; at a base the well slows the guns' reload and the pulse locks them.
+ * ships, then closes on them and strikes those still in it with `crush` times the blow, and the pulse jams them; at a base the well slows the guns' reload and the pulse locks them.
  */
-export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
-export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
+export const WELL = { radius: 3.4, ticks: 75, slow: 0.45, pull: 2, crush: 2 } as const;
+export const PULSE = { radius: 3.4, ticks: 90, damage: 0.5 } as const;
 /** A Bomber's shell bursts over this radius. */
 export const SHELL_RADIUS = 1.8;
 /** A Bomber's shell is lobbed: it flies at least this long (s), however near it falls, so a ship that turns sometimes
@@ -96,10 +100,26 @@ export const SHELL_MIN_FLIGHT = 0.75;
 /** A Shredder's round strips the armour of every ship within this radius of the ship it lands on. */
 export const SHRED_RADIUS = 3.4;
 /**
- * A Lancer's lance runs `past` its reach, strikes every ship within `wide` of its line (past the hull), and strikes those
- * beyond its mark with `share` of its blow.
+ * A Lancer's lance runs `past` its reach and strikes every ship within `wide` of its line (past the hull); each hull it
+ * runs through leaves it `share` of its blow, so a ship in front covers the ones behind it. Before 2026-12-24 the mark took
+ * it whole wherever it stood and every other ship 0.7: no line-up answered a Lancer fleet (plan 2026-12-24 §7).
  */
-export const LANCE = { past: 1.5, wide: 0.35, share: 0.7 } as const;
+export const LANCE = { past: 1.5, wide: 0.5, share: 0.6 } as const;
+/**
+ * A Hook's cable takes the first hull squarely on its way (its line within `wide` of a hull's radius from the middle: it
+ * slips past the edge of a hull, through the gaps of a line) and drags it to the Hook at `pull` tiles a
+ * second by its armour class, up to `slack` from it, and holds it there: `seconds` in all. The ship on it still fires. A dome
+ * does not stop it: it is no shot. At a base it holds a gun for `holdSeconds`: the gun can fire at nothing but the Hook.
+ */
+export const CABLE = { wide: 0.45, pull: { LIGHT: 6, SUPPORT: 5, HEAVY: 2.8 }, seconds: 3, slack: 2, holdSeconds: 4 } as const;
+/**
+ * A Mirror's front sends the straight shots of far guns back at the gun, once, with `share` of their blow (all of it); its front is
+ * narrower than a Shield's (`frontCos`: 65° to either side of its nose).
+ */
+export const MIRROR = { share: 1, frontCos: 0.4226 } as const;
+/** A Colossus's beam sweeps `arc` radians round its nose in `seconds`, out to `past` beyond its reach, and strikes
+ *  each foe there once; at a base it burns through buildings, `buildings` times its blow. */
+export const SWEEP = { arc: 1.22, seconds: 0.8, past: 1.5, buildings: 2.5 } as const;
 /** A Repair ship's mend reaches allies within this radius of its ward. */
 export const MEND_SPLASH = 1.8;
 /** A taunting tank draws fire aimed at an ally within this radius (centre to centre). */
@@ -153,10 +173,17 @@ export const HISAR_AEGIS_COS = 0.17364817766693041;
 /** A barrier covers a shot passing this far outside its ship's hull. */
 export const BARRIER_REACH = 0.65;
 /** Whether a ship whose nose points at `face` has (dx, dy), the way to the shooter, inside its barrier's arc. */
-export function facesFrom(face: number, dx: number, dy: number, minCos = FRONT_COS): boolean {
+export function facesFrom(face: number, dx: number, dy: number, front: number = FRONT_COS): boolean {
   const l = Math.sqrt(dx * dx + dy * dy);
-  return l < 1e-6 || (detCos(face) * dx + detSin(face) * dy) / l >= minCos;
+  return l < 1e-6 || (detCos(face) * dx + detSin(face) * dy) / l >= front;
 }
+/** How wide a ship's barrier covers round its nose, as the cosine `facesFrom` takes. */
+export const frontOf = (ship: ShipType): number => (ship === 'MIRROR' ? MIRROR.frontCos : FRONT_COS);
+/** A straight shot from afar, the kind a Mirror sends back: not a lobbed shell, a cable, a pulse or a well, nor a gun at close quarters. */
+export const returnable = (ship: ShipType): boolean =>
+  FIELD_ROLE[ship].range > CLOSE_BAND && ship !== 'BOMBER' && ship !== 'HOOK' && ship !== 'EMP' && ship !== 'VORTEX' && ship !== 'REPAIR';
+/** The close band's edge, in field tiles: guns with a longer reach strike from afar. */
+export const CLOSE_BAND = 7;
 
 /** The charge: the first seconds of a battle; after it a mender tires (SB-03). */
 export const CHARGE_SECONDS = 40;

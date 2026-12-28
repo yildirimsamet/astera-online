@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { MODULES, SHIPS, V2_WALLS_ENABLED, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
-import { PULSE, WELL, shipProfile, type ShipLift } from '@astera/rules/siege2d';
+import { CABLE, FIELD_ROLE, PULSE, SWEEP, WELL, shipProfile, type ShipLift } from '@astera/rules/siege2d';
 import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { partEffect } from './armyModel.js';
@@ -10,7 +10,7 @@ import { partEffect } from './armyModel.js';
 export interface StatSource { id: TreeNodeId | ModuleId; pct: number }
 /** `max`: the figure at the ship's last level, the full length of its bar (D1). `base`: the ship's own share of `now`; `from`: what the rest comes from. */
 export interface ShipStat { id: 'hp' | 'dps' | 'heal' | 'range' | 'splash' | 'speed' | 'housing'; glyph: GlyphId; now: number; base: number; from: StatSource[]; next: number | null; max: number }
-export interface ShipTrait { key: 'bodies' | 'jumps' | 'defenses' | 'walls' | 'stealth' | 'emp' | 'vortex' | 'huntsShips' | 'armor' | 'shield' | 'dome'; n?: number }
+export interface ShipTrait { key: 'bodies' | 'jumps' | 'defenses' | 'walls' | 'stealth' | 'emp' | 'vortex' | 'crush' | 'lance' | 'hook' | 'mirror' | 'sweep' | 'burns' | 'huntsShips' | 'armor' | 'shield' | 'dome'; n?: number }
 
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 
@@ -50,7 +50,12 @@ export function shipTraits(ship: ShipType, level: number): ShipTrait[] {
     ...(p.prefersDefense ? [{ key: 'defenses' as const }] : []),
     ...(V2_WALLS_ENABLED && p.wallMult > 1 ? [{ key: 'walls' as const, n: p.wallMult }] : []),
     ...(p.stealthSeconds > 0 ? [{ key: 'stealth' as const, n: p.stealthSeconds }] : []),
-    ...(p.effect === 'EMP' ? [{ key: 'emp' as const, n: PULSE.ticks / 30 }] : p.effect === 'VORTEX' ? [{ key: 'vortex' as const, n: WELL.ticks / 30 }] : []),
+    ...(p.effect === 'EMP' ? [{ key: 'emp' as const, n: PULSE.ticks / 30 }] : []),
+    ...(p.effect === 'VORTEX' ? [{ key: 'crush' as const, n: WELL.crush }, { key: 'vortex' as const, n: WELL.ticks / 30 }] : []),
+    ...(ship === 'LANCER' ? [{ key: 'lance' as const }] : []),
+    ...(p.effect === 'CABLE' ? [{ key: 'hook' as const, n: CABLE.holdSeconds }] : []),
+    ...(p.effect === 'MIRROR' ? [{ key: 'mirror' as const }] : []),
+    ...(p.effect === 'SWEEP' ? [{ key: 'sweep' as const, n: FIELD_ROLE[ship].aim }, { key: 'burns' as const, n: SWEEP.buildings }] : []),
     ...(p.prefersShips ? [{ key: 'huntsShips' as const }] : []),
     ...(p.armor > 1 ? [{ key: 'armor' as const, n: p.armor }] : []),
     ...(p.barrier > 0 ? [{ key: 'shield' as const, n: Math.round(p.barrier) }] : []),

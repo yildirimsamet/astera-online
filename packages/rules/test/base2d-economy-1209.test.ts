@@ -48,7 +48,7 @@ const stock = (s: BaseState): number => stockOf(s.buildings.find((b) => b.id ===
 
 describe('ship training time and deuterium (owner 2026-12-09)', () => {
   it('every ship trains in three times the plan’s seconds: ×1.5 (2026-12-09), then twice that (owner 2026-12-22)', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150, 150, 165, 270]);
   });
 
   it('training pays crystal, alloy and deuterium up front and refuses when any one is short (owner 2026-12-27)', () => {

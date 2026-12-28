@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { SectionTag } from '../game-ui/index.js';
-import { capsuleArt, itemArt } from './art.js';
+import { PART_ART, capsuleArt, itemArt } from './art.js';
 import type { Unlock } from './infoModel.js';
 import { useShipArt } from './shipSkin.js';
 import { treeArt } from './treeModel.js';
 
 /**
- * WHAT THE NEXT LEVEL BRINGS (owner 2026-12-22, D1-1): the buildings, ships, capsules and research a level opens, each by
+ * WHAT THE NEXT LEVEL BRINGS (owner 2026-12-22, D1-1): the buildings, ships, capsules, ship parts and research a level opens, each by
  * its picture and name, on a building's information and on its upgrade before the press.
  */
 export function Arrivals({ unlocks, level }: { unlocks: readonly Unlock[]; level: number }) {
@@ -19,6 +19,7 @@ export function Arrivals({ unlocks, level }: { unlocks: readonly Unlock[]; level
       case 'SHIP': return { key: u.ship, art: shipArt(u.ship), name: t(`base2.ships.${u.ship}`), ...(u.level ? { gain: t('base2.card.level', { level: u.level }) } : {}) };
       case 'NODE': return { key: u.node, art: treeArt(u.node), name: t(`base2.tree.items.${u.node}.name`), gain: t('base2.card.level', { level: u.level }) };
       case 'CAPSULE': return { key: u.capsule, art: capsuleArt(u.capsule), name: t(`base2.capsules.items.${u.capsule}.name`) };
+      case 'PART': return { key: u.part, art: PART_ART[u.part], name: t(`base2.modules.items.${u.part}.name`) };
     }
   };
   return (
