@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BATTLE_SHARE, postIdIn, postedAt } from '../src/index.js';
 
 describe('the shared battle (owner 2026-12-25)', () => {
-  it('pays 50 gems for a post that stood a day', () => {
-    expect(BATTLE_SHARE.gems).toBe(50);
+  it('pays 30 gems for a post that stood a day', () => {
+    expect(BATTLE_SHARE.gems).toBe(30);
     expect(BATTLE_SHARE.standsMs).toBe(24 * 3_600_000);
   });
 
