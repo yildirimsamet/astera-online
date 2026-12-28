@@ -4,6 +4,8 @@ import { Vector3, type Camera, type Group, type Object3D } from 'three';
 import { useVisualFrame } from './visualFrame.js';
 
 export const CommanderShipLabels = createContext(true);
+/** True when the GalaxyCanvas renders for a v2 server (static v2 Commander GLBs and v2 hull names). */
+export const GalaxyV2Context = createContext(false);
 const shipPosition = new Vector3();
 const cameraPosition = new Vector3();
 

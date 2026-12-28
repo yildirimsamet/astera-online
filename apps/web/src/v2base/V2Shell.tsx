@@ -626,11 +626,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const choose = (type: BaseItemType) => {
     setShopOpen(false);
     onShopShelf(null);
-    const spot = freeSpot(settled, type);
+    const horiz = freeSpot(settled, type, false);
+    const turned = !horiz && canTurn(type);
+    const spot = horiz ?? (turned ? freeSpot(settled, type, true) : null);
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
     setSelection(null);
-    setPlacing({ type, ...spot });
-    setFocus({ x: spot.x + spanOf(type).w / 2 - GRID.size / 2, z: spot.y + spanOf(type).h / 2 - GRID.size / 2 });
+    setPlacing({ type, ...spot, ...(turned ? { turned: true } : {}) });
+    const { w, h } = spanOf(type, turned);
+    setFocus({ x: spot.x + w / 2 - GRID.size / 2, z: spot.y + h / 2 - GRID.size / 2 });
   };
   /** Turn the new rectangle a quarter about its middle, kept inside the land. */
   const turnPlacing = () => {

@@ -18415,6 +18415,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
 /* What was won: one row of chips, each a resource's picture and its figure. */
 .gk-result__rows { list-style: none; margin: 2px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
+.gk-result__rows:has(> :nth-child(5)) .gk-result__row { padding: 5px 2px 4px; }
+.gk-result__rows:has(> :nth-child(5)) .gk-result__value { font-size: var(--gk-t-small); }
 .gk-result__row {
   position: relative;
   display: grid;
@@ -18770,11 +18772,13 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skill[data-spent='true'] .gk-skill__orb { filter: grayscale(1) brightness(0.55); }
 .gk-skill[data-spent='true'] .gk-skill__count { color: var(--gk-deck-spent); }
 .gk-hero-skill { flex: none; }
+.gk-hero-skill[data-spent='true'] .gk-skill__orb { filter: none; }
 .gk-hero-skill__orb { position: relative; display: grid; place-items: center; }
 .gk-hero-skill__art { position: relative; z-index: 0; width: 76%; height: 76%; }
-.gk-hero-skill[data-spent='true'] .gk-hero-skill__art { filter: grayscale(0.85) brightness(0.6); }
+.gk-hero-skill[data-alive='true'][data-ready='false'] .gk-hero-skill__art { filter: grayscale(0.35) brightness(0.78); }
+.gk-hero-skill[data-alive='false'] .gk-hero-skill__art { filter: grayscale(1) brightness(0.42); }
 .gk-hero-skill__ring { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
-.gk-hero-skill__sigil { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: var(--gk-t-lead); line-height: 1; color: var(--gk-ink); background: rgba(6, 12, 22, 0.56); border-radius: 50%; }
+.gk-hero-skill__sigil { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: var(--gk-t-body); line-height: 1; color: var(--gk-ink); background: rgba(6, 12, 22, 0.38); border-radius: 50%; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
 .gk-hero-skill[data-ready='true'] .gk-skill__orb { outline: 2px solid var(--skill); outline-offset: 2px; }
 .gk-hero-skill[data-active='true'] .gk-skill__orb { outline: 2px solid var(--gk-ink); outline-offset: 1px; }
 .gk-hero-skill:disabled { cursor: default; }

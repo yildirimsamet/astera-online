@@ -21,8 +21,8 @@ export const COMMANDER_PORTRAIT: Readonly<Record<CommanderHull, string>> = {
 };
 /** Height of the armored runway deck above terrain y = 0. */
 export const RUNWAY_DECK_Y = 0.16;
-/** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X). */
-export const PARK_LOCAL_X = -1.6;
+/** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X, clear of blast deflector at -2.52). */
+export const PARK_LOCAL_X = -0.85;
 const LIFTOFF_LOCAL_X = 2.4;
 
 const IGNITION_END = 0.5;
@@ -132,8 +132,9 @@ export function takeoffAt(t: number): TakeoffSample {
   const dt = t - ROLL_END;
   const climbSpan = TAKEOFF_TOTAL_S - ROLL_END;
   const u = clamp(dt / climbSpan, 0, 1);
-  // Continuous horizontal velocity from roll end: v_end = 2 * 4.0 / 1.4 ≈ 5.71 tiles/s
-  const localX = LIFTOFF_LOCAL_X + 5.71 * dt + 4.5 * dt * dt;
+  // Continuous horizontal velocity from roll end: v_end = 2 * (LIFTOFF - PARK) / (ROLL_END - IGNITION_END)
+  const vEnd = (2 * (LIFTOFF_LOCAL_X - PARK_LOCAL_X)) / (ROLL_END - IGNITION_END);
+  const localX = LIFTOFF_LOCAL_X + vEnd * dt + 4.5 * dt * dt;
   const y = 32 * Math.pow(u, 1.85);
   const pitch = (16 + 12 * smooth(clamp(u / 0.5, 0, 1))) * DEG;
   const gear = 1 - smooth(clamp(dt / 0.6, 0, 1));

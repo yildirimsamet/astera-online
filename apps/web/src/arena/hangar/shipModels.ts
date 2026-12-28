@@ -20,7 +20,39 @@ import { ktx2Ready, sharedKtx2 } from '../assets/memory.js';
  * the loader: the Yarık lets the loader go once its pack is in, and a ship file loaded after that
  * through the old one waited on a worker that could never start (review 2026-10-27).
  */
-export interface ShipModel { url: string; engines: [number, number, number][]; nozzle: number; ktx2: boolean }
+export interface ShipModel {
+  url: string;
+  engines: [number, number, number][];
+  nozzle: number;
+  ktx2: boolean;
+  /** Optional visual normalization for static v2 Commander GLBs (nose -Z, span ~2.3 units). */
+  normalize?: { yaw?: number; scale?: number };
+}
+
+/** Static Meshopt+WebP Commander hulls bundled in `public/assets/v2base/commander/` for v2 servers (no arena backend). */
+const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
+  akinci: {
+    url: '/assets/v2base/commander/commander_akinci.glb',
+    engines: [[-0.04, 0.005, -0.22], [0.04, 0.005, -0.22]],
+    nozzle: 0.018,
+    ktx2: false,
+    normalize: { yaw: Math.PI, scale: 0.21 },
+  },
+  muhafiz: {
+    url: '/assets/v2base/commander/commander_hisar.glb',
+    engines: [[-0.07, 0.0, -0.23], [0.07, 0.0, -0.23]],
+    nozzle: 0.022,
+    ktx2: false,
+    normalize: { yaw: Math.PI, scale: 0.22 },
+  },
+  kilavuz: {
+    url: '/assets/v2base/commander/commander_kilavuz.glb',
+    engines: [[0, 0.01, -0.22]],
+    nozzle: 0.020,
+    ktx2: false,
+    normalize: { yaw: Math.PI, scale: 0.21 },
+  },
+};
 
 /** A ship's GLTF decoders: meshopt always, and the page's transcoder as it is now for a KTX2 file. */
 export function shipDecoders(loader: { setMeshoptDecoder(decoder: typeof MeshoptDecoder): unknown; setKTX2Loader(loader: KTX2Loader): unknown }, model: Pick<ShipModel, 'ktx2'>): void {
@@ -57,8 +89,8 @@ export function useShipModels(enabled: boolean, lite = memoryTight(navigator)): 
   return models;
 }
 
-/** One catalogue for every galaxy ship. Web requests refresh the scoped cookie before it expires. */
-export function useGalaxyShipModels(enabled: boolean): Partial<Record<ShipClass, ShipModel>> | null {
+/** One catalogue for every galaxy ship. v2 serves static Commander GLBs without polling the disabled arena service. */
+export function useGalaxyShipModels(enabled: boolean, v2 = false): Partial<Record<ShipClass, ShipModel>> | null {
   const api = useApi();
   const query = useQuery({
     queryKey: ['galaxy-ship-models'],
@@ -76,10 +108,11 @@ export function useGalaxyShipModels(enabled: boolean): Partial<Record<ShipClass,
       }
       return found;
     },
-    enabled, staleTime: query => query.state.data ? 5 * 3600_000 : 30_000,
+    enabled: enabled && !v2, staleTime: query => query.state.data ? 5 * 3600_000 : 30_000,
     refetchInterval: query => query.state.status === 'error' || !query.state.data ? 30_000 : 5 * 3600_000,
     gcTime: 5 * 3600_000, retry: 1,
   });
+  if (v2) return enabled ? V2_GALAXY_SHIPS : null;
   return query.isStale ? null : query.data ?? null;
 }
 

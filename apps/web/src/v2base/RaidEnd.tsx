@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ShipType, StoredResource } from '@astera/rules/base2d';
 import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import { compact, full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { tickClock } from './challengeModel.js';
@@ -45,12 +45,14 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, room, h
   const top = deeds ? fleet.reduce<ShipType | null>((a, f) => ((deeds[f.ship]?.dealt ?? 0) > (a === null ? 0 : deeds[a]?.dealt ?? 0) ? f.ship : a), null) : null;
   const warn = (r: StoredResource) => { const n = fit[r]; return n === undefined ? {} : { warn: n === 0 ? t('base2.live.noRoom') : t('base2.live.fits', { amount: full(n) }) }; };
   const sent = fleet.reduce((n, f) => n + f.used, 0), lost = fleet.reduce((n, f) => n + f.lost, 0);
+  const denseRows = outcome.commanderXp !== undefined && outcome.loot.length + (trophies ? 1 : 0) >= 4;
+  const formatLoot = (n: number) => `+${denseRows && n >= 1000 ? compact(n) : full(n)}`;
   const rows: BattleResultRow[] = [
-    ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good', ...warn(l.resource) })),
+    ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: formatLoot, tone: 'good', ...warn(l.resource) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
     ...(outcome.commanderXp !== undefined ? [{
-      art: V2_ART.trophy,
+      art: V2_ART.army,
       label: outcome.commanderSurvived && outcome.commanderXp > 0
         ? `${t('base2.commander.xpGained')} (${t('base2.commander.survivedBonus')})`
         : t('base2.commander.xpGained'),

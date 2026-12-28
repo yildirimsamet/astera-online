@@ -65,7 +65,7 @@ export function CommanderSheet({ doc, held, onCommand, onClose }: {
     <Sheet
       detents={['full']}
       title={t('base2.commander.title')}
-      eyebrow={state !== null ? t('base2.commander.levelCap', { level: state.level, cap }) : t('base2.commander.subtitle')}
+      {...(state !== null ? { eyebrow: t('base2.commander.levelCap', { level: state.level, cap }) } : {})}
       onClose={onClose}
       footer={state !== null && !atCap && nextCost && (
         <div className="gk gk-launch__commit">

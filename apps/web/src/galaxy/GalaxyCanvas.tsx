@@ -165,7 +165,7 @@ import {
 import { installCommanderNameTap, installTapGuard, wasMiss, wasTap } from './tap.js';
 import { serverNow } from '../lib/clock.js';
 import { staleness } from '../lib/time.js';
-import { CommanderShipLabels } from './CommanderShipLabel.js';
+import { CommanderShipLabels, GalaxyV2Context } from './CommanderShipLabel.js';
 import { recordAgeMinutes } from '../lib/dossier.js';
 import { RankBadge } from './RankBadge.jsx';
 import { layoutPlanetLabels, planetLabelRank, PLANET_LABEL_MAX_WIDTH, PLANET_LABEL_DETAIL_MAX_WIDTH, type PlanetLabelSize } from './planetLabels.js';
@@ -1065,7 +1065,7 @@ export function GalaxyCanvas({
       <Meteors shower={meteorShower} />
 
       <ModelScale.Provider value={scale}><OpeningWork.Provider value={openingWork}>
-      <CommanderShipLabels.Provider value={!universe?.open}><GalaxyVisualPhase>
+      <GalaxyV2Context.Provider value={cargoRocket === true}><CommanderShipLabels.Provider value={!universe?.open}><GalaxyVisualPhase>
       <Suspense fallback={null}>
         {/* Wreckage is independent of the rock field — a battle can leave one on a
             day when nothing is crossing the disc. D32. */}
@@ -1307,7 +1307,7 @@ export function GalaxyCanvas({
           onReady?.();
         }} />
       </Suspense>
-      </GalaxyVisualPhase></CommanderShipLabels.Provider>
+      </GalaxyVisualPhase></CommanderShipLabels.Provider></GalaxyV2Context.Provider>
       </OpeningWork.Provider></ModelScale.Provider>
 
       {/*

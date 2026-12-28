@@ -1,11 +1,18 @@
-import { Suspense } from 'react';
+import { Suspense, useContext } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
-import type { AdmiralSnapshot } from '@astera/rules/arena';
+import { useTranslation } from 'react-i18next';
+import type { AdmiralSnapshot, ShipClass } from '@astera/rules/arena';
 import { arenaCopy } from '../arena/copy.js';
 import { useGalaxyShipModels } from '../arena/hangar/shipModels.js';
 import { ShipBody } from './ParkedShip.js';
 import { HitboxMaterial } from './hitboxDebug.js';
-import { CommanderShipLabel } from './CommanderShipLabel.js';
+import { CommanderShipLabel, GalaxyV2Context } from './CommanderShipLabel.js';
+
+const V2_HULL_KEY: Readonly<Record<ShipClass, 'AKINCI' | 'HISAR' | 'KILAVUZ'>> = {
+  akinci: 'AKINCI',
+  muhafiz: 'HISAR',
+  kilavuz: 'KILAVUZ',
+};
 
 /**
  * THE COMMANDER SHIP AT THE REAR OF ITS FLEET (Y9, doc 23). Drawn inside the flight's own group,
@@ -14,21 +21,24 @@ import { CommanderShipLabel } from './CommanderShipLabel.js';
  * parked ship's tag, so the player finds their own ship in the wing (F26).
  */
 export default function EscortShip({ escort, at, length, own = true, onPointerUp }: { escort: AdmiralSnapshot; at: [number, number, number]; length: number; own?: boolean; onPointerUp?: (event: ThreeEvent<PointerEvent>) => void }) {
-  const model = useGalaxyShipModels(true)?.[escort.ship];
+  const v2 = useContext(GalaxyV2Context);
+  const model = useGalaxyShipModels(true, v2)?.[escort.ship];
   return <group name="flight-escort" position={at} scale={length} userData={{ ship: escort.ship }} onPointerUp={onPointerUp}>
     <mesh name="escort-hit-target">
       <sphereGeometry args={[0.6, 8, 6]} />
       <HitboxMaterial kind={own ? 'fleet' : 'contact'} />
     </mesh>
     <Suspense fallback={null}><ShipBody model={model} lit /></Suspense>
-    <CommanderShipLabel><EscortTag escort={escort} own={own} /></CommanderShipLabel>
+    <CommanderShipLabel><EscortTag escort={escort} own={own} v2={v2} /></CommanderShipLabel>
   </group>;
 }
 
 /** The class and level under the escort, in the parked ship's tag. */
-export function EscortTag({ escort, own = true }: { escort: AdmiralSnapshot; own?: boolean }) {
+export function EscortTag({ escort, own = true, v2 = false }: { escort: AdmiralSnapshot; own?: boolean; v2?: boolean }) {
   const c = arenaCopy();
+  const { t } = useTranslation();
+  const shipName = v2 ? t(`base2.commander.hulls.${V2_HULL_KEY[escort.ship]}.name`) : c.classes[escort.ship].name;
   return <div data-part="escort-ship-tag" className={`-translate-x-1/2 translate-y-3.5 whitespace-nowrap galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label ${own ? "text-v2-self" : "text-v2-ink-2"}`}>
-    {c.classes[escort.ship].name} · {c.level(escort.level)}
+    {shipName} · {c.level(escort.level)}
   </div>;
 }

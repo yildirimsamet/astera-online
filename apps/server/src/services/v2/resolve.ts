@@ -68,8 +68,9 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       quit,
     })
     : undefined;
-  const atkNextDoc = commanderXp !== undefined && commanderXp > 0 && atkSettled.commander
-    ? { ...atkSettled, commander: grantCommanderXp(atkSettled.commander, attackerKm, commanderXp) }
+  // Update ONLY `commander` on raw `atk.doc` so unfinished training/collectors are never settled without `writeHome`.
+  const atkNextDoc = commanderXp !== undefined && commanderXp > 0 && atk.doc.commander
+    ? { ...atk.doc, commander: grantCommanderXp(atk.doc.commander, attackerKm, commanderXp) }
     : null;
   const commanderResultFields = {
     ...(auto ? { auto: true } : {}),

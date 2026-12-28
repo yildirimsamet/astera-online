@@ -76,8 +76,10 @@ export function HeroAbilityButton({ name, tag, art, accent, hpRatio, cdSeconds, 
   const r = 21;
   const circ = 2 * Math.PI * r;
   const hpDash = circ * Math.max(0, Math.min(1, alive ? hpRatio : 0));
-  const label = !alive ? tag : cdSeconds > 0 ? `${String(Math.ceil(cdSeconds))}s` : tag;
-  const overlaySigil = !alive ? '×' : cdSeconds > 0 ? String(Math.ceil(cdSeconds)) : !art ? '★' : null;
+  const cooling = alive && cdSeconds > 0;
+  const cdText = cooling ? `${String(Math.ceil(cdSeconds))}s` : null;
+  const spoken = !alive ? tag : cdText ?? tag;
+  const overlaySigil = !alive ? '×' : cdText ?? (!art ? '★' : null);
   return (
     <button
       type="button"
@@ -85,11 +87,12 @@ export function HeroAbilityButton({ name, tag, art, accent, hpRatio, cdSeconds, 
       className="gk-skill gk-hero-skill"
       style={style}
       data-hero-ability-btn=""
+      data-alive={alive ? 'true' : 'false'}
       data-ready={ready ? 'true' : 'false'}
       data-active={active ? 'true' : 'false'}
       data-spent={!alive || !ready ? 'true' : 'false'}
       disabled={!ready}
-      aria-label={`${name}: ${label}`}
+      aria-label={`${name}: ${spoken}`}
       onPointerDown={own.onPointerDown}
       onClick={own.onClick}
     >
@@ -106,9 +109,9 @@ export function HeroAbilityButton({ name, tag, art, accent, hpRatio, cdSeconds, 
             transform="rotate(-90 24 24)"
           />
         </svg>
-        {overlaySigil !== null && <span className="gk-hero-skill__sigil gk-display">{overlaySigil}</span>}
+        {overlaySigil !== null && <span className="gk-hero-skill__sigil gk-display gk-num">{overlaySigil}</span>}
       </span>
-      <span className="gk-skill__count gk-display gk-num" aria-hidden="true">{label}</span>
+      {!cooling && <span className="gk-skill__count gk-display gk-num" aria-hidden="true">{tag}</span>}
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef } from 'react';
+import { Suspense, useContext, useMemo, useRef } from 'react';
 import type * as THREE from 'three';
 import { useGalaxyShipModels } from '../arena/hangar/shipModels.js';
 import { serverNow } from '../lib/clock.js';
@@ -6,6 +6,7 @@ import { ESCORT_LENGTH, FLEET_CRAFT } from './flightVisual.js';
 import { HitboxMaterial } from './hitboxDebug.js';
 import type { HomewardShip } from './parkedShip.js';
 import { ShipBody } from './ParkedShip.js';
+import { GalaxyV2Context } from './CommanderShipLabel.js';
 import { CRAFT_SCALE, homewardStandoff, threadPosition, toWorld, type PlanetNode } from './scene.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
@@ -17,7 +18,8 @@ import { useVisualFrame } from './visualFrame.js';
  * the hangar, as the parked ship's does.
  */
 export default function HomewardShipModel({ home, nodes, onSelect }: { home: HomewardShip; nodes: readonly PlanetNode[]; onSelect: () => void }) {
-  const model = useGalaxyShipModels(true)?.[home.ship];
+  const v2 = useContext(GalaxyV2Context);
+  const model = useGalaxyShipModels(true, v2)?.[home.ship];
   const standoff = useMemo(() => homewardStandoff(home.path, nodes), [home.path, nodes]);
   const end = useMemo(() => toWorld(home.path.to), [home.path]);
   const root = useRef<THREE.Group>(null);

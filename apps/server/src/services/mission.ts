@@ -436,7 +436,7 @@ export async function launchAttack(
       throw new GameError('BAD_CAPSULES', 'Battle capsules are not available in this season', 400);
     }
     const [originBase] = onBase
-      ? requestedCapsules
+      ? (requestedCapsules || includeCommander !== false)
         ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
         : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];

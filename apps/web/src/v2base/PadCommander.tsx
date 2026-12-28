@@ -25,9 +25,9 @@ import { meshopt } from './useKitMesh.js';
 
 const HALF = GRID.size / 2;
 /** Ship display scale on the 6×3 armored runway strip. */
-const SHIP_SCALE = 0.96;
-/** Slight landing-strut clearance above the armored deck plate. */
-const GEAR_CLEARANCE = 0.06;
+const SHIP_SCALE = 1.02;
+/** Landing-strut clearance above the armored deck plate. */
+const GEAR_CLEARANCE = 0.12;
 
 const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
   AKINCI: '/assets/v2base/commander/commander_akinci.glb',
