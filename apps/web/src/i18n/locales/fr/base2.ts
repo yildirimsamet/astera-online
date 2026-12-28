@@ -532,7 +532,6 @@ export const base2 = {
       collectors: "La production non collectée rapporte plus : {{collectorPct}} % pour l’alliage et le cristal, {{drillPct}} % pour le deutérium.",
       km: "Si ton Centre de commandement a 1 niveau de plus que celui de la cible, le butin tombe à {{km1}} % ; à 2 niveaux, à {{km2}} %.",
       rocket: "La fusée cargo fixe aussi une limite. Elle porte plus quand le Pas de tir monte de niveau.",
-      neutral: "Dans les bases abandonnées, les {{neutralFull}} premiers butins en 24 heures sont complets. Les suivants rapportent {{neutral1}} %, {{neutral2}} % et {{neutral3}} %.",
     },
     trophies: {
       title: "Trophées",
@@ -661,7 +660,6 @@ export const base2 = {
     name: "Base abandonnée {{n}}",
     summary: "CC {{km}}",
     resting: "Pillée. Se remet dans {{time}}.",
-    day: "Tu as pris tes {{count}} butins complets des dernières 24 heures : ce raid rapporte {{pct}} %. À nouveau complet dans {{time}}.",
   },
   stopped: {
     title: "Production arrêtée",

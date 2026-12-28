@@ -142,6 +142,27 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     expect(moveChosen(s, 1, 30, FRONT + 8)).toBe(true);
     expect(s.places.slice(0, 2)).toEqual([{ x: 12, y: FRONT + 4 }, { x: 30, y: FRONT + 8 }]);
   });
+  /** Owner 2026-12-27: dragged over other ships, the ship looked stuck; it must stay under the finger and warn in red. */
+  it('dragged where it cannot stand, the ship is held under the finger, off its place, until it can or is let go', () => {
+    const s = lining();
+    placeAt(s, 10, FRONT + 3);
+    placeAt(s, 22, FRONT + 3);
+    expect(moveChosen(s, 0, 21.5, FRONT + 3)).toBe(false);
+    expect(s.dragged).toEqual([{ k: 0, x: 21.5, y: FRONT + 3 }]);
+    expect(s.places[0], 'where it goes back to').toEqual({ x: 10, y: FRONT + 3 });
+    expect(moveChosen(s, 0, 34, FRONT + 3), 'past the other ship').toBe(true);
+    expect(s.dragged).toBeNull();
+    expect(s.places[0]).toEqual({ x: 34, y: FRONT + 3 });
+    // Off the strip, a whole chosen group, in its shape.
+    tapShip(s, 0);
+    tapShip(s, 0);
+    expect(moveChosen(s, 0, 34, 2)).toBe(false);
+    expect(s.dragged).toEqual([{ k: 0, x: 34, y: 2 }, { k: 1, x: 22, y: 2 }]);
+    commitPlan(s);
+    expect(s.dragged, 'the time ran out with the ship in the hand').toBeNull();
+    expect(moveChosen(s, 0, 34, 2)).toBe(false);
+    expect(s.dragged).toBeNull();
+  });
   it('a ship dragged goes where it is put inside the strip, never onto another or out of it', () => {
     const s = lining();
     s.places = formationPlaces(FLEET, 'STANDARD', 'ATTACK');

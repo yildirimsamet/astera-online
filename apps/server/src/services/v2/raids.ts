@@ -426,7 +426,7 @@ export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<
   // An unfought raid (turned home) is the attacker's alone: the defender never fought it (owner 2026-12-21).
   const mine = and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId)));
   const newest = db.select({ id: v2Raids.id }).from(v2Raids).where(mine).orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
-  // The day's own attacks stay past that: the galaxy counts them for the attack key and the neutral bases' share.
+  // The day's own attacks stay past that: the galaxy counts them for the attack key.
   const rows = await seenRaids(db).where(and(mine, or(inArray(v2Raids.id, newest), dayFights(accountId, clock.now())))).orderBy(desc(v2Raids.resolvedAt));
   return rows.map((r) => {
     const { fleet: _fleet, ...view } = viewOf(r, accountId);

@@ -12,7 +12,7 @@ const T0 = 1_000_000_000_000;
 const ship = (type: ArmyShip['ship'], hpLost = 0): ArmyShip => ({ ship: type, level: 1, hpLost });
 const base = (over: Partial<BaseDoc> = {}, hangars: number[] = [1]): BaseDoc => {
   const start = starterBase(T0);
-  return { ...start, ...over, econ: { ...start.econ, resources: { ALLOY: 1_000_000, CRYSTAL: 1_000_000, DEUTERIUM: 0 }, buildings: [...start.econ.buildings,
+  return { ...start, ...over, econ: { ...start.econ, resources: { ALLOY: 1_000_000, CRYSTAL: 1_000_000, DEUTERIUM: 1000 }, buildings: [...start.econ.buildings,
     { id: 'yard', type: 'SHIPYARD', level: 8 },
     ...hangars.map((level, i) => ({ id: `h${String(i + 1)}`, type: 'FLEET_HANGAR' as const, level })),
     { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'clan', type: 'CLAN_HANGAR', level: 1 }] } };
@@ -75,8 +75,7 @@ describe('base2d home defence', () => {
     const doc = base({ wrecks: { SNIPER: 3 } });
     const r = applyCommand(doc, { kind: 'REBUILD', ship: 'SNIPER', count: 2 }, T0);
     if (!r.ok) throw new Error(r.code);
-    const each = Math.ceil(spec.trainCost[0]! / 2);
-    expect(doc.econ.resources[spec.trainResource] - r.doc.econ.resources[spec.trainResource]).toBe(each * 2);
+    for (const res of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) expect(doc.econ.resources[res] - r.doc.econ.resources[res], res).toBe(Math.ceil(spec.trainCost[0]![res] / 2) * 2);
     expect(r.doc.wrecks).toEqual({ SNIPER: 1 });
     const half = (spec.trainSeconds * 1000) / 2;
     expect(r.doc.rebuild?.map((q) => q.readyAt)).toEqual([T0 + half, T0 + half * 2]);

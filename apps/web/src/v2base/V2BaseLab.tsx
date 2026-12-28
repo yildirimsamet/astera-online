@@ -66,8 +66,9 @@ export function V2BaseLab() {
   }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
+  // `&flag=flag-tiger`: the clan standard planted beside the cargo rocket.
   // `&skin=dragon|skull`: the attackers' Snipers or Bombers in their skin (owner 2026-12-16, 2026-12-24), to judge its look and its fire.
-  if (practice === 'km5') return <OwnSkins.Provider value={LAB_SKINS[params.get('skin') ?? ''] ?? {}}><PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} /></OwnSkins.Provider>;
+  if (practice === 'km5') return <OwnSkins.Provider value={LAB_SKINS[params.get('skin') ?? ''] ?? {}}><PracticeRaidScreen session={km5Raid} start={km5Battle} clanFlag={params.get('flag')} onDone={() => undefined} /></OwnSkins.Provider>;
   if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
 }

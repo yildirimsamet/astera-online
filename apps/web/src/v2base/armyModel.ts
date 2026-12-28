@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsuleHeal, capsulesCount, capsulesHeld, equipFleet, rebuildCost, rebuildDeuterium, repairQuote,
-  levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, siegeBoosts, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
-  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource, type TreeLevels,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsuleHeal, capsulesCount, capsulesHeld, equipFleet, paidPrice, rebuildCost, repairQuote,
+  levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, shipPrice, siegeBoosts, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
+  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipPrice, type ShipType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
 import type { ShipLift } from '@astera/rules/siege2d';
 
@@ -21,10 +21,8 @@ export interface ShipRow {
   ship: ShipType;
   level: number;
   housing: number;
-  cost: number;
-  resource: string;
-  /** Deuterium paid with the price (KM 4+ crystal ships, owner 2026-12-09); 0 for none. */
-  deuterium: number;
+  /** What the next one costs: 0 for a resource it does not ask. */
+  cost: ShipPrice;
   seconds: number;
   /** The Shipyard level that trains it, while the Shipyard is below it. */
   locked: number | null;
@@ -140,7 +138,7 @@ export interface ArmyView {
   capsules: { labLevel: number; slots: { used: number; cap: number; away: number }; queue: QueueItem<{ capsule: CapsuleType }>[]; rows: CapsuleRow[] };
 }
 /** One order in a queue: what it is, what was paid for it (half comes back on a cancel), how long it takes and when it is done. */
-export type QueueItem<T> = T & { paid: number; resource: StoredResource; seconds: number; readyAt: number };
+export type QueueItem<T> = T & { paid: ShipPrice; seconds: number; readyAt: number };
 /** A card of the queue row: a run of the same order, the index of its last order (the one a cancel takes), and the clock — on the first card only. */
 export interface QueueCard<T> { item: T; count: number; last: number; left: number | null; progress: number }
 
@@ -160,7 +158,7 @@ export function queueCards<T extends { seconds: number; readyAt: number }>(queue
   });
   return cards;
 }
-export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; deuterium: number; refusal: string | null }
+export interface WreckRow { ship: ShipType; count: number; cost: ShipPrice; refusal: string | null }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
   const r = applyCommand(doc, cmd, now);
@@ -193,7 +191,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
     return {
-      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, deuterium: spec.trainDeuterium, seconds: trainSeconds(ship, doc),
+      ship, level, housing: spec.housing, cost: shipPrice(doc, ship), seconds: trainSeconds(ship, doc),
       locked: trainLockedAt(doc, ship),
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,
@@ -212,7 +210,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
         + SHIP_TYPES.reduce((n, ship) => n + (doc.away?.[ship] ?? 0) * SHIPS[ship].housing, 0),
       cap: armyCapacity(doc.econ.buildings),
     },
-    queue: doc.training.map((q) => ({ ship: q.ship, paid: q.paid, resource: SHIPS[q.ship].trainResource, seconds: q.seconds, readyAt: q.readyAt })),
+    queue: doc.training.map((q) => ({ ship: q.ship, paid: paidPrice(q), seconds: q.seconds, readyAt: q.readyAt })),
     ships,
     lab: {
       researching: doc.researching ? { ...doc.researching, finishGems: speedUpGems(Math.ceil((doc.researching.endsAt - now) / 1000)) } : null,
@@ -222,7 +220,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     rebuild: {
       wrecks: SHIP_TYPES.flatMap((ship) => {
         const count = doc.wrecks?.[ship] ?? 0;
-        return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), resource: SHIPS[ship].trainResource, deuterium: rebuildDeuterium(ship), refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
+        return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
       }),
       queue: (doc.rebuild ?? []).map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     },
@@ -230,7 +228,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     capsules: {
       labLevel: capLab,
       slots: { used: capsulesHeld(doc), cap: capsuleCapacity(doc.econ.buildings, doc.tree), away: capsulesCount(doc.capsulesAway) },
-      queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: q.paid, resource: CAPSULES[q.capsule].resource, seconds: q.seconds, readyAt: q.readyAt })),
+      queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0, [CAPSULES[q.capsule].resource]: q.paid }, seconds: q.seconds, readyAt: q.readyAt })),
       rows: LAB_CAPSULES.map((capsule): CapsuleRow => {
         const spec = CAPSULES[capsule];
         return {

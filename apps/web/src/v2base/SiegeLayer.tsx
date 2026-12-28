@@ -1,4 +1,3 @@
-import type { ClanTagTier } from '../api/schemas.js';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import * as THREE from 'three';
@@ -66,12 +65,12 @@ const SMOKE_FRAMES = 64;
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skins, voice = PHONE_VOICE }: {
+export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, skins, voice = PHONE_VOICE }: {
   live: LiveRaid;
   /** Each side's ship skins (owner 2026-12-16); none, every hull its own. */
   skins?: SideSkins;
-  /** The raider's clan: its flag stands beside the cargo rocket (`Rocket.tsx`). Null, none (a replay's raider is not the viewer). */
-  clan?: { tag: string; tier?: ClanTagTier | null | undefined } | null;
+  /** The raider's clan's standard: it stands beside the cargo rocket (`Rocket.tsx`). Null, none (a replay's raider is not the viewer). */
+  clanFlag?: string | null;
   /** Told of every hit, so what is struck dips. */
   motion: SiegeMotion;
   /** A replay plays at 1×, 2× or 4×. */
@@ -409,7 +408,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       <Hulls ref={hulls} skins={skins} />
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
-      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} sound={voice.sound} /></Suspense>
+      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clanFlag={clanFlag} sound={voice.sound} /></Suspense>
       <Chunks ref={chunks} pace={pace} />
       <Wrecks ref={wrecks} pace={pace} />
       <CapsuleZones live={live} />

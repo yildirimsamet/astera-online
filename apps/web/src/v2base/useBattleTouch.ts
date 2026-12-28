@@ -62,10 +62,12 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       // The grabbed hull stays under the finger, so its place is the hull-height point.
       const { x, y } = sightOf(at)(lineUpHeight(s, k));
       const f = onChosenField(s, x, y);
-      // A place that would sit on another ship or leave the strip is passed over: the ships wait at the last good one.
+      // Over another ship or off the strip they are held in red (`dragged`), and the last good place waits for them.
       if (moveChosen(s, k, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10)) touched.current({ did: 'CHOSEN' });
     },
     drop: () => {
+      const s = session();
+      if (s?.dragged) { s.dragged = null; playSound('tap'); }
       if (gripped.current !== null) haptic('tap');
       gripped.current = null;
     },

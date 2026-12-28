@@ -826,6 +826,10 @@ armed:   catch = clamp(0.50 + 0.03 × (level − 1) + 0.13 × (radarL − sender
 unarmed: catch = detectChance (above)
 ```
 
+In v2 `senderShipyardL` is the Shipyard standing in the sender's v2 base (`shipyardOf`, `services/intel.ts`). Until
+2026-12-27 it was read from the v1 building table, which a v2 base never fills: every sender counted as Shipyard 0 and
+every battery hit at about 90%.
+
 Armed means built, online (effective Radar ≥ 3 with an Uplink, no EMP, not recovering) and
 holding a charge at the shot. Four levels (owner, 2026-11-24), each full again in about thirty
 minutes, refilled lazily with no event; built outside every queue, full on completion:

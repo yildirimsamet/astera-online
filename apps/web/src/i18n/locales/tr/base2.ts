@@ -532,7 +532,6 @@ export const base2 = {
       collectors: "Toplanmamış üretimden daha çok gider: alaşım ve kristalde %{{collectorPct}}, döteryumda %{{drillPct}}.",
       km: "Komuta Merkezin rakibinkinden 1 seviye yüksekse ganimet %{{km1}}, 2 seviye yüksekse %{{km2}} olur.",
       rocket: "Kargo roketi de sınır koyar. Fırlatma Rampası yükseldikçe daha çok taşır.",
-      neutral: "Terk edilmiş üslerde 24 saatte ilk {{neutralFull}} ganimet tamdır. Sonrakiler %{{neutral1}}, %{{neutral2}} ve %{{neutral3}} getirir.",
     },
     trophies: {
       title: "Kupa",
@@ -661,7 +660,6 @@ export const base2 = {
     name: "Terk edilmiş üs {{n}}",
     summary: "KM {{km}}",
     resting: "Yağmalandı. {{time}} sonra toparlanır.",
-    day: "Son 24 saatteki {{count}} tam ganimetini aldın: bu baskın %{{pct}} getirir. {{time}} sonra yine tam.",
   },
   stopped: {
     title: "Üretim durdu",

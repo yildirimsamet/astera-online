@@ -20059,10 +20059,11 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard[data-state="locked"] :is(.gk-shipcard__price, .gk-shipcard__room) { opacity: 0.55; }
 .gk-shipcard__price, .gk-shipcard__room, .gk-shipcard__note { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
 .gk-shipcard__price img { width: 14px; height: 14px; object-fit: contain; }
-/* two prices in one foot ("150K 1,5K"): a little less round each, so a gap stays between them at 350 px */
-.gk-shipcard__foot:has([data-price] ~ [data-price]) { padding: 0 4px; }
-.gk-shipcard__price ~ .gk-shipcard__price, .gk-shipcard__price:has(~ .gk-shipcard__price) { gap: 1px; }
-.gk-shipcard__price ~ .gk-shipcard__price img, .gk-shipcard__price:has(~ .gk-shipcard__price) img { width: 12px; height: 12px; }
+/* up to three prices and the hangar room (owner 2026-12-27): two by two, the room always the last cell, so a row of cards reads down in columns */
+.gk-shipcard__foot[data-kind="price"]:has(.gk-shipcard__room) { display: grid; flex-basis: 40px; grid-template: 1fr 1fr / 1fr auto; align-items: center; column-gap: 4px; padding: 3px 6px; }
+.gk-shipcard__foot[data-kind="price"] > .gk-shipcard__room { grid-area: 2 / 2; justify-self: end; }
+.gk-shipcard__foot > .gk-shipcard__price:nth-child(2) { justify-self: end; }
+.gk-shipcard__foot[data-kind="note"]:has(.gk-shipcard__room) { flex-basis: 40px; }
 .gk-shipcard__price[data-short] { color: var(--gk-hostile-hi); }
 .gk-shipcard__room { color: var(--gk-stat-housing); }
 .gk-shipcard__room .gk-glyph, .gk-shipcard__note .gk-glyph { flex: none; width: 12px; height: 12px; }

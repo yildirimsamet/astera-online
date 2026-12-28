@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_MEND, KM_REACH, NEUTRAL_HAULS, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
+  AUTO_MEND, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
 } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
@@ -61,8 +61,7 @@ describe('the rules page', () => {
     expect(starsOf(f.starPct - 1, false)).toBe(0);
     expect(f).toMatchObject({
       pairLimit: PAIR_RAIDS.limit, pairHours: PAIR_RAIDS.windowMs / H, reach: KM_REACH, mendPct: AUTO_MEND * 100, rebuildPct: REBUILD_SHARE * 100,
-      stopHours: PRODUCTION_STOP_MS / H, silentDays: SILENT_SPACE_AFTER_MS / 24 / H, neutralFull: NEUTRAL_HAULS.full,
-      neutral1: NEUTRAL_HAULS.laterPct[0], neutral2: NEUTRAL_HAULS.laterPct[1], neutral3: NEUTRAL_HAULS.laterPct[2],
+      stopHours: PRODUCTION_STOP_MS / H, silentDays: SILENT_SPACE_AFTER_MS / 24 / H,
     });
   });
 

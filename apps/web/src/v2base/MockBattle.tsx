@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { useClanBadge } from '../api/queries.js';
+import { useSkins } from '../api/queries.js';
 import type { MockFight } from './baseGame.js';
 import { challengeSession, mockDoor } from './battleDoor.js';
 import { BattleScreen } from './LiveRaidScreen.js';
@@ -26,7 +26,7 @@ function Fought({ fight, onRefused, onDone }: { fight: Exclude<MockFight, Practi
 
 /** As often as the player likes: nothing goes to the server and none of the week's attacks is touched. */
 function ChallengePractice({ fight: { view: { setup }, pick }, onDone }: { fight: Practice; onDone: () => void }) {
-  const membership = useClanBadge().data?.membership ?? null;
+  const clanFlag = useSkins().data?.clanFlagId ?? null;
   const [run, setRun] = useState<{ n: number; last: LiveRaid | null }>({ n: 0, last: null });
   const session = () => {
     const s = challengeSession(setup, pick);
@@ -44,7 +44,7 @@ function ChallengePractice({ fight: { view: { setup }, pick }, onDone }: { fight
     beginBattle(s, { seed: setup.seed, layout: [...setup.layout], garrisons: setup.held.map((h) => ({ buildingId: h.buildingId, ships: [...h.ships] })), formation: setup.formation });
   };
   return (
-    <PracticeRaidScreen key={run.n} session={session} start={start} lessons={false} clan={membership ? { tag: membership.tag } : null}
+    <PracticeRaidScreen key={run.n} session={session} start={start} lessons={false} clanFlag={clanFlag}
       onAgain={(last) => { setRun(({ n }) => ({ n: n + 1, last })); }} onDone={onDone} />
   );
 }

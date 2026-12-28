@@ -4,7 +4,7 @@ Owner, 2026-12-25: "Kalabalık savaşlarda gemiler birbirinin içine sıkışıy
 sıkışanların bir çoğu ortada sıkışık kalıyor ateş bile edemiyor… Gemilerin birbirinin içine girmesini istemiyorum
 (birazcık daha yakınlaştırabiliriz)." Öneri sunuldu, cevap: "Tamam yap ve en son bana göster."
 
-Dal: `feat/battle-crowd` (master `51bf60b5` içinde, ayrı worktree `../blindspace-crowd`). Owner onaylamadan canlıya çıkmaz.
+Dal: `feat/battle-crowd`, yayın dalı `release/engine-v4.5`. Owner 2026-12-28'de yayını istedi ("tekrar bir hafta beklemek istemiyorum"): v4.5 hafta içinde çıkar, o sabah başlayan 2. haftanın v4.4 ile oynanmış meydan okuma savaşları yayından sonra silinir, herkesin üç hakkı geri gelir. 1. haftanın sonucu ve ödülleri kalır.
 Owner kararları (2026-12-25): ön sıra en çok 33 kare; Sürü 3 dron, canlıdan güçlü olmayacak, bir tık zayıf olabilir; Bombacı
 takılması ayrı iş (`fix/bomber-stall`, 2026-12-25'te canlıya çıktı). Alan (48×64), gemi boyu ve `SHIP_PX` değişmedi.
 
