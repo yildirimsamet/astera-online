@@ -23,6 +23,8 @@ export interface Home {
   away: Partial<Record<ShipType, number>>;
   /** Battle capsules on a raid, out or on its way home. */
   capsulesAway: CapsuleCounts;
+  /** True when the Commander Ship is currently riding an in-flight attack or return mission. */
+  commanderAway: boolean;
 }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
@@ -42,15 +44,19 @@ export async function readHome(q: Queryable, planetId: string): Promise<Home> {
     else if (isAway(location)) away[hull] = (away[hull] ?? 0) + count;
   }
   const capsulesAway: CapsuleCounts = {};
+  let commanderAway = false;
   // A raid keeps its flight till it turns home, its orbit and battle included; the flight home then carries what is left.
-  const carried = await q.select({ capsules: missions.battleCapsules }).from(missions).where(and(
+  const carried = await q.select({ capsules: missions.battleCapsules, commander: missions.commander }).from(missions).where(and(
     or(eq(missions.originPlanetId, planetId), eq(missions.targetPlanetId, planetId)), eq(missions.status, 'in_flight'),
-    eq(missions.ownerPlayerId, planet.playerId), isNotNull(missions.battleCapsules)));
-  for (const { capsules } of carried) for (const type of LAB_CAPSULES) {
-    const n = capsules?.[type] ?? 0;
-    if (n > 0) capsulesAway[type] = (capsulesAway[type] ?? 0) + n;
+    eq(missions.ownerPlayerId, planet.playerId), or(isNotNull(missions.battleCapsules), isNotNull(missions.commander))));
+  for (const { capsules, commander } of carried) {
+    if (commander !== null) commanderAway = true;
+    for (const type of LAB_CAPSULES) {
+      const n = capsules?.[type] ?? 0;
+      if (n > 0) capsulesAway[type] = (capsulesAway[type] ?? 0) + n;
+    }
   }
-  return { planetId, playerId: planet.playerId, seasonId: planet.seasonId, empUntil: planet.empUntil, ships, away, capsulesAway,
+  return { planetId, playerId: planet.playerId, seasonId: planet.seasonId, empUntil: planet.empUntil, ships, away, capsulesAway, commanderAway,
     stock: { ALLOY: planet.alloy, CRYSTAL: planet.crystal, DEUTERIUM: planet.deuterium } };
 }
 
@@ -79,18 +85,20 @@ export function armyOf(doc: BaseDoc, ships: Home['ships']): ArmyShip[] {
 
 export function hydrate(doc: BaseDoc, home: Home): BaseDoc {
   const econ = econWithTech(doc);
+  const { commanderAway: _ignored, ...clean } = doc;
   return {
-    ...doc,
+    ...clean,
     econ: { ...econ, resources: { ALLOY: Math.floor(home.stock.ALLOY), CRYSTAL: Math.floor(home.stock.CRYSTAL), DEUTERIUM: Math.floor(home.stock.DEUTERIUM) } },
     army: armyOf(doc, home.ships),
     away: home.away,
     capsulesAway: home.capsulesAway,
+    ...(home.commanderAway ? { commanderAway: true } : {}),
   };
 }
 
 /** The document as it is stored: without what the galaxy keeps. */
 export function storedDoc(doc: BaseDoc): BaseDoc {
-  const { away: _away, capsulesAway: _capsulesAway, ...rest } = doc;
+  const { away: _away, capsulesAway: _capsulesAway, commanderAway: _commanderAway, ...rest } = doc;
   const { tech: _tech, ...econ } = doc.econ;
   return { ...rest, army: [], econ: { ...econ, resources: EMPTY } };
 }

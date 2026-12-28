@@ -1,5 +1,5 @@
 import type { CapsuleCounts, LayoutItem, SiegeBoosts } from '@astera/rules/base2d';
-import { CHALLENGE, SCOUT_WINDOW_S, challengeWeek, runBattle, validateBattle, type BattleCommand, type BattleState, type FleetShip, type Formation, type HeldShips } from '@astera/rules/siege2d';
+import { CHALLENGE, SCOUT_WINDOW_S, challengeWeek, runBattle, validateBattle, type BattleCommand, type BattleCommander, type BattleState, type FleetShip, type Formation, type HeldShips } from '@astera/rules/siege2d';
 import { GameError } from '../planet.js';
 
 /**
@@ -22,9 +22,23 @@ export const CALL_OFF_MS = 60_000;
 /** What the clock reads of a stored battle. */
 interface Clocked { committedAt: Date | null; lastHeartbeatAt: Date | null }
 /** What its commands are checked against. */
-interface Commanded { fleet: readonly FleetShip[]; capsules: CapsuleCounts | null; commands: readonly BattleCommand[]; snapshot: { garrisons: readonly HeldShips[] } | null }
+interface Commanded {
+  fleet: readonly FleetShip[];
+  capsules: CapsuleCounts | null;
+  commands: readonly BattleCommand[];
+  commander?: BattleCommander | null;
+  snapshot: { garrisons: readonly HeldShips[]; attackerCommander?: BattleCommander; defenderCommander?: BattleCommander } | null;
+}
 /** What it is fought on, frozen at the scout. */
-export interface BattleGround { layout: LayoutItem[]; garrisons: readonly HeldShips[]; formation?: Formation; silenced?: boolean; boosts?: SiegeBoosts }
+export interface BattleGround {
+  layout: LayoutItem[];
+  garrisons: readonly HeldShips[];
+  formation?: Formation;
+  silenced?: boolean;
+  boosts?: SiegeBoosts;
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander;
+}
 
 export const badCommands = (index: number, code: string) => new GameError('BAD_COMMANDS', `Command ${String(index)} refused: ${code}`, 409, { index, code });
 
@@ -47,7 +61,8 @@ export function addCommands(battle: Commanded, next: readonly BattleCommand[], e
   const late = next.findIndex((d) => d.tick < heardTicks - LATE_TICKS);
   if (late >= 0) throw badCommands(late, 'LATE');
   const all = [...battle.commands, ...next];
-  const checked = validateBattle(all, battle.fleet, battle.capsules ?? {}, battle.snapshot?.garrisons ?? []);
+  const hasCommander = Boolean(battle.commander ?? battle.snapshot?.attackerCommander);
+  const checked = validateBattle(all, battle.fleet, battle.capsules ?? {}, battle.snapshot?.garrisons ?? [], hasCommander);
   if (!checked.ok) throw badCommands(Math.max(0, checked.index - battle.commands.length), checked.code);
   return all;
 }
@@ -64,13 +79,17 @@ export function endCommands(battle: Clocked & Commanded, input: { commands: read
 }
 
 /** The battle again from its stored inputs alone, to its end or to the surrender at `endTick`. */
-export function fightAgain(battle: Commanded & { id: string; seed: number; snapshot: BattleGround }, endTick: number | null): BattleState {
+export function fightAgain(battle: Commanded & { id: string; seed: number; snapshot: BattleGround }, endTick: number | null, autoCommander = false): BattleState {
   const { snapshot: snap } = battle;
-  const checked = validateBattle(battle.commands, battle.fleet, battle.capsules ?? {}, snap.garrisons);
+  const attackerCommander = snap.attackerCommander ?? battle.commander ?? undefined;
+  const checked = validateBattle(battle.commands, battle.fleet, battle.capsules ?? {}, snap.garrisons, Boolean(attackerCommander));
   if (!checked.ok) throw new Error(`battle ${battle.id} stored an invalid command: ${checked.code}`);
   return runBattle({
     layout: snap.layout, seed: battle.seed, fleet: battle.fleet, held: snap.garrisons, formation: snap.formation ?? 'STANDARD',
     silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
+    ...(attackerCommander ? { attackerCommander } : {}),
+    ...(snap.defenderCommander ? { defenderCommander: snap.defenderCommander } : {}),
+    autoCommander,
   }, battle.commands, endTick);
 }
 

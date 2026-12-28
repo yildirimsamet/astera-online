@@ -148,12 +148,14 @@ export const barrierClock = (dome: number): { readonly downSeconds: number; read
   (dome > 0 ? DOME : BARRIER);
 /** A barrier's front cone: cos(95°) ≈ -0.0872, a 190° arc round the ship's true nose. */
 export const FRONT_COS = -0.0872;
+/** Hisar Commander Ship's directional Aegis Wall cone: cos(80°) ≈ 0.1736, a 160° front arc (flankable from sides/rear). */
+export const HISAR_AEGIS_COS = 0.17364817766693041;
 /** A barrier covers a shot passing this far outside its ship's hull. */
 export const BARRIER_REACH = 0.65;
 /** Whether a ship whose nose points at `face` has (dx, dy), the way to the shooter, inside its barrier's arc. */
-export function facesFrom(face: number, dx: number, dy: number): boolean {
+export function facesFrom(face: number, dx: number, dy: number, minCos = FRONT_COS): boolean {
   const l = Math.sqrt(dx * dx + dy * dy);
-  return l < 1e-6 || (detCos(face) * dx + detSin(face) * dy) / l >= FRONT_COS;
+  return l < 1e-6 || (detCos(face) * dx + detSin(face) * dy) / l >= minCos;
 }
 
 /** The charge: the first seconds of a battle; after it a mender tires (SB-03). */

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, COMMANDER_HULLS, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 import { BASE_SIDES, CHALLENGE_IDS, FORMATIONS, type ChallengeSetup } from '@astera/rules/siege2d';
 import { shipCosmeticEquipmentSchema } from './schemas.js';
 
@@ -60,6 +60,13 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   modules: z.record(moduleId, z.number().int().min(1).max(3)).optional(),
   moduleQueue: z.object({ module: moduleId, toLevel: z.number().int(), endsAt: z.number() }).nullable().optional(),
   loadouts: z.record(ship, z.array(moduleId)).optional(),
+  commander: z.object({
+    hull: z.enum(COMMANDER_HULLS),
+    level: z.number().int().min(1),
+    xp: z.number().int().nonnegative(),
+    skin: z.string().nullable().optional(),
+  }).optional(),
+  commanderAway: z.boolean().optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -108,6 +115,7 @@ export const raidViewSchema = z.object({
   /** Someone else is fighting over this base: the clock stands still. */
   busy: z.boolean(),
   aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).nullable(),
+  commander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
   result: z.object({
     aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).optional(),
     survivors: z.array(armyShip).optional(),
@@ -121,6 +129,9 @@ export const raidViewSchema = z.object({
     capsulesUsed: capsuleCounts.optional(),
     ticks: z.number().optional(),
     quit: z.boolean().optional(),
+    auto: z.boolean().optional(),
+    commanderSurvived: z.boolean().optional(),
+    commanderXp: z.number().optional(),
     defence: defenceReport.optional(),
   }).nullable(),
   fleet: z.array(fightingShip).optional(),
@@ -147,7 +158,11 @@ export const scoutViewSchema = raidViewSchema.extend({
   base: z.object({
     layout: z.array(layoutItemSchema), loot: raidResource, hold: raidResource.optional(), silenced: z.boolean().default(false),
     /** The home fleet and its line-up (owner 2026-12-08); an older server sends none. */
-    defence: z.object({ fleet: z.array(armyShip), formation: z.enum(FORMATIONS) }).optional(),
+    defence: z.object({
+      fleet: z.array(armyShip),
+      formation: z.enum(FORMATIONS),
+      commander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+    }).optional(),
   }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
@@ -166,14 +181,22 @@ export const battleViewSchema = raidViewSchema.extend({
     hold: raidResource.optional(),
     silenced: z.boolean().default(false),
     boosts: boostsSchema.optional(),
+    attackerCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+    defenderCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
   }),
 });
 
-const planSchema = z.object({ tick: z.literal(0), side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number(), y: z.number() })) });
+const planSchema = z.object({
+  tick: z.literal(0),
+  side: z.enum(BASE_SIDES),
+  places: z.array(z.object({ x: z.number(), y: z.number() })),
+  commanderPlace: z.object({ x: z.number(), y: z.number() }).optional(),
+});
 const orderSchema = z.object({ tick: z.number(), ships: z.array(z.number()), building: z.string() });
 const focusSchema = z.object({ tick: z.number(), ships: z.array(z.number()), foes: z.array(z.number()) });
 const capsuleDropSchema = z.object({ tick: z.number(), capsule, x: z.number(), y: z.number() });
-const commandSchema = z.union([planSchema, orderSchema, focusSchema, capsuleDropSchema]);
+const heroAbilitySchema = z.object({ tick: z.number(), hero: z.literal(true) });
+const commandSchema = z.union([planSchema, orderSchema, focusSchema, capsuleDropSchema, heroAbilitySchema]);
 /** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
 export const replaySchema = z.object({
   engineVersion: z.string(),
@@ -190,6 +213,9 @@ export const replaySchema = z.object({
   capsules: capsuleCounts.optional(),
   silenced: z.boolean().default(false),
   boosts: boostsSchema.optional(),
+  attackerCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+  defenderCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+  autoCommander: z.boolean().optional(),
   commands: z.array(commandSchema).optional(),
   skins: raidSkinsSchema.optional(),
 });

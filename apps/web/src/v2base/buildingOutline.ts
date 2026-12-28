@@ -65,7 +65,7 @@ export const BUILDING_GROUP: Readonly<Record<string, keyof typeof GROUP_COLOUR>>
   RESEARCH_LAB: 'TECH', RADAR_STATION: 'TECH', WEAPONS_WORKSHOP: 'TECH',
   // Its model is painted red, and a border goes with the paint (owner 2026-12-22).
   CAPSULE_LAB: 'DEFENCE',
-  SHIPYARD: 'ARMY', FLEET_HANGAR: 'ARMY', LAUNCH_PAD: 'ARMY', REPAIR_YARD: 'ARMY',
+  SHIPYARD: 'ARMY', FLEET_HANGAR: 'ARMY', LAUNCH_PAD: 'ARMY', COMMAND_PAD: 'ARMY', REPAIR_YARD: 'ARMY',
 };
 
 /** How far a border leans from its model's paint to its group's colour (owner 2026-12-22: halfway was too far, "B'ye doğru"). */

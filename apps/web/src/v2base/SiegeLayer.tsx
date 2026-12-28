@@ -1,7 +1,7 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import * as THREE from 'three';
-import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
+import { GRID, SHIP_TYPES, type CommanderHull } from '@astera/rules/base2d';
 import { battleHaptic, landHaptic } from './battleHaptics.js';
 import { BATTLE_LIGHT, flashesOf, litSlots, type Lit } from './battleLight.js';
 import { BattleBed } from './battleBed.js';
@@ -14,6 +14,8 @@ import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { TeamBases, type TeamBasesHandle } from './TeamBases.js';
 import { BattleNumbers, type NumbersHandle } from './BattleNumbers.js';
 import { Hulls, type SideSkins } from './Hulls.js';
+import { CommanderHulls } from './CommanderHulls.js';
+import { CommanderFxWatcher, commanderAuraMotes, heroActiveMotes, heroShockMotes } from './commanderBattleFx.js';
 import { breathesFire } from './shipSkin.js';
 import type { FleetHandle } from './Fleet.js';
 import { roleMotion } from './roleMotion.js';
@@ -22,7 +24,7 @@ import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { CORE_CHAIN, LANDING_S, mendMotes, motesOf, ruinMotes, statusMotes, wellMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { BAR_HOLD_S, SHIP_BAR, barGhost, barShown, refillDashes, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
+import { BAR_HOLD_S, SHIP_BAR, barGhost, barShown, refillDashes, bobOf, easeHeight, flightHeight, shipLook, unitLook } from './shipLook.js';
 import { CapsuleWatcher, Landings, landingMoments, battleSprites, battleWells, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, firstStrikes, frameStage, lineUpYaw, openMends, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
@@ -86,6 +88,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
   const group = useRef<THREE.Group>(null);
   const headings = useMemo(() => new Headings(), []);
   const hulls = useRef<FleetHandle>(null);
+  const commanderHulls = useRef<FleetHandle>(null);
   const exhaust = useRef<ExhaustHandle>(null);
   const rings = useRef<TauntRingsHandle>(null);
   const marks = useRef<BattleMarksHandle>(null);
@@ -110,7 +113,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
   const pace = useRef(1);
   const phaseWas = useRef<'FIELD' | 'SIEGE'>('FIELD');
   /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
-  const flight = useRef(new Map<number, { ship: UnitSprite['ship']; team: UnitSprite['team']; h: number }>());
+  const flight = useRef(new Map<number, { ship: UnitSprite['ship']; commander?: CommanderHull | undefined; team: UnitSprite['team']; h: number }>());
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
@@ -127,6 +130,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
   const capsules = useMemo(() => new CapsuleWatcher(), []);
+  const commanderFx = useMemo(() => new CommanderFxWatcher(), []);
+  const activeCommanders = useMemo<readonly CommanderHull[]>(() => {
+    const seen = new Set<CommanderHull>();
+    const fr = live.battle?.field.commanderRuntime;
+    if (fr?.ATTACK) seen.add(fr.ATTACK.hull);
+    if (fr?.DEFENSE) seen.add(fr.DEFENSE.hull);
+    const sr = live.battle?.siege.commanderRuntime;
+    if (sr) seen.add(sr.hull);
+    return [...seen].sort();
+  }, [live.battle]);
 
   useLayoutEffect(() => () => {
     for (const b of bars.current.values()) { b.back.material.dispose(); b.ghost.material.dispose(); b.fill.material.dispose(); }
@@ -204,7 +217,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
     const thrown = battle && steps > 0 ? capsules.observe(battleZones(live), units) : [];
     // The fleet flies into the siege from its field: only the line-up's ships land.
     const inSiege = siege && steps > 0 ? watcher.observe(siege).filter((m) => m.kind !== 'LAND') : [];
-    const moments = [...landingMoments(setDown.current, live), ...fieldNews, ...thrown, ...inSiege];
+    const heroNews = battle && steps > 0 ? commanderFx.observe(battle) : [];
+    const moments = [...landingMoments(setDown.current, live), ...fieldNews, ...thrown, ...inSiege, ...heroNews];
     // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
     drawnPos.clear();
     for (const u of units) drawnPos.set(u.idx, battle ? drawnAt(live, u) : { x: u.x, y: u.y });
@@ -213,14 +227,14 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
     for (const u of units) {
       const want = flightHeight(u, siege?.units[u.idx]);
       const was = flight.current.get(u.idx);
-      flight.current.set(u.idx, { ship: u.ship, team: u.team, h: was ? easeHeight(was.h, want, step) : want });
+      flight.current.set(u.idx, { ship: u.ship, commander: u.commander, team: u.team, h: was ? easeHeight(was.h, want, step) : want });
       alive.add(u.idx);
     }
     for (const idx of flight.current.keys()) if (!alive.has(idx)) flight.current.delete(idx);
     const place = (idx: number): Place | undefined => {
       const at = drawnPos.get(idx);
       const f = flight.current.get(idx);
-      return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship), ...(breathesFire(f.ship, skins?.[f.team]) ? { fire: true } : {}) } : undefined;
+      return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: unitLook(f), ...(breathesFire(f.ship, skins?.[f.team]) ? { fire: true } : {}) } : undefined;
     };
     if (battle) {
       if (lastKill(phaseWas.current, battle, moments)) slow.start();
@@ -239,7 +253,15 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       if ((m.kind === 'HIT' || m.kind === 'DEFLECT') && (m.an !== undefined || m.first === true) && m.amount !== undefined && m.from !== undefined) {
         numbers.current?.add({ key: `d${String(m.from)}`, tone: 'HIT', x: m.x1, y: m.y1, ...(over !== undefined ? { h: over } : {}), amount: m.amount, weight: m.weight ?? 0, ...(m.first === true ? { first: true } : {}) }, clock.elapsedTime);
       }
-      fx.current?.spawn(motesOf(m, place));
+      if (m.kind === 'HERO_ACTIVE') {
+        const src = m.from === undefined ? undefined : place(m.from);
+        fx.current?.spawn(heroActiveMotes(m, [src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H], [m.x1, m.y1, SHIP_H], (m.x0 * 1.7 + m.y0 * 2.9) % 6.283));
+      } else if (m.kind === 'HERO_SHOCK') {
+        const src = m.from === undefined ? undefined : place(m.from);
+        fx.current?.spawn(heroShockMotes(m, [src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H], (m.x0 * 1.7 + m.y0 * 2.9) % 6.283));
+      } else {
+        fx.current?.spawn(motesOf(m, place));
+      }
       for (const flash of flashesOf(m, place)) lights.current.push({ flash, age: 0 });
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'FALL' && m.by === 'COMMAND_CENTER') knocks.current.push(...CORE_CHAIN.map((after, i) => ({ due: clock.elapsedTime + after, power: 0.45 + i * 0.12 })));
@@ -277,6 +299,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     fx.current?.step(delta * speed, [
       ...statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime),
+      ...commanderAuraMotes(drawn, battle, clock.elapsedTime),
       ...(siege && !onField ? ruinMotes(siege.buildings, clock.elapsedTime) : []),
       ...wellMotes(battleWells(live)),
       ...mendMotes(openMends(live, drawn), clock.elapsedTime),
@@ -293,10 +316,11 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       const m = roleMotion(u.ship, u.idx, clock.elapsedTime, clock.elapsedTime - (lastAct.get(u.idx) ?? Number.NEGATIVE_INFINITY), headings.yaw(u.idx));
       return { ...u, x: u.x + m.dx, y: u.y + m.dz, h: u.h + m.dh, pitch: m.pitch, spin: m.spin };
     });
-    shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
+    shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, commander: u.commander, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
     bases.current?.draw(moved.filter((u) => !u.faded && !u.fall));
     numbers.current?.frame(clock.elapsedTime);
     hulls.current?.draw(moved, headings, clock.elapsedTime);
+    commanderHulls.current?.draw(moved, headings, clock.elapsedTime);
     if (!siege) return;
     const hurt = new Set<string>();
     const smoky = new Set<string>();
@@ -321,9 +345,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       const key = `u${String(u.idx)}`;
       // Off the hull toward the screen's top, clear of it and of its mark: seen straight down a bar only raised over
       // the hull sat on the mark (owner 2026-12-09 R4).
-      const lift = SHIP_BAR.lift(u.ship);
-      const top = world(u.x, u.y, u.h + shipLook(u.ship) * 0.35).addScaledVector(SCREEN_UP, lift);
-      barAt(key, top, SHIP_BAR.wide, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR, mark.ghost);
+      const lift = SHIP_BAR.lift(u.ship) * (u.commander ? 1.2 : 1);
+      const top = world(u.x, u.y, u.h + unitLook(u) * 0.35).addScaledVector(SCREEN_UP, lift);
+      barAt(key, top, SHIP_BAR.wide * (u.commander ? 1.45 : 1), u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR, mark.ghost);
       hurt.add(key);
       // The barrier: a thin cold bar over the hull's; empty while broken.
       // A broken one (R3): its return counted in dashes that light in turn, where the bar was.
@@ -406,6 +430,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       <GroundShadows ref={shadows} />
       <TeamBases ref={bases} />
       <Hulls ref={hulls} skins={skins} />
+      <Suspense fallback={null}><CommanderHulls ref={commanderHulls} commanders={activeCommanders} /></Suspense>
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clanFlag={clanFlag} sound={voice.sound} /></Suspense>

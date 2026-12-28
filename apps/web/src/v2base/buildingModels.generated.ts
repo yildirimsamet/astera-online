@@ -11,6 +11,7 @@ export const BUILDING_MODELS = {
   CAPSULE_LAB: { file: 'capsule_lab', half: 1.4, deep: 1.4, top: 1.07, below: 0, clips: [], ink: '#712528' },
   CLAN_HANGAR: { file: 'clan_hangar', half: 1.4, deep: 1.4, top: 1.15, below: 0, clips: [], ink: '#32456f' },
   COMMAND_CENTER: { file: 'command_center', half: 1.9, deep: 1.9, top: 2.44, below: 0, clips: [], ink: '#384c6c' },
+  COMMAND_PAD: { file: 'command_pad', half: 2.52, deep: 1.4, top: 0.93, below: 0, clips: [], ink: '#2d4162' },
   CRYSTAL_EXTRACTOR: { file: 'crystal_extractor', half: 1.4, deep: 1.4, top: 1.74, below: 0, clips: ['work'], ink: '#78aec8' },
   CRYSTAL_STORAGE: { file: 'crystal_storage', half: 1.4, deep: 1.4, top: 1.5, below: 0, clips: [], ink: '#55859f' },
   DEBRIS: { file: 'debris', half: 0.9, deep: 0.79, top: 0.64, below: 0, clips: [], ink: null },

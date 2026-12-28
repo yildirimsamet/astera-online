@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, commandCenterLevel, commanderBattleXp, grantCommanderXp, lootTaken, isEarlyQuit, neutralKm, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids, type V2DefenceReport } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
+import { storedDoc } from './world.js';
 import { fightAgain } from './battleClock.js';
 import { RAID_FOUGHT_KIND, scheduleDefenderPush } from './defenderPush.js';
 import { flyHome } from './homecoming.js';
@@ -37,11 +38,11 @@ function newWrecks(before: BaseDoc, after: BaseDoc): Partial<Record<ShipType, nu
   return out;
 }
 
-export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick: number | null): Promise<RaidRow> {
+export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick: number | null, auto = false): Promise<RaidRow> {
   const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
-  const battle = fightAgain({ ...r, snapshot: snap }, endTick);
+  const battle = fightAgain({ ...r, snapshot: snap }, endTick, auto);
   const fought = battleResult(battle);
   const quit = isEarlyQuit(battle.surrendered ? fought.ticks : null, fought.stars);
   const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
@@ -52,6 +53,30 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   // The cargo rocket carries home what its pad's level holds (owner 2026-12-04, L10); the rest stays with the defender.
   const taken = capTaken(lootTaken(snap.loot, fought.destroyed), cargoHold(topLevel(atkSettled.econ.buildings, 'LAUNCH_PAD')));
 
+  const hasAtkCommander = Boolean(snap.attackerCommander ?? r.commander);
+  const commanderSurvived = hasAtkCommander ? (fought.attackerCommanderSurvived ?? false) : undefined;
+  const attackerKm = commandCenterLevel(atkSettled.econ);
+  const defenderKm = target.kind === 'NEUTRAL' ? neutralKm(target.tier) : commandCenterLevel(docOf(target.base).econ);
+  const commanderXp = hasAtkCommander
+    ? commanderBattleXp({
+      mode: target.kind === 'NEUTRAL' ? 'NEUTRAL' : 'PLAYER_RAID',
+      attackerKm,
+      defenderKm,
+      destructionPct: fought.percent,
+      stars: fought.stars,
+      commanderSurvived: commanderSurvived === true,
+      quit,
+    })
+    : undefined;
+  const atkNextDoc = commanderXp !== undefined && commanderXp > 0 && atkSettled.commander
+    ? { ...atkSettled, commander: grantCommanderXp(atkSettled.commander, attackerKm, commanderXp) }
+    : null;
+  const commanderResultFields = {
+    ...(auto ? { auto: true } : {}),
+    ...(commanderSurvived !== undefined ? { commanderSurvived } : {}),
+    ...(commanderXp !== undefined ? { commanderXp } : {}),
+  };
+
   if (target.kind === 'NEUTRAL') {
     const payout = applyWideHold(taken.total, atkSettled.tree);
     const won = fought.stars >= 1;
@@ -60,6 +85,10 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       updatedAt: now,
       ...(won ? { restUntil: new Date(nowMs + NEUTRAL_REST_MS), raidsWon: target.row.raidsWon + 1 } : {}),
     }).where(eq(v2NeutralBases.planetId, target.planetId));
+    if (atkNextDoc) {
+      await tx.update(v2Bases).set({ doc: storedDoc(atkNextDoc), version: atk.version + 1, updatedAt: now })
+        .where(eq(v2Bases.accountId, atk.accountId));
+    }
     const homeAt = await flyHome(tx, r.missionId, survivors, now, payout, unusedCapsules);
     const [next] = await tx.update(v2Raids).set({
       status: 'RESOLVED', resolvedAt: now,
@@ -68,6 +97,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
         loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(quit ? { quit } : {}),
         ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
         ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
+        ...commanderResultFields,
       },
     }).where(eq(v2Raids.id, r.id)).returning();
     if (!next) throw new Error(`raid ${r.id} vanished under lock`);
@@ -107,7 +137,10 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   await saveBase(tx, def, doc, now, {
     trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
   });
-  await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
+  await tx.update(v2Bases).set({
+    trophies: atkTrophies, updatedAt: now,
+    ...(atkNextDoc ? { doc: storedDoc(atkNextDoc), version: atk.version + 1 } : {}),
+  }).where(eq(v2Bases.accountId, atk.accountId));
 
   const homeAt = await flyHome(tx, r.missionId, survivors, now, paid, unusedCapsules);
   const [next] = await tx.update(v2Raids).set({
@@ -115,7 +148,9 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
       loot: paid, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
-      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}), defence },
+      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
+      ...commanderResultFields,
+      defence },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   await keepLook(tx, next, now);

@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier, ShipCosmeticEquipment } from '@astera/rules';
 import { ORBIT_MS, SHIP_TYPES, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
-import { capsulesAfter } from '@astera/rules/siege2d';
+import { capsulesAfter, type BattleCommander } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -51,6 +51,8 @@ export interface RaidView {
   fleet?: ArmyShip[];
   /** The attacker's carried battle capsules; a defender is not told before the fight (G7). */
   capsules?: CapsuleCounts;
+  /** The attacker's Commander Ship flying with this raid; hidden from defender until battle. */
+  commander?: BattleCommander;
   /** Each side's ship skins, as its commander owns and wears them (owner 2026-12-16): on one raid, never in a list. */
   skins?: RaidSkins;
 }
@@ -104,6 +106,7 @@ function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: stri
     result: raid.resolvedAt ? raid.result : null,
     ...(attacker ? { fleet: raid.fleet } : {}),
     ...(attacker && raid.capsules && Object.values(raid.capsules).some((n) => n > 0) ? { capsules: raid.capsules } : {}),
+    ...(attacker && raid.commander ? { commander: raid.commander } : {}),
   };
 }
 
@@ -150,7 +153,9 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
     const doc = settleDoc(docOf(atk), at.getTime());
     const [raid] = await tx.insert(v2Raids).values({
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}),
+      ...(mission.commander ? { commander: mission.commander } : {}),
+      arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
     }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
     if (raid) {
       if (protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
@@ -176,7 +181,9 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   const doc = settleDoc(docOf(atk), at.getTime());
   const [raid] = await tx.insert(v2Raids).values({
     missionId, attackerAccountId: atk.accountId, defenderAccountId: null, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-    fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+    fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}),
+    ...(mission.commander ? { commander: mission.commander } : {}),
+    arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
   }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
   if (raid && neutral.restUntil !== null && neutral.restUntil > at) await turnHome(tx, raid, at, 'RESTING');
   if (raid) {
@@ -285,7 +292,7 @@ async function advance(tx: Tx, locked: LockedRaid, now: Date): Promise<RaidRow> 
     await keepLook(tx, raid, end);
     return turnHome(tx, raid, end, 'EXPIRED');
   }
-  if (raid.status === 'ACTIVE' && battleOver(raid, now)) return resolveRaid(tx, locked, now, null);
+  if (raid.status === 'ACTIVE' && battleOver(raid, now)) return resolveRaid(tx, locked, now, null, true);
   return raid;
 }
 

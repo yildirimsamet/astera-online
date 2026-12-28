@@ -1,0 +1,249 @@
+import { and, eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  commanderPromotionCost,
+  xpForNextCommanderLevel,
+  type ArmyShip,
+  type BaseDoc,
+} from '@astera/rules/base2d';
+import { formationPlaces, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
+import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
+import { missions, planets, v2Raids } from '../src/db/schema.js';
+import { loadTrafficEscorts, visibleParkedShips } from '../src/services/commanderSight.js';
+import { testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
+
+afterAll(async () => { await (await testDb()).close(); });
+
+function kmBaseDoc(km: number, base: BaseDoc): BaseDoc {
+  const items = sampleKm5Base().map((i) => (i.type === 'COMMAND_CENTER' ? { ...i, level: km } : i));
+  const held = sampleKm5Garrisons();
+  return {
+    ...base,
+    econ: {
+      ...base.econ,
+      buildings: [
+        ...items.filter((i) => i.kind !== 'OBSTACLE').map((i) => ({ id: i.id, type: i.type, level: i.level })),
+        { id: 'lp', type: 'LAUNCH_PAD' as const, level: 2 },
+      ],
+    },
+    placed: { ...Object.fromEntries(items.map((i) => [i.id, { x: i.x, y: i.y }])), lp: { x: 2, y: 2 } },
+    obstacles: [],
+    army: held.find((g) => g.buildingId === 'fh1')!.ships,
+    clanHangar: held.find((g) => g.buildingId === 'ch')!.ships,
+  };
+}
+
+const RAID_ARMY: ArmyShip[] = [
+  ...Array.from({ length: 4 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })),
+  ...Array.from({ length: 8 }, () => ({ ship: 'SNIPER' as const, level: 2, hpLost: 0 })),
+  ...Array.from({ length: 3 }, () => ({ ship: 'BOMBER' as const, level: 2, hpLost: 0 })),
+];
+
+describe('v2 Commander Ship server integration (Faz 1.3)', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  let atk: Commander;
+  let def: Commander;
+
+  beforeEach(async () => {
+    t = await v2App();
+    atk = await t.commander('CmdrRaider');
+    def = await t.commander('CmdrKeeper');
+    await atk.call('GET', '/api/v2/base');
+    await def.call('GET', '/api/v2/base');
+  });
+  afterEach(async () => { await t.close(); });
+
+  it('selects unlocked hulls by KM and promotes instantly with XP + Alloy + Deuterium', async () => {
+    // KM 1: locked
+    const locked = await atk.call('POST', '/api/v2/commander/select', { hull: 'AKINCI' });
+    expect(locked.statusCode).toBe(409);
+    expect(locked.json()).toMatchObject({ error: 'KM_TOO_LOW' });
+
+    // Upgrade to KM 4: AKINCI unlocks, HISAR (KM5) stays locked
+    await t.setHome(atk, {
+      doc: (doc) => kmBaseDoc(4, doc),
+      resources: { ALLOY: 50_000, CRYSTAL: 20_000, DEUTERIUM: 5_000 },
+    });
+    const sel4 = await atk.call('POST', '/api/v2/commander/select', { hull: 'AKINCI' });
+    expect(sel4.statusCode, sel4.body).toBe(200);
+    const v4 = baseViewSchema.parse(sel4.json());
+    expect(v4.doc.commander).toEqual({ hull: 'AKINCI', level: 1, xp: 0 });
+
+    const lockHisar = await atk.call('POST', '/api/v2/commander/select', { hull: 'HISAR' });
+    expect(lockHisar.statusCode).toBe(409);
+    expect(lockHisar.json()).toMatchObject({ error: 'HULL_LOCKED' });
+
+    // Upgrade to KM 6 with enough XP for level 2 -> promote + swap hull freely keeping level & overflow XP
+    const needXp = xpForNextCommanderLevel(1);
+    const cost2 = commanderPromotionCost(2);
+    await t.setHome(atk, {
+      doc: (doc) => ({ ...kmBaseDoc(6, doc), commander: { hull: 'AKINCI', level: 1, xp: needXp + 45 } }),
+      resources: { ALLOY: cost2.ALLOY + 500, CRYSTAL: cost2.CRYSTAL + 500, DEUTERIUM: cost2.DEUTERIUM + 100 },
+    });
+    const promoted = await atk.call('POST', '/api/v2/commander/promote');
+    expect(promoted.statusCode, promoted.body).toBe(200);
+    const vp = baseViewSchema.parse(promoted.json());
+    expect(vp.doc.commander).toEqual({ hull: 'AKINCI', level: 2, xp: 45 });
+    expect(vp.doc.econ.resources.ALLOY).toBe(500);
+    expect(vp.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(vp.doc.econ.resources.DEUTERIUM).toBe(100);
+
+    const swapped = await atk.call('POST', '/api/v2/commander/select', { hull: 'KILAVUZ' });
+    expect(swapped.statusCode, swapped.body).toBe(200);
+    expect(baseViewSchema.parse(swapped.json()).doc.commander).toEqual({ hull: 'KILAVUZ', level: 2, xp: 45 });
+  });
+
+  it('launches with Commander (0 extra fuel), derives commanderAway dynamically, shows on galaxy map, blocks mid-scout hull swap, validates HERO_ABILITY, and grants XP', async () => {
+    await t.setHome(def, {
+      doc: (doc) => ({ ...kmBaseDoc(5, doc), commander: { hull: 'HISAR', level: 3, xp: 0 } }),
+      resources: { ALLOY: 150_000, CRYSTAL: 150_000 },
+    });
+    await t.setHome(atk, {
+      doc: (doc) => ({
+        ...kmBaseDoc(5, doc),
+        research: { SHIELD: 2, SNIPER: 2, BOMBER: 2 },
+        commander: { hull: 'AKINCI', level: 3, xp: 0 },
+      }),
+      army: RAID_ARMY,
+      resources: { DEUTERIUM: 500 },
+    });
+    const atkRow = await t.row(atk);
+    const defRow = await t.row(def);
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, atkRow.planetId));
+    await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, defRow.planetId));
+
+    // Parked Commander visible on galaxy map before launch
+    const parkedBefore = await visibleParkedShips(t.db, [atkRow.planetId, defRow.planetId], t.clock.now());
+    expect(parkedBefore.get(atkRow.planetId)).toMatchObject({ level: 3, docked: false });
+    expect(parkedBefore.get(defRow.planetId)).toMatchObject({ level: 3, docked: false });
+
+    const launched = await atk.call('POST', '/api/fleet/launch', {
+      targetPlanetId: defRow.planetId,
+      fleet: { SHIELD: 4, SNIPER: 8, BOMBER: 3 },
+      includeCommander: true,
+    });
+    expect(launched.statusCode, launched.body).toBe(200);
+    const launchData = launched.json<{ missionId: string; arriveAt: string }>();
+
+    // Dynamic commanderAway is true while in flight & blocks hull swap
+    const awayView = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
+    expect(awayView.doc.commanderAway).toBe(true);
+    const swapWhileAway = await atk.call('POST', '/api/v2/commander/select', { hull: 'HISAR' });
+    expect(swapWhileAway.statusCode).toBe(409);
+    expect(swapWhileAway.json()).toMatchObject({ error: 'COMMANDER_AWAY' });
+
+    // Galaxy traffic carries the escorting Commander, and parked map hides it
+    const [atkPlanet] = await t.db.select({ seasonId: planets.seasonId }).from(planets).where(eq(planets.id, atkRow.planetId));
+    const escorts = await loadTrafficEscorts(t.db, atkPlanet!.seasonId);
+    expect(escorts.get(launchData.missionId)).toMatchObject({ level: 3 });
+    const parkedDuring = await visibleParkedShips(t.db, [atkRow.planetId], t.clock.now());
+    expect(parkedDuring.has(atkRow.planetId)).toBe(false);
+
+    // Arrive in orbit and scout
+    t.clock.set(new Date(launchData.arriveAt));
+    await t.tick();
+    const raids = (await atk.call('GET', '/api/v2/raids')).json<{ id: string }[]>();
+    const raidId = raids[0]!.id;
+
+    const scout = await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
+    expect(scout.statusCode, scout.body).toBe(200);
+
+    // Defender cannot hot-swap Commander hull while under scout/attack lock
+    const defSwap = await def.call('POST', '/api/v2/commander/select', { hull: 'AKINCI' });
+    expect(defSwap.statusCode).toBe(409);
+
+    // Commit and send a valid HeroAbilityCommand at tick 210 (7s)
+    const [raidRow] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    expect(raidRow?.commander).toEqual({ hull: 'AKINCI', level: 3 });
+    expect(raidRow?.snapshot?.attackerCommander).toEqual({ hull: 'AKINCI', level: 3 });
+    expect(raidRow?.snapshot?.defenderCommander).toEqual({ hull: 'HISAR', level: 3 });
+
+    const plan = { side: 'S' as const, places: formationPlaces(raidRow!.fleet, 'STANDARD', 'ATTACK') };
+    const committed = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan });
+    expect(committed.statusCode, committed.body).toBe(200);
+
+    // Reject too-early hero cast (tick 60 < 180)
+    t.later(10_000);
+    const badHero = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ tick: 60, hero: true }] });
+    expect(badHero.statusCode).toBe(409);
+
+    // Accept valid hero cast at tick 210 and finish battle
+    const okHero = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ tick: 210, hero: true }] });
+    expect(okHero.statusCode, okHero.body).toBe(200);
+
+    t.later(10_000);
+    const finished = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [] });
+    expect(finished.statusCode, finished.body).toBe(200);
+    const res = finished.json<{ result: { percent: number; commanderSurvived?: boolean; commanderXp?: number } }>();
+    expect(typeof res.result.commanderSurvived).toBe('boolean');
+    expect(typeof res.result.commanderXp).toBe('number');
+    if (res.result.percent >= 20) {
+      expect(res.result.commanderXp!).toBeGreaterThan(0);
+      const afterXp = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
+      expect(afterXp.doc.commander?.xp).toBe(res.result.commanderXp);
+    }
+
+    // Replay returns commanders cleanly
+    const replay = (await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json<{
+      attackerCommander?: { hull: string; level: number };
+      defenderCommander?: { hull: string; level: number };
+    }>();
+    expect(replay.attackerCommander).toEqual({ hull: 'AKINCI', level: 3 });
+    expect(replay.defenderCommander).toEqual({ hull: 'HISAR', level: 3 });
+  });
+
+  it('creates a lone Commander return flight on total fleet wipe (K1) and releases commanderAway on landing', async () => {
+    await t.setHome(def, {
+      doc: (doc) => ({ ...kmBaseDoc(5, doc), commander: { hull: 'HISAR', level: 5, xp: 0 } }),
+      resources: { ALLOY: 100_000, CRYSTAL: 100_000 },
+    });
+    // Send a single level-1 Swarm with Commander so attacker gets wiped in Meydan with 0 loot and 0 survivors
+    await t.setHome(atk, {
+      doc: (doc) => ({ ...kmBaseDoc(4, doc), commander: { hull: 'AKINCI', level: 1, xp: 0 } }),
+      army: [{ ship: 'SWARM', level: 1, hpLost: 0 }],
+      resources: { DEUTERIUM: 500 },
+    });
+    const atkRow = await t.row(atk);
+    const defRow = await t.row(def);
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, atkRow.planetId));
+    await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, defRow.planetId));
+
+    const launched = await atk.call('POST', '/api/fleet/launch', {
+      targetPlanetId: defRow.planetId,
+      fleet: { SWARM: 1 },
+      includeCommander: true,
+    });
+    expect(launched.statusCode, launched.body).toBe(200);
+    t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
+    await t.tick();
+
+    const raidId = (await atk.call('GET', '/api/v2/raids')).json<{ id: string }[]>()[0]!.id;
+    await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
+    const [raidRow] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    await atk.call('POST', `/api/v2/raids/${raidId}/commit`, {
+      plan: { side: 'S', places: formationPlaces(raidRow!.fleet, 'STANDARD', 'ATTACK') },
+    });
+    t.later(10_000);
+    const fin = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [] });
+    expect(fin.statusCode, fin.body).toBe(200);
+    expect(fin.json<{ result: { survivors: unknown[]; percent: number; commanderXp?: number } }>().result).toMatchObject({
+      survivors: [],
+      percent: 0,
+      commanderXp: 0,
+    });
+
+    // Even with 0 survivors, 0 loot, 0 capsules, a return mission exists carrying the Commander!
+    const [ret] = await t.db.select().from(missions).where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight')));
+    expect(ret).toBeDefined();
+    expect(ret?.commander).toEqual({ hull: 'AKINCI', level: 1 });
+    expect(baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json()).doc.commanderAway).toBe(true);
+
+    // Once the lone Commander return flight lands, commanderAway becomes falsy and Commander can be swapped again!
+    t.clock.set(ret!.arriveAt);
+    await t.tick();
+    const backHome = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
+    expect(backHome.doc.commanderAway).toBeUndefined();
+  });
+});

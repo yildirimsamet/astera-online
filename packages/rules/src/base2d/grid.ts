@@ -39,7 +39,7 @@ export interface Span { w: number; h: number }
  * RECTANGULAR BUILDINGS (owner 2026-12-11: "Dikdörtgen yerleşim … istiyorum"; "Fleet hangar … dikdörtgen kalabilir.
  * Pist gibi"), unturned: the long side runs along x. Everything else is its square CoC/plan `footprint`.
  */
-const SHAPES: Partial<Readonly<Record<BaseItemType, Span>>> = { FLEET_HANGAR: { w: 4, h: 3 } };
+const SHAPES: Partial<Readonly<Record<BaseItemType, Span>>> = { FLEET_HANGAR: { w: 4, h: 3 }, COMMAND_PAD: { w: 6, h: 3 } };
 
 function footprintOf(type: BaseItemType): number {
   if (isTrap(type)) return COC_TRAPS[type].footprint;

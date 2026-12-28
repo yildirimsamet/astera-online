@@ -434,6 +434,8 @@ const IDENTICAL_ON_PURPOSE = new Set([
   'rewards.social.url',
   // YouTube is the embedded-video provider's proper name in both languages.
   'community.admin.tools.video',
+  // Two counts, a slash, and the shared XP abbreviation.
+  'base2.commander.xp',
 ]);
 
 describe('the two languages hold the same keys', () => {

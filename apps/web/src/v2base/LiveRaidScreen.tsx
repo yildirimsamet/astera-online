@@ -23,8 +23,8 @@ import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf, treeNow } from './hudModel.js';
 import {
-  cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, openBattle, quitsEarly, scoutLeft,
-  selectCapsule, takeOutbox, type LiveRaid,
+  cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, heroAbilityStatus, openBattle, quitsEarly, scoutLeft,
+  selectCapsule, takeOutbox, triggerHeroAbility, type LiveRaid,
 } from './liveRaid.js';
 import { shieldCost } from './ownShield.js';
 import { fleetReport, outcomeOf } from './outcome.js';
@@ -319,6 +319,7 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
   const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   const chooseCard = (ship: ShipType) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
+  const fireHero = () => { if (s && triggerHeroAbility(s)) redraw(); };
   const retreat = () => {
     door.leave().catch((error: unknown) => { onRefused(refusalOf(error)); }).finally(() => { refresh(); onDone(); });
   };
@@ -345,7 +346,9 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
       {s && open && (
         <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
           onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
-          capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? (opening?.key === 'siege' ? { id: opening.id, text: t('base2.battle.siege') } : stage)}
+          capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule}
+          hero={battle ? heroAbilityStatus(s) : null} onTriggerHero={fireHero}
+          word={cargoWord ?? word ?? (opening?.key === 'siege' ? { id: opening.id, text: t('base2.battle.siege') } : stage)}
           clock={(phase === 'LIVE' ? !score : !door.timed) ? null : { label: t(phase === 'LIVE' ? 'base2.live.ends' : s.step === 'SIDE' ? 'base2.live.sideEnds' : 'base2.live.starts'),
             value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : step ? countdown(step.seconds * 1000) : '…' }}
           score={score} force={force} haul={loot ? { title: t(siege && battle ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : onBase ? 'base2.live.inRocket' : 'base2.live.offer'), amounts: loot, fill, base: onBase } : null}

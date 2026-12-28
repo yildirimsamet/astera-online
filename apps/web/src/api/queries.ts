@@ -2797,21 +2797,22 @@ export function useLaunch() {
   return useMutation({
     meta: lane.meta,
     mutationFn: (
-      { targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, originBody, targetBody, capsules = [], expectedHonorTier }:
+      { targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, originBody, targetBody, capsules = [], expectedHonorTier, includeCommander }:
       {
         targetPlanetId: string; fleet: Fleet; acknowledgeShieldLoss?: boolean; pace?: MissionPace;
         acknowledgeRadiation?: boolean; admiral?: boolean; originBody?: WorldBody; targetBody?: WorldBody;
         /** Sentez capsules (v1) or battle capsule counts (v2) carried with this raid. */
         capsules?: readonly CapsuleIdView[] | CapsuleCounts;
         expectedHonorTier?: HonorBenefitTier;
+        includeCommander?: boolean;
       },
       context,
     ) => {
       const planetId = planetMutationOrigin(context);
       const bodies = originBody || targetBody ? { originBody, targetBody } : undefined;
       return planetId
-        ? api.launch(planetId, targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier)
-        : api.launch(targetPlanetId, fleet, undefined, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier);
+        ? api.launch(planetId, targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier, includeCommander)
+        : api.launch(targetPlanetId, fleet, undefined, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier, includeCommander);
     },
     onMutate: lane.enter,
     onSuccess: async (result, { targetPlanetId }) => {

@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import {
-  COC_BUILDINGS, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  COC_BUILDINGS, COMMAND_PAD_SPEC, cargoHold, commandCenterLevel, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
   neutralSeed, settleDoc, shieldAfterOwnAttack, battleBoosts, templateBase, withoutModules, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
-import { BATTLE_ENGINE, FORMATIONS, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
+import { BATTLE_ENGINE, FORMATIONS, type BattleCommand, type BattleCommander, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidSnapshot } from '../../db/schema.js';
@@ -29,10 +29,27 @@ type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
  * formasyonu görünsün"): which ships and how they stand, not which building holds which.
  */
 export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean; defence: Defence } }
-interface Defence { fleet: FleetShip[]; formation: Formation }
+interface Defence { fleet: FleetShip[]; formation: Formation; commander?: BattleCommander }
 /** The home fleet a scout sees: its ships and line-up, never its parts (C1: they open with the battle). */
-export const defenceOf = (garrisons: readonly { ships: readonly FleetShip[] }[], formation: Formation): Defence => ({ fleet: withoutModules(garrisons.flatMap((g) => g.ships)), formation });
-export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; formation: Formation; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
+export const defenceOf = (garrisons: readonly { ships: readonly FleetShip[] }[], formation: Formation, commander?: BattleCommander): Defence => ({
+  fleet: withoutModules(garrisons.flatMap((g) => g.ships)),
+  formation,
+  ...(commander ? { commander } : {}),
+});
+export interface BattleView extends RaidView {
+  seed: number;
+  base: {
+    layout: LayoutItem[];
+    garrisons: { buildingId: string; ships: unknown[] }[];
+    formation: Formation;
+    loot: LootTable;
+    hold: Hold;
+    silenced: boolean;
+    boosts?: SiegeBoosts;
+    attackerCommander?: BattleCommander;
+    defenderCommander?: BattleCommander;
+  };
+}
 /** What the attacker's cargo rocket can carry home (owner 2026-12-04, L10): its Launch Pad's level, now. */
 const holdOf = (atk: LockedRaid['atk'], now: Date): Hold => cargoHold(topLevel(settleDoc(docOf(atk), now.getTime()).econ.buildings, 'LAUNCH_PAD'));
 
@@ -66,7 +83,14 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       const formation = FORMATIONS[seed % FORMATIONS.length]!;
       await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
       const fleetBoosts = battleBoosts(settleDoc(docOf(atk), now.getTime()), {});
-      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation, ...(fleetBoosts ? { boosts: fleetBoosts } : {}) } }).where(eq(v2Raids.id, raid.id));
+      await tx.update(v2Raids).set({
+        status: 'SCOUTING', scoutedAt: now,
+        snapshot: {
+          layout, garrisons, loot, silenced, formation,
+          ...(fleetBoosts ? { boosts: fleetBoosts } : {}),
+          ...(raid.commander ? { attackerCommander: raid.commander } : {}),
+        },
+      }).where(eq(v2Raids.id, raid.id));
       return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, formation) } };
     }
     const def = target.base;
@@ -79,10 +103,21 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     const loot = lootTable(doc.econ, atk.km);
     const silenced = def.home.empUntil !== null && def.home.empUntil > now;
     const boosts = battleBoosts(settleDoc(docOf(atk), now.getTime()), doc);
+    const defenderCommander = commandCenterLevel(doc.econ) >= COMMAND_PAD_SPEC.km && doc.commander && !doc.commanderAway
+      ? { hull: doc.commander.hull, level: doc.commander.level }
+      : undefined;
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
-    await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation: doc.formation ?? 'STANDARD', ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
+    await tx.update(v2Raids).set({
+      status: 'SCOUTING', scoutedAt: now,
+      snapshot: {
+        layout, garrisons, loot, silenced, formation: doc.formation ?? 'STANDARD',
+        ...(boosts ? { boosts } : {}),
+        ...(raid.commander ? { attackerCommander: raid.commander } : {}),
+        ...(defenderCommander ? { defenderCommander } : {}),
+      },
+    }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
-    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, doc.formation ?? 'STANDARD') } };
+    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, doc.formation ?? 'STANDARD', defenderCommander) } };
   });
 }
 
@@ -91,7 +126,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, plan
     const now = clock.now();
     const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'SCOUTING' || !raid.snapshot) throw new GameError('NOT_SCOUTING', 'Scout the base first', 409);
-    const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places }], 0, 0);
+    const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places, ...(plan.commanderPlace ? { commanderPlace: plan.commanderPlace } : {}) }], 0, 0);
     if (target.kind === 'PLAYER' && atk.shieldUntil) {
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime())) })
         .where(eq(v2Bases.accountId, accountId));
@@ -108,6 +143,8 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, plan
 const battleBase = (snap: V2RaidSnapshot, atk: LockedRaid['atk'], now: Date): BattleView['base'] => ({
   layout: snap.layout, garrisons: snap.garrisons, formation: snap.formation ?? 'STANDARD', loot: snap.loot, hold: holdOf(atk, now),
   silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
+  ...(snap.attackerCommander ? { attackerCommander: snap.attackerCommander } : {}),
+  ...(snap.defenderCommander ? { defenderCommander: snap.defenderCommander } : {}),
 });
 
 /** A scout or a battle again, after the page dropped or was refreshed: where it stands now on the server's clock. */
@@ -119,7 +156,7 @@ export async function resumeRaid(db: Db, accountId: string, raidId: string, cloc
     const { raid, atk } = await lockMine(tx, accountId, raidId, now);
     const snap = raid.snapshot;
     if (raid.status === 'SCOUTING' && snap && raid.scoutedAt) {
-      const base = { layout: snap.layout.filter((i) => !hidden(i)), loot: snap.loot.total, hold: holdOf(atk, now), silenced: snap.silenced ?? false, defence: defenceOf(snap.garrisons, snap.formation ?? 'STANDARD') };
+      const base = { layout: snap.layout.filter((i) => !hidden(i)), loot: snap.loot.total, hold: holdOf(atk, now), silenced: snap.silenced ?? false, defence: defenceOf(snap.garrisons, snap.formation ?? 'STANDARD', snap.defenderCommander) };
       return { ...await raidView(tx, raid.id, accountId), base, scoutMs: now.getTime() - raid.scoutedAt.getTime() };
     }
     if (raid.status !== 'ACTIVE' || !snap || !raid.committedAt) throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
@@ -172,16 +209,23 @@ export interface ReplayView {
   capsules?: CapsuleCounts;
   silenced?: boolean;
   boosts?: SiegeBoosts;
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander;
+  autoCommander?: boolean;
   commands?: BattleCommand[];
   /** Each side's ship skins (owner 2026-12-16), so a replay shows the ships as they fought. */
   skins?: RaidSkins;
 }
 
 /** A stored battle's inputs, as a replay is handed them. */
-export const replayInputs = (battle: Pick<RaidRow, 'seed' | 'fleet' | 'capsules' | 'commands'>, snap: Omit<V2RaidSnapshot, 'loot'>) => ({
+export const replayInputs = (battle: Pick<RaidRow, 'seed' | 'fleet' | 'capsules' | 'commands'> & { result?: RaidRow['result'] }, snap: Omit<V2RaidSnapshot, 'loot'>) => ({
   seed: battle.seed, layout: snap.layout, garrisons: snap.garrisons, formation: snap.formation ?? 'STANDARD', fleet: battle.fleet,
   ...(battle.capsules && Object.values(battle.capsules).some((n) => n > 0) ? { capsules: battle.capsules } : {}),
-  silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}), commands: battle.commands,
+  silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
+  ...(snap.attackerCommander ? { attackerCommander: snap.attackerCommander } : {}),
+  ...(snap.defenderCommander ? { defenderCommander: snap.defenderCommander } : {}),
+  ...(battle.result?.auto ? { autoCommander: true } : {}),
+  commands: battle.commands,
 }) satisfies Partial<ReplayView>;
 
 /**

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { LAB_CAPSULES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, applyCommand, type BaseCommand } from '@astera/rules/base2d';
+import { COMMANDER_HULLS, LAB_CAPSULES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, applyCommand, type BaseCommand } from '@astera/rules/base2d';
 import { FORMATIONS } from '@astera/rules/siege2d';
 import { mutateBase, type BaseOp } from '../../services/v2/base.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
@@ -16,6 +16,7 @@ const capsuleBody = z.object({ capsule: z.enum(LAB_CAPSULES) });
 const formationBody = z.object({ formation: z.enum(FORMATIONS) });
 const moduleBody = z.object({ module: z.enum(MODULE_IDS) });
 const loadoutBody = z.object({ ship, modules: z.array(z.enum(MODULE_IDS)).max(MODULE_IDS.length) });
+const commanderBody = z.object({ hull: z.enum(COMMANDER_HULLS) });
 
 /** v2 army routes (plan §6.2): Shipyard, Lab, Repair Yard, Module Workshop. Every one answers with the new base view. */
 export function registerV2ArmyRoutes(app: FastifyInstance): void {
@@ -43,4 +44,6 @@ export function registerV2ArmyRoutes(app: FastifyInstance): void {
   command('POST', '/api/v2/modules/start', 'START_MODULE', (req) => ({ kind: 'START_MODULE', ...moduleBody.parse(req.body) }));
   command('POST', '/api/v2/modules/finish', 'FINISH_MODULE', () => ({ kind: 'FINISH_MODULE' }));
   command('POST', '/api/v2/modules/loadout', 'SET_LOADOUT', (req) => ({ kind: 'SET_LOADOUT', ...loadoutBody.parse(req.body) }));
+  command('POST', '/api/v2/commander/select', 'SELECT_COMMANDER', (req) => ({ kind: 'SELECT_COMMANDER', ...commanderBody.parse(req.body) }));
+  command('POST', '/api/v2/commander/promote', 'PROMOTE_COMMANDER', () => ({ kind: 'PROMOTE_COMMANDER' }));
 }

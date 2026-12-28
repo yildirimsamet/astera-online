@@ -49,6 +49,15 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, room, h
     ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good', ...warn(l.resource) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
+    ...(outcome.commanderXp !== undefined ? [{
+      art: V2_ART.trophy,
+      label: outcome.commanderSurvived && outcome.commanderXp > 0
+        ? `${t('base2.commander.xpGained')} (${t('base2.commander.survivedBonus')})`
+        : t('base2.commander.xpGained'),
+      value: outcome.commanderXp,
+      format: (n: number) => `+${full(n)} XP`,
+      ...(outcome.commanderXp > 0 ? { tone: 'good' as const } : {}),
+    }] : []),
   ];
   return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}

@@ -1,5 +1,16 @@
 import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
 import { CAPSULE_TYPES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
+import {
+  HERO_ABILITY_CD_TICKS,
+  HERO_ABILITY_INITIAL_TICKS,
+  HERO_ABILITY_MAX,
+  commanderPlaceFits,
+  handoffSiegeCommander,
+  stepFieldCommanders,
+  stepSiegeCommander,
+  type BattleCommander,
+  type HeroAbilityCommand,
+} from './commanderBattle.js';
 import { createField, fieldOutcome, focusField, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { MEYDAN, takesOrders } from './roles.js';
 import { siegeResult, type SiegeResult } from './result.js';
@@ -21,7 +32,7 @@ export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseS
 /** How far off the base's edge the field begins. */
 export const FIELD_GAP = 4;
 
-export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }
+export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[]; commanderPlace?: FieldPlace }
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
 export interface OrderCommand { tick: number; ships: readonly number[]; building: string }
 /**
@@ -47,6 +58,10 @@ export interface BattleState {
   focuses: FocusCommand[];
   /** Capsules not thrown yet (`takesCapsule`: on the field only, while the fleets fight there). */
   capsules: CapsuleDrop[];
+  /** Manual Hero Ability taps queued for replay or live input (`HeroAbilityCommand`). */
+  heroAbilities: HeroAbilityCommand[];
+  /** Explicit auto-battle flag (K3 determinism: never inferred from command count). */
+  autoCommander: boolean;
   surrendered: boolean;
   finished: boolean;
 }
@@ -89,6 +104,7 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
     const p = plan.places[k]!;
     if (!placeFits(fleet, plan.places.slice(0, k), k, p.x, p.y)) return 'BAD_PLAN';
   }
+  if (plan.commanderPlace && !commanderPlaceFits(plan.commanderPlace)) return 'BAD_PLAN';
   return null;
 }
 
@@ -123,6 +139,10 @@ export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
   held: readonly HeldShips[]; formation: Formation;
   silenced?: boolean; boosts?: Parameters<typeof createSiege>[0]['boosts'];
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander;
+  /** True ONLY for auto-resolved / AFK battles; manual battles fire active ability solely via `HeroAbilityCommand`. */
+  autoCommander?: boolean;
 }
 
 /** Exact-bit fingerprint of a battle (R2 D1): the field's every ship and bolt, then the siege's (hashSiege). */
@@ -137,13 +157,28 @@ export function hashBattle(state: BattleState): string {
   for (const u of f.ships) { bits(u.x); bits(u.y); bits(u.face); bits(u.hp); bits(u.barrier); mix(u.alive ? 1 : 0); mix(u.target); mix(u.cooldown); mix(u.aiming); }
   for (const b of f.bolts) { mix(b.by); mix(b.to); mix(b.land); bits(b.blow); mix(b.blocked ? 1 : 0); }
   for (const s of f.shells) { bits(s.x); bits(s.y); mix(s.land); }
+  if (f.commanderRuntime) {
+    for (const team of ['ATTACK', 'DEFENSE'] as const) {
+      const rt = f.commanderRuntime[team];
+      if (!rt) continue;
+      mix(rt.activeCd); mix(rt.activeLeft); mix(rt.hisarHits); mix(rt.hisarShockCd); mix(rt.activesUsed);
+    }
+  }
   mix(Number.parseInt(hashSiege(state.siege), 16));
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 export function createBattle(input: BattleInput): BattleState {
   const defence = input.held.flatMap((h) => h.ships);
-  const field = createField({ seed: input.seed, attack: { fleet: input.fleet, places: input.plan.places }, defence: { fleet: defence, formation: input.formation }, ...(input.boosts ? { boosts: input.boosts } : {}) });
+  const field = createField({
+    seed: input.seed,
+    attack: { fleet: input.fleet, places: input.plan.places },
+    defence: { fleet: defence, formation: input.formation },
+    ...(input.boosts ? { boosts: input.boosts } : {}),
+    ...(input.attackerCommander ? { attackerCommander: input.attackerCommander } : {}),
+    ...(input.defenderCommander ? { defenderCommander: input.defenderCommander } : {}),
+    ...(input.plan.commanderPlace ? { commanderPlace: input.plan.commanderPlace } : {}),
+  });
   // The home fleet has had its fight on the field; walls stand in the siege (owner 2026-12-13).
   const siege = createSiege({
     layout: input.layout, seed: input.seed,
@@ -151,7 +186,9 @@ export function createBattle(input: BattleInput): BattleState {
   });
   return {
     seed: input.seed, side: input.plan.side, fleet: input.fleet, held: input.held, tick: 0, phase: 'FIELD', field, siege,
-    siegeAt: -1, orders: [], focuses: [], capsules: [], surrendered: false, finished: false,
+    siegeAt: -1, orders: [], focuses: [], capsules: [], heroAbilities: [],
+    autoCommander: input.autoCommander ?? false,
+    surrendered: false, finished: false,
   };
 }
 
@@ -176,6 +213,20 @@ function focusDue(state: BattleState): void {
 export function queueBattleCapsules(state: BattleState, drops: readonly CapsuleDrop[]): void {
   state.capsules.push(...drops);
   state.capsules.sort((a, b) => a.tick - b.tick);
+}
+
+export function queueHeroAbility(state: BattleState, cmd: HeroAbilityCommand): void {
+  state.heroAbilities.push(cmd);
+  state.heroAbilities.sort((a, b) => a.tick - b.tick);
+}
+
+function heroDue(state: BattleState): boolean {
+  let triggered = false;
+  while (state.heroAbilities.length > 0 && state.heroAbilities[0]!.tick <= state.tick) {
+    state.heroAbilities.shift();
+    triggered = true;
+  }
+  return triggered;
 }
 
 /**
@@ -233,6 +284,14 @@ function leaveField(state: BattleState): void {
       if (u.barrierMax > 0) { u.barrier = u.barrierMax * (from.barrier / from.barrierMax); u.down = from.down; u.calm = from.calm; }
     }
   });
+  const atkRt = state.field.commanderRuntime?.ATTACK;
+  if (atkRt) {
+    const fieldCmdr = state.field.ships[atkRt.shipIdx];
+    if (fieldCmdr) {
+      const worldPos = fieldToWorld(state.side, fieldCmdr.x, fieldCmdr.y);
+      handoffSiegeCommander(s, fieldCmdr, atkRt, worldPos.x, worldPos.y, faceToWorld(state.side, fieldCmdr.face));
+    }
+  }
   s.firstDropTick = state.tick;
   s.reserve = 0;
   state.siegeAt = state.tick;
@@ -260,8 +319,10 @@ export function stepBattle(state: BattleState): void {
   if (state.surrendered && state.phase !== 'SIEGE') { state.finished = true; return; }
   throwDue(state);
   focusDue(state);
+  const heroTrigger = heroDue(state);
   if (state.phase === 'FIELD') {
     stepField(state.field);
+    if (state.field.commanderRuntime) stepFieldCommanders(state.field, heroTrigger, state.autoCommander);
     state.tick = state.field.tick;
     state.siege.tick = state.tick;
     if (state.field.finished) leaveField(state);
@@ -269,6 +330,7 @@ export function stepBattle(state: BattleState): void {
   }
   applyOrders(state);
   stepSiege(state.siege);
+  if (state.siege.commanderRuntime) stepSiegeCommander(state.siege, heroTrigger, state.autoCommander);
   state.tick = state.siege.tick;
   state.finished = state.siege.finished;
 }
@@ -277,6 +339,14 @@ export function stepBattle(state: BattleState): void {
 export function battleResult(state: BattleState): SiegeResult {
   const r = siegeResult(state.siege);
   const inSiege = state.phase === 'SIEGE';
+  const atkRt = state.field.commanderRuntime?.ATTACK;
+  const defRt = state.field.commanderRuntime?.DEFENSE;
+  const atkSurvived = atkRt
+    ? (inSiege
+      ? Boolean(state.siege.commanderRuntime && state.siege.units[state.siege.commanderRuntime.unitIdx]?.alive)
+      : Boolean(state.field.ships[atkRt.shipIdx]?.alive))
+    : undefined;
+  const defSurvived = defRt ? Boolean(state.field.ships[defRt.shipIdx]?.alive) : undefined;
   return {
     ...(inSiege ? r : { ...r, percent: 0, stars: 0, commandCenterDestroyed: false, destroyed: Object.fromEntries(state.siege.buildings.map((b) => [b.id, 0])) }),
     ships: inSiege ? r.ships : fieldOutcome(state.field, 'ATTACK'),
@@ -286,6 +356,8 @@ export function battleResult(state: BattleState): SiegeResult {
       return n > 0 ? [[c, n]] : [];
     })),
     ticks: state.tick,
+    ...(atkSurvived !== undefined ? { attackerCommanderSurvived: atkSurvived } : {}),
+    ...(defSurvived !== undefined ? { defenderCommanderSurvived: defSurvived } : {}),
   };
 }
 
@@ -316,19 +388,28 @@ export function heldAfterBattle(held: readonly HeldShips[], result: SiegeResult)
 
 /** The first command of every battle: the side and where each fleet ship lines up (it is sent with the commit). */
 export interface PlanCommand extends BattlePlan { tick: 0 }
-export type BattleCommand = PlanCommand | OrderCommand | FocusCommand | CapsuleDrop;
+export type BattleCommand = PlanCommand | OrderCommand | FocusCommand | CapsuleDrop | HeroAbilityCommand;
 export const isPlanCommand = (c: BattleCommand): c is PlanCommand => 'side' in c;
 export const isOrderCommand = (c: BattleCommand): c is OrderCommand => 'building' in c;
 export const isFocusCommand = (c: BattleCommand): c is FocusCommand => 'foes' in c;
 export const isCapsuleCommand = (c: BattleCommand): c is CapsuleDrop => 'capsule' in c;
-export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'BAD_FOCUS' | 'TOO_MANY_FOCUS' | 'FOCUS_TOO_SOON' | 'OUT_OF_ORDER' | 'TOO_MANY' | CapsuleDropRefusal;
+export const isHeroAbilityCommand = (c: BattleCommand): c is HeroAbilityCommand => 'hero' in c;
+export type BattleRefusal =
+  | 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'BAD_FOCUS' | 'TOO_MANY_FOCUS' | 'FOCUS_TOO_SOON'
+  | 'NO_COMMANDER' | 'HERO_TOO_SOON' | 'TOO_MANY_HERO'
+  | 'OUT_OF_ORDER' | 'TOO_MANY' | CapsuleDropRefusal;
 
 /** Orders and capsules one battle may hold (R2 S1): far above a player's three minutes, far below a flood. */
 export const MAX_BATTLE_COMMANDS = 600;
 
-/** One plan first; then orders (known fleet places, each once, one at least) and capsules (within what was brought), in time order, at most `MAX_BATTLE_COMMANDS`. */
-export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts, held: readonly HeldShips[] = []):
-  { ok: true } | { ok: false; index: number; code: BattleRefusal } {
+/** One plan first; then orders, focuses, hero abilities, and capsules in time order, at most `MAX_BATTLE_COMMANDS`. */
+export function validateBattle(
+  cmds: readonly BattleCommand[],
+  fleet: readonly FleetShip[],
+  brought: CapsuleCounts,
+  held: readonly HeldShips[] = [],
+  hasCommander = false,
+): { ok: true } | { ok: false; index: number; code: BattleRefusal } {
   const first = cmds[0];
   if (!first || !isPlanCommand(first)) return { ok: false, index: 0, code: 'NO_PLAN' };
   if (validatePlan(first, fleet)) return { ok: false, index: 0, code: 'BAD_PLAN' };
@@ -338,6 +419,8 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
     list.length > 0 && list.every((k) => Number.isInteger(k) && k >= 0 && k < size) && new Set(list).size === list.length;
   let focuses = 0;
   let lastFocus = -Infinity;
+  let heroes = 0;
+  let lastHero = -Infinity;
   let last = 0;
   for (let index = 1; index < cmds.length; index++) {
     const c = cmds[index]!;
@@ -346,6 +429,15 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
     if (!Number.isInteger(c.tick) || c.tick < 0 || c.tick >= SIEGE.maxTicks) return { ok: false, index, code: 'BAD_TICK' };
     if (c.tick < last) return { ok: false, index, code: 'OUT_OF_ORDER' };
     last = c.tick;
+    if (isHeroAbilityCommand(c)) {
+      if (!hasCommander) return { ok: false, index, code: 'NO_COMMANDER' };
+      if (++heroes > HERO_ABILITY_MAX) return { ok: false, index, code: 'TOO_MANY_HERO' };
+      if (c.tick < HERO_ABILITY_INITIAL_TICKS || c.tick - lastHero < HERO_ABILITY_CD_TICKS) {
+        return { ok: false, index, code: 'HERO_TOO_SOON' };
+      }
+      lastHero = c.tick;
+      continue;
+    }
     if (isFocusCommand(c)) {
       if (!listOf(c.ships, fleet.length) || !listOf(c.foes, homeFleet)) return { ok: false, index, code: 'BAD_FOCUS' };
       if (++focuses > FIELD_FOCUS_MAX) return { ok: false, index, code: 'TOO_MANY_FOCUS' };
@@ -372,7 +464,11 @@ export function runBattle(input: Omit<Parameters<typeof createBattle>[0], 'plan'
   const plan = cmds.find(isPlanCommand);
   if (!plan) throw new Error('a battle needs its plan');
   const state = createBattle({ ...input, plan });
-  for (const c of cmds) if (isOrderCommand(c)) orderShips(state, c); else if (isFocusCommand(c)) focusShips(state, c);
+  for (const c of cmds) {
+    if (isOrderCommand(c)) orderShips(state, c);
+    else if (isFocusCommand(c)) focusShips(state, c);
+    else if (isHeroAbilityCommand(c)) queueHeroAbility(state, c);
+  }
   queueBattleCapsules(state, cmds.filter(isCapsuleCommand));
   while (!state.finished) {
     if (endTick !== null && state.tick >= endTick) surrenderBattle(state);

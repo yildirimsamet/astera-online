@@ -5,7 +5,7 @@ import { levelsOf } from '../base2d/settle.js';
 import { raisedBy } from '../base2d/tech.js';
 import { SHIP_SIZE } from '../base2d/ships.js';
 import { invalidateFields } from './flow.js';
-import { BARRIER_REACH, armourDealt, barrierClock, domeEntry, facesFrom, smokeParts } from './roles.js';
+import { BARRIER_REACH, HISAR_AEGIS_COS, armourDealt, barrierClock, domeEntry, facesFrom, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
 import type { ShotStop, SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
@@ -65,12 +65,14 @@ function barrierInWay(state: SiegeState, mark: SiegeUnit, fx: number, fy: number
       const t = ((w.x - fx) * lx + (w.y - fy) * ly) / len2;
       if (t <= 0 || t >= Math.min(1, bestT)) continue;
       const px = fx + lx * t - w.x, py = fy + ly * t - w.y, reach = 0.5 * SHIP_SIZE[w.ship] + BARRIER_REACH;
-      if (px * px + py * py > reach * reach || !facesFrom(w.face, fx - w.x, fy - w.y)) continue;
+      const arc = w.commander === 'HISAR' ? HISAR_AEGIS_COS : undefined;
+      if (px * px + py * py > reach * reach || !facesFrom(w.face, fx - w.x, fy - w.y, arc)) continue;
       best = w; bestT = t;
     }
   }
   if (best) return { w: best, t: bestT };
-  return barrierUp(mark) && mark.dome === 0 && facesFrom(mark.face, fx - mark.x, fy - mark.y) ? { w: mark, t: 1 } : undefined;
+  const markArc = mark.commander === 'HISAR' ? HISAR_AEGIS_COS : undefined;
+  return barrierUp(mark) && mark.dome === 0 && facesFrom(mark.face, fx - mark.x, fy - mark.y, markArc) ? { w: mark, t: 1 } : undefined;
 }
 
 /** A barrier takes a blow whole; worn through, it is down for its overload. */
@@ -158,11 +160,17 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
     return d <= max && d >= min && (u.stealth === 0 || seesStealth) && !smokeParts(state.zones, b.cx, b.cy, u.x, u.y);
   };
   if (b.cooldown > 0 && (b.slowed === 0 || state.tick % 2 === 0)) b.cooldown--;
-  const kept = b.targetIdx >= 0 ? state.units[b.targetIdx] : undefined;
-  if (!kept?.alive || !fits(kept)) {
-    let best: SiegeUnit | undefined;
-    for (const u of attackers) if (fits(u) && (!best || distSq(b, u) < distSq(b, best))) best = u;
-    b.targetIdx = best ? best.idx : -1;
+  if (b.held && state.tick >= b.held.until) b.held = null;
+  const pinned = b.held ? state.units[b.held.by] : undefined;
+  if (pinned?.alive && fits(pinned)) {
+    b.targetIdx = pinned.idx;
+  } else {
+    const kept = b.targetIdx >= 0 ? state.units[b.targetIdx] : undefined;
+    if (!kept?.alive || !fits(kept)) {
+      let best: SiegeUnit | undefined;
+      for (const u of attackers) if (fits(u) && (!best || distSq(b, u) < distSq(b, best))) best = u;
+      b.targetIdx = best ? best.idx : -1;
+    }
   }
   if (b.targetIdx < 0 || b.cooldown > 0) return;
   const mark = state.units[b.targetIdx]!;

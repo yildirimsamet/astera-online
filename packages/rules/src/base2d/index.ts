@@ -22,6 +22,7 @@ export * from './weapons.js';
 export * from './flags.js';
 export * from './tech.js';
 export * from './capsules.js';
+export * from './commander.js';
 export * from './modules.js';
 export * from './queueSpeedup.js';
 export * from './adRewards.js';

@@ -1,13 +1,14 @@
 import {
   CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
-  type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
+  type CapsuleCounts, type CapsuleType, type CommanderHull, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
-  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle, takesCapsule, takesOrders,
-  type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
-  type FieldShip, type FocusCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
+  HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS, HERO_ABILITY_MAX,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand,
+  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders,
+  type BaseSide, type BattleCommand, type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
+  type FieldShip, type FocusCommand, type HeroAbilityCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
 /**
@@ -263,6 +264,7 @@ export function commitRefused(s: LiveRaid): void {
 export function beginBattle(s: LiveRaid, battle: {
   seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; formation: Formation;
   loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; boosts?: SiegeBoosts; startedAt?: number;
+  attackerCommander?: BattleCommander; defenderCommander?: BattleCommander; autoCommander?: boolean;
 }): void {
   s.silenced = battle.silenced ?? false;
   s.startedAt = battle.startedAt ?? null;
@@ -273,17 +275,81 @@ export function beginBattle(s: LiveRaid, battle: {
   s.battle = createBattle({
     layout: battle.layout, seed: battle.seed, fleet: s.fleet, plan, held: battle.garrisons, formation: battle.formation,
     silenced: s.silenced, ...(battle.boosts ? { boosts: battle.boosts } : {}),
+    ...(battle.attackerCommander ? { attackerCommander: battle.attackerCommander } : {}),
+    ...(battle.defenderCommander ? { defenderCommander: battle.defenderCommander } : {}),
+    ...(battle.autoCommander ? { autoCommander: true } : {}),
   });
   s.siege = s.battle.siege;
   if (s.commands.length === 0) { s.commands = [plan]; s.sent = 1; }
   for (const c of s.commands) if (!isPlanCommand(c)) {
     if (isCapsuleCommand(c)) queueBattleCapsules(s.battle, [c]);
+    else if (isHeroAbilityCommand(c)) queueHeroAbility(s.battle, c);
     else if (isFocusCommand(c)) focusShips(s.battle, c);
     else orderShips(s.battle, c);
   }
   // The ships chosen while lining up stay chosen (a group picked there is sent at a building); the card in hand goes.
   s.chosenType = null;
   s.phase = 'LIVE';
+}
+
+export interface HeroAbilityStatus {
+  hull: CommanderHull;
+  level: number;
+  alive: boolean;
+  hpRatio: number;
+  cdSeconds: number;
+  cdTotalSeconds: number;
+  activeSeconds: number;
+  ready: boolean;
+  activesUsed: number;
+}
+
+/** Live HUD status of the attacking Commander Ship's active ability (fixed slot; stays visible on death with `alive: false`). */
+export function heroAbilityStatus(s: LiveRaid): HeroAbilityStatus | null {
+  const b = s.battle;
+  if (!b) return null;
+  const inSiege = b.phase === 'SIEGE';
+  const siegeRt = inSiege ? b.siege.commanderRuntime : undefined;
+  const fieldRt = b.field.commanderRuntime?.ATTACK;
+  if (!fieldRt) return null;
+  const unit = siegeRt ? b.siege.units[siegeRt.unitIdx] : b.field.ships[fieldRt.shipIdx];
+  const alive = Boolean(unit?.alive);
+  const hpRatio = alive && unit && unit.maxHp > 0 ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 0;
+  const activeCd = siegeRt ? siegeRt.activeCd : fieldRt.activeCd;
+  const activeLeft = siegeRt ? siegeRt.activeLeft : fieldRt.activeLeft;
+  const activesUsed = siegeRt ? siegeRt.activesUsed : fieldRt.activesUsed;
+  const queued = s.commands.filter(isHeroAbilityCommand);
+  const lastQueued = queued.at(-1);
+  const gateTicks = Math.max(
+    activeCd,
+    b.tick < HERO_ABILITY_INITIAL_TICKS ? HERO_ABILITY_INITIAL_TICKS - b.tick : 0,
+    lastQueued ? Math.max(0, lastQueued.tick + HERO_ABILITY_CD_TICKS - b.tick) : 0,
+  );
+  const cdSeconds = gateTicks / MEYDAN.tickRate;
+  const cdTotalSeconds = (activesUsed === 0 ? HERO_ABILITY_INITIAL_TICKS : HERO_ABILITY_CD_TICKS) / MEYDAN.tickRate;
+  const ready = s.phase === 'LIVE' && !b.finished && alive && gateTicks <= 0 && queued.length < HERO_ABILITY_MAX;
+  return {
+    hull: fieldRt.hull,
+    level: fieldRt.level,
+    alive,
+    hpRatio,
+    cdSeconds,
+    cdTotalSeconds,
+    activeSeconds: activeLeft / MEYDAN.tickRate,
+    ready,
+    activesUsed,
+  };
+}
+
+/** Fires the Commander Ship's manual active ability at the current battle tick and queues `HeroAbilityCommand` for checkpoints. */
+export function triggerHeroAbility(s: LiveRaid): HeroAbilityCommand | null {
+  const b = s.battle;
+  const st = heroAbilityStatus(s);
+  if (!b || !st?.ready) return null;
+  const cmd: HeroAbilityCommand = { tick: b.tick, hero: true };
+  s.commands.push(cmd);
+  queueHeroAbility(b, cmd);
+  return cmd;
 }
 
 /** The opening's hold: the ships stand where they were set while the camera comes over them and the screen changes. */

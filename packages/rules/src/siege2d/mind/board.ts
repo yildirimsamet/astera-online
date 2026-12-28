@@ -1,5 +1,5 @@
 import type { FieldGroup, FieldNote, FieldShip, FieldState } from '../field.js';
-import { BARRIER_REACH, LANCE, PULSE, armourDealt, domeEntry, facesFrom } from '../roles.js';
+import { BARRIER_REACH, HISAR_AEGIS_COS, LANCE, PULSE, armourDealt, domeEntry, facesFrom } from '../roles.js';
 import type { SiegeTeam } from '../types.js';
 
 /**
@@ -35,7 +35,10 @@ export const wrapAngle = (a: number): number => {
 export const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 0 && w.jammed === 0;
 
 /** `w`'s barrier, round its true nose (`face`, which turns at `turnRate`), faces `from`. */
-export const facesByNose = (w: FieldShip, from: { x: number; sy: number }): boolean => facesFrom(w.face, from.x - w.x, from.sy - w.sy);
+export const facesByNose = (w: FieldShip, from: { x: number; sy: number }): boolean =>
+  w.commander === 'HISAR'
+    ? facesFrom(w.face, from.x - w.x, from.sy - w.sy, HISAR_AEGIS_COS)
+    : facesFrom(w.face, from.x - w.x, from.sy - w.sy);
 
 /** A Shield's front: a barrier round the nose (a dome is a barrier too, all round its ship; `FieldShip.dome`). */
 export const hasFront = (u: FieldShip): boolean => u.barrierMax > 0 && u.dome === 0;

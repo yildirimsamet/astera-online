@@ -2038,6 +2038,13 @@
       "when": 1798159536060,
       "tag": "0290_v2_battle_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1798330000000,
+      "tag": "0291_v2_commander",
+      "breakpoints": true
     }
   ]
 }

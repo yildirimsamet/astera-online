@@ -36,5 +36,7 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'START_MODULE': return post('/api/v2/modules/start', { module: cmd.module });
     case 'FINISH_MODULE': return post('/api/v2/modules/finish');
     case 'SET_LOADOUT': return post('/api/v2/modules/loadout', { ship: cmd.ship, modules: cmd.modules });
+    case 'SELECT_COMMANDER': return post('/api/v2/commander/select', { hull: cmd.hull });
+    case 'PROMOTE_COMMANDER': return post('/api/v2/commander/promote');
   }
 }

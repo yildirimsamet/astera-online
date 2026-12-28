@@ -69,6 +69,9 @@ import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PadRocket } from './PadRocket.js';
+import { PadCommander } from './PadCommander.js';
+import { CommanderSheet } from './CommanderSheet.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { rocketHome } from './rocketHome.js';
 import { parkedShips, type ArmyCounts, type Yard } from './parkedModel.js';
 import { useV2Base } from './baseQuery.js';
@@ -197,6 +200,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [armyAsk, onArmyAsk]);
   /** The research tree, over the Army sheet. */
   const [treeOpen, setTreeOpen] = useState(false);
+  /** The Commander Ship sheet, opened from the Command Pad. */
+  const [commanderOpen, setCommanderOpen] = useState(false);
   /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
   const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
   /** A new thing waiting to be put down; `turned`: a rectangle turned a quarter (owner 2026-12-11). */
@@ -668,6 +673,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       case 'open': {
         const to = OPENS[card.type];
         if (to) setArmyTab(to.tab);
+        else if (card.type === 'COMMAND_PAD') setCommanderOpen(true);
         else if (isArms(card.type)) setArming({ type: card.type, level: card.level });
         break;
       }
@@ -706,8 +712,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     setSelection(null);
   };
   const shelf = card ? OPENS[card.type] : undefined;
+  const activeCommanderHull = settled.commander?.hull ?? null;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
-    : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
+    : card?.type === 'COMMAND_PAD'
+      ? { label: t('base2.commander.title'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
+      : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const ordersRaid = game?.ordersFor ? raids.find((raid) => raid.id === game.ordersFor) ?? null : null;
@@ -743,6 +752,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
+  const commandPad = standing.find((i) => i.type === 'COMMAND_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
   /** The rocket is down: what it carried flies from the pad to the bar, which then counts it in. */
   const unload = (from: DOMRect) => {
@@ -757,7 +767,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     });
     window.setTimeout(releaseHaul, FLY_MS);
   };
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && !commanderOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   // The phone's permission is asked for here once the lessons are over and nothing else speaks (`lib/pushAsk.ts`).
   const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm ? baseMoment({
@@ -781,7 +791,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     document.body,
   );
   const orders = ordersRaid && <RaidSheet raid={ordersRaid} now={now} onRefused={onRefused} onAttack={() => { game?.closeOrders(); game?.attack(ordersRaid); }} onClose={() => { game?.closeOrders(); }} />;
-  const overlayOpen = shopOpen || shopShelf !== null || armyTab !== null || welcomeOpen || Boolean(ending?.upgrading);
+  const overlayOpen = shopOpen || shopShelf !== null || armyTab !== null || commanderOpen || welcomeOpen || Boolean(ending?.upgrading);
   const coachAction = guided
     ? lesson === 'INTRO'
       ? { actionLabel: t('base2.tutorial.npc.startBtn'), onAction: () => { learn({ introDone: true }); } }
@@ -797,6 +807,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
         {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
         <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
+        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
@@ -878,6 +889,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           }} onClose={() => { setArmyTab(null); }} />
       )}
       {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
+      {commanderOpen && <CommanderSheet doc={settled} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setCommanderOpen(false); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (

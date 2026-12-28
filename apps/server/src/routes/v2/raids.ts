@@ -10,13 +10,15 @@ import { requireAuth } from '../auth.js';
 
 export const raidParams = z.object({ id: z.string().uuid() });
 /** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship. */
-export const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(400) });
+const fieldPoint = z.object({ x: z.number().finite(), y: z.number().finite() });
+export const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(fieldPoint).max(400), commanderPlace: fieldPoint.optional() });
 const order = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), building: z.string().min(1).max(64) });
 // On the base or on the chosen side's field (both phases, owner 2026-12-06): `validateBattle` checks the ground.
 // A focus order on the field (owner 2026-12-15): fleet places at the home fleet's places.
 const focus = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), foes: z.array(z.number().int().min(0).max(399)).min(1).max(40) });
 const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().finite(), y: z.number().finite() });
-const commands = z.array(z.union([order, focus, capsuleDrop])).max(300);
+const heroAbility = z.object({ tick: z.number().int().min(0).max(5399), hero: z.literal(true) });
+const commands = z.array(z.union([order, focus, capsuleDrop, heroAbility])).max(300);
 export const commitBody = z.object({ plan });
 export const checkpointBody = z.object({ commands });
 export const finishBody = z.object({ commands, endTick: z.number().int().min(0).max(5400).optional() });

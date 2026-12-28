@@ -1,8 +1,10 @@
 import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
 import type { CapsuleCounts, CapsuleType } from '../base2d/capsules.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
+import type { CommanderHull } from '../base2d/commander.js';
 import type { ShipType } from '../base2d/ships.js';
 import type { SiegeBoosts } from '../base2d/tech.js';
+import type { SiegeCommanderRuntime } from './commanderBattle.js';
 import type { CapsuleDrop, PlannedDrop } from './drops.js';
 
 /**
@@ -40,6 +42,8 @@ export interface SiegeBuilding {
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
   locked: number;
   slowed: number;
+  /** Optional pin/taunt hold (e.g. Hisar's Aegis Wall in Kuşatma): fires only at `by` until `until`. */
+  held?: { by: number; until: number } | null;
 }
 
 export interface SiegeTrap {
@@ -59,8 +63,10 @@ export interface SiegeUnit {
   team: SiegeTeam;
   ship: ShipType;
   level: number;
-  /** Which drop put it here (0, 1, …): a Swarm's four drones share one. */
+  /** Which drop put it here (0, 1, …): a Swarm's four drones share one; −1 for Commander Ship. */
   drop: number;
+  /** Present when this unit is a Commander Ship (first-class discriminant, excluded from regular fleet losses). */
+  commander?: CommanderHull;
   x: number;
   y: number;
   hp: number;
@@ -191,4 +197,6 @@ export interface SiegeState {
   /** Fields made stale by a fall, rebuilt a few a tick (`rebuildsLeft`) so one fall never stalls a frame. */
   stale: Set<string>;
   rebuildsLeft: number;
+  /** Attacking Commander Ship runtime state carried from Meydan; absent/null when none. */
+  commanderRuntime?: SiegeCommanderRuntime | null;
 }

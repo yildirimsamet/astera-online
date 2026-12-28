@@ -178,7 +178,7 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
   return defense >= 0 ? defense : pick(false);
 }
 
-function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): void {
+export function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): void {
   if (!b.alive) return;
   if (state.boosts.shieldPct !== undefined) {
     state.shieldFrom ??= state.tick;
@@ -738,7 +738,7 @@ export function stepSiege(state: SiegeState): void {
   for (const u of state.units) {
     if (!u.alive) continue;
     turnNose(state, u, before[2 * u.idx]!, before[2 * u.idx + 1]!);
-    if (u.barrierMax > 0) mendBarrier(u);
+    if (u.barrierMax > 0 && !u.commander) mendBarrier(u);
   }
   actTraps(state);
   actDefenses(state);

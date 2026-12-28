@@ -1,8 +1,9 @@
 import { COC_TRAPS } from '../base2d/cocData.generated.js';
 import { SHIPS } from '../base2d/ships.js';
 import { raisedBy } from '../base2d/tech.js';
+import { safeSiegeStepBack } from './commanderBattle.js';
 import { hurtUnit, killUnit } from './defenses.js';
-import { armourDealt } from './roles.js';
+import { armourDealt, levelMult } from './roles.js';
 import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
 import { bodiesOf } from './units.js';
 
@@ -28,8 +29,16 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
     let room = level.ejectHousing;
     const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
       .sort((a, b) => bodyWeight(b) - bodyWeight(a) || a.idx - b.idx);
-    for (const u of near) if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); }
-    for (const u of near) if (u.alive) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
+    for (const u of near) {
+      if (u.commander) {
+        // Commander Ships are never permanently ejected by Pulse Spring: fixed damage + collision-safe push.
+        hurtUnit(u, armourDealt(raisedBy(220 * levelMult(t.level), state.boosts.trapDmg), u.armor));
+        if (u.alive) safeSiegeStepBack(state, u, t.cx, t.cy, 1.5);
+        continue;
+      }
+      if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); }
+    }
+    for (const u of near) if (u.alive && !u.commander) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor));
     return;
   }
   const r = sq(data.combat.damageRadius / 100);

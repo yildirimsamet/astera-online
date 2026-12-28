@@ -30,7 +30,7 @@ export { POD_ART, POD_OPEN_MS, RewardPod, type RewardPodProps } from './RewardPo
 export { BattleResult, STAR_STEP_MS, type BattleResultProps, type BattleResultRow, type BattleResultShip } from './BattleResult.js';
 export { COUNT_UP_S, countUp, useHaulCount } from './haulCount.js';
 export { BANNER_MS, BattleBanner, starRate, BattleScore, DeployBand, FLOAT_WORD_MS, ForceBalance, FloatWord, HaulList, nextWordId, PickLine, TroopCard, type HaulRow } from './battle.js';
-export { SkillBar, SkillButton, SkillOrb, SkillPick } from './skills.js';
+export { HeroAbilityButton, SkillBar, SkillButton, SkillOrb, SkillPick } from './skills.js';
 export { WorldCard, type WorldFact } from './WorldCard.js';
 export { GemPrize, Podium, type PodiumSpot } from './Podium.js';
 export { DustCurtain } from './DustCurtain.js';

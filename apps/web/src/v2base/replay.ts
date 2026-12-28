@@ -1,5 +1,5 @@
 import type { CapsuleCounts, LootTable, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
-import { isPlanCommand, type BattleCommand, type FleetShip, type Formation, type SiegeLayoutItem } from '@astera/rules/siege2d';
+import { isPlanCommand, type BattleCommand, type BattleCommander, type FleetShip, type Formation, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import type { ReplayView } from '../api/v2Schemas.js';
 import { beginBattle, chooseSide, scoutSession, type LiveRaid } from './liveRaid.js';
 
@@ -19,6 +19,9 @@ export function replaySession(input: {
   commands: BattleCommand[];
   silenced?: boolean;
   boosts?: SiegeBoosts;
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander;
+  autoCommander?: boolean;
   /** A live battle come back to after a reload (A): its loot and hold, and when it started on this phone's clock. */
   loot?: LootTable;
   hold?: Record<StoredResource, number>;
@@ -32,6 +35,9 @@ export function replaySession(input: {
   beginBattle(s, {
     seed: input.seed, layout: input.layout, garrisons: input.garrisons, formation: input.formation, silenced: input.silenced ?? false,
     ...(input.boosts ? { boosts: input.boosts } : {}), ...(input.loot ? { loot: input.loot } : {}), ...(input.hold ? { hold: input.hold } : {}),
+    ...(input.attackerCommander ? { attackerCommander: input.attackerCommander } : {}),
+    ...(input.defenderCommander ? { defenderCommander: input.defenderCommander } : {}),
+    ...(input.autoCommander ? { autoCommander: true } : {}),
     ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
   });
   return s;
@@ -40,5 +46,12 @@ export function replaySession(input: {
 /** The battle in a stored raid's replay, at its start; null when an older engine fought it. */
 export function replayOf(raidId: string, replay: ReplayView): LiveRaid | null {
   if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
-  return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
+  return replaySession({
+    raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet,
+    ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands,
+    silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}),
+    ...(replay.attackerCommander ? { attackerCommander: replay.attackerCommander } : {}),
+    ...(replay.defenderCommander ? { defenderCommander: replay.defenderCommander } : {}),
+    ...(replay.autoCommander ? { autoCommander: true } : {}),
+  });
 }

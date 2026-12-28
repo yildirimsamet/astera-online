@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHIP_SIZE, type ShipType } from '@astera/rules/base2d';
+import { SHIP_SIZE, type CommanderHull, type ShipType } from '@astera/rules/base2d';
 import { placed, shipProfile, type SiegeUnit } from '@astera/rules/siege2d';
 
 /**
@@ -7,8 +7,23 @@ import { placed, shipProfile, type SiegeUnit } from '@astera/rules/siege2d';
  * the room it keeps, how high it cruises, where its nose and tail are, and when it flashes or shows its health.
  * Nothing here is read by the battle.
  */
+/** Heroic battlefield widths (tiles) for the 3 Commander Ship 3D models — visibly larger than escort hulls. */
+export const COMMANDER_LOOK: Readonly<Record<CommanderHull, number>> = {
+  AKINCI: 2.35,
+  HISAR: 2.75,
+  KILAVUZ: 2.45,
+};
+/** Signature dark-outline inks matching each polished Commander Ship GLB. */
+export const COMMANDER_OUTLINE: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '#ce995a',
+  HISAR: '#5b8ba8',
+  KILAVUZ: '#3d6e57',
+};
 /** How wide a ship's hull is drawn, in tiles: the battle engine's own size table, so what is drawn is what takes room. */
 export const shipLook = (ship: ShipType): number => SHIP_SIZE[ship];
+/** Drawn width for any unit, respecting Commander Ships' larger flagship 3D hulls. */
+export const unitLook = (u: { ship: ShipType; commander?: CommanderHull | undefined }): number =>
+  (u.commander ? COMMANDER_LOOK[u.commander] : SHIP_SIZE[u.ship]);
 /** Cruise heights (tiles): ships that fly over walls (`jumper`) high, wall-bound ships low, a wall-breaker at work lower still. */
 export const HIGH = 3.4, LOW = 2.0, AT_WALL = 1.4;
 /** Each ship's own layer, ±0.45, from its number: the same ship always flies at the same layer. */
@@ -83,8 +98,9 @@ export const refillDashes = (back: number): { from: number; width: number; lit: 
  * under it (what); the shader is the rocket's contact shadow, no library asset (library); on an isometric view a flying
  * ship's true spot is its shadow, as in CoC (why).
  */
-export function groundShadow(ship: ShipType, h: number): { width: number; length: number; alpha: number } {
-  return { width: 0.8 * shipLook(ship), length: 0.55 * shipLook(ship), alpha: Math.max(0.42, 0.62 * (1 - h / 8)) };
+export function groundShadow(ship: ShipType, h: number, commander?: CommanderHull): { width: number; length: number; alpha: number } {
+  const span = commander ? COMMANDER_LOOK[commander] : shipLook(ship);
+  return { width: 0.8 * span, length: 0.55 * span, alpha: Math.max(0.42, 0.62 * (1 - h / 8)) };
 }
 
 /**

@@ -1485,6 +1485,8 @@ export class Api {
     capsules: readonly CapsuleIdView[] | CapsuleCounts = [],
     /** Honor V2 fuel surcharge tier quoted to the commander before committing. */
     expectedHonorTier?: HonorBenefitTier,
+    /** v2 Commander Ship participation toggle (undefined = server default; false = leave parked). */
+    includeCommander?: boolean,
   ) =>
     this.send('/api/fleet/launch', launchSchema, {
       method: 'POST',
@@ -1500,6 +1502,7 @@ export class Api {
         ...(bodies?.targetBody && bodies.targetBody !== 'PLANET' ? { targetBody: bodies.targetBody } : {}),
         ...((Array.isArray(capsules) ? capsules.length > 0 : Object.values(capsules).some((n) => (n ?? 0) > 0)) ? { capsules } : {}),
         ...(expectedHonorTier !== undefined ? { expectedHonorTier } : {}),
+        ...(includeCommander !== undefined ? { includeCommander } : {}),
       },
     });
 

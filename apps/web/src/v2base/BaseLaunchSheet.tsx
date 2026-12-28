@@ -3,13 +3,13 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
 import {
-  SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts,
+  COMMAND_PAD_SPEC, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, commandCenterLevel, researchLevel, settleDoc, type CapsuleCounts,
 } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
-import { EmptyState, GameHold, Glyph, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, Glyph, Toggle, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { useV2Base } from './baseQuery.js';
 import { compact, decimal } from '../lib/format.js';
@@ -56,6 +56,10 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
   const [wanted, setWanted] = useState<MissionPace>(1);
+  const commanderUnlocked = Boolean(settled?.commander && commandCenterLevel(settled.econ) >= COMMAND_PAD_SPEC.km);
+  const commanderAway = settled?.commanderAway === true;
+  const [withCommander, setWithCommander] = useState(true);
+  const includeCommander = commanderUnlocked ? (!commanderAway && withCommander) : undefined;
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
   const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
@@ -82,6 +86,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
       targetPlanetId: target.id, fleet: sending, pace: plan.pace,
       ...(capsulesCount(caps) > 0 ? { capsules: caps } : {}),
       ...(planet.honorBenefits ? { expectedHonorTier: planet.honorBenefits.tier } : {}),
+      ...(includeCommander !== undefined ? { includeCommander } : {}),
     }, {
       onSuccess: () => { say(t('base2.launch.sent', { time: duration(plan.minutes) })); onLaunched(); },
       onError: (error) => { say(describe(error), 'error'); },
@@ -120,6 +125,15 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
           </div>
         )}
         <CapsulePicks ready={readyCapsules} chosen={chosenCapsules} tree={tree} onChange={(c, n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
+        {commanderUnlocked && settled?.commander && (
+          <Toggle
+            checked={!commanderAway && withCommander}
+            locked={commanderAway}
+            onChange={setWithCommander}
+            label={`${t('base2.commander.launchJoin')} · ${t(`base2.commander.hulls.${settled.commander.hull}.name`)} (${t('base2.commander.level', { level: settled.commander.level })})`}
+            sub={commanderAway ? t('base2.commander.launchAway') : t('base2.commander.launchFreeFuel')}
+          />
+        )}
         {/* At full speed the fuel is in the footer and the time just below: the row speaks only of what another speed changes. */}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
           {...(flying && plan.pace !== 1 ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />

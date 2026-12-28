@@ -25,7 +25,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, ShipType, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
-import type { BattleCommand, Formation } from '@astera/rules/siege2d';
+import type { BattleCommand, BattleCommander, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
@@ -2019,6 +2019,8 @@ export const missions = pgTable('missions', {
   appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
   /** v2 battle capsules carried out on an attack or returning unused on a return leg (G7). */
   battleCapsules: jsonb('battle_capsules').$type<CapsuleCounts>(),
+  /** v2 Commander Ship flying with this mission (outbound or return leg; dynamic source of `commanderAway`). */
+  commander: jsonb('commander').$type<BattleCommander>(),
   departAt: timestamp('depart_at', { withTimezone: true }).notNull(),
   arriveAt: timestamp('arrive_at', { withTimezone: true }).notNull(),
   /** Legacy launch flag retained for old mission rows; new EMP launches always write false. */
@@ -6574,7 +6576,10 @@ export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId:
   /** Defender specialisation boosts frozen at scout (G2). */
   boosts?: SiegeBoosts;
   /** How the home fleet lines up on the field (meydan plan §2): hidden from the attacker until the battle. */
-  formation?: Formation }
+  formation?: Formation;
+  /** Frozen Commander Ships participating in this battle (Faz 1.3). */
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander; }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING' | 'CLANMATE';
@@ -6595,6 +6600,12 @@ export interface V2RaidResult {
   /** Battle capsules landed during the siege (G7). */
   capsulesUsed?: CapsuleCounts;
   ticks?: number;
+  /** True when the raid was auto-resolved by silence/TTL (replay preserves exact `autoCommander` flag, K3). */
+  auto?: boolean;
+  /** Whether the attacker's Commander Ship survived the battle (present when Commander joined). */
+  commanderSurvived?: boolean;
+  /** Normalized combat XP earned by the attacker's Commander Ship in this battle. */
+  commanderXp?: number;
   /** What a player defender got and lost (Faz 5 G8); absent on neutral raids. */
   defence?: V2DefenceReport;
 }
@@ -6649,6 +6660,8 @@ export const v2Raids = pgTable('v2_raids', {
   fleet: jsonb('fleet').$type<EquippedShip[]>().notNull(),
   /** Battle capsules carried into orbit with the raid fleet (G7). */
   capsules: jsonb('capsules').$type<CapsuleCounts>(),
+  /** Attacker's Commander Ship carried into orbit with the raid fleet (Faz 1.3). */
+  commander: jsonb('commander').$type<BattleCommander>(),
   arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
   orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }).notNull(),
   scoutedAt: timestamp('scouted_at', { withTimezone: true }),

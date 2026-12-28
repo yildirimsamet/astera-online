@@ -1,0 +1,326 @@
+import { COMMAND_CENTER_LEVELS, cargoHold } from './asteraBuildings.js';
+import type { BaseDoc } from './doc.js';
+import { limitAt, type Span } from './grid.js';
+import { kmPenaltyPercent } from './loot.js';
+import { commandCenterLevel, levelsOf, type StoredResource } from './settle.js';
+
+/**
+ * THE COMMANDER SHIP (v2 Hero — docs/komutan-gemisi-v2-plani-2026-12-28.md).
+ *
+ * Open-ended KM4+ flagship unit (no hardcoded KM10/Lv20 ceiling), completely independent of Lab
+ * SHIP_GUNS / HULL_PLATE research (SB-04), zero permanent death, zero upgrade/recovery downtime
+ * (DI-01), normalized exploit-proof combat XP + existing-resource promotion sink (PE-01..PE-10),
+ * and physical flat-armor / range / barrier Rock-Paper-Scissors across three swappable hulls.
+ */
+export const COMMANDER_HULLS = ['AKINCI', 'HISAR', 'KILAVUZ'] as const;
+export type CommanderHull = (typeof COMMANDER_HULLS)[number];
+export const isCommanderHull = (v: string): v is CommanderHull => (COMMANDER_HULLS as readonly string[]).includes(v);
+
+/** Hull unlock Command Center tiers: KM4 Akıncı (Makas), KM5 Hisar (Taş), KM6 Kılavuz (Kağıt). */
+export const COMMANDER_UNLOCK_KM: Readonly<Record<CommanderHull, number>> = {
+  AKINCI: 4,
+  HISAR: 5,
+  KILAVUZ: 6,
+};
+
+/**
+ * The 3×6 rectangular Command Runway Pad contract (`COMMAND_PAD`): long side (6 tiles) runs along X
+ * unturned and turns a quarter with `turned: true` (`grid.ts` `SHAPES`). Wired into `ASTERA_BUILDINGS`
+ * once the real 3D model + icon land in Faz 1.4 (`CLAUDE.md` §5: no silent placeholder assets).
+ */
+export const COMMAND_PAD_SPEC: Readonly<{
+  span: Span;
+  km: number;
+  cost: number;
+  resource: StoredResource;
+  seconds: number;
+  hp: number;
+}> = {
+  span: { w: 6, h: 3 },
+  km: 4,
+  cost: 35_000,
+  resource: 'ALLOY',
+  seconds: 900,
+  hp: 900,
+};
+
+export interface CommanderState {
+  hull: CommanderHull;
+  /** Shared level across all unlocked hulls (>= 1, capped at `maxCommanderLevel(km)`). */
+  level: number;
+  /** Accumulated combat XP toward `level + 1`; locked at 0 while `level >= maxCommanderLevel(km)`. */
+  xp: number;
+  /** Optional cosmetic skin id (`COMMANDER` category, zero stat effect — ML-05). */
+  skin?: string | null;
+}
+
+export const defaultCommanderState = (): CommanderState => ({ hull: 'AKINCI', level: 1, xp: 0 });
+
+/** Open-ended level cap: 0 below KM4, Lv3 at KM4, +2 levels per Command Center tier forever. */
+export const maxCommanderLevel = (km: number): number => (km < COMMAND_PAD_SPEC.km ? 0 : 3 + (km - COMMAND_PAD_SPEC.km) * 2);
+
+/** The Command Center tier that unlocks `level`. */
+export function kmOfCommanderLevel(level: number): number {
+  const l = Math.max(1, Math.floor(level));
+  return l <= 3 ? COMMAND_PAD_SPEC.km : COMMAND_PAD_SPEC.km + Math.ceil((l - 3) / 2);
+}
+
+export const isCommanderHullUnlocked = (hull: CommanderHull, km: number): boolean => km >= COMMANDER_UNLOCK_KM[hull];
+export const unlockedCommanderHulls = (km: number): readonly CommanderHull[] =>
+  COMMANDER_HULLS.filter((h) => isCommanderHullUnlocked(h, km));
+
+// ── Open-Ended Stat & Ability Curves (Pass 4 Calibrated; SB-03, SB-06, PE-01) ────────────────────────────
+
+export function commanderHpMult(level: number): number {
+  const n = Math.max(0, Math.floor(level) - 1);
+  return 1 + Math.min(n, 4) * 0.08 + Math.max(0, n - 4) * 0.095;
+}
+
+export function commanderDmgMult(level: number): number {
+  const n = Math.max(0, Math.floor(level) - 1);
+  return 1 + Math.min(n, 4) * 0.10 + Math.max(0, n - 4) * 0.11;
+}
+
+/** +4%/level (= +8%/KM at 2 levels/KM), matching ship `levelMult` so flat-armor counters hold at KM15+. */
+export function commanderArmorMult(level: number): number {
+  return 1 + 0.04 * Math.max(0, Math.floor(level) - 1);
+}
+
+/** Asymptotic ability scaling capped strictly below ×1.35 forever (SB-03, SB-06). */
+export function commanderAbilityScale(level: number): number {
+  const n = Math.max(0, Math.floor(level) - 1);
+  return 1 + 0.35 * (n / (n + 10));
+}
+
+export interface CommanderHullSpec {
+  readonly hp: number;
+  readonly blow: number;
+  readonly every: number;
+  readonly range: number;
+  readonly near: number;
+  readonly speed: number;
+  readonly armor: number;
+  readonly passiveBarrier: number;
+  readonly radius: number;
+  readonly initialCdS: number;
+  readonly activeCdS: number;
+  readonly aegisArcDeg?: number;
+  readonly plasmaShare: number;
+}
+
+/** Pass 4 calibrated Lv1 physical stats for all 3 hulls (`docs/komutan-gemisi-v2-plani-2026-12-28.md` §3). */
+export const COMMANDER_HULL_SPECS: Readonly<Record<CommanderHull, CommanderHullSpec>> = {
+  AKINCI: {
+    hp: 690, blow: 21, every: 0.34, range: 8.8, near: 0, speed: 3.6,
+    armor: 2, passiveBarrier: 0, radius: 1.0, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
+  },
+  HISAR: {
+    hp: 950, blow: 38, every: 1.35, range: 5.8, near: 0, speed: 2.0,
+    armor: 9, passiveBarrier: 0, radius: 1.25, initialCdS: 6, activeCdS: 24, aegisArcDeg: 160, plasmaShare: 0.5,
+  },
+  KILAVUZ: {
+    hp: 640, blow: 78, every: 1.75, range: 16.5, near: 8.5, speed: 2.35,
+    armor: 2, passiveBarrier: 0, radius: 1.05, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
+  },
+};
+
+export interface CommanderLevelStats {
+  readonly hp: number;
+  readonly blow: number;
+  readonly dps: number;
+  readonly armor: number;
+  readonly passiveBarrier: number;
+  readonly abilityScale: number;
+  readonly initialCdS: number;
+  readonly activeCdS: number;
+}
+
+/** Independent of Lab SHIP_GUNS / HULL_PLATE research (owner decision 2026-12-27; SB-04). */
+export function commanderStatsAt(hull: CommanderHull, level: number): CommanderLevelStats {
+  const spec = COMMANDER_HULL_SPECS[hull];
+  const hpM = commanderHpMult(level);
+  const dmgM = commanderDmgMult(level);
+  const armM = commanderArmorMult(level);
+  const blow = Math.round(spec.blow * dmgM * 10) / 10;
+  return {
+    hp: Math.round(spec.hp * hpM),
+    blow,
+    dps: Math.round((blow / spec.every) * 10) / 10,
+    armor: Math.round(spec.armor * armM),
+    passiveBarrier: Math.round(spec.passiveBarrier * hpM),
+    abilityScale: commanderAbilityScale(level),
+    initialCdS: spec.initialCdS,
+    activeCdS: spec.activeCdS,
+  };
+}
+
+// ── Exploit-Proof Normalized Combat XP (PE-02, PE-03, PE-06, PE-08) ──────────────────────────────────────
+
+export type CommanderBattleMode =
+  | 'PLAYER_RAID'
+  | 'REVENGE'
+  | 'NEUTRAL'
+  | 'PIRATE'
+  | 'FRIENDLY'
+  | 'PRACTICE'
+  | 'WEEKLY_CHALLENGE'
+  | 'DEFENSE';
+
+export interface CommanderXpInput {
+  mode: CommanderBattleMode;
+  attackerKm: number;
+  defenderKm: number;
+  destructionPct: number;
+  stars: number;
+  commanderSurvived: boolean;
+  quit?: boolean;
+}
+
+const ZERO_XP_MODES: ReadonlySet<CommanderBattleMode> = new Set(['FRIENDLY', 'PRACTICE', 'WEEKLY_CHALLENGE', 'DEFENSE']);
+const MIN_PLAYER_RAID_DESTRUCTION_PCT = 20;
+const SURVIVAL_XP_MULT = 1.25;
+
+/** Normalized XP required to advance from `level` to `level + 1` (target raids × 100, gentle plateau past KM10). */
+export function xpForNextCommanderLevel(level: number): number {
+  const l = Math.max(1, Math.floor(level));
+  return Math.round(2 + 25 * (l / (l + 7))) * 100;
+}
+
+/**
+ * Combat XP earned from a battle. Zero on lossless/repeatable/defense modes, early quits (<30s),
+ * 0-star neutral raids (closes 0★ infinite farm), and <20% player raid attempts.
+ */
+export function commanderBattleXp(input: CommanderXpInput): number {
+  if (input.quit === true || ZERO_XP_MODES.has(input.mode)) return 0;
+  if (!Number.isFinite(input.destructionPct) || !Number.isFinite(input.stars) || input.destructionPct <= 0) return 0;
+  if (input.mode === 'NEUTRAL' && input.stars < 1) return 0;
+  if (input.mode !== 'NEUTRAL' && input.destructionPct < MIN_PLAYER_RAID_DESTRUCTION_PCT) return 0;
+
+  const pct = Math.min(100, Math.max(0, input.destructionPct));
+  const stars = Math.min(3, Math.max(0, input.stars));
+  const perf = (pct / 100) * 0.55 + (stars / 3) * 0.45;
+  const kmFactor = input.attackerKm >= input.defenderKm
+    ? kmPenaltyPercent(input.attackerKm, input.defenderKm) / 100
+    : 1 + Math.min(0.30, (input.defenderKm - input.attackerKm) * 0.15);
+  const base = Math.round(100 * perf * kmFactor);
+  return input.commanderSurvived ? Math.round(base * SURVIVAL_XP_MULT) : base;
+}
+
+/** Adds combat XP cleanly while blocking uncapped XP banking at `maxCommanderLevel(km)` (PE-03). */
+export function grantCommanderXp(state: CommanderState, km: number, gainedXp: number): CommanderState {
+  if (!Number.isFinite(gainedXp) || gainedXp <= 0) return state;
+  const cap = maxCommanderLevel(km);
+  if (cap <= 0 || state.level >= cap) return state.xp === 0 ? state : { ...state, xp: 0 };
+  return { ...state, xp: state.xp + Math.floor(gainedXp) };
+}
+
+// ── Closed-Form Strictly Monotonic Promotion Cost (PE-09) ────────────────────────────────────────────────
+
+const MAX_KNOWN_KM = 10;
+
+function padHoldAtKm(km: number): { ALLOY: number; DEUTERIUM: number } {
+  if (km <= MAX_KNOWN_KM) return cargoHold(km);
+  const km10 = cargoHold(MAX_KNOWN_KM);
+  const factor = Math.pow(1.16, km - MAX_KNOWN_KM);
+  return { ALLOY: Math.round(km10.ALLOY * factor), DEUTERIUM: Math.round(km10.DEUTERIUM * factor) };
+}
+
+function storageCapAtKm(km: number, res: 'ALLOY' | 'DEUTERIUM'): number {
+  if (km <= MAX_KNOWN_KM) {
+    const cc = COMMAND_CENTER_LEVELS[km - 1]?.storage?.[res] ?? 0;
+    const storType = res === 'ALLOY' ? 'ALLOY_STORAGE' : 'DEUTERIUM_STORAGE';
+    const count = limitAt(storType, km);
+    const lv = levelsOf(storType).filter((l) => l.km <= km).at(-1);
+    return cc + count * (lv?.storage?.[res] ?? 0);
+  }
+  return Math.round(storageCapAtKm(MAX_KNOWN_KM, res) * Math.pow(1.24, km - MAX_KNOWN_KM));
+}
+
+export type CommanderPromotionCost = Readonly<Record<StoredResource, number>>;
+
+/**
+ * Promotion resource cost to reach `nextLevel` (>= 2). Strictly monotonic, anchored to Launch Pad hold
+ * and capped at <=25% Alloy storage / <=20% Deuterium storage through KM20+ without fixed tables.
+ */
+export function commanderPromotionCost(nextLevel: number): CommanderPromotionCost {
+  const target = Math.floor(nextLevel);
+  if (target < 2) return { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
+  let prevAlloy = 0;
+  let prevDeut = 0;
+  for (let l = 2; l <= target; l++) {
+    const km = kmOfCommanderLevel(l);
+    const pad = padHoldAtKm(km);
+    const prevPad = padHoldAtKm(Math.max(COMMAND_PAD_SPEC.km, km - 1));
+    const isFirstInKm = km === COMMAND_PAD_SPEC.km ? l === 2 : (l - 3) % 2 === 1;
+
+    const anchorA = isFirstInKm ? (prevPad.ALLOY + pad.ALLOY) * 0.5 : pad.ALLOY;
+    const ratioA = 0.55 + 1.55 * ((l - 2) / ((l - 2) + 12));
+    const alloy = Math.round(Math.min(Math.max(prevAlloy * 1.08, anchorA * ratioA), storageCapAtKm(km, 'ALLOY') * 0.25) / 1000) * 1000;
+
+    let deut = 0;
+    if (km >= 5) {
+      const anchorD = isFirstInKm ? (prevPad.DEUTERIUM + pad.DEUTERIUM) * 0.5 : pad.DEUTERIUM;
+      const ratioD = 0.40 + 0.50 * ((l - 4) / ((l - 4) + 10));
+      deut = Math.round(Math.min(Math.max(prevDeut * 1.08, anchorD * ratioD), storageCapAtKm(km, 'DEUTERIUM') * 0.20) / 10) * 10;
+    }
+    prevAlloy = alloy;
+    prevDeut = deut;
+  }
+  return { ALLOY: prevAlloy, CRYSTAL: prevAlloy, DEUTERIUM: prevDeut };
+}
+
+// ── Pure BaseCommand Operations (Executed via mutateBase / applyCommand) ─────────────────────────────────
+
+export type CommanderSelectResult =
+  | { ok: true; doc: BaseDoc }
+  | { ok: false; code: 'KM_TOO_LOW' | 'COMMANDER_AWAY' | 'BAD_HULL' }
+  | { ok: false; code: 'HULL_LOCKED'; km: number };
+
+export function selectCommanderHull(doc: BaseDoc, hull: string): CommanderSelectResult {
+  const km = commandCenterLevel(doc.econ);
+  if (km < COMMAND_PAD_SPEC.km) return { ok: false, code: 'KM_TOO_LOW' };
+  if (doc.commanderAway === true) return { ok: false, code: 'COMMANDER_AWAY' };
+  if (!isCommanderHull(hull)) return { ok: false, code: 'BAD_HULL' };
+  if (!isCommanderHullUnlocked(hull, km)) return { ok: false, code: 'HULL_LOCKED', km: COMMANDER_UNLOCK_KM[hull] };
+  const cur = doc.commander ?? defaultCommanderState();
+  return { ok: true, doc: { ...doc, commander: { ...cur, hull } } };
+}
+
+export type CommanderPromoteResult =
+  | { ok: true; doc: BaseDoc }
+  | { ok: false; code: 'KM_TOO_LOW' | 'COMMANDER_AWAY' | 'MAX_LEVEL' | 'NOT_ENOUGH_XP' | 'NOT_ENOUGH' };
+
+export function promoteCommander(doc: BaseDoc): CommanderPromoteResult {
+  const km = commandCenterLevel(doc.econ);
+  if (km < COMMAND_PAD_SPEC.km) return { ok: false, code: 'KM_TOO_LOW' };
+  if (doc.commanderAway === true) return { ok: false, code: 'COMMANDER_AWAY' };
+  const cur = doc.commander ?? defaultCommanderState();
+  const cap = maxCommanderLevel(km);
+  if (cur.level >= cap) return { ok: false, code: 'MAX_LEVEL' };
+  const needXp = xpForNextCommanderLevel(cur.level);
+  if (cur.xp < needXp) return { ok: false, code: 'NOT_ENOUGH_XP' };
+
+  const cost = commanderPromotionCost(cur.level + 1);
+  const res = doc.econ.resources;
+  if (res.ALLOY < cost.ALLOY || res.CRYSTAL < cost.CRYSTAL || res.DEUTERIUM < cost.DEUTERIUM) {
+    return { ok: false, code: 'NOT_ENOUGH' };
+  }
+
+  const nextLevel = cur.level + 1;
+  const nextXp = nextLevel >= cap ? 0 : cur.xp - needXp;
+  return {
+    ok: true,
+    doc: {
+      ...doc,
+      econ: {
+        ...doc.econ,
+        resources: {
+          ALLOY: res.ALLOY - cost.ALLOY,
+          CRYSTAL: res.CRYSTAL - cost.CRYSTAL,
+          DEUTERIUM: res.DEUTERIUM - cost.DEUTERIUM,
+        },
+      },
+      commander: { ...cur, level: nextLevel, xp: nextXp },
+    },
+  };
+}

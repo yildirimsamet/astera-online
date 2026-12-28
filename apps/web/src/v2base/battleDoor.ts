@@ -53,10 +53,16 @@ export function raidDoor(api: Api, raid: RaidView): BattleDoor {
       // A raid already scouted or fought: the page dropped or was refreshed, so it comes back to where it stands (A).
       const back = raid.status === 'SCOUTING' || raid.status === 'ACTIVE' ? await api.v2ResumeRaid(raid.id, BATTLE_ENGINE) : null;
       if (back?.status === 'ACTIVE') {
-        const { layout, garrisons, formation, silenced, boosts, loot, hold } = back.base;
+        const { layout, garrisons, formation, silenced, boosts, loot, hold, attackerCommander, defenderCommander } = back.base;
         return {
           at: 'LIVE', skins: back.skins,
-          live: replaySession({ ...asked, seed: back.seed, layout, garrisons, formation, commands: back.commands, silenced, ...(boosts ? { boosts } : {}), loot, ...(hold ? { hold } : {}), startedAt: Date.now() - back.battleMs }),
+          live: replaySession({
+            ...asked, seed: back.seed, layout, garrisons, formation, commands: back.commands, silenced,
+            ...(boosts ? { boosts } : {}), loot, ...(hold ? { hold } : {}),
+            ...(attackerCommander ? { attackerCommander } : {}),
+            ...(defenderCommander ? { defenderCommander } : {}),
+            startedAt: Date.now() - back.battleMs,
+          }),
         };
       }
       const view = back ?? await api.v2ScoutRaid(raid.id, BATTLE_ENGINE);
@@ -69,7 +75,13 @@ export function raidDoor(api: Api, raid: RaidView): BattleDoor {
     },
     commit: async (s, plan) => {
       const { seed, base } = await api.v2CommitRaid(raid.id, plan, BATTLE_ENGINE);
-      beginBattle(s, { seed, layout: base.layout, garrisons: base.garrisons, formation: base.formation, loot: base.loot, ...(base.hold ? { hold: base.hold } : {}), silenced: base.silenced, ...(base.boosts ? { boosts: base.boosts } : {}), startedAt: Date.now() });
+      beginBattle(s, {
+        seed, layout: base.layout, garrisons: base.garrisons, formation: base.formation, loot: base.loot,
+        ...(base.hold ? { hold: base.hold } : {}), silenced: base.silenced, ...(base.boosts ? { boosts: base.boosts } : {}),
+        ...(base.attackerCommander ? { attackerCommander: base.attackerCommander } : {}),
+        ...(base.defenderCommander ? { defenderCommander: base.defenderCommander } : {}),
+        startedAt: Date.now(),
+      });
       return s;
     },
     checkpoint: (commands) => api.v2CheckpointRaid(raid.id, commands),

@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { formationPlaces, sampleKm5Base, sampleKm5Garrisons, stepBattle } from '@astera/rules/siege2d';
+import {
+  LANDING_TOTAL_S,
+  PARK_LOCAL_X,
+  TAKEOFF_TOTAL_S,
+  landingAt,
+  parkedPose,
+  runwayShadowAt,
+  runwayWorldPose,
+  takeoffAt,
+} from '../src/v2base/commanderRunway.js';
+import { beginBattle, heroAbilityStatus, scoutSession, triggerHeroAbility } from '../src/v2base/liveRaid.js';
+import { battleSprites } from '../src/v2base/battleView.js';
+import { CommanderFxWatcher, commanderAuraMotes, heroActiveMotes, heroShockMotes } from '../src/v2base/commanderBattleFx.js';
+import { battleCues } from '../src/v2base/battleSound.js';
+import { battleHaptic } from '../src/v2base/battleHaptics.js';
+import { flashesOf } from '../src/v2base/battleLight.js';
+import { jetsOf } from '../src/v2base/exhaust.js';
+import { COMMANDER_LOOK, unitLook } from '../src/v2base/shipLook.js';
+import { shakeOf } from '../src/v2base/siegeFx.js';
+
+describe('Commander 3x6 Runway Kinematics (Faz 1.4)', () => {
+  it('accelerates smoothly down the 6-tile runway, rotates nose up, and climbs out on takeoff', () => {
+    const parked = parkedPose();
+    expect(parked.localX).toBe(PARK_LOCAL_X);
+    expect(parked.y).toBe(0);
+    expect(parked.pitch).toBe(0);
+    expect(parked.gear).toBe(1);
+    expect(parked.gone).toBe(false);
+
+    // Ignition spools throttle without premature lift
+    const ign = takeoffAt(0.25);
+    expect(ign.phase).toBe('IGNITION');
+    expect(ign.localX).toBeCloseTo(PARK_LOCAL_X, 4);
+    expect(ign.y).toBe(0);
+    expect(ign.throttle).toBeGreaterThan(0);
+
+    // Runway roll accelerates strictly forward along +X while staying grounded
+    const roll1 = takeoffAt(0.9);
+    const roll2 = takeoffAt(1.5);
+    expect(roll1.phase).toBe('ROLL');
+    expect(roll2.phase).toBe('ROLL');
+    expect(roll2.localX).toBeGreaterThan(roll1.localX);
+    expect(roll1.y).toBe(0);
+    expect(roll2.y).toBe(0);
+
+    // Climb lifts off with positive pitch and retracts gear
+    const climb = takeoffAt(2.6);
+    expect(climb.phase).toBe('CLIMB');
+    expect(climb.y).toBeGreaterThan(2);
+    expect(climb.pitch).toBeGreaterThan(0.2);
+    expect(climb.gear).toBeLessThan(1);
+    expect(climb.gone).toBe(false);
+
+    const done = takeoffAt(TAKEOFF_TOTAL_S + 0.1);
+    expect(done.gone).toBe(true);
+  });
+
+  it('reverses on return: glides down, flares, touches down, decelerates along the strip, and aligns to park', () => {
+    const appr = landingAt(0.3);
+    expect(appr.phase).toBe('APPROACH');
+    expect(appr.y).toBeGreaterThan(8);
+    expect(appr.touched).toBe(false);
+
+    const touch = landingAt(1.65);
+    expect(touch.phase).toBe('TOUCHDOWN');
+    expect(touch.y).toBeLessThan(0.5);
+    expect(touch.touched).toBe(true);
+
+    const decelEarly = landingAt(1.95);
+    const decelLate = landingAt(2.45);
+    expect(decelEarly.phase).toBe('DECEL');
+    expect(decelLate.phase).toBe('DECEL');
+    // Decelerates backward along the strip toward PARK_LOCAL_X
+    expect(decelLate.localX).toBeLessThan(decelEarly.localX);
+    expect(decelLate.y).toBe(0);
+
+    const settled = landingAt(LANDING_TOTAL_S + 0.1);
+    expect(settled.landed).toBe(true);
+    expect(settled.localX).toBeCloseTo(PARK_LOCAL_X, 3);
+    expect(settled.y).toBe(0);
+    expect(settled.yaw).toBeCloseTo(0, 3);
+    expect(settled.gear).toBe(1);
+  });
+
+  it('maps local runway coordinates cleanly into world space for both horizontal and quarter-turned pads', () => {
+    const p = { ...parkedPose(), localX: 2.0, y: 1.5 };
+    const horiz = runwayWorldPose({ wx: 10, wz: 20, turned: false }, p);
+    expect(horiz.x).toBeCloseTo(12.0, 4);
+    expect(horiz.z).toBeCloseTo(20.0, 4);
+    expect(horiz.y).toBeGreaterThan(1.5);
+
+    const vert = runwayWorldPose({ wx: 10, wz: 20, turned: true }, p);
+    expect(vert.x).toBeCloseTo(10.0, 4);
+    expect(vert.z).toBeCloseTo(18.0, 4);
+    expect(vert.rotY).toBeCloseTo(Math.PI / 2, 4);
+
+    expect(runwayShadowAt(0).alpha).toBeGreaterThan(runwayShadowAt(15).alpha);
+    expect(runwayShadowAt(40).alpha).toBe(0);
+  });
+});
+
+describe('LiveRaid Hero Ability Controls (Faz 1.4)', () => {
+  it('tracks cooldown, triggers HeroAbilityCommand deterministically, and queues it into commands outbox', () => {
+    const fleet = [
+      { ship: 'BULWARK' as const, level: 2, hpLost: 0 },
+      { ship: 'SNIPER' as const, level: 2, hpLost: 0 },
+    ];
+    const s = scoutSession({ raidId: 'r1', layout: sampleKm5Base(), fleet });
+    s.places = formationPlaces(fleet, 'STANDARD', 'ATTACK');
+    beginBattle(s, {
+      seed: 12,
+      layout: sampleKm5Base(),
+      garrisons: sampleKm5Garrisons(),
+      formation: 'STANDARD',
+      attackerCommander: { hull: 'AKINCI', level: 4 },
+      defenderCommander: { hull: 'HISAR', level: 4 },
+    });
+
+    const initial = heroAbilityStatus(s);
+    expect(initial).not.toBeNull();
+    expect(initial!.hull).toBe('AKINCI');
+    expect(initial!.ready).toBe(false);
+    expect(initial!.cdSeconds).toBeGreaterThan(5);
+    // Cannot fire before 6s initial cooldown
+    expect(triggerHeroAbility(s)).toBeNull();
+
+    // Advance 190 ticks (> 6s)
+    for (let i = 0; i < 190 && !s.battle!.finished; i++) stepBattle(s.battle!);
+    const ready = heroAbilityStatus(s);
+    expect(ready?.ready).toBe(true);
+
+    const cmd = triggerHeroAbility(s);
+    expect(cmd).toEqual({ tick: 190, hero: true });
+    expect(s.commands.at(-1)).toEqual(cmd);
+
+    // Step 1 tick so ability fires and enters 24s cooldown
+    stepBattle(s.battle!);
+    const after = heroAbilityStatus(s);
+    expect(after?.ready).toBe(false);
+    expect(after?.cdSeconds).toBeGreaterThan(20);
+    expect(triggerHeroAbility(s)).toBeNull();
+  });
+
+  it('exposes Commander hull on battle sprites and drives 3D hero exhausts, VFX motes, flashes, sound, and haptics', () => {
+    for (const hull of ['AKINCI', 'HISAR', 'KILAVUZ'] as const) {
+      const fleet = [
+        { ship: 'BULWARK' as const, level: 2, hpLost: 0 },
+        { ship: 'SNIPER' as const, level: 2, hpLost: 0 },
+      ];
+      const s = scoutSession({ raidId: `fx-${hull}`, layout: sampleKm5Base(), fleet });
+      s.places = formationPlaces(fleet, 'STANDARD', 'ATTACK');
+      beginBattle(s, {
+        seed: 19,
+        layout: sampleKm5Base(),
+        garrisons: sampleKm5Garrisons(),
+        formation: 'STANDARD',
+        attackerCommander: { hull, level: 4 },
+        defenderCommander: { hull: 'HISAR', level: 4 },
+      });
+
+      const sprites = battleSprites(s);
+      const heroSprite = sprites.find((u) => u.team === 'ATTACK' && u.commander === hull);
+      expect(heroSprite).toBeDefined();
+      expect(unitLook(heroSprite!)).toBe(COMMANDER_LOOK[hull]);
+      expect(jetsOf(heroSprite!, 0, 2, 1).length).toBeGreaterThanOrEqual(2);
+
+      const watcher = new CommanderFxWatcher();
+      watcher.observe(s.battle!);
+      for (let i = 0; i < 190 && !s.battle!.finished; i++) {
+        stepBattle(s.battle!);
+        watcher.observe(s.battle!);
+      }
+      expect(triggerHeroAbility(s)).not.toBeNull();
+      stepBattle(s.battle!);
+      const moments = watcher.observe(s.battle!);
+      const active = moments.find((m) => m.kind === 'HERO_ACTIVE' && m.by === hull);
+      expect(active).toBeDefined();
+
+      const motes = heroActiveMotes(active!, [active!.x0, active!.y0, 2.3], [active!.x1, active!.y1, 2.3], 0.5);
+      expect(motes.length).toBeGreaterThan(3);
+      expect(flashesOf(active!, () => undefined).length).toBe(1);
+      expect(shakeOf(active!)).toBeGreaterThan(0.3);
+      expect(battleCues([active!], () => 0).length).toBe(1);
+      expect(battleHaptic([active!], 1)).toBe('tap');
+
+      const auras = commanderAuraMotes(battleSprites(s), s.battle, 1.0);
+      if (hull === 'HISAR') expect(auras.length).toBeGreaterThan(0);
+    }
+
+    const shock = { kind: 'HERO_SHOCK' as const, by: 'HISAR', commander: true, reach: 6.2, x0: 10, y0: 10, x1: 10, y1: 10 };
+    expect(heroShockMotes(shock, [10, 10, 2.3], 0.2).length).toBeGreaterThan(5);
+    expect(battleCues([shock], () => 0)[0]?.cue).toBe('crunch');
+    expect(shakeOf(shock)).toBeGreaterThan(0.2);
+  });
+});

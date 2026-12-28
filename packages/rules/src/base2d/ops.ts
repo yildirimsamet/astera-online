@@ -2,6 +2,7 @@ import { TUTORIAL_MARKS, buyDock, clearObstacle, econWithTech, moveItem, moveMan
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type LabCapsuleType } from './capsules.js';
+import { promoteCommander, selectCommanderHull, type CommanderHull } from './commander.js';
 import { finishModuleNow, setLoadout, startModule, type ModuleId } from './modules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
@@ -47,7 +48,11 @@ export type BaseCommand =
   /** How the home fleet lines up on the field against a raid (meydan plan 2026-12-06): free, instant. */
   | { kind: 'FORMATION'; formation: Formation }
   /** Onboarding lessons passed (free, instant): a mark only ever turns on. */
-  | { kind: 'TUTORIAL'; marks: TutorialMarks };
+  | { kind: 'TUTORIAL'; marks: TutorialMarks }
+  /** Switch active Commander Ship hull at home (free, instant). */
+  | { kind: 'SELECT_COMMANDER'; hull: CommanderHull }
+  /** Promote Commander Ship to next level (instant, consumes XP + resources). */
+  | { kind: 'PROMOTE_COMMANDER' };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -169,5 +174,11 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       const r = setLoadout(doc, cmd.ship, cmd.modules);
       return r.ok || r.code !== 'TOO_MANY' ? r : { ok: false, code: r.code, params: { slots: r.slots } };
     }
+    case 'SELECT_COMMANDER': {
+      const r = selectCommanderHull(doc, cmd.hull);
+      return r.ok || r.code !== 'HULL_LOCKED' ? r : { ok: false, code: r.code, params: { km: r.km } };
+    }
+    case 'PROMOTE_COMMANDER':
+      return promoteCommander(doc);
   }
 }

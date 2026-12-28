@@ -238,6 +238,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       let marked = 0;
       const alive = new Set<number>();
       for (const u of units) {
+        if (flying && u.commander !== undefined) continue;
         const model = looks.byKey.get(lookKey(u.team, u.ship))?.model;
         const hull = model === undefined ? undefined : built.hulls.get(model);
         if (!model || !hull) continue;

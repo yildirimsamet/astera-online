@@ -25,12 +25,15 @@ export interface SiegeResult {
   /** Battle capsules landed during the siege (G7). */
   capsulesUsed: CapsuleCounts;
   ticks: number;
+  /** Present when that side fielded a Commander Ship in this battle. */
+  attackerCommanderSurvived?: boolean;
+  defenderCommanderSurvived?: boolean;
 }
 
 function outcomes(state: SiegeState, team: SiegeTeam): SiegeShipOutcome[] {
   const out: SiegeShipOutcome[] = [];
   for (const u of state.units) {
-    if (u.team !== team) continue;
+    if (u.team !== team || u.commander !== undefined) continue;
     const bodies = state.units.filter((x) => x.drop === u.drop && x.team === team);
     if (bodies[0] !== u) continue;
     const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);

@@ -2,7 +2,7 @@ import { assertBaseRaid, assertRocketHome, assertTargetFree } from './v2/raidRul
 import { scheduleRaidOrbitPushes } from './v2/raidPush.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import {
   ABUSE,
   MULTI_WORLD,
@@ -31,7 +31,8 @@ import {
   type WorldBody,
   baseApplies,
 } from '@astera/rules';
-import { EARLY_WARNING_MAX_MINUTES, capsulesCount, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import { COMMAND_PAD_SPEC, EARLY_WARNING_MAX_MINUTES, capsulesCount, commandCenterLevel, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import type { BattleCommander } from '@astera/rules/siege2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -157,6 +158,8 @@ export async function launchAttack(
   expectedHonorTier?: HonorBenefitTier,
   /** v2 battle capsules carried out with the raid fleet (G7). */
   battleCapsules?: CapsuleCounts,
+  /** v2 Commander Ship participation toggle (default true when unlocked & home; false leaves it parked). */
+  includeCommander?: boolean,
 ): Promise<LaunchResult> {
   if (originPlanetId === targetPlanetId) {
     throw new GameError('SELF_ATTACK', 'You cannot attack your own planet');
@@ -437,7 +440,25 @@ export async function launchAttack(
         ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
         : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];
-    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).tree : undefined;
+    const originSettled = originBase ? settleDoc(originBase.doc, origin.now.getTime()) : undefined;
+    const originTechs = originSettled?.tree;
+    let carriedCommander: BattleCommander | null = null;
+    if (onBase && includeCommander !== false && originSettled) {
+      const cmdr = originSettled.commander;
+      const unlocked = cmdr !== undefined && commandCenterLevel(originSettled.econ) >= COMMAND_PAD_SPEC.km;
+      const [alreadyAway] = unlocked
+        ? await tx.select({ id: missions.id }).from(missions).where(and(
+          eq(missions.ownerPlayerId, origin.playerId), eq(missions.status, 'in_flight'), isNotNull(missions.commander),
+        )).limit(1)
+        : [];
+      if (includeCommander === true) {
+        if (!unlocked) throw new GameError('COMMANDER_LOCKED', 'Commander Ship is not unlocked yet', 409);
+        if (alreadyAway) throw new GameError('COMMANDER_AWAY', 'Commander Ship is already away on a raid', 409);
+        carriedCommander = { hull: cmdr.hull, level: cmdr.level };
+      } else if (unlocked && !alreadyAway) {
+        carriedCommander = { hull: cmdr.hull, level: cmdr.level };
+      }
+    }
     const mods = { boost: fleetSpeedMult(origin.orbit) * raidSpeedMult(originTechs), tech: await techOf(tx, origin.playerId) };
     const chosenPace = pace ?? 1;
     if (!isMissionPace(chosenPace)) {
@@ -543,6 +564,7 @@ export async function launchAttack(
         arriveAt,
         appliedCapsules: applied,
         ...(carriedCapsules ? { battleCapsules: carriedCapsules } : {}),
+        ...(carriedCommander ? { commander: carriedCommander } : {}),
       })
       .returning();
     await attachAdmiral(tx, escort?.id, 'mission', mission!.id);

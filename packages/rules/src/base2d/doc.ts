@@ -7,6 +7,7 @@ import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
 import { settleModules, type ModuleId, type ModuleQueue } from './modules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
+import type { CommanderState } from './commander.js';
 import type { Formation } from '../siege2d/field.js';
 
 /**
@@ -98,6 +99,10 @@ export interface BaseDoc {
   formation?: Formation;
   /** Onboarding lessons passed; absent = none. */
   tutorial?: TutorialMarks;
+  /** Persistent Commander Ship progression (hull, shared level, XP, cosmetic skin); absent before KM4. */
+  commander?: CommanderState;
+  /** True while the Commander Ship is out on a raid mission. Read from galaxy `missions`, never stored. */
+  commanderAway?: boolean;
 }
 export type LayoutItem = PlacedItem & { level: number };
 /** Where a thing stands. Only a rectangular building keeps a turn; older records have none. */

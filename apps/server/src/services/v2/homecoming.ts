@@ -34,13 +34,15 @@ export async function flyHome(
   const damage = [...tally.values()].flatMap((r) => r.damage);
   const carries = loot !== undefined && LOOT.some(([r]) => loot[r] > 0);
   const hasCapsules = capsules !== undefined && capsules !== null && capsulesCount(capsules) > 0;
+  const hasCommander = out.commander !== null;
   let arriveAt: Date | null = null;
-  if (fleetCount(fleet) > 0 || carries || hasCapsules) {
+  if (fleetCount(fleet) > 0 || carries || hasCapsules || hasCommander) {
     arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
     const [home] = await tx.insert(missions).values({
       fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
       fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
       battleCapsules: hasCapsules ? capsules : null,
+      commander: hasCommander ? out.commander : null,
       tech: out.tech, distance: out.distance, pace: out.pace, departAt: at, arriveAt, parentMissionId: out.id,
     }).returning();
     if (!home) throw new Error('return flight insert returned nothing');

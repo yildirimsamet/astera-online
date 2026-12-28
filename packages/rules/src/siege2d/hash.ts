@@ -22,5 +22,11 @@ export function hashSiege(state: SiegeState): string {
     mix(z.id); mix(CAPSULE_CODE[z.capsule]); bits(z.x); bits(z.y); mix(z.endTick); mix(z.boltsLeft); mix(z.nextBoltTick);
   }
   if (state.shieldFrom !== null) mix(state.shieldFrom);
+  const rt = state.commanderRuntime;
+  if (rt) {
+    const u = state.units[rt.unitIdx];
+    mix(rt.activeCd); mix(rt.activeLeft); mix(rt.hisarHits); mix(rt.hisarShockCd); mix(rt.activesUsed);
+    if (u) { bits(u.barrier); bits(u.barrierMax); }
+  }
   return (h >>> 0).toString(16).padStart(8, '0');
 }

@@ -1,16 +1,17 @@
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
+import type { CapsuleType, CommanderHull, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
-import { canFocus, focusLeft, focusWait, orderable, scoutTray, type LiveRaid } from './liveRaid.js';
-import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
+import { canFocus, focusLeft, focusWait, orderable, scoutTray, type HeroAbilityStatus, type LiveRaid } from './liveRaid.js';
+import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, HeroAbilityButton, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
 import { compact, full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
 import { shieldLine, type ShieldCost } from './ownShield.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { useShipArt } from './shipSkin.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { troopPick } from './troopPick.js';
 import './troopPick.css';
 
@@ -33,6 +34,9 @@ export interface BattleHudProps {
   capsules?: readonly { capsule: CapsuleType; left: number }[];
   selectedCapsule?: CapsuleType | null;
   onSelectCapsule?: (capsule: CapsuleType) => void;
+  /** Commander Ship manual active ability status (fixed slot beside capsules; never shifts on death). */
+  hero?: HeroAbilityStatus | null;
+  onTriggerHero?: () => void;
   word: { id: number; text: string } | null;
   hint: string | null;
   /** The way out; `ask` makes sure first (a battle under way). */
@@ -115,7 +119,13 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
+const HERO_ACCENT: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '#ff9e3d',
+  HISAR: '#52c8ff',
+  KILAVUZ: '#c87dff',
+};
+
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, hero = null, onTriggerHero, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -187,9 +197,23 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
           )}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
-        {/* The capsules are powers, round, in their own row over the ship cards (owner 2026-12-18). */}
-        {capsules.length > 0 && (
+        {/* Commander Ship active ability (fixed left slot, never shifts) + battle capsules (owner 2026-12-18). */}
+        {(hero !== null || capsules.length > 0) && (
           <SkillBar label={t('base2.army.tabs.CAPSULES')}>
+            {hero !== null && (
+              <HeroAbilityButton
+                name={t(`base2.commander.hulls.${hero.hull}.name`)}
+                tag={hero.alive ? t('base2.commander.ready') : t('base2.commander.down')}
+                art={COMMANDER_PORTRAIT[hero.hull]}
+                accent={HERO_ACCENT[hero.hull]}
+                hpRatio={hero.hpRatio}
+                cdSeconds={hero.cdSeconds}
+                ready={hero.ready}
+                alive={hero.alive}
+                active={hero.activeSeconds > 0}
+                onTrigger={() => { onTriggerHero?.(); }}
+              />
+            )}
             {capsules.map((c) => (
               <SkillButton key={c.capsule} dataId={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
                 art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
