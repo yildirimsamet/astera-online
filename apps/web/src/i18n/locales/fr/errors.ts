@@ -213,7 +213,7 @@
   CLAN_APPLICATIONS_FULL: 'Ce clan a déjà cinq candidatures en attente',
   CLAN_APPLICATION_LIMIT: 'Tu peux avoir jusqu’à {{limit}} candidatures ouvertes en même temps. Retires-en une avant d’en envoyer une nouvelle.',
   CLAN_ATTACK_LIMIT: 'Ton clan peut lancer au maximum {{limit}} attaques contre un même commandant toutes les {{hours}} heures',
-  CLAN_CEASEFIRE: 'Tu ne peux pas attaquer un ancien membre du clan pendant la trêve de 24 heures',
+  CLAN_CEASEFIRE: "Vous étiez dans le même clan il y a peu. Tu peux l’attaquer après {{until}} (ton heure locale).",
   CLAN_CHAT_RATE_LIMIT: 'Tu peux envoyer au maximum {{limit}} messages de clan toutes les {{seconds}} secondes',
   CLAN_CORE_REQUIRED: 'Améliore d’abord le Noyau de Commandement de ta planète capitale au niveau {{required}}',
   CLAN_COST_REQUIRED: 'Pour créer un clan, ta planète capitale doit disposer de {{alloy}} alliage et {{crystal}} cristal',

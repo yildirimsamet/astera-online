@@ -16,9 +16,9 @@ export function usePartViews() {
   const views = useCallback((slots: readonly PartSlot[], part: (id: ModuleId, level: number, slot: number) => void, empty?: (slot: number) => void): PartSlotView[] =>
     slots.map((s, i): PartSlotView => {
       if (s.kind === 'LOCKED') return { kind: 'locked', label: t('base2.modules.slotLocked', { level: s.opensAt }) };
-      if (s.kind === 'EMPTY') return { kind: 'empty', label: t('base2.modules.slotEmpty'), ...(empty ? { onPress: () => { empty(i); } } : {}) };
+      if (s.kind === 'EMPTY') return { kind: 'empty', label: t('base2.modules.slotEmpty'), text: t('base2.modules.fitPart'), ...(empty ? { onPress: () => { empty(i); } } : {}) };
       return {
-        kind: 'part', art: PART_ART[s.module], level: s.level, tint: PART_TINT[s.module],
+        kind: 'part', art: PART_ART[s.module], level: s.level, tint: PART_TINT[s.module], text: name(s.module),
         label: t('base2.modules.slotPart', { name: name(s.module), level: s.level }), onPress: () => { part(s.module, s.level, i); },
       };
     }), [name, t]);

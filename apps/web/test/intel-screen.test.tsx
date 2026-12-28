@@ -599,6 +599,23 @@ describe('the report shelves', () => {
     expect(doors[1]).toBeDisabled();
   });
 
+  /** Owner 2026-12-26: a raid is a look too; its report says so and claims no probe's accuracy. */
+  it('a raid’s look stands among the reports under its own name, and opens the base as it left it', async () => {
+    const scout = vi.fn();
+    const base = { km: 3, loot: { ALLOY: 1, CRYSTAL: 1, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: 2 }, scouted: true, raid: true };
+    show({ telescope: 1, watching: 0, worlds: 20, scout, probes: [report(20, 20, { missionId: 'm-raid', base })] });
+    expect(document.querySelector('[data-known="probe"]')?.textContent).toContain('Your raid');
+    await shelf('Probe reports');
+    const card = document.querySelector('.gk-probe')!;
+    expect(card.querySelector('.gk-probe__accuracy')?.textContent).toBe('Seen on your raid');
+    expect(card.textContent).not.toContain('accuracy');
+    expect(card.querySelector('.gk-bars')).toBeNull();
+    // Counted, not estimated: one figure, no range.
+    expect([...card.querySelectorAll('.gk-reading__value')].map((v) => v.textContent)).toEqual(['20', '20', '20']);
+    await userEvent.click(screen.getByRole('button', { name: /View base/ }));
+    expect(scout).toHaveBeenCalledWith({ planetId: 'q0', missionId: 'm-raid', title: 'Someone · World 0' });
+  });
+
   it('a probe report off a base season has no door to a base', async () => {
     show({ telescope: 1, watching: 0, worlds: 20, probes: [report(10, 20, { missionId: 'm1' })] });
     await shelf('Probe reports');
@@ -802,7 +819,7 @@ describe('what a probe brought back', () => {
     for (const mark of marks) expect(mark).toHaveClass('bg-v2-self');
     expect(screen.getByRole('img', { name: 'Ships: somewhere between 100 and 400 · yours 10' })).toBeInTheDocument();
     // E6 (owner 2026-11-17): the key is one line; how to read the bars is behind its ⓘ.
-    expect(screen.getByText('These figures are estimated ranges.')).toBeVisible();
+    expect(screen.getByText('A probe’s figures are estimated ranges.')).toBeVisible();
     expect(screen.queryByText(/the teal line is your world/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'What is this?' }));
     expect(screen.getByText(/the teal line is your world/)).toBeVisible();
@@ -823,7 +840,7 @@ describe('what a probe brought back', () => {
     expect(screen.getByRole('img', { name: /80%.*accuracy/i })).toBeInTheDocument();
     expect(screen.getByText('80% accuracy · fleet was home')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'What is this?' }));
-    expect(screen.getByText(/These numbers are estimated ranges/)).toBeVisible();
+    expect(screen.getByText(/Armed unit value excludes the shield/)).toBeVisible();
   });
 
   it('states a lower accuracy and the fleet-away qualification in visible words', async () => {

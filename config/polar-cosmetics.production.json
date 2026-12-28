@@ -76,18 +76,18 @@
   },
   "probe-ufo": {
     "productId": "0af8eb81-16a1-4570-87e8-55c457b4a90a",
-    "eurAmount": 399,
+    "eurAmount": 299,
     "tryAmount": 9900
   },
   "ship-red-dragon": {
     "productId": "be5b0f85-ce59-45d6-96ca-317d2613d3ea",
     "eurAmount": 399,
-    "tryAmount": 9900
+    "tryAmount": 12900
   },
   "ship-skull": {
     "productId": "9965b518-1fbc-4b12-aa1b-c34072d9fbd4",
     "eurAmount": 399,
-    "tryAmount": 9900
+    "tryAmount": 12900
   },
   "planet-horizon": {
     "productId": "90fc9414-f933-44ab-8990-54262d05503f",

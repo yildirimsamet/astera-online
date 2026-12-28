@@ -1,4 +1,4 @@
-import { EARLY_QUIT, isHaul, neutralShare, pairOpensAt } from '@astera/rules/base2d';
+import { EARLY_QUIT, pairOpensAt } from '@astera/rules/base2d';
 import { keys } from '../api/keys.js';
 import type { RaidLogEntry, RaidView } from '../api/v2Schemas.js';
 
@@ -118,11 +118,6 @@ export function quitBans(log: readonly RaidLogEntry[], now: number): { upsetUnti
   }
   return { upsetUntil, offLimits };
 }
-
-/** What the next haul from a neutral base pays this commander at `now`, and when hauls are full again (owner 2026-12-22). */
-export const neutralDay = (log: readonly RaidLogEntry[], now: number): { pct: number; fullAt: number | null } => neutralShare(
-  log.flatMap((e) => (e.role === 'ATTACKER' && e.neutral === true && e.status === 'RESOLVED' && isHaul(e.result?.loot) ? [Date.parse(e.resolvedAt)] : [])), now,
-);
 
 /** Each world whose player this commander has fought as often as a day allows, and when it opens again (owner 2026-12-22). */
 export function pairLimits(log: readonly RaidLogEntry[], now: number): ReadonlyMap<string, number> {

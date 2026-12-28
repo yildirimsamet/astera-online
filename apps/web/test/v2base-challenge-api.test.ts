@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CLAN } from '@astera/rules';
 import { challengeOf, type PlanCommand } from '@astera/rules/siege2d';
 import { Api, ApiError } from '../src/api/client.js';
 import i18n from '../src/i18n/index.js';
@@ -99,12 +100,23 @@ describe('what the server refuses', () => {
     }
     await i18n.changeLanguage('en');
   });
-  it('says when a friendly battle, or a raid after one, opens again', async () => {
+  it('the clan says how long former mates may not raid each other, in the rule’s own hours', () => {
+    const hours = String(CLAN.ceasefireMinutes / 60);
+    expect(hours).toBe('12');
+    for (const language of LANGUAGES) {
+      const say = i18n.getFixedT(language);
+      expect(say('clan.danger.memberBody'), language).toContain(hours);
+      expect(say('clan.danger.memberBody'), language).not.toContain('24');
+      // The other clock in the same sentence, a day without a clan, stays.
+      expect(say('clan.members.removeConfirmBody'), language).toMatch(new RegExp(`${hours}.*24`));
+    }
+  });
+  it('says when a friendly battle, a raid after one, or a raid on a former clan mate opens again', async () => {
     const until = '2026-12-24T18:30:00.000Z';
     for (const language of LANGUAGES) {
       await i18n.changeLanguage(language);
       const at = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(Date.parse(until));
-      for (const code of ['FRIENDLY_LIMIT', 'TARGET_FRIENDLY']) {
+      for (const code of ['FRIENDLY_LIMIT', 'TARGET_FRIENDLY', 'CLAN_CEASEFIRE']) {
         expect(describeError(new ApiError(code, '', 409, { until }))).toContain(at);
         expect(timedRefusal(code, { until })).toContain(at);
       }

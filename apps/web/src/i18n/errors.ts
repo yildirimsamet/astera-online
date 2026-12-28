@@ -59,7 +59,7 @@ function resolve(params: Record<string, string | number>): Record<string, string
 }
 
 /** The early quit's bans (owner 2026-12-08) and the day's limits: each ends at a time, like the personal raid cooldown. */
-const TIMED = ['PERSONAL_RAID_COOLDOWN', 'FLEET_UPSET', 'TARGET_QUIT', 'TARGET_RAID_LIMIT', 'FRIENDLY_LIMIT', 'TARGET_FRIENDLY'] as const;
+const TIMED = ['PERSONAL_RAID_COOLDOWN', 'FLEET_UPSET', 'TARGET_QUIT', 'TARGET_RAID_LIMIT', 'FRIENDLY_LIMIT', 'TARGET_FRIENDLY', 'CLAN_CEASEFIRE'] as const;
 const isTimed = (code: string): code is (typeof TIMED)[number] => TIMED.some((timed) => timed === code);
 
 /** A refusal that ends at a time, said with that time in the player's own clock; null for any other code and without one. */

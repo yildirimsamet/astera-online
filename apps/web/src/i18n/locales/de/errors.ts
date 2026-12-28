@@ -239,7 +239,7 @@ export const errors = {
   CLAN_APPLICATIONS_FULL: 'Für diesen Clan warten bereits fünf Bewerbungen',
   CLAN_APPLICATION_LIMIT: 'Du kannst {{limit}} Bewerbungen offen haben. Zieh eine zurück, bevor du dich erneut bewirbst.',
   CLAN_ATTACK_LIMIT: 'Dein Clan kann in {{hours}} Stunden {{limit}} Angriffe auf einen Kommandanten starten',
-  CLAN_CEASEFIRE: 'Während des 24-Stunden-Waffenstillstands kannst du ein ehemaliges Clanmitglied nicht angreifen',
+  CLAN_CEASEFIRE: 'Bis vor Kurzem wart ihr im selben Clan. Du kannst nach {{until}} angreifen (deine Ortszeit).',
   CLAN_CHAT_RATE_LIMIT: 'Versende höchstens {{limit}} Clan-Nachrichten alle {{seconds}} Sekunden',
   CLAN_CORE_REQUIRED: 'Bring zuerst den Kommandokern der Hauptstadt auf L{{required}}',
   CLAN_COST_REQUIRED: 'Die Hauptstadt benötigt {{alloy}} Legierung und {{crystal}} Kristall, um einen Clan zu gründen',

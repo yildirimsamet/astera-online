@@ -159,6 +159,12 @@ export function outlineOf(ship: ShipType): THREE.Color {
   return WHITE_HULLS.has(ship) ? new THREE.Color().setStyle(BLACK_RIM, THREE.SRGBColorSpace) : rimOf(HULL_COLOR[ship]);
 }
 
+/**
+ * A ship held where it cannot stand (owner 2026-12-27): the card's own refusing red (`.v2-drag-ghost--invalid`), its hull
+ * painted over with it (past 1, as the hulls' metal is dark) and its border in it.
+ */
+export const BARRED = { hull: new THREE.Color('#f4666c').multiplyScalar(1.6), rim: new THREE.Color('#f4666c') } as const;
+
 /** A border's colour: this colour a tone lighter (a ship's, a building's). */
 export function rimOf(hex: string): THREE.Color {
   // A tone as the eye sees it: in sRGB, not in the renderer's linear working space.

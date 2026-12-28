@@ -48,6 +48,16 @@ describe('what a card says', () => {
     expect(document.body.textContent.includes(i18n.t('base2.shipInfo.traits.walls', { n: 4 }))).toBe(V2_WALLS_ENABLED);
   });
 
+  /** Owner 2026-12-27: "İnşa menüsündeki tab butonlarına butona göre iconlar ekle", as the Army's. */
+  it('the build menu\'s shelves each wear their own mark over the name', () => {
+    render(<ShopSheet doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
+    expect(screen.getByRole('tablist').className).toContain('gk-tabs--stacked');
+    const marks = screen.getAllByRole('tab').map((tab) => tab.querySelector('.gk-tab__glyph path')?.getAttribute('d'));
+    expect(marks).toHaveLength(4);
+    expect(marks.every(Boolean)).toBe(true);
+    expect(new Set(marks).size).toBe(4);
+  });
+
   it('a building to build: its first figures, and its information', () => {
     render(<ShopSheet doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
     expect(tile('ALLOY_REFINERY')?.querySelector('[data-facts]')).not.toBeNull();

@@ -38,11 +38,13 @@ const roomOf = (el: HTMLElement | null): Screen =>
 export function TreeScreen({ doc, now, held, onCommand, onClose }: {
   doc: BaseDoc;
   now: number;
-  held: Held;
-  onCommand: (cmd: BaseCommand) => void;
+  /** What the commander holds and where an order goes; without them the tree is only read (a clan mate's, owner 2026-12-26). */
+  held?: Held;
+  onCommand?: (cmd: BaseCommand) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const orders = held && onCommand ? { held, onCommand } : null;
   const view = treeView(doc, now);
   // It opens on what can be researched next, once that is past the trunk (G-10).
   const [next] = useState<TreeNodeId | null>(() => { const open = view.nodes.find((n) => n.state === 'open'); return open && open.branch !== 'TRUNK' ? open.id : null; });
@@ -166,7 +168,7 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
         </div>
       </div>
       <div className="v2-tree__rim" aria-hidden="true" />
-      {chosen && <NodeSheet doc={doc} id={chosen} now={now} held={held} name={nodeName(chosen)} onCommand={onCommand} onClose={() => { setChosen(null); }} />}
+      {chosen && <NodeSheet doc={doc} id={chosen} now={now} orders={orders} name={nodeName(chosen)} onClose={() => { setChosen(null); }} />}
     </div>
   );
 }
@@ -210,8 +212,10 @@ function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: s
   );
 }
 
-function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
-  doc: BaseDoc; id: TreeNodeId; now: number; held: Held; name: string; onCommand: (cmd: BaseCommand) => void; onClose: () => void;
+type Orders = { held: Held; onCommand: (cmd: BaseCommand) => void } | null;
+
+function NodeSheet({ doc, id, now, orders, name, onClose }: {
+  doc: BaseDoc; id: TreeNodeId; now: number; orders: Orders; name: string; onClose: () => void;
 }) {
   const { t } = useTranslation();
   const card = nodeCard(doc, id, now);
@@ -227,10 +231,10 @@ function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
   return (
     <Sheet kit={{ tone: 'self', art: treeArt(id), meta: t('base2.tree.levelOf', { level: card.level, max: card.max }) }} title={name}
       detents={['fit']} placement="page" onClose={onClose}
-      footer={card.running ? undefined : (
+      footer={card.running || !orders ? undefined : (
         <GameButton tone="action" size="lg" wide heavy marks={{ 'data-research': '' }} disabledReason={reason}
-          cost={price ? <CostLine cost={costOf(price.resource, price.cost)} held={held} /> : undefined}
-          onPress={() => { onCommand({ kind: 'RESEARCH_NODE', node: id }); onClose(); }}>{t('base2.tree.research')}</GameButton>
+          cost={price ? <CostLine cost={costOf(price.resource, price.cost)} held={orders.held} /> : undefined}
+          onPress={() => { orders.onCommand({ kind: 'RESEARCH_NODE', node: id }); onClose(); }}>{t('base2.tree.research')}</GameButton>
       )}>
       <div className="v2-tree-card" data-branch={spec.branch} data-tip={spec.tip ? '' : undefined}>
         <p className="v2-tree-card__what">{t(`base2.tree.items.${id}.what`)}</p>
@@ -238,7 +242,7 @@ function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
           <Fig label={t('base2.tree.now')} value={card.nowEffect === null ? '—' : effect(card.nowEffect)} />
           <Fig label={t('base2.tree.next')} value={card.nextEffect === null ? t('base2.tree.top') : effect(card.nextEffect)} hot={card.nextEffect !== null} />
         </div>
-        {card.running && <RunningRow card={card} name={name} now={now} held={held} t={t} onFinish={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }} />}
+        {card.running && <RunningRow card={card} name={name} now={now} orders={orders} t={t} />}
         <div className="v2-tree-card__table" role="table" aria-label={t('base2.tree.table')}>
           {card.rows.map((r) => (
             <div key={r.level} className="v2-tree-card__row" role="row" data-level-row={r.level} data-state={r.state}>
@@ -264,21 +268,21 @@ function Fig({ label, value, hot = false }: { label: string; value: string; hot?
   );
 }
 
-function RunningRow({ card, name, now, held, t, onFinish }: {
-  card: NodeCard; name: string; now: number; held: Held; t: TFunction; onFinish: () => void;
-}) {
+function RunningRow({ card, name, now, orders, t }: { card: NodeCard; name: string; now: number; orders: Orders; t: TFunction }) {
   const job = card.running;
   if (!job) return null;
   return (
     <div className="v2-tree-card__running">
       <span>{t('base2.tree.researching', { level: job.toLevel })}</span>
       <span className="gk-num">{countdown(timeLeft(job.endsAt - now))}</span>
-      <span className="gk-srow__acts">
-      <SpeedupAd target={{ targetKind: 'research' }} endsAt={job.endsAt} now={now} />
-      <GameButton tone="self" size="sm" heavy onPress={onFinish} cost={<CostLine cost={costOf('GEMS', job.finishGems)} held={held} />}
-        disabledReason={held.gem < job.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
-        spoken={`${t('base2.card.finish')}: ${name}`}>{t('base2.builder.finish')}</GameButton>
-      </span>
+      {orders && (
+        <span className="gk-srow__acts">
+          <SpeedupAd target={{ targetKind: 'research' }} endsAt={job.endsAt} now={now} />
+          <GameButton tone="self" size="sm" heavy onPress={() => { orders.onCommand({ kind: 'FINISH_RESEARCH' }); }} cost={<CostLine cost={costOf('GEMS', job.finishGems)} held={orders.held} />}
+            disabledReason={orders.held.gem < job.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
+            spoken={`${t('base2.card.finish')}: ${name}`}>{t('base2.builder.finish')}</GameButton>
+        </span>
+      )}
     </div>
   );
 }

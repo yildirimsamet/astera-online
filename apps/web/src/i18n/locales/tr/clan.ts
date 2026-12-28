@@ -257,7 +257,7 @@ export const clan = {
     remove: 'Çıkar',
     removeName: '{{name}} adlı üyeyi çıkar',
     removeConfirmTitle: '{{name}} klandan çıkarılsın mı?',
-    removeConfirmBody: 'Klan erişimini hemen kaybeder. İki taraf 24 saat ateşkes alır ve çıkarılan oyuncu 24 saat başka klana katılamaz.',
+    removeConfirmBody: 'Klan erişimini hemen kaybeder. İki taraf 12 saat ateşkes alır ve çıkarılan oyuncu 24 saat başka klana katılamaz.',
     removeConfirm: 'Evet, {{name}} adlı üyeyi çıkar',
     transferConfirmTitle: '{{name}} lider yapılsın mı?',
     transferConfirmBody: 'Başvuruları, çıkarmaları, ayarları ve klanı dağıtmayı o yönetecek. Sen normal üye olacaksın.',
@@ -286,7 +286,7 @@ export const clan = {
   danger: {
     heading: 'Ayrıl veya kapat',
     leaderBody: 'Lider ayrılmadan önce liderliği devretmelidir. Klanı dağıtmak klanı herkes için kapatır.',
-    memberBody: 'Ayrılınca erişimin hemen kapanır. Eski klan arkadaşlarınla 24 saat birbirinize saldıramazsınız.',
+    memberBody: 'Ayrılınca erişimin hemen kapanır. Eski klan arkadaşlarınla 12 saat birbirinize saldıramazsınız.',
     leave: 'Klandan ayrıl',
     leaveTitle: 'Bu klandan ayrılacak mısın?',
     leaveConfirmBody: '24 saat boyunca başka klana katılamaz, başvuramaz veya klan kuramazsın. Kazanılmış ganimetin sende kalır.',

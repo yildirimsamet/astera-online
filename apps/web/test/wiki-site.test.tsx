@@ -28,6 +28,13 @@ describe('the public Wiki', () => {
     for (const [i, a] of siteArticles.tr.entries()) expect(a.sections.map((s) => s.id), a.slug).toEqual(siteArticles.en[i]!.sections.map((s) => s.id));
   });
 
+  it('says what ships are paid in: alloy and crystal, deuterium too past the first three (owner 2026-12-27)', () => {
+    const lines = (l: 'tr' | 'en') => JSON.stringify(siteArticles[l].find((a) => a.slug === 'resources')!.sections.find((x) => x.id === 'three'));
+    expect(lines('tr')).toMatch(/Alaşım: gemiler/);
+    expect(lines('en')).toMatch(/Alloy pays for ships/);
+    for (const [l, words] of [['tr', tr], ['en', en]] as const) for (const ship of ['SWARM', 'BULWARK', 'SNIPER'] as const) expect(lines(l), ship).toContain(words.ships[ship]);
+  });
+
   it('every page is whole: one heading, its own title and description, links and pictures that exist, nothing of the season game', () => {
     const paths = new Set([...sitePages.map((p) => p.path), '/', ...publisherPaths()]);
     const seen = new Set<string>();
@@ -75,6 +82,15 @@ describe('the public Wiki', () => {
       expect(siteArticles[language].find((a) => a.slug === 'ships')!.description).toContain(String(SHIP_TYPES.length));
       expect(text('base-buildings')).toContain(words.items.LAUNCH_PAD);
       expect(text('defences')).not.toContain(words.items.ENERGY_WALL);
+    }
+  });
+
+  it('says who may look at a base without a probe: a clan mate, and whoever raided it (owner 2026-12-26)', () => {
+    for (const [language, words] of [['en', en], ['tr', tr]] as const) {
+      const text = (slug: string) => documentFor(renderWikiPage(sitePages.find((p) => p.slug === slug && p.language === language)!)).querySelector('main')!.textContent;
+      expect(text('attack')).toContain(words.scout.open);
+      expect(text('trophies-and-clans')).toContain(words.scout.open);
+      expect(text('trophies-and-clans')).toMatch(language === 'tr' ? /ayrılınca 12 saat/ : /12 hours after/);
     }
   });
 

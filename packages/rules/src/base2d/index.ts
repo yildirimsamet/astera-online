@@ -8,7 +8,7 @@ export * from './loot.js';
 export * from './trophies.js';
 export {
   SHIP_TYPES, SHIPS, SHIP_SIZE, researchStep, shipLevelStats, housingOf, armyCapacity, clanHangarCapacity,
-  type ShipType, type ShipSpec, type ShipArmourClass,
+  type ShipType, type ShipSpec, type ShipPrice, type ShipArmourClass,
 } from './ships.js';
 export * from './doc.js';
 export * from './army.js';

@@ -915,6 +915,12 @@ export function PlanetFocus({
     <ScoutDoor report={scoutReport} now={now} className="gk-focus__wide"
       onOpen={(at) => { game.scout?.({ ...at, title: target.kind === 'NEUTRAL' || target.owner === target.name ? target.name : `${target.owner} · ${target.name}` }); }} />
   );
+  // A clan mate's base needs no look taken first: it opens as it stands now (owner 2026-12-26).
+  const visitControl = game?.visit && target.clanmate && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
+    <GameButton glyph="zoom" size="sm" className="gk-focus__wide" named onPress={() => { game.visit?.({ planetId: target.id, title: `${target.owner} · ${target.name}` }); }}>
+      {t('base2.scout.open')}
+    </GameButton>
+  );
   /*
     THE RIVAL MARK, A CHIP IN THE DOSSIER'S HEADER (M2, the mock) rather than a slab among
     the commitments. A new mark needs a surveyed, non-neutral, non-clanmate world.
@@ -1078,7 +1084,7 @@ export function PlanetFocus({
           {!(baseGame && open && known.kind === 'none') && <Headline of={known} />}
         </span>
       )}
-      peek={target.clanmate ? (baseGame ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self"><Glyph id="banner" />{t('galaxy.clanmate')}</span> : undefined) : (
+      peek={target.clanmate ? (baseGame ? <><span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self"><Glyph id="banner" />{t('galaxy.clanmate')}</span>{visitControl}</> : undefined) : (
         <>
           {outpostLines}
           {/* The ships' price, not the dossier's power range: one name, one measure (player test B-04). A base is fought by hand (v2 G5): no power to weigh. */}
@@ -1194,6 +1200,7 @@ export function PlanetFocus({
             </div>
           )}
           {scoutControl}
+          {visitControl}
           </>
         )}
     >

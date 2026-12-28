@@ -1,7 +1,8 @@
 import {
-  MODULES, MODULE_IDS, MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
+  MODULES, MODULE_IDS, MODULE_MAX_LEVEL, NEUTRAL_REST_MS, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
   limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
+import { CLAN } from '@astera/rules';
 import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
 import { base2 as en } from '../i18n/locales/en/base2.js';
 import { base2 as tr } from '../i18n/locales/tr/base2.js';
@@ -32,6 +33,10 @@ const fill = (text: string): string => text.replace(/\{\{(\w+)\}\}/g, (_, key: s
   if (value === undefined) throw new Error(`No rule figure for ${key}`);
   return String(value);
 });
+
+/** The ships that ask no deuterium, by name. */
+const firstShips = (language: WikiLanguage): string => new Intl.ListFormat(language, { type: 'conjunction' })
+  .format(SHIP_TYPES.filter((ship) => SHIPS[ship].trainCost[0]!.DEUTERIUM === 0).map((ship) => WORDS[language].ships[ship]));
 
 /** A heading of the game's own rules page, word for word. */
 function rule(language: WikiLanguage, id: (typeof RULE_TOPICS)[number]['id']): WikiSection {
@@ -90,7 +95,7 @@ function turkish(): SiteArticle[] {
       section('night', 'Oyunu kapatırken', list(`Üssün ilk ${rulesFacts().newHours} saat kalkan altındadır: hiçbir oyuncu saldıramaz.`, 'İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Kaynaklar', description: 'Alaşım, kristal ve döteryum nereden gelir, neye harcanır ve sen yokken üretim ne kadar sürer?', sections: [
-      section('three', 'Üç kaynak', list('Alaşım: Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır, ileri gemiler ve yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
+      section('three', 'Üç kaynak', list('Alaşım: gemiler, Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır. ${firstShips('tr')} dışındaki bütün gemiler ve ileri yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
       section('collect', 'Toplama', p('Üretim binası ürettiğini kendi içinde tutar. Üstündeki işarete dokununca depona geçer. Yeri dolarsa üretim bekler.')),
       rule('tr', 'offline'),
       section('more', 'Başka kaynak yolları', list('Oyunculara ve terk edilmiş üslere saldırmak.', 'Kazı Rıhtımından asteroitlere kazıcı göndermek.', 'Üssündeki enkazı temizlemek ve ödülleri almak.')),
@@ -113,7 +118,8 @@ function turkish(): SiteArticle[] {
         `Filo varınca yörüngede saldırı emrini ${String(minutes)} dakika bekler. Emir gelmezse eve döner.`,
         'Üssün dört yanından birini seç, gemilerini diz ve savaşı başlat.',
         'Önce meydanda savunan filoyla, sonra üssün kendisiyle savaşırsın.',
-        'Ganimet kargo roketiyle, filonla birlikte eve gelir.')),
+        'Ganimet kargo roketiyle, filonla birlikte eve gelir.',
+        `Saldırıdan sonra üssün son hâli sende kalır: gezegene dokunup “${w.scout.open}” düğmesine bas.`)),
       section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.', `Hiçbir şey kaybetmeden saldırmak istersen ${CHALLENGE_PAGE.tr} sayfasına bak.`)),
       section('quit', 'Erken çekilmek', p(w.live.quitNote)),
     ] },
@@ -142,7 +148,7 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Terk edilmiş üsler', description: 'Sahibi olmayan üsler: ne kadar güçlüler, ne kadar kaynak verirler ve ne zaman gidilir?', sections: [
       section('strength', 'Güçleri', p(`Üç güçte bulunurlar: Komuta Merkezi ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. Güçlü olanın deposu daha doludur. Kartında seviyesi yazar.`)),
-      section('day', 'Günlük ganimet', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('loot', 'Ganimet', list(`En az bir yıldız alınan üs ${String(NEUTRAL_REST_MS / 3_600_000)} saat toparlanır. Bu sürede kimse saldıramaz.`, 'Kaç üs yağmalarsan yağmala, ganimetin azalmaz.', w.rules.trophies.neutral)),
       section('use', 'Ne zaman gidilir?', list('Yeni bir filo dizilişini denemek için.', 'Dengin bir oyuncu bulamadığında.', 'Kupa kaybetmeden kaynak toplamak için.')),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Araştırma ve parçalar', description: 'Araştırma Laboratuvarı, araştırma ağacı ve Modül Atölyesinde yapılan gemi parçaları.', sections: [
@@ -151,7 +157,7 @@ function turkish(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
       section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', 'Aynı klandaki oyuncular birbirine saldıramaz.', `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+      section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', `Aynı klandaki oyuncular birbirine saldıramaz. Biri klandan ayrılınca ${String(CLAN.ceasefireMinutes / 60)} saat daha saldıramazlar.`, `Klan arkadaşının üssünü, filosunu, kaynaklarını ve araştırmasını sonda göndermeden görebilirsin: gezegenine dokunup “${w.scout.open}” düğmesine bas.`, `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.tr, description: 'Kaybetmeden savaşmanın iki yolu: herkesin aynı üsse saldırdığı haftalık yarış ve klan arkadaşının üssünde dost savaşı.', sections: [
       section('challenge', w.challenge.title, p(`Her hafta bütün komutanlar aynı üsse, aynı ödünç gemilerle saldırır. Hangi gemiden kaç tane alacağını sen seçersin; filon ${String(CHALLENGE.room)} hangar yerine sığmalıdır. İlk derslerini bitirince üssünde ${w.challenge.title} düğmesi görünür.`), list(
@@ -195,7 +201,7 @@ function english(): SiteArticle[] {
       section('night', 'Before you close the game', list(`Your base is under a shield for its first ${rulesFacts().newHours} hours: no player can attack it.`, 'Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Resources', description: 'Where alloy, crystal and deuterium come from, what they pay for and how long production runs without you.', sections: [
-      section('three', 'Three resources', list('Alloy pays for the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel, and advanced ships and upgrades need it too. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
+      section('three', 'Three resources', list('Alloy pays for ships, the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel. Every ship but ${firstShips('en')} needs it too, and so do advanced upgrades. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
       section('collect', 'Collecting', p('A production building keeps what it makes. Tap the mark above it to move it into storage. When its own room is full, it waits.')),
       rule('en', 'offline'),
       section('more', 'Other ways to get resources', list('Attack players and abandoned bases.', 'Send miners to asteroids from the Mining Dock.', 'Clear the debris on your base and claim your rewards.')),
@@ -218,7 +224,8 @@ function english(): SiteArticle[] {
         `When the fleet arrives, it waits ${String(minutes)} minutes in orbit for your order. Without one it flies home.`,
         'Choose one of the four sides of the base, line up your ships and start the battle.',
         'You fight the defending fleet on the field first, then the base itself.',
-        'The loot comes home in the cargo rocket together with your fleet.')),
+        'The loot comes home in the cargo rocket together with your fleet.',
+        `After the attack you keep a look at the base as it stood at the end: tap the planet and press “${w.scout.open}”.`)),
       section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.', `To attack with nothing to lose, see the page ${CHALLENGE_PAGE.en}.`)),
       section('quit', 'Leaving early', p(w.live.quitNote)),
     ] },
@@ -247,7 +254,7 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Abandoned bases', description: 'Bases that belong to nobody: how strong they are, what they hold and when to go there.', sections: [
       section('strength', 'How strong they are', p(`They come in three strengths: Command Center ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. A stronger one holds more. Its card shows its level.`)),
-      section('day', 'Loot in a day', p(fill(w.rules.loot.neutral)), p(w.rules.trophies.neutral)),
+      section('loot', 'Loot', list(`A base that lost at least one star recovers for ${String(NEUTRAL_REST_MS / 3_600_000)} hours. Nobody can attack it in that time.`, 'Your loot does not shrink, however many bases you raid.', w.rules.trophies.neutral)),
       section('use', 'When to go there', list('To try out a new line-up.', 'When you find no player of your strength.', 'To gather resources without risking trophies.')),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Research and parts', description: 'The Research Lab, the research tree and the ship parts made in the Module Workshop.', sections: [
@@ -256,7 +263,7 @@ function english(): SiteArticle[] {
     ] },
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
       section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
-      section('clan', 'Your clan', list('A clan has its own chat.', 'Members of a clan cannot attack each other.', `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
+      section('clan', 'Your clan', list('A clan has its own chat.', `Members of a clan cannot attack each other, nor for ${String(CLAN.ceasefireMinutes / 60)} hours after one of them leaves.`, `You can see a clan mate’s base, fleet, resources and research without a probe: tap their planet and press “${w.scout.open}”.`, `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.en, description: 'Two ways to fight with nothing to lose: the weekly contest over one base for everyone, and a friendly battle over a clan mate’s base.', sections: [
       section('challenge', w.challenge.title, p(`Every week all commanders attack the same base with the same ships on loan. You choose how many of each ship to take; the fleet must fit in ${String(CHALLENGE.room)} hangar room. Once you finish your first lessons, the ${w.challenge.title} button stands on your base.`), list(

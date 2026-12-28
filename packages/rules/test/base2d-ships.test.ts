@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   SHIPS, SHIP_TYPES, armyCapacity, clanHangarCapacity, housingOf, researchStep, shipLevelStats,
 } from '../src/base2d/ships.js';
-import type { BaseBuilding } from '../src/base2d/settle.js';
+import { buildingStorage, levelsOf, type BaseBuilding } from '../src/base2d/settle.js';
+import { limitAt, templateBase, topLevelAt } from '../src/base2d/index.js';
 
 /**
  * v2 STEP 1.8 (plan §3.3, §3.5). The eight ships are Astera's: housing, unlock KM, training
- * cost/time and Lab maximum come from the plan (current CoC trains for free, and the owner keeps
- * dead ships a real loss). Research cost/time, the lab level a step needs and the stat growth
+ * time and Lab maximum come from the plan, the price from the owner (2026-12-27). Research cost/time, the lab level a step needs and the stat growth
  * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold.
  */
 describe('base2d ships and hangars', () => {
@@ -29,21 +29,32 @@ describe('base2d ships and hangars', () => {
     expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8, 9, 10]);
   });
 
-  it('training costs run from the plan’s level-1 to max-level price, in crystal then deuterium', () => {
-    expect(SHIPS.SWARM.trainCost).toEqual([200, 300, 400, 500, 600]);
-    expect(SHIPS.HUNTER.trainCost[0]).toBeGreaterThanOrEqual(660);
-    expect(SHIPS.HUNTER.trainCost[0]).toBeLessThanOrEqual(1540);
-    expect(SHIPS.GUARDIAN.trainCost[0]).toBeGreaterThanOrEqual(1440);
-    expect(SHIPS.GUARDIAN.trainCost[0]).toBeLessThanOrEqual(3360);
-    expect(SHIPS.LANCER.trainCost[0]).toBeGreaterThanOrEqual(54);
-    expect(SHIPS.LANCER.trainCost[0]).toBeLessThanOrEqual(126);
-    expect(SHIPS.REPAIR.trainCost).toEqual([700, 1050, 1400, 1750, 2100]);
-    expect(SHIPS.ASSASSIN.trainCost).toEqual([35, 50, 65, 80]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual([
-      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL',
-      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
-    ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150, 150, 165, 270]);   // plan × 3 (owner 2026-12-22: twice 2026-12-09's)
+  it('a ship costs crystal and alloy, and from its fourth type on deuterium (owner 2026-12-27)', () => {
+    const at = (level: 'first' | 'last', r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM') => SHIP_TYPES.map((t) => SHIPS[t].trainCost.at(level === 'first' ? 0 : -1)![r]);
+    expect(at('first', 'CRYSTAL')).toEqual([200, 450, 360, 750, 700, 850, 850, 1100, 2400, 1200, 1500, 2100, 2200, 2400, 2700, 5000]);
+    expect(at('first', 'ALLOY')).toEqual([120, 270, 220, 500, 500, 600, 850, 1100, 2400, 1200, 1500, 2100, 2200, 2400, 2700, 5000]);
+    expect(at('first', 'DEUTERIUM')).toEqual([0, 0, 0, 2, 2, 3, 4, 4, 6, 35, 90, 65, 70, 75, 85, 160]);
+    expect(at('last', 'CRYSTAL')).toEqual([600, 1400, 1040, 2200, 2100, 2400, 2400, 2600, 4800, 2700, 3300, 4500, 4700, 5200, 5800, 10400]);
+    expect(at('last', 'ALLOY')).toEqual(at('last', 'CRYSTAL'));
+    expect(at('last', 'DEUTERIUM')).toEqual([0, 0, 0, 2, 2, 3, 4, 4, 6, 80, 165, 140, 150, 160, 175, 320]);
+    // The levels between climb evenly, in whole units.
+    expect(SHIPS.SWARM.trainCost).toEqual([[200, 120], [300, 240], [400, 360], [500, 480], [600, 600]].map(([CRYSTAL, ALLOY]) => ({ CRYSTAL, ALLOY, DEUTERIUM: 0 })));
+    expect(SHIPS.ASSASSIN.trainCost.map((p) => p.DEUTERIUM)).toEqual([35, 50, 65, 80]);
+    for (const t of SHIP_TYPES) for (const p of SHIPS[t].trainCost) for (const n of Object.values(p)) expect(Number.isInteger(n), t).toBe(true);
+  });
+
+  it('a full hangar of any one ship is payable from the stores of the Command Center that opens it', () => {
+    for (const t of SHIP_TYPES) {
+      const km = SHIPS[t].unlockKm;
+      const room = limitAt('FLEET_HANGAR', km) * levelsOf('FLEET_HANGAR')[topLevelAt('FLEET_HANGAR', km) - 1]!.housing!;
+      const fleet = Math.floor(room / SHIPS[t].housing);
+      const stores = (r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM'): number => templateBase(km, 1).reduce((n, i) => n + (i.kind === 'BUILDING' ? buildingStorage(i.type, i.level, r) : 0), 0);
+      for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) expect(fleet * SHIPS[t].trainCost[0]![r], `${t} ${r}`).toBeLessThanOrEqual(stores(r));
+    }
+  });
+
+  it('every ship trains in three times the plan’s seconds (owner 2026-12-22)', () => {
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150, 150, 165, 270]);
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {

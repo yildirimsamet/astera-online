@@ -1,8 +1,9 @@
 import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { EARLY_QUIT, NEUTRAL_HAULS, PAIR_RAIDS, belowReach, isHaul, neutralShare, pairOpensAt, settleDoc } from '@astera/rules/base2d';
+import { EARLY_QUIT, PAIR_RAIDS, belowReach, pairOpensAt, settleDoc } from '@astera/rules/base2d';
 import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { assertNoCeasefire } from '../clanCombat.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
@@ -36,10 +37,10 @@ async function assertNotQuit(tx: Tx, attackerId: string, defenderId: string | nu
   if (fled?.at) throw new GameError('TARGET_QUIT', 'That player is off limits for now', 409, { until: new Date(fled.at.getTime() + EARLY_QUIT.targetMs).toISOString() });
 }
 
-/** The fights a commander had in the last 24 hours: the rows `pairOpensAt` and `neutralShare` count, for the log too. */
+/** The fights a commander had in the last 24 hours: the rows `pairOpensAt` counts, for the log too. */
 export const dayFights = (attackerId: string, now: Date) => and(
   eq(v2Raids.attackerAccountId, attackerId), eq(v2Raids.status, 'RESOLVED'),
-  gt(v2Raids.resolvedAt, new Date(now.getTime() - Math.max(PAIR_RAIDS.windowMs, NEUTRAL_HAULS.windowMs))),
+  gt(v2Raids.resolvedAt, new Date(now.getTime() - PAIR_RAIDS.windowMs)),
 );
 
 /** At most three fights with one player in a day (owner 2026-12-22). A commander's fleet is out once at a time, so none slips by. */
@@ -49,12 +50,6 @@ async function assertPairOpen(tx: Tx, attackerId: string, defenderId: string, no
   if (until !== null) throw new GameError('TARGET_RAID_LIMIT', 'That player was raided enough for today', 409, { until: new Date(until).toISOString() });
 }
 
-/** The share of a neutral base's stores this commander may take now (owner 2026-12-22). One fleet flies at a time, so no haul slips by. */
-export async function neutralPct(tx: Tx, attackerId: string, now: Date): Promise<number> {
-  const fights = await tx.select({ at: v2Raids.resolvedAt, result: v2Raids.result }).from(v2Raids).where(and(dayFights(attackerId, now), isNull(v2Raids.defenderAccountId)));
-  return neutralShare(fights.flatMap((f) => (f.at && isHaul(f.result?.loot) ? [f.at.getTime()] : [])), now.getTime()).pct;
-}
-
 /** Both worlds' commanders are in one clan now: clan mates do not raid each other (owner 2026-12-22). */
 export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId: string): Promise<boolean> {
   const [shared] = await q.select({ clanId: clanMemberships.clanId }).from(planets)
@@ -62,6 +57,12 @@ export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId
     .where(inArray(planets.id, [onePlanetId, otherPlanetId]))
     .groupBy(clanMemberships.clanId).having(gt(count(), 1));
   return shared !== undefined;
+}
+
+/** A clan mate's base is open to the clan (`visitClanBase`), so nobody raids on what they saw there right after leaving (owner 2026-12-26). */
+async function assertNotLatelyMates(tx: Tx, onePlanetId: string, otherPlanetId: string, now: Date): Promise<void> {
+  const [one, other] = await tx.select({ playerId: planets.controllerPlayerId }).from(planets).where(inArray(planets.id, [onePlanetId, otherPlanetId]));
+  if (one?.playerId && other?.playerId) await assertNoCeasefire(tx, one.playerId, other.playerId, now);
 }
 
 /** How long a friendly battle closes the base it was fought on to its attacker's raids. */
@@ -91,6 +92,7 @@ export async function assertBaseRaid(
     // A base in Silent Space is off the galaxy (owner 2026-12-09, `silentSpace.ts`): there is nothing there to raid.
     if (them.silentSince !== null) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
     if (await clanMates(tx, originPlanetId, targetPlanetId)) throw new GameError('TARGET_CLANMATE', 'That commander is in your clan', 409);
+    await assertNotLatelyMates(tx, originPlanetId, targetPlanetId, now);
     await assertNoFriendly(tx, me.accountId, them.accountId, now);
     const block = raidBlock(me, them, now);
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);

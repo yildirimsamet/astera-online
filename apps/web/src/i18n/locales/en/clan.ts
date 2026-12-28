@@ -262,7 +262,7 @@ export const clan = {
     remove: 'Remove',
     removeName: 'Remove {{name}}',
     removeConfirmTitle: 'Remove {{name}} from the clan?',
-    removeConfirmBody: 'They lose clan access now. Both sides get 24 hours of ceasefire and they cannot join another clan for 24 hours.',
+    removeConfirmBody: 'They lose clan access now. Both sides get 12 hours of ceasefire and they cannot join another clan for 24 hours.',
     removeConfirm: 'Yes, remove {{name}}',
     transferConfirmTitle: 'Make {{name}} the leader?',
     transferConfirmBody: 'They will control applications, removals, settings and disbanding. You become a normal member.',
@@ -291,7 +291,7 @@ export const clan = {
   danger: {
     heading: 'Leave or close',
     leaderBody: 'A leader must transfer leadership before leaving. Disbanding closes the clan for everyone.',
-    memberBody: 'Leaving removes access now. You and your old clanmates cannot attack each other for 24 hours.',
+    memberBody: 'Leaving removes access now. You and your old clanmates cannot attack each other for 12 hours.',
     leave: 'Leave clan',
     leaveTitle: 'Leave this clan?',
     leaveConfirmBody: 'You cannot join, apply to or found another clan for 24 hours. Earned loot stays yours.',

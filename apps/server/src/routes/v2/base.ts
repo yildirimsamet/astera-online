@@ -6,7 +6,7 @@ import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/b
 import { MAX_SEEN, newGemPurchases, seeGemPurchases } from '../../services/v2/gems.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
 import { noteInviteVisit } from '../../services/v2/referrals.js';
-import { readScout } from '../../services/v2/scout.js';
+import { readScout, visitClanBase } from '../../services/v2/scout.js';
 import { markSeen } from '../../services/v2/silentSpace.js';
 import { buySkinWithGems } from '../../services/v2/skinGems.js';
 import { requireAuth } from '../auth.js';
@@ -69,6 +69,10 @@ export function registerV2BaseRoutes(app: FastifyInstance, invites: boolean): vo
     const { mission } = scoutQuery.parse(req.query);
     return readScout(app.db, req.accountId!, planetId, mission);
   });
+
+  // A clan mate's base as it stands now, without a probe (owner 2026-12-26).
+  app.get('/api/v2/clan-base/:planetId', { preHandler: requireAuth }, async (req) =>
+    visitClanBase(app.db, req.accountId!, scoutParams.parse(req.params).planetId, app.clock));
 
   const command = (url: string, reason: string, parse: (req: FastifyRequest) => BaseCommand) => {
     app.post(url, { preHandler: requireAuth }, async (req) => {

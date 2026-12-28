@@ -90,8 +90,8 @@ describe('what a look costs in gems', () => {
     expect(gemsForEurCents((91 * 1199) / 1200)).toBe(90);
   });
 
-  it('keeps every money price as it was', () => {
-    expect(COSMETIC_EUR_CENTS).toEqual({ PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 399, SHIP: 399, MINER: 299 });
+  it('names the euro price of every kind of look (UFO 2.99 €, owner 2026-12-27)', () => {
+    expect(COSMETIC_EUR_CENTS).toEqual({ PLANET: 299, RING: 199, ENGINE: 249, FLAG: 199, PROBE: 299, SHIP: 399, MINER: 299 });
     expect(BUNDLE_EUR_CENTS).toBe(849);
   });
 
@@ -118,7 +118,7 @@ describe('what a look costs in gems', () => {
     for (const item of COSMETICS) expect(skinGemPrice(item.id) !== null, item.id).toBe(sold.includes(item.id));
     expect(skinGemPrice('bundle')).toBe(850);
     expect(skinGemPrice('planet-lava')).toBe(300);
-    expect(skinGemPrice('ship-red-dragon')).toBe(400);
+    expect((['ship-red-dragon', 'ship-skull', 'probe-ufo'] as const).map(skinGemPrice)).toEqual([400, 400, 300]);
     // Free flags are everyone's; the won Envoy ring and the retired ships are sold for nothing.
     for (const id of ['flag-vanguard', 'ring-envoy', 'ship-shark'] as const) expect(skinGemPrice(id), id).toBeNull();
   });
@@ -147,9 +147,17 @@ describe('what a look costs in lira', () => {
 
   it('names the owner\'s prices', () => {
     expect((['ring-aurora', 'flag-oni', 'engine-ion', 'planet-lava', 'planet-japan', 'ring-dragon', 'ship-skull', 'ship-red-dragon', 'probe-ufo'] as const).map(cosmeticTryKurus))
-      .toEqual([4900, 4900, 6900, 9900, 9900, 9900, 9900, 9900, 9900]);
+      .toEqual([4900, 4900, 6900, 9900, 9900, 9900, 12900, 12900, 9900]);
     for (const id of LEGEND_SKIN_IDS) expect(cosmeticTryKurus(id), id).toBe(11900);
     expect(BUNDLE_TRY_KURUS).toBe(27900);
+  });
+
+  it('gives one euro price one lira price and one gem price, and a dearer look is dearer in all three (owner 2026-12-27)', () => {
+    const rungs = [...new Set([...sold, set].sort((a, b) => a.euro - b.euro).map(({ euro, lira, gems }) => `${String(euro)} ¢ = ${String(lira / 100)} ₺ = ${String(gems)} gems`))];
+    expect(rungs).toEqual([
+      '199 ¢ = 49 ₺ = 200 gems', '249 ¢ = 69 ₺ = 250 gems', '299 ¢ = 99 ₺ = 300 gems',
+      '349 ¢ = 119 ₺ = 350 gems', '399 ¢ = 129 ₺ = 400 gems', '849 ¢ = 279 ₺ = 850 gems',
+    ]);
   });
 
   it('asks well under the euro price for everything: a euro was 55 ₺ on 2026-12-25', () => {

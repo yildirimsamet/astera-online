@@ -247,7 +247,7 @@ Bombacı mermisi motorda 1 sn, ekranda 0,26 sn'de patlıyor; 11 gemiden 10'u ate
 ## 10. Owner listesi 2026-12-07 akşam — kuyruk (küçükten büyüğe)
 
 Agent (A1, sonnet; brief `scratchpad/brief-A1.md`): kartlarda "seçilebilir" rozeti · gemiye dokununca seçim (gölgeye değil;
-gövde yüksekliğinde dokunma noktası) · kapsül yanında dalgalanan klan bayrağı (klanı varsa) · kapsüle akan kaynak görünür olsun.
+gövde yüksekliğinde dokunma noktası) · kapsül yanında dalgalanan klan bayrağı (klanı varsa; owner 2026-12-27: klanın galakside uçurduğu bayrak skini, elle boyanan etiket değil; roket köprünün saldırana göre solunda, bayrak onun dış yanında) · kapsüle akan kaynak görünür olsun.
 
 Ben (sırayla):
 1. C Gemi boyları birbirine yakın (hafif büyük / hafif küçük).

@@ -1,6 +1,6 @@
 import { COC_BUILDINGS } from './cocData.generated.js';
 import { econWithTech, type BaseDoc, type LayoutItem } from './doc.js';
-import type { BaseItemType } from './grid.js';
+import { isTrap, type BaseItemType } from './grid.js';
 import { SHIP_TYPES, type ShipType } from './ships.js';
 import { lootTable } from './loot.js';
 import { commandCenterLevel, type StoredResource } from './settle.js';
@@ -44,9 +44,10 @@ export interface CountBand { low: number; high: number }
 /**
  * What a probe report keeps of a base (owner 2026-12-16): the fleet at home as a band per ship type (`fleetReading`), as
  * uncertain as the probe's other readings; `scouted` when the base's layout was kept with it for the scout view. Reports
- * written before hold exact counts and no layout.
+ * written before hold exact counts and no layout. `raid` when a raid took the look, not a probe (owner 2026-12-26): its
+ * fleet is counted, not read.
  */
-export type BaseReading = Omit<ProbeReport, 'fleet'> & { fleet: Partial<Record<ShipType, number | CountBand>>; scouted?: true };
+export type BaseReading = Omit<ProbeReport, 'fleet'> & { fleet: Partial<Record<ShipType, number | CountBand>>; scouted?: true; raid?: true };
 
 /** The fleet at home read as one band per ship type present; `band` reads one count (the probe's accuracy and its noise). */
 export function fleetReading(fleet: Partial<Record<ShipType, number>>, band: (count: number, ship: ShipType) => CountBand): Partial<Record<ShipType, CountBand>> {
@@ -64,4 +65,21 @@ export function fleetReading(fleet: Partial<Record<ShipType, number>>, band: (co
  */
 export function scoutLayout(layout: readonly LayoutItem[]): LayoutItem[] {
   return layout.filter((item) => item.kind !== 'TRAP' && !HIDDEN.has(item.type));
+}
+
+/**
+ * A clan mate's base as its visitor sees it (owner 2026-12-26: "üssünü, filosunu, kaynaklarını, araştırmalarını"): the
+ * buildings, the ships, the stores and the research as they stand. Traps and hidden guns stay out, as for a probe (a mate
+ * may be a rival tomorrow), and so does what only its commander needs: gems, wrecks, capsules, parts and the line-up.
+ */
+export function visitDoc(doc: BaseDoc): BaseDoc {
+  const { econ, placed, obstacles, army, away, repair, research, researching, tree, gates } = doc;
+  const { resources, boostUntil, settledAt, collectedAt, tech } = econ;
+  const buildings = econ.buildings.filter((b) => !isTrap(b.type) && !HIDDEN.has(b.type));
+  return {
+    econ: { buildings, resources, gems: 0, boostUntil, settledAt, ...(collectedAt === undefined ? {} : { collectedAt }), ...(tech ? { tech } : {}) },
+    placed: Object.fromEntries(buildings.flatMap((b) => { const spot = placed[b.id]; return spot ? [[b.id, spot]] : []; })),
+    obstacles, army, repair, research, researching, ...(away ? { away } : {}), ...(tree ? { tree } : {}), ...(gates ? { gates } : {}),
+    nextId: 0, obstaclesCleared: 0, training: [], clanHangar: [],
+  };
 }

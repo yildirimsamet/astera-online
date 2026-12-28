@@ -51,19 +51,15 @@ describe('ship training time and deuterium (owner 2026-12-09)', () => {
     expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([60, 84, 66, 96, 105, 108, 90, 90, 135, 105, 135, 150, 150, 150, 165, 270]);
   });
 
-  it('the crystal ships that open from KM 4 ask half their size in deuterium; the rest ask none', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainDeuterium)).toEqual([0, 0, 0, 0, 0, 0, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0]);
-    for (const t of SHIP_TYPES) if (SHIPS[t].unlockKm < 4 || SHIPS[t].trainResource === 'DEUTERIUM') expect(SHIPS[t].trainDeuterium, t).toBe(0);
-  });
-
-  it('training pays crystal and deuterium up front and refuses without the deuterium', () => {
+  it('training pays crystal, alloy and deuterium up front and refuses when any one is short (owner 2026-12-27)', () => {
     const r = ok(trainShips(army(), 'GUARDIAN', 2, T0));
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.GUARDIAN.trainCost[0]!);
-    expect(r.doc.econ.resources.DEUTERIUM).toBe(1000 - 6);
-    expect(r.doc.training[0]).toMatchObject({ paid: SHIPS.GUARDIAN.trainCost[0], paidDeuterium: 3 });
-    const dry = army();
-    expect(trainShips({ ...dry, econ: { ...dry.econ, resources: { ...dry.econ.resources, DEUTERIUM: 5 } } }, 'GUARDIAN', 2, T0))
-      .toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    expect(r.doc.econ.resources).toEqual({ ALLOY: 1e6 - 4800, CRYSTAL: 1e6 - 4800, DEUTERIUM: 1000 - 12 });
+    expect(r.doc.training[0]).toMatchObject({ paid: 2400, paidAlloy: 2400, paidDeuterium: 6 });
+    for (const [short, left] of [['ALLOY', 4799], ['CRYSTAL', 4799], ['DEUTERIUM', 11]] as const) {
+      const dry = army();
+      expect(trainShips({ ...dry, econ: { ...dry.econ, resources: { ...dry.econ.resources, [short]: left } } }, 'GUARDIAN', 2, T0), short)
+        .toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    }
   });
 
   it('a ship with no deuterium price still trains on an empty deuterium store', () => {
@@ -73,23 +69,28 @@ describe('ship training time and deuterium (owner 2026-12-09)', () => {
     expect(r.doc.training[0]?.paidDeuterium).toBeUndefined();
   });
 
-  it('cancelling gives back half the crystal and half the deuterium, rounded down', () => {
-    const r = ok(trainShips(army(), 'GUARDIAN', 1, T0));
+  it('cancelling gives back half of all three, rounded down', () => {
+    const r = ok(trainShips(army(), 'SHREDDER', 1, T0));
     const c = ok(cancelTraining(r.doc, 0, T0));
-    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - SHIPS.GUARDIAN.trainCost[0]! + Math.floor(SHIPS.GUARDIAN.trainCost[0]! / 2));
-    expect(c.doc.econ.resources.DEUTERIUM).toBe(1000 - 3 + 1);
+    expect(c.doc.econ.resources).toEqual({ ALLOY: 1e6 - 300, CRYSTAL: 1e6 - 425, DEUTERIUM: 1000 - 3 + 1 });
   });
 
-  it('a queued ship from before the deuterium price cancels with crystal only', () => {
+  it('a queued ship paid before alloy was asked cancels with what it paid', () => {
     const doc: BaseDoc = { ...army(), training: [{ ship: 'BOMBER', paid: 850, seconds: 30, readyAt: T0 + 30_000 }] };
     const c = ok(cancelTraining(doc, 0, T0));
-    expect(c.doc.econ.resources.DEUTERIUM).toBe(1000);
+    expect(c.doc.econ.resources).toEqual({ ALLOY: 1e6, CRYSTAL: 1e6 + 425, DEUTERIUM: 1000 });
   });
 
-  it('rebuilding a wreck costs half the deuterium too, rounded up', () => {
+  it('a ship that was paid in deuterium alone, queued before 2026-12-27, cancels in deuterium', () => {
+    const doc: BaseDoc = { ...army(), training: [{ ship: 'ASSASSIN', paid: 35, seconds: 105, readyAt: T0 + 105_000 }] };
+    const c = ok(cancelTraining(doc, 0, T0));
+    expect(c.doc.econ.resources).toEqual({ ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 1017 });
+  });
+
+  it('rebuilding a wreck costs half of all three, rounded up', () => {
     const doc: BaseDoc = { ...army([{ id: 'ry', type: 'REPAIR_YARD', level: 1 }]), wrecks: { GUARDIAN: 2 } };
     const r = ok(rebuildShips(doc, 'GUARDIAN', 2, T0));
-    expect(r.doc.econ.resources.DEUTERIUM).toBe(1000 - 2 * 2);
+    expect(r.doc.econ.resources).toEqual({ ALLOY: 1e6 - 2400, CRYSTAL: 1e6 - 2400, DEUTERIUM: 1000 - 2 * 3 });
   });
 });
 

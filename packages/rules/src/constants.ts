@@ -1979,8 +1979,11 @@ export const PROBE_DEFENCE = {
     { capacity: 15, refillMinutes: 2, requiredRadar: 5, cost: { alloy: 10_000, crystal: 6_000, deuterium: 500 }, buildMinutes: 60 },
     { capacity: 20, refillMinutes: 1.5, requiredRadar: 6, cost: { alloy: 15_000, crystal: 9_000, deuterium: 800 }, buildMinutes: 90 },
   ],
-  /** Replaces `INTEL.detectBase` at level 1 while a charge is ready; slope and floor are the roll's own. */
-  catchBase: 0.5,
+  /**
+   * Replaces `INTEL.detectBase` at level 1 while a charge is ready; slope and floor are the roll's own. 0.65 since
+   * 2026-12-27 (owner): a base's Radar stands one or two levels under its rivals' Shipyards, so a hit is about one in two.
+   */
+  catchBase: 0.65,
   /** Each level past the first adds a little (owner: "+%2-3 gibi"). */
   catchPerLevel: 0.03,
   /** Above `INTEL.detectMax`, below certainty at every level: a probe always has a way through (SB-09). */

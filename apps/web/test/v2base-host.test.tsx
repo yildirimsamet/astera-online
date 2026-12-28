@@ -17,6 +17,7 @@ vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, logAsk, o
 vi.mock('../src/v2base/GemPurchases.js', () => ({ GemPurchases: ({ ready }: { ready: boolean }) => <p>{`gems ${ready ? 'may come' : 'wait'}`}</p> }));
 vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
+vi.mock('../src/v2base/VisitScreen.js', () => ({ VisitScreen: ({ target, onClose }: { target: { planetId: string; title: string }; onClose: () => void }) => <button type="button" onClick={onClose}>{`visit ${target.planetId} ${target.title}`}</button> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
 
 /**
@@ -35,6 +36,7 @@ function Galaxy() {
       {useContext(BaseScreenContext)}
       <button type="button" onClick={() => { game?.attack(raid); }}>attack</button>
       <button type="button" onClick={() => { game?.watch('r9'); }}>watch</button>
+      <button type="button" onClick={() => { game?.visit?.({ planetId: 'p7', title: 'Sable' }); }}>visit</button>
       <button type="button" onClick={() => { game?.openBase(); }}>to base</button>
       <button type="button" onClick={() => { game?.toGalaxy(); }}>to galaxy</button>
       <button type="button" onClick={() => { game?.openStore('ALLOY'); }}>alloy store</button>
@@ -152,6 +154,17 @@ describe('v2 base over the galaxy', () => {
     act(() => { battle.click(); });
     await waitFor(() => { expect(screen.queryByText('battle r1')).toBeNull(); });
     expect(galaxyCover()).toBeNull();
+  });
+
+  it('a clan mate’s base opens over the galaxy and ends back on it (owner 2026-12-26)', async () => {
+    render(host(false));
+    await screen.findByText('galaxy 1');
+    act(() => { screen.getByText('visit').click(); });
+    expect(await screen.findByText('visit p7 Sable')).toBeTruthy();
+    expect(galaxyCover()).toBe('whole');
+    act(() => { screen.getByText('visit p7 Sable').click(); });
+    expect(screen.queryByText('visit p7 Sable')).toBeNull();
+    expect(galaxyCover()).not.toBe('whole');
   });
 
   /** A tapped push opens what it speaks of (owner 2026-12-24). */

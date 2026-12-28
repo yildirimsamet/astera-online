@@ -40,6 +40,11 @@ export interface LiveRaid {
   places: (FieldPlace | null)[];
   /** Lining up, the ship of the card being dragged, where letting go would set it down (`holdOver`); null, the hand is empty. */
   held: HeldShip | null;
+  /**
+   * Lining up, the placed ships being dragged while they are over a place they cannot have (owner 2026-12-27): where the
+   * finger holds them. Let go there, they are back at `places`, the last good one. Null while they can stand.
+   */
+  dragged: { k: number; x: number; y: number }[] | null;
   battle: BattleState | null;
   /** The siege, once the battle is open (its buildings stand from the start; its ships come after the field). */
   siege: SiegeState | null;
@@ -92,7 +97,7 @@ export function scoutSession(input: {
   const fleet = input.fleet.map((f) => ({ ...f }));
   return {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
-    side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null,
+    side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null, dragged: null,
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
     carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
@@ -188,16 +193,20 @@ export function moveShip(s: LiveRaid, k: number, x: number, y: number): boolean 
   return true;
 }
 
-/** Ship `k` dragged to (x, y): with it every other chosen ship, in its shape, or none moves; one not chosen goes alone. */
+/**
+ * Ship `k` dragged to (x, y): with it every other chosen ship, in its shape; one not chosen goes alone. Where one of them
+ * cannot stand none is moved, but all stay under the finger (`dragged`).
+ */
 export function moveChosen(s: LiveRaid, k: number, x: number, y: number): boolean {
   const at = s.places[k];
   if (s.phase !== 'SCOUT' || !at) return false;
   const group = s.chosen.includes(k) ? s.chosen.filter((j) => s.places[j]) : [k];
   const dx = x - at.x, dy = y - at.y;
-  const to = group.map((j) => ({ j, x: Math.round((s.places[j]!.x + dx) * 100) / 100, y: Math.round((s.places[j]!.y + dy) * 100) / 100 }));
-  if (!to.every((p) => fits(s, p.j, p.x, p.y, group))) return false;
-  for (const p of to) s.places[p.j] = { x: p.x, y: p.y };
-  return true;
+  const to = group.map((j) => ({ k: j, x: Math.round((s.places[j]!.x + dx) * 100) / 100, y: Math.round((s.places[j]!.y + dy) * 100) / 100 }));
+  const ok = to.every((p) => fits(s, p.k, p.x, p.y, group));
+  s.dragged = ok ? null : to;
+  if (ok) for (const p of to) s.places[p.k] = { x: p.x, y: p.y };
+  return ok;
 }
 
 /**
@@ -235,6 +244,7 @@ function landAll(s: LiveRaid): FieldPlace[] {
  * their standard places, or the nearest free spot to them, so a raid is never thrown away. */
 export function commitPlan(s: LiveRaid): PlanCommand | null {
   if (s.phase !== 'SCOUT') return null;
+  s.dragged = null;
   const plan: PlanCommand = { tick: 0, side: s.side, places: landAll(s) };
   s.commands = [plan];
   s.sent = 1;

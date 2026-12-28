@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, applyCommand, levelsOf, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { baseDocSchema } from '../src/api/v2Schemas.js';
 import { armyView, hangarFleet, partEffect, partSlots, queueCards, readyArmy, refit } from '../src/v2base/armyModel.js';
 
 /**
@@ -15,13 +16,17 @@ function armed(): BaseDoc {
 }
 
 describe('v2 army view', () => {
+  it('a queued ship keeps all it was paid for on its way from the server, so a cancel is predicted right', () => {
+    const doc: BaseDoc = { ...armed(), training: [{ ship: 'GUARDIAN', paid: 2400, paidAlloy: 2400, paidDeuterium: 6, seconds: 135, readyAt: T0 + 135_000 }] };
+    expect(baseDocSchema.parse(JSON.parse(JSON.stringify(doc))).training).toEqual(doc.training);
+  });
+
   it('lists every ship: the ones the Shipyard trains with their price, the rest with the level that unlocks them', () => {
     const v = armyView(armed(), T0);
     expect(v.ships).toHaveLength(16);
     const swarm = v.ships.find((s) => s.ship === 'SWARM');
-    expect(swarm).toMatchObject({ locked: null, refusal: null, cost: SHIPS.SWARM.trainCost[0], resource: SHIPS.SWARM.trainResource, housing: SHIPS.SWARM.housing });
-    expect(swarm?.deuterium).toBe(0);
-    expect(v.ships.find((s) => s.ship === 'GUARDIAN')?.deuterium).toBe(3);   // KM 4+ crystal ships also ask deuterium (owner 2026-12-09)
+    expect(swarm).toMatchObject({ locked: null, refusal: null, cost: { ALLOY: 0, CRYSTAL: 200, DEUTERIUM: 0 }, housing: SHIPS.SWARM.housing });   // the onboarding's first three ask no alloy
+    expect(v.ships.find((s) => s.ship === 'GUARDIAN')?.cost).toEqual(SHIPS.GUARDIAN.trainCost[0]);
     for (const ship of ['HUNTER', 'GUARDIAN', 'LANCER', 'EMP'] as const) {
       const row = v.ships.find((s) => s.ship === ship);
       expect(row?.locked).toBe(SHIPS[ship].shipyardLevel);
@@ -44,6 +49,7 @@ describe('v2 army view', () => {
     expect(v.room.used).toBe(3 * SHIPS.SWARM.housing);
     expect(v.room.cap).toBeGreaterThan(0);
     expect(v.queue.map((q) => q.ship)).toEqual(['SWARM', 'SWARM', 'SWARM']);
+    expect(v.queue[0]?.paid).toEqual({ ALLOY: 0, CRYSTAL: 200, DEUTERIUM: 0 });
   });
 
   it('says the Lab is missing, and nothing to repair while no ship is wounded', () => {
@@ -68,7 +74,7 @@ describe('v2 army wrecks', () => {
 
   it('lists each kind of wreck with its rebuild price, and nothing for a kind with none', () => {
     const v = armyView(wrecked(), T0);
-    expect(v.rebuild.wrecks).toEqual([{ ship: 'SWARM', count: 3, cost: rebuildCost(wrecked(), 'SWARM'), resource: SHIPS.SWARM.trainResource, deuterium: 0, refusal: null }]);
+    expect(v.rebuild.wrecks).toEqual([{ ship: 'SWARM', count: 3, cost: rebuildCost(wrecked(), 'SWARM'), refusal: null }]);
     expect(v.rebuild.queue).toEqual([]);
   });
 
@@ -171,8 +177,8 @@ describe('v2 module workshop view', () => {
 
   it('each ship type shows what it wears and the owned parts it could wear', () => {
     const v = armyView(shop({ modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), T0).workshop;
-    expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'] });
-    expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'] });
+    expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'], missing: ['DEATH_SHRAPNEL'] });
+    expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'], missing: ['DEATH_SHRAPNEL'] });
   });
 
   /** Owner 2026-12-15: "attachment sistemi gibi" — every ship card shows its part slots, what is worn in each. */

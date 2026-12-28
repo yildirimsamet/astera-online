@@ -4,6 +4,8 @@ import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
+const STORED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
+
 afterAll(async () => { await (await testDb()).close(); });
 
 /**
@@ -36,12 +38,14 @@ describe('v2 army routes', () => {
   };
 
   it('trains, cancels with a refund, and the trained ship joins the army in time', async () => {
+    const before = (await view('GET' as 'POST', '/api/v2/base')).doc.econ.resources;
     const v = await view('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 1 });
     expect(v.doc.training).toHaveLength(1);
-    expect(v.doc.econ.resources.CRYSTAL).toBe(50_000 - SHIPS.SWARM.trainCost[0]!);
+    const price = SHIPS.SWARM.trainCost[0]!;
+    for (const r of STORED) expect(v.doc.econ.resources[r], r).toBe(before[r] - price[r]);
     const c = await view('DELETE', '/api/v2/shipyard/queue/0');
     expect(c.doc.training).toEqual([]);
-    expect(c.doc.econ.resources.CRYSTAL).toBe(50_000 - SHIPS.SWARM.trainCost[0]! + Math.floor(SHIPS.SWARM.trainCost[0]! / 2));
+    for (const r of STORED) expect(c.doc.econ.resources[r], r).toBe(before[r] - price[r] + Math.floor(price[r] / 2));
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SNIPER', count: 1 })).json()).toMatchObject({ error: 'LOCKED' });
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 0 })).statusCode).toBe(400);
   });

@@ -27,7 +27,7 @@ const building = z.object({
   upgradeEndsAt: z.number().optional(),
   stockUnits: z.number().optional(),
 });
-const training = z.object({ ship, paid: z.number(), seconds: z.number(), readyAt: z.number() });
+const training = z.object({ ship, paid: z.number(), paidAlloy: z.number().optional(), paidDeuterium: z.number().optional(), seconds: z.number(), readyAt: z.number() });
 /** Typed as the rules' `BaseDoc`, so what the wire brings goes straight into the rules (and back). */
 export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(), collectedAt: z.number().optional(),
@@ -151,8 +151,8 @@ export const scoutViewSchema = raidViewSchema.extend({
   }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
-/** A base as one of the commander's probes saw it (owner 2026-12-16): when, its Command Center level, and its layout. */
-export const scoutedBaseSchema = z.object({ planetId: z.string(), at: z.coerce.date(), km: z.number().int().nonnegative(), layout: z.array(layoutItemSchema) });
+/** A base as one of the commander's probes (owner 2026-12-16) or raids (`raid`, owner 2026-12-26) saw it: when, its Command Center level, and its layout. */
+export const scoutedBaseSchema = z.object({ planetId: z.string(), at: z.coerce.date(), km: z.number().int().nonnegative(), raid: z.boolean().optional(), layout: z.array(layoutItemSchema) });
 export type ScoutedBase = z.infer<typeof scoutedBaseSchema>;
 
 export const battleViewSchema = raidViewSchema.extend({

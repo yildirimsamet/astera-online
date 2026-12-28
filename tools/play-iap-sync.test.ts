@@ -60,7 +60,10 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
     const turkey = (sku: string) => playOneTimeProduct(product(sku), converted).purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price;
     expect(turkey('astera_cosmetic_ring_dragon')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
     expect(turkey('astera_cosmetic_ring_nebula')).toEqual({ currencyCode: 'TRY', units: '49', nanos: 0 });
-    for (const sku of ['ship_skull', 'ship_red_dragon', 'probe_ufo']) expect(turkey(`astera_cosmetic_${sku}`)).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
+    // Ships cost 3.99 € abroad, so more than a 2.99 € look in Turkey too; the UFO is a 2.99 € look (owner 2026-12-27).
+    for (const sku of ['ship_skull', 'ship_red_dragon']) expect(turkey(`astera_cosmetic_${sku}`)).toEqual({ currencyCode: 'TRY', units: '129', nanos: 0 });
+    expect(turkey('astera_cosmetic_probe_ufo')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
+    expect(playBasePrice(product('astera_cosmetic_probe_ufo'))).toEqual({ currencyCode: 'EUR', units: '2', nanos: 990000000 });
     expect(turkey('astera_cosmetic_planet_japan')).toEqual({ currencyCode: 'TRY', units: '99', nanos: 0 });
     expect(legend.listings.map((l) => l.title)).toEqual(["Dragon's Watch Planet Ring", 'Ejder Nöbeti Gezegen Halkası']);
   });

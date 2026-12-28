@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType } from '@astera/rules/base2d';
 import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
-import { useClanBadge } from '../api/queries.js';
+import { useSkins } from '../api/queries.js';
 import type { RaidSkins, RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton, nextWordId } from '../game-ui/index.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
@@ -83,7 +83,7 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
   const game = useBaseGame();
   /** The battle is being shared: its scene is given up for the film's own, a phone holds one. */
   const [filmed, setFilmed] = useState(false);
-  const membership = useClanBadge().data?.membership ?? null;
+  const clanFlag = useSkins().data?.clanFlagId ?? null;
   const live = useRef<LiveRaid | null>(null);
   const started = useRef(false);
   const lastSent = useRef(0);
@@ -337,7 +337,7 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
       {!filmed && <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
         {s && (open || (over && !lifted)) && (
           <Suspense fallback={<ScenePending />}>
-            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} skins={skins} />
+            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />
           </Suspense>
         )}
         <BattleDropProjector projectorRef={dropProjectorRef} />

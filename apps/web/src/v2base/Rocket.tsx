@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
+import type { Camera, Group } from 'three';
 import { GRID, lootTaken, type ResourceAmounts } from '@astera/rules/base2d';
 import { siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
@@ -10,32 +11,43 @@ import { useLootChunks } from './LootChunks.js';
 import { landingSpark } from './lootCargo.js';
 import { useLootNumbers } from './LootNumbers.js';
 import { Tally } from './lootNumbers.js';
-import { useClanFlag } from './ClanFlag.js';
-import { flagFor, hoistAt } from './flagLook.js';
+import { ClanFlag } from './ClanFlag.js';
+import { faceYaw, flagSpot, hoistAt } from './flagLook.js';
 import { hideRocket, poseRocket, useRocketLook } from './rocketLook.js';
 import { holdReached, liveLoot } from './siegeView.js';
 import { rocketMotes, type Mote } from './siegeFx.js';
-import type { ClanTagTier } from '../api/schemas.js';
 
 /**
  * THE CARGO ROCKET IN THE RAID (owner 2026-12-04 L10 / C4; the model and numbers are `rocket.ts`). It drops in when the
  * first ship does, burns to brake, opens its legs and stands in the outer strip; each hit that takes loot bursts chunks of ore
  * out of the building and the rocket's pull draws them home as small resource icons (`lootCargo.ts`); when the battle is over it lights up and climbs out. It takes no damage and the battle never reads it.
- * `clan` is the raider's clan (owner 2026-12-07): with one, its flag is planted beside the rocket at touchdown (`flagLook.ts`); null, no flag.
+ * `clanFlag` is the raider's clan's standard (owner 2026-12-07): with one, it is planted beside the rocket at touchdown (`flagLook.ts`); null, no flag.
  */
 const HALF = GRID.size / 2;
 const SAME_SOURCE_S = 0.12;
 
 const NONE: Record<string, ResourceAmounts> = {};
 
-export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound }: {
+export function Rocket({ live, speed = 1, spawn, clanFlag = null, sound = playSound }: {
   /** Where its sounds go (`BattleVoice`). */
   sound?: BattleVoice['sound'];
-  live: LiveRaid; speed?: number; spawn: (motes: Mote[]) => void; clan?: { tag: string; tier?: ClanTagTier | null | undefined } | null;
+  live: LiveRaid; speed?: number; spawn: (motes: Mote[]) => void; clanFlag?: string | null;
 }) {
   const look = useRocketLook(SCALE);
   const loot = useLootChunks(look);
-  const flag = useClanFlag(flagFor(clan), look.sky);
+  const flag = useRef<Group>(null);
+  /** The flag at the rocket's side, raised by `hoist` (0..1), its face to the camera; none of it at 0. */
+  const raise = (rocket: { x: number; y: number }, hoist: number, camera: Camera) => {
+    const g = flag.current;
+    if (!g) return;
+    g.visible = hoist > 0;
+    if (!g.visible) return;
+    const pole = flagSpot(rocket);
+    g.position.set(pole.x - HALF, 0.05, pole.y - HALF);
+    const [x, , z] = camera.matrixWorld.elements;
+    g.rotation.y = faceYaw({ x, z });
+    g.scale.set(1, hoist, 1);
+  };
   const numbers = useLootNumbers();
 
   const state = useRef({
@@ -43,7 +55,7 @@ export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound 
     tick: -1, last: NONE, sent: new Map<string, number>(), tally: new Tally(),
   });
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
     const st = state.current;
     st.clock += Math.min(delta, 0.1) * speed;
     const siege = live.siege;
@@ -56,14 +68,14 @@ export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound 
       numbers.clear();
       loot.update(st.clock, () => undefined);
       hideRocket(look);
-      flag.hide();
+      raise(st.spot, 0, camera);
       return;
     }
     if (st.started === null && siege.tick >= b.siegeAt) {
       st.started = st.clock;
       st.spot = rocketSpotOf(b.side);
     }
-    if (st.started === null) { hideRocket(look); flag.hide(); return; }
+    if (st.started === null) { hideRocket(look); raise(st.spot, 0, camera); return; }
 
     const sinceDrop = st.clock - st.started;
     const down = descentAt(sinceDrop);
@@ -85,8 +97,7 @@ export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound 
     if (gone) hideRocket(look);
     else poseRocket(look, SCALE, { x: st.spot.x - HALF, z: st.spot.y - HALF }, 0, pose, up ? 3.4 : 2.6, clock.elapsedTime);
     // The flag goes up at the touchdown and comes down when the rocket lights its engine to leave.
-    if (down.landed && st.liftStart === null) flag.pose(st.spot, hoistAt(st.clock - st.landedAt), clock.elapsedTime);
-    else flag.hide();
+    raise(st.spot, down.landed && st.liftStart === null ? hoistAt(st.clock - st.landedAt) : 0, camera);
 
     // Chunks: what the loot has grown by since the last step bursts out of its building and is pulled into the hatch.
     if (live.loot && siege.tick !== st.tick) {
@@ -111,5 +122,5 @@ export function Rocket({ live, speed = 1, spawn, clan = null, sound = playSound 
     numbers.frame(st.clock);
   });
 
-  return <><primitive object={look.group} /><primitive object={flag.group} /><primitive object={numbers.group} /></>;
+  return <><primitive object={look.group} />{clanFlag !== null && <ClanFlag id={clanFlag} sky={look.sky} group={flag} />}<primitive object={numbers.group} /></>;
 }

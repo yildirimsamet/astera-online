@@ -7,6 +7,11 @@
 
 > **Şarjı olan sonda bataryası sondayı daha kolay yakalar ve yakaladığını düşürür; şarj bitince dünya bataryasız gibidir.**
 
+> **Güncelleme (owner, 2026-12-27):** Şarjlı bataryanın tabanı %50'den **%65'e** çıktı. v2 üslerinde gönderenin Tersanesi
+> yanlışlıkla 0 okunuyordu ve her batarya %90 vuruyordu; düzeltilince Radar hep Tersanenin altında kaldığı için oran %35'e
+> düştü. %65 taban, canlıdaki eşleşmelerde yaklaşık %50 vuruş verir. Bataryası hazır olmayan v2 üssü sondayı yalnız kendi
+> Radarıyla fark eder (gönderenin Tersanesi sayılmaz). Aşağıdaki %50'li sayılar ilk karardır.
+
 Yeni bir zar yok. Bugünkü yakalanma zarı (Radar − Tersane yarışı) kullanılır. Hazır şarj varken
 batarya o zarın tabanını yükseltir ve "yakalandı" sonucunu "düşürüldü"ye çevirir.
 

@@ -10,6 +10,7 @@ import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
 import { publish, publishShard } from '../../stream/bus.js';
 import { isDatabaseRace } from '../commanderTransfer.js';
+import { recordRaidLook } from '../intel.js';
 import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
 import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
@@ -281,10 +282,23 @@ async function advance(tx: Tx, locked: LockedRaid, now: Date): Promise<RaidRow> 
   if (raid.status === 'SCOUTING' && raid.scoutedAt && raid.scoutedAt.getTime() + SCOUT_MS <= now.getTime()) {
     const end = new Date(raid.scoutedAt.getTime() + SCOUT_MS);
     await freeDefender(tx, raid, target, end);
+    await keepLook(tx, raid, end);
     return turnHome(tx, raid, end, 'EXPIRED');
   }
   if (raid.status === 'ACTIVE' && battleOver(raid, now)) return resolveRaid(tx, locked, now, null);
   return raid;
+}
+
+/**
+ * The raid saw the base: its commander keeps the look (owner 2026-12-26, `recordRaidLook`). It stands on a savepoint of its
+ * own: a look that fails is reported and never holds the raid up (owner 2026-12-22).
+ */
+export async function keepLook(tx: Tx, raid: RaidRow, at: Date): Promise<void> {
+  try {
+    await tx.transaction((look) => recordRaidLook(look, raid.missionId, at));
+  } catch (error) {
+    captureException(error, { extra: { raidId: raid.id } });
+  }
 }
 
 /** The base is free again (it was locked from the scout on); the fleets still waiting over it get back the time they stood still. */
@@ -381,7 +395,10 @@ export async function abortRaid(db: Db, accountId: string, raidId: string, clock
     if (locked?.raid.attackerAccountId !== accountId) throw new GameError('NOT_FOUND', 'No such raid', 404);
     const { raid, target } = locked;
     if (raid.status !== 'ORBIT_READY' && raid.status !== 'SCOUTING') throw new GameError('TOO_LATE', 'This raid can no longer turn back', 409);
-    if (raid.status === 'SCOUTING') await freeDefender(tx, raid, target, now);
+    if (raid.status === 'SCOUTING') {
+      await freeDefender(tx, raid, target, now);
+      await keepLook(tx, raid, now);
+    }
     await turnHome(tx, raid, now, 'RECALLED');
     return raidView(tx, raidId, accountId);
   });
@@ -409,7 +426,7 @@ export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<
   // An unfought raid (turned home) is the attacker's alone: the defender never fought it (owner 2026-12-21).
   const mine = and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId)));
   const newest = db.select({ id: v2Raids.id }).from(v2Raids).where(mine).orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
-  // The day's own attacks stay past that: the galaxy counts them for the attack key and the neutral bases' share.
+  // The day's own attacks stay past that: the galaxy counts them for the attack key.
   const rows = await seenRaids(db).where(and(mine, or(inArray(v2Raids.id, newest), dayFights(accountId, clock.now())))).orderBy(desc(v2Raids.resolvedAt));
   return rows.map((r) => {
     const { fleet: _fleet, ...view } = viewOf(r, accountId);

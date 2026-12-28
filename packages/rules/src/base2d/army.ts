@@ -1,4 +1,4 @@
-import { SHIPS, armyCapacity, housingOf, researchStep, shipLevelStats, type ShipType } from './ships.js';
+import { SHIPS, armyCapacity, housingOf, researchStep, shipLevelStats, type ShipPrice, type ShipType } from './ships.js';
 import { repairSpeed } from './asteraBuildings.js';
 import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
@@ -15,8 +15,8 @@ import type { ArmyShip, BaseDoc } from './doc.js';
  * share of the ship's price and time (v1's rule). These functions expect a document already
  * settled to `now` (`settleDoc`; the server's `mutateBase` does it).
  */
-/** `paidDeuterium`: the deuterium half of a KM 4+ crystal ship's price (owner 2026-12-09); absent when none was paid. */
-export interface TrainingItem { ship: ShipType; paid: number; paidDeuterium?: number; seconds: number; readyAt: number }
+/** What a queued ship was paid for: `paid` is its crystal; alloy and deuterium are absent when none was asked (owner 2026-12-27). */
+export interface TrainingItem { ship: ShipType; paid: number; paidAlloy?: number; paidDeuterium?: number; seconds: number; readyAt: number }
 export type Researching = { ship: ShipType; toLevel: number; endsAt: number } | { node: TreeNodeId; toLevel: number; endsAt: number };
 export interface Repairing { endsAt: number; ships: ArmyShip[] }
 interface Done { ok: true; doc: BaseDoc }
@@ -38,17 +38,25 @@ const armyRoom = (doc: BaseDoc): number =>
   armyCapacity(doc.econ.buildings) - housing(doc.army) - housingOf(doc.away ?? {}) - housing(doc.training) - housing(doc.rebuild ?? []) - housing(doc.repair?.ships ?? []);
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
-/** A ship's price for `count`: its own resource, plus deuterium for a KM 4+ crystal ship; null when the base can't pay. */
-function payShips(econ: BaseState, ship: ShipType, each: number, deuterium: number, count: number): BaseState | null {
-  const resource = SHIPS[ship].trainResource;
-  if (econ.resources[resource] < each * count || econ.resources.DEUTERIUM < deuterium * count) return null;
-  return pay(pay(econ, resource, each * count), 'DEUTERIUM', deuterium * count);
-}
-const deuteriumPaid = (deuterium: number): { paidDeuterium?: number } => deuterium > 0 ? { paidDeuterium: deuterium } : {};
+const STORED: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
+const everyResource = (of: (r: StoredResource) => number): Record<StoredResource, number> => ({ ALLOY: of('ALLOY'), CRYSTAL: of('CRYSTAL'), DEUTERIUM: of('DEUTERIUM') });
+/** The base after paying all of `cost`, or null when any one resource is short. */
+const payAll = (econ: BaseState, cost: ShipPrice): BaseState | null =>
+  STORED.some((r) => econ.resources[r] < cost[r]) ? null : STORED.reduce((e, r) => pay(e, r, cost[r]), econ);
+const paidFor = (price: ShipPrice): Pick<TrainingItem, 'paid' | 'paidAlloy' | 'paidDeuterium'> => ({
+  paid: price.CRYSTAL, ...(price.ALLOY > 0 ? { paidAlloy: price.ALLOY } : {}), ...(price.DEUTERIUM > 0 ? { paidDeuterium: price.DEUTERIUM } : {}),
+});
+/** Ships that were paid in deuterium alone until 2026-12-27: one queued before then holds that in `paid`, and no alloy. */
+const ONCE_DEUTERIUM: ReadonlySet<ShipType> = new Set(['ASSASSIN', 'LANCER', 'VORTEX', 'EMP']);
+/** What a queued ship was paid for, in all three resources. */
+export const paidPrice = (q: Pick<TrainingItem, 'ship' | 'paid' | 'paidAlloy' | 'paidDeuterium'>): ShipPrice => (ONCE_DEUTERIUM.has(q.ship) && q.paidAlloy === undefined
+  ? { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: q.paid }
+  : { ALLOY: q.paidAlloy ?? 0, CRYSTAL: q.paid, DEUTERIUM: q.paidDeuterium ?? 0 });
 
 /**
  * THE ONBOARDING'S ARMY (owner 2026-12-21): at KM 1 the first 3 Swarm, 1 Bulwark and 1 Sniper train in 2 s each, and the
- * Sniper opens a KM early for its one ship. Every ship of the type the commander holds counts, wherever it is.
+ * Sniper opens a KM early for its one ship. They ask no alloy: a new commander saves it for the Command Center (owner
+ * 2026-12-27). Every ship of the type the commander holds counts, wherever it is.
  */
 const ONBOARDING_ARMY: Partial<Record<ShipType, number>> = { SWARM: 3, BULWARK: 1, SNIPER: 1 };
 const ONBOARDING_SECONDS = 2;
@@ -67,25 +75,33 @@ export const trainLockedAt = (doc: BaseDoc, ship: ShipType): number | null =>
 export const trainSeconds = (ship: ShipType, doc?: BaseDoc): number =>
   doc && onboardingShipsLeft(doc, ship) > 0 ? ONBOARDING_SECONDS : SHIPS[ship].trainSeconds;
 
+/** What the next `ship` costs this base at its research level: the onboarding's ships leave the alloy out. */
+export function shipPrice(doc: BaseDoc, ship: ShipType): ShipPrice {
+  const price = SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]!;
+  return onboardingShipsLeft(doc, ship) > 0 ? { ...price, ALLOY: 0 } : price;
+}
+
 export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'LOCKED' | 'NO_ROOM' | 'NOT_ENOUGH' } {
   if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
   const spec = SHIPS[ship];
   const fast = onboardingShipsLeft(doc, ship);
   if (builtLevel(doc.econ, 'SHIPYARD') < spec.shipyardLevel && count > earlyShips(doc, ship)) return { ok: false, code: 'LOCKED' };
   if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
-  const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
-  const econ = payShips(doc.econ, ship, each, spec.trainDeuterium, count);
+  const first = shipPrice(doc, ship), later = spec.trainCost[researchLevel(doc, ship) - 1]!;
+  const early = Math.min(fast, count);
+  const econ = payAll(doc.econ, everyResource((r) => first[r] * early + later[r] * (count - early)));
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
-  const item = { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium) };
-  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, item, count, now, (i) => i < fast ? ONBOARDING_SECONDS : spec.trainSeconds) } };
+  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, ship, count, now,
+    (i) => i < fast ? { ...paidFor(first), seconds: ONBOARDING_SECONDS } : { ...paidFor(later), seconds: spec.trainSeconds }) } };
 }
 
-/** `count` of one ship behind whatever the line already builds; the `i`th takes `seconds(i)`. */
-function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt' | 'seconds'>, count: number, now: number, seconds: (i: number) => number): TrainingItem[] {
+/** `count` of one ship behind whatever the line already builds; the `i`th at the price and time `each(i)`. */
+function lineUp(line: readonly TrainingItem[], ship: ShipType, count: number, now: number, each: (i: number) => Omit<TrainingItem, 'ship' | 'readyAt'>): TrainingItem[] {
   const out = [...line];
   for (let i = 0; i < count; i++) {
     const start = Math.max(now, out[out.length - 1]?.readyAt ?? now);
-    out.push({ ...item, seconds: seconds(i), readyAt: start + seconds(i) * 1000 });
+    const item = each(i);
+    out.push({ ship, ...item, readyAt: start + item.seconds * 1000 });
   }
   return out;
 }
@@ -95,8 +111,9 @@ function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt
  * wound its share (owner 2026-12-22), so a ship that came home never costs more than one shot down.
  */
 export const REBUILD_SHARE = 0.5;
-export const rebuildCost = (doc: BaseDoc, ship: ShipType): number => Math.ceil(SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]! * REBUILD_SHARE);
-export const rebuildDeuterium = (ship: ShipType): number => Math.ceil(SHIPS[ship].trainDeuterium * REBUILD_SHARE);
+/** That share of a ship's price, each resource rounded up. */
+const shareOf = (price: ShipPrice, share: number): ShipPrice => everyResource((r) => Math.ceil(price[r] * share));
+export const rebuildCost = (doc: BaseDoc, ship: ShipType): ShipPrice => shareOf(SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]!, REBUILD_SHARE);
 /** Seconds the Repair Yard at `yard` takes to rebuild one wreck. */
 const rebuildSeconds = (ship: ShipType, yard: number): number => (SHIPS[ship].trainSeconds * REBUILD_SHARE) / repairSpeed(yard);
 
@@ -109,8 +126,8 @@ export function rebuildBill(doc: BaseDoc, wrecks: Partial<Record<ShipType, numbe
   const cost = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
   let seconds = 0;
   for (const [ship, n] of Object.entries(wrecks) as [ShipType, number][]) {
-    cost[SHIPS[ship].trainResource] += rebuildCost(doc, ship) * n;
-    cost.DEUTERIUM += rebuildDeuterium(ship) * n;
+    const each = rebuildCost(doc, ship);
+    for (const res of STORED) cost[res] += each[res] * n;
     seconds += rebuildSeconds(ship, yard) * n;
   }
   return { cost, seconds };
@@ -126,11 +143,10 @@ export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: n
   const spec = SHIPS[ship];
   if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
   const each = rebuildCost(doc, ship);
-  const deuterium = rebuildDeuterium(ship);
-  const econ = payShips(doc.econ, ship, each, deuterium, count);
+  const econ = payAll(doc.econ, everyResource((res) => each[res] * count));
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
   return { ok: true, doc: { ...doc, econ, wrecks: { ...doc.wrecks, [ship]: left },
-    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, ...deuteriumPaid(deuterium) }, count, now, () => rebuildSeconds(ship, yard)) } };
+    rebuild: lineUp(doc.rebuild ?? [], ship, count, now, () => ({ ...paidFor(each), seconds: rebuildSeconds(ship, yard) })) } };
 }
 
 /** Take a ship out of the queue: half its price back (owner 2026-12-05), the ones after it start sooner (CoC). */
@@ -139,7 +155,8 @@ export function cancelTraining(doc: BaseDoc, index: number, now: number): Done |
   if (!item) return { ok: false, code: 'NO_SUCH_ITEM' };
   const shift = item.readyAt - Math.max(now, doc.training[index - 1]?.readyAt ?? now);
   const training = doc.training.flatMap((q, i) => i === index ? [] : [i > index ? { ...q, readyAt: q.readyAt - shift } : q]);
-  const refunded = pay(pay(doc.econ, SHIPS[item.ship].trainResource, -queueRefund(item.paid)), 'DEUTERIUM', -queueRefund(item.paidDeuterium ?? 0));
+  const paid = paidPrice(item);
+  const refunded = STORED.reduce((e, res) => pay(e, res, -queueRefund(paid[res])), doc.econ);
   return { ok: true, doc: { ...doc, econ: refunded, training } };
 }
 
@@ -204,7 +221,8 @@ export function repairQuote(doc: BaseDoc): { cost: Record<StoredResource, number
     if (s.hpLost <= 0) continue;
     const share = Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level)) * REBUILD_SHARE;
     const spec = SHIPS[s.ship];
-    cost[spec.trainResource] += Math.ceil(spec.trainCost[s.level - 1]! * share);
+    const mend = shareOf(spec.trainCost[s.level - 1]!, share);
+    for (const res of STORED) cost[res] += mend[res];
     seconds += spec.trainSeconds * share;
   }
   return { cost, seconds: Math.ceil(seconds / repairSpeed(Math.max(1, builtLevel(doc.econ, 'REPAIR_YARD')))) };
@@ -217,8 +235,8 @@ export function startRepair(doc: BaseDoc, now: number): Done | { ok: false; code
   const wounded = doc.army.filter((s) => s.hpLost > 0);
   if (wounded.length === 0) return { ok: false, code: 'NOTHING_TO_REPAIR' };
   const { cost, seconds } = repairQuote(doc);
-  const econ = (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).reduce((e, r) => pay(e, r, cost[r]), doc.econ);
-  if (Object.values(econ.resources).some((v) => v < 0)) return { ok: false, code: 'NOT_ENOUGH' };
+  const econ = payAll(doc.econ, cost);
+  if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
   return { ok: true, doc: { ...doc, econ, army: doc.army.filter((s) => s.hpLost === 0), repair: { endsAt: now + seconds * 1000, ships: wounded } } };
 }
 

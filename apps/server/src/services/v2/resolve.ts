@@ -8,7 +8,7 @@ import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { fightAgain } from './battleClock.js';
 import { RAID_FOUGHT_KIND, scheduleDefenderPush } from './defenderPush.js';
 import { flyHome } from './homecoming.js';
-import { clearTheSky, giveBackTime, tellSides, type LockedRaid, type RaidRow } from './raids.js';
+import { clearTheSky, giveBackTime, keepLook, tellSides, type LockedRaid, type RaidRow } from './raids.js';
 
 /**
  * THE SERVER FIGHTS THE BATTLE AGAIN (plan §4.3-7, EN-21; meydan plan 2026-12-06). From the stored inputs only —
@@ -21,6 +21,7 @@ import { clearTheSky, giveBackTime, tellSides, type LockedRaid, type RaidRow } f
  * bill, and the loot lost against the most the raid could take.
  * Neutral targets (G4): loot only, no trophies or shield changes; >= 1 star puts the world to rest for 12 h
  * and clears its sky; 0 stars leaves it open at once.
+ * Either way the attacker keeps a look at the base as the battle left it (owner 2026-12-26, `keepLook`).
  * `endTick`: the attacker surrendered there; null = no more commands, the battle plays out. Surrendering in the first
  * 30 s without a star is an early quit (owner 2026-12-08): the loss trophies, none to the defender, and bans at launch.
  */
@@ -70,6 +71,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       },
     }).where(eq(v2Raids.id, r.id)).returning();
     if (!next) throw new Error(`raid ${r.id} vanished under lock`);
+    await keepLook(tx, next, now);
     await tellSides(tx, next);
     if (won) {
       await clearTheSky(tx, target.planetId, now, 'RESTING');
@@ -116,6 +118,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       ...(homeAt ? { homeAt: homeAt.toISOString() } : {}), defence },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
+  await keepLook(tx, next, now);
   await tellSides(tx, next);
   await scheduleDefenderPush(tx, RAID_FOUGHT_KIND, { seasonId: atk.home.seasonId, missionId: r.missionId, at: now });
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');

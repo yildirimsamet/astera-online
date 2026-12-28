@@ -7,6 +7,7 @@ import type { ChallengeView, RaidView } from '../api/v2Schemas.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import type { ScoutTarget } from './ScoutScreen.js';
+import type { VisitTarget } from './VisitScreen.js';
 
 /**
  * A battle with nothing at stake (C3): an attack on the week's challenge base, practice over it (on the phone alone), a
@@ -53,6 +54,8 @@ export interface BaseGame {
   openInvites?: () => void;
   /** The base as the commander's probe saw it, over everything (owner 2026-12-16); test hosts may leave it out. */
   scout?: (target: ScoutTarget & { title: string }) => void;
+  /** A clan mate's base as it stands now, over everything (owner 2026-12-26); test hosts may leave it out. */
+  visit?: (target: VisitTarget) => void;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
   handsOn: boolean;
   /** Guided v2 onboarding is active: lock Galaxy, other dock tabs, and top-bar shortcuts until finished. */

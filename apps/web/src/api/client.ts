@@ -738,6 +738,8 @@ export class Api {
   /** The base as the commander's newest probe saw it, or the probe of `missionId` (owner 2026-12-16). */
   v2ScoutedBase = (planetId: string, missionId?: string) =>
     this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
+  /** A clan mate's base as it stands now (owner 2026-12-26); refused to anyone else. */
+  v2ClanBase = (planetId: string) => this.send(`/api/v2/clan-base/${encodeURIComponent(planetId)}`, baseViewSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
   v2RaidComeback = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/comeback`, comebackQuoteSchema);
 

@@ -262,7 +262,7 @@ export const clan = {
     remove: 'Eliminar',
     removeName: 'Eliminar {{name}}',
     removeConfirmTitle: '¿Eliminar {{name}} del clan?',
-    removeConfirmBody: 'Ahora pierden el acceso al clan. Ambos bandos obtienen un alto el fuego de 24 horas y no pueden unirse a otro clan durante 24 horas.',
+    removeConfirmBody: 'Ahora pierden el acceso al clan. Ambos bandos obtienen un alto el fuego de 12 horas y no pueden unirse a otro clan durante 24 horas.',
     removeConfirm: 'Sí, eliminar {{name}}',
     transferConfirmTitle: '¿Convertir a {{name}} en líder?',
     transferConfirmBody: 'Controlarán las solicitudes, eliminaciones, configuraciones y disoluciones. Te conviertes en un miembro normal.',
@@ -291,7 +291,7 @@ export const clan = {
   danger: {
     heading: 'Salir o cerrar',
     leaderBody: 'Un líder debe transferir el liderazgo antes de irse. La disolución cierra el clan para todos.',
-    memberBody: 'Al salir se elimina el acceso ahora. Tú y tus antiguos compañeros de clan no podéis atacaros entre vosotros durante 24 horas.',
+    memberBody: 'Al salir se elimina el acceso ahora. Tú y tus antiguos compañeros de clan no podéis atacaros entre vosotros durante 12 horas.',
     leave: 'Abandonar el clan',
     leaveTitle: '¿Dejar este clan?',
     leaveConfirmBody: 'No puedes unirte, postularte o fundar otro clan durante 24 horas. El botín ganado sigue siendo tuyo.',

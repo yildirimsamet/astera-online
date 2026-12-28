@@ -1,7 +1,10 @@
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { GalaxyPlanet, IntelView, ProbeReport } from '../src/api/schemas.js';
 import { intelSchema } from '../src/api/schemas.js';
+import i18n from '../src/i18n/index.js';
 import { dossier } from '../src/lib/dossier.js';
+import { TargetDossier } from '../src/v2/hud/TargetDossier.js';
 import { planetView } from './fixtures.js';
 
 /**
@@ -59,10 +62,32 @@ describe('a probe over a base', () => {
   });
 });
 
+/** Owner 2026-12-26: a raid leaves the look a probe would have, so the file says a battle showed it, not a probe. */
+describe('a raid’s look at a base', () => {
+  const seen = report({ base: { km: 6, loot: { ALLOY: 10, CRYSTAL: 0, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: 4 }, scouted: true, raid: true } });
+
+  it('reads the loot, the guns and the fleet as the battle’s, the ships counted', () => {
+    const wire = intelSchema.parse({ watching: [], radarLog: [], probeCooldowns: [], probeCost: { alloy: 1, crystal: 1, deuterium: 0 },
+      probeReports: [{ ...seen, at: new Date(NOW).toISOString() }] });
+    expect(wire.probeReports[0]?.base?.raid).toBe(true);
+    const facts = read(seen).facts.filter((f) => ['loot', 'guns', 'homeFleet'].includes(f.key));
+    expect(facts.map((f) => f.source)).toEqual(['battle', 'battle', 'battle']);
+    expect(facts.find((f) => f.key === 'homeFleet')?.value).toContain('×4');
+    // No probe flew, so none was caught or got away.
+    expect(facts.map((f) => f.note).join(' ')).not.toContain(i18n.t('dossier.stockClean'));
+  });
+
+  it('is named as a raid on the dossier page, without a probe’s accuracy', () => {
+    const { container } = render(<TargetDossier target={target} planet={planetView()} intel={intel(seen)} reports={[]} rivalSlot={null} now={NOW} />);
+    const look = container.querySelector('[data-dossier-look]')!;
+    expect(look.textContent).toContain(i18n.t('dossier.page.lookRaid'));
+    expect(look.textContent).not.toContain(i18n.t('dossier.page.lookProbe'));
+    expect(look.querySelector('.gk-dossier__bars')).toBeNull();
+  });
+});
+
 describe('the dossier page over a base', () => {
-  it('prints no old haul estimate: the base’s own loot line is the reading', async () => {
-    const { render } = await import('@testing-library/react');
-    const { TargetDossier } = await import('../src/v2/hud/TargetDossier.js');
+  it('prints no old haul estimate: the base’s own loot line is the reading', () => {
     const { container } = render(<TargetDossier target={target} planet={planetView({ fleet: { DART: 40 } })} intel={intel(report())} reports={[]} rivalSlot={null} now={NOW} />);
     expect(container.querySelector('[data-dossier-loot]')).toBeNull();
   });

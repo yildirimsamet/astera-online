@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BASE_RULESET_VERSION, PROBE_DEFENCE, probeCostFor, radarContactRange } from '@astera/rules';
+import { BASE_RULESET_VERSION, PROBE_DEFENCE, detectChance, probeAccuracy, probeCatchChance, probeCatchRoll, probeCostFor, radarContactRange } from '@astera/rules';
 import type { ArmyShip, BaseDoc } from '@astera/rules/base2d';
-import { planets, probeBatteries, scheduledEvents } from '../src/db/schema.js';
+import { missions, planets, probeBatteries, probeReports, scanEvents, scheduledEvents } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -22,6 +23,10 @@ const withSensors = (radar: number, battery: number) => (doc: BaseDoc): BaseDoc 
     .map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 7 } : b),
   { id: 'rs', type: 'RADAR_STATION', level: radar }, { id: 'pb', type: 'PROBE_BATTERY', level: battery }] },
   placed: { ...doc.placed, rs: { x: 30, y: 4 }, pb: { x: 30, y: 9 } } });
+
+const withYard = (level: number) => (doc: BaseDoc): BaseDoc => ({ ...doc,
+  econ: { ...doc.econ, buildings: [...doc.econ.buildings.filter((b) => b.type !== 'SHIPYARD').map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 7 } : b),
+    { id: 'sy', type: 'SHIPYARD', level }] }, placed: { ...doc.placed, sy: { x: 30, y: 4 } } });
 
 describe('v2 radar station and probe battery', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
@@ -43,6 +48,13 @@ describe('v2 radar station and probe battery', () => {
   });
   afterEach(async () => { await t.close(); });
 
+  /** The probe in flight takes an id whose roll falls between the two chances. */
+  const rollBetween = async (missionId: string, low: number, high: number) => {
+    let id = randomUUID();
+    while (probeCatchRoll(id) < low || probeCatchRoll(id) >= high) id = randomUUID();
+    await t.db.update(missions).set({ id }).where(eq(missions.id, missionId));
+    await t.db.update(scheduledEvents).set({ refId: id }).where(eq(scheduledEvents.refId, missionId));
+  };
   const sensor = async () => galaxySchema.parse((await def.call('GET', '/api/galaxy')).json()).sensors.find((s) => s.planetId === defPlanet);
   const battery = async () => (await t.db.select().from(probeBatteries).where(eq(probeBatteries.planetId, defPlanet)))[0];
 
@@ -78,6 +90,39 @@ describe('v2 radar station and probe battery', () => {
     const [after] = await t.db.select().from(scheduledEvents).where(and(eq(scheduledEvents.id, shot!.id)));
     expect(after?.status).toBe('done');
     expect((await battery())?.charges).toBe(full! - 1);
+  });
+
+  /**
+   * Owner 2026-12-27: batteries hit almost every probe. The sender's Shipyard was read from the old game's buildings, where
+   * a base has none, so every probe flew as if from Shipyard 0. Its base is where the level stands.
+   */
+  it('a better Shipyard at the sender\'s base slips more probes past the battery, and reads the base more closely', async () => {
+    const yard = 7, radar = 3, level = 1;
+    await t.setHome(atk, { army: ARMY, resources: { ALLOY: 5_000, CRYSTAL: 5_000, DEUTERIUM: 200 }, doc: withYard(yard) });
+    await t.setHome(def, { doc: withSensors(radar, level) });
+    const full = (await battery())!.charges;
+    const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    const { missionId, arriveAt } = z.object({ missionId: z.string(), arriveAt: z.string() }).parse(sent.json());
+    // A roll a Shipyard 7 gets past and a Shipyard 0 would not: the one between the two chances.
+    await rollBetween(missionId, probeCatchChance(radar, yard, level), probeCatchChance(radar, 0, level));
+    t.clock.set(new Date(Date.parse(arriveAt) + 1_000));
+    await t.tick();
+    expect((await battery())?.charges).toBe(full);
+    const [report] = await t.db.select().from(probeReports).where(eq(probeReports.targetPlanetId, defPlanet));
+    expect(report?.accuracy).toBeCloseTo(probeAccuracy(yard, 0), 5);
+  });
+
+  /** Owner 2026-12-27: counting the sender's Shipyard here too left a base without a battery noticing one probe in twenty. */
+  it('a base with no battery notices a probe by its Radar alone, whatever Shipyard sent it', async () => {
+    const yard = 7, radar = 3;
+    await t.setHome(atk, { army: ARMY, resources: { ALLOY: 5_000, CRYSTAL: 5_000, DEUTERIUM: 200 }, doc: withYard(yard) });
+    await t.setHome(def, { doc: withSensors(radar, 0) });
+    const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    const { missionId, arriveAt } = z.object({ missionId: z.string(), arriveAt: z.string() }).parse(sent.json());
+    await rollBetween(missionId, detectChance(radar, yard), detectChance(radar, 0));
+    t.clock.set(new Date(Date.parse(arriveAt) + 1_000));
+    await t.tick();
+    expect((await t.db.select().from(scanEvents).where(eq(scanEvents.targetPlanetId, defPlanet))).map((s) => s.detected)).toEqual([true]);
   });
 
   it('a base with a radar is warned of a fleet coming for it', async () => {
