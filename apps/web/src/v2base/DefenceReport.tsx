@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { RAID_BOOST_PERCENT } from '@astera/rules/base2d';
 import type { DefenceReport as Report } from '../api/v2Schemas.js';
 import { CostLine, Glyph, StatusChip, type GlyphId, type StatusTone } from '../game-ui/index.js';
 import { countdown, duration } from '../lib/time.js';
@@ -6,7 +7,7 @@ import './v2base.css';
 
 /**
  * THE DEFENCE REPORT (Faz 5 G8; DI-02: the defender can name what the raid cost and what it gave). Under a defence in the
- * battle log: the shield, guard and ×2 production it granted, each with its time left (what has run out is not shown;
+ * battle log: the shield, guard and faster production it granted, each with its time left (what has run out is not shown;
  * the guard follows the shield, so it shows once the shield is down);
  * the home ships shot down, with what rebuilding them costs and takes; and the loot lost, as a share of the most the
  * raid could have taken.
@@ -38,7 +39,7 @@ export function DefenceReport({ report, now }: { report: Report; now: number }) 
         <span className="v2-defence__grants">
           {live.map((g) => (
             <StatusChip key={g.key} glyph={g.glyph} tone={g.tone} label={t('base2.log.defence.granted')}
-              value={t(`base2.log.defence.${g.key}`)} until={countdown(g.left)} />
+              value={t(`base2.log.defence.${g.key}`, { boostPct: RAID_BOOST_PERCENT })} until={countdown(g.left)} />
           ))}
         </span>
       )}

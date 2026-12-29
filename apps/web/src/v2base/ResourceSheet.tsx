@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { collectorHour, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import { RAID_BOOST_PERCENT, collectorHour, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import { GameButton, ProgressBar, StatPlaque } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import { full, percent } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { AdButton } from '../ui/AdButton.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -39,7 +39,8 @@ export function ResourceSheet({ resource, doc, now, machines, onCollect, onClose
         <ProgressBar value={v.held} max={Math.max(1, v.cap)} tone={TONE[resource]} text={`${full(v.held)} / ${full(v.cap)}`}
           label={t('meter.reading', { resource: t(`vocabulary.resource.${NAME[resource]}`), value: full(v.held), cap: full(v.cap) })} />
         <div className="grid grid-cols-2 gap-2">
-          <StatPlaque art={art} label={t('base2.info.stats.perHour')} value={`+${full(v.perHour)}`} />
+          <StatPlaque art={art} label={t('base2.info.stats.perHour')} value={`+${full(v.perHour)}`}
+            {...(doc.econ.boostUntil > now && v.perHour > 0 ? { tone: 'good' as const, sub: t('base2.boost.included', { boost: `+${percent(RAID_BOOST_PERCENT / 100)}` }) } : {})} />
           <StatPlaque glyph="clock" label={t('base2.resource.fullIn')} value={v.fullInMs === null ? '—' : countdown(v.fullInMs)}
             {...(v.held >= v.cap ? { tone: 'hostile' as const, sub: t('base2.site.storageFull') } : {})} />
           <StatPlaque glyph="crate" label={t('base2.resource.waiting')} value={full(v.waiting)} />

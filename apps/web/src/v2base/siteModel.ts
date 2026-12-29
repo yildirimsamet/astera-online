@@ -55,6 +55,10 @@ export function marksOf(doc: BaseDoc, machines: readonly Machine[], now: number)
   return out;
 }
 
+/** The collectors that run faster now, after a heavy raid (owner 2026-12-29): only those that make something, so the gears never turn over a stopped one. */
+export const boostedIds = (doc: BaseDoc, machines: readonly Machine[], now: number): ReadonlySet<string> =>
+  new Set(doc.econ.boostUntil > now ? machines.filter((m) => m.state === 'RUNNING' && collectorResource(m.type)).map((m) => m.id) : []);
+
 /** T-06 (review 2026-12-11, UI-13/UI-15): hide a roof job tag while its building is selected (NameTagMark + bottom card show it). */
 export const roofMarkVisible = (mark: SiteMark | undefined, chosen: boolean): boolean =>
   mark !== undefined && !(chosen && mark.kind === 'job');

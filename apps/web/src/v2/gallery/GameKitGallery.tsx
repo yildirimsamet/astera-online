@@ -497,6 +497,7 @@ function MenuParts() {
         <SiteTag kind="blocked" resource="alloy" text="Depo dolu" />
         <SiteTag kind="alert" text="Dolu" />
         <SiteTag kind="idle" glyph="rocket" text="Boşta" />
+        <SiteTag kind="boost" text="Üretim +%10" />
         <SiteTag kind="title" name="Tabya Kulesi" level="Seviye 4" />
         <SiteTag kind="job" progress={0.4} time="5 sa 59 dk" label="Yükseltiliyor" />
         <SiteTag kind="job" progress={0.7} time="2 dk" label="Araştırılıyor" glyph="flask" />

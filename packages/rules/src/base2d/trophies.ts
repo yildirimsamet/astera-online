@@ -60,12 +60,12 @@ export function leagueOf(trophies: number): (typeof COC_LEAGUES)[number] {
 /**
  * What a defence leaves the defender (owner 2026-12-02): under 25 % and Command Center standing
  * → nothing; 25–49 % → 4 h shield; 50 % or more, or the Command Center down → 8 h shield, then
- * 1 h guard, and 6 h of ×2 production from now.
+ * 1 h guard, and slightly faster production as long as the shield (`RAID_BOOST_PERCENT`, owner 2026-12-29).
  */
 export function protectionAfterDefence(now: number, percent: number, commandCenterDestroyed: boolean):
   { shieldUntil?: number; guardUntil?: number; boostUntil?: number } {
   if (percent >= 50 || commandCenterDestroyed) {
-    return { shieldUntil: now + 8 * HOUR, guardUntil: now + 9 * HOUR, boostUntil: now + 6 * HOUR };
+    return { shieldUntil: now + 8 * HOUR, guardUntil: now + 9 * HOUR, boostUntil: now + 8 * HOUR };
   }
   return percent >= 25 ? { shieldUntil: now + 4 * HOUR } : {};
 }

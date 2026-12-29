@@ -11,7 +11,7 @@ import { levelMult } from '../siege2d/roles.js';
 
 /**
  * LAZY BASE SETTLEMENT (v2 plan §3.6, PE-09). No cron ticks a base: `settleBaseAt` works out
- * everything since `settledAt` — collector production (×2 while `boostUntil` lasts) and finished
+ * everything since `settledAt` — collector production (faster while `boostUntil` lasts) and finished
  * upgrades — when the base is read. A collector's stock is kept in exact whole units
  * (resource × ms ÷ hour, i.e. `perHour × ms`), so many small settles equal one big settle.
  */
@@ -30,7 +30,7 @@ export interface BaseState {
   buildings: BaseBuilding[];
   resources: Record<StoredResource, number>;
   gems: number;
-  /** Production runs ×2 until this time (the defender's comeback boost, plan §3.6). */
+  /** Production runs `RAID_BOOST_PERCENT` faster until this time (the defender's comeback boost, plan §3.6). */
   boostUntil: number;
   settledAt: number;
   /** The last collect (or "start production"); every collector stops `PRODUCTION_STOP_MS` after it. Absent: `settledAt`. */
@@ -44,7 +44,16 @@ export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
 
 const HOUR = 3_600_000;
-const BOOST = 2;
+/**
+ * What a heavy raid adds to its defender's production (owner 2026-12-29: "az miktarda verelim"; ×2 before). ×2 for six
+ * hours paid the defender more than the raid took in an estimated 36 of 82 live raids. A tenth is there to be seen.
+ */
+export const RAID_BOOST_PERCENT = 10;
+/** A collector's hourly output under the boost, in whole units, so many small settles still equal one. */
+const boostedPerHour = (perHour: number): number => Math.round((perHour * (100 + RAID_BOOST_PERCENT)) / 100);
+/** How long `units` (resource × ms per hour) take at `fast` an hour while the boost lasts, then at `plain`. */
+const msFor = (units: number, plain: number, fast: number, boostedMs: number): number =>
+  units <= fast * boostedMs ? units / fast : boostedMs + (units - fast * boostedMs) / plain;
 /** Owner 2026-12-09: with no collect for 24 hours every collector stops; what it holds stays (and can be raided). */
 export const PRODUCTION_STOP_MS = 24 * HOUR;
 export const productionStopsAt = (state: BaseState): number => (state.collectedAt ?? state.settledAt) + PRODUCTION_STOP_MS;
@@ -166,14 +175,14 @@ export function storageCapacity(state: BaseState): Record<StoredResource, number
   return cap;
 }
 
-/** Units a collector at `level` makes over [from, to), ×2 for the part before `boostUntil`, capped. */
+/** Units a collector at `level` makes over [from, to), boosted for the part before `boostUntil`, capped. */
 function produce(b: BaseBuilding, level: number, from: number, to: number, boostUntil: number, tree?: TreeLevels): number {
   const data = at(b, level);
   const units = b.stockUnits ?? 0;
   const perHour = collectorPerHour(b.type, level, tree);
   if (!perHour || !data?.collectorMax || to <= from) return units;
   const boosted = Math.max(0, Math.min(to, boostUntil) - from);
-  return Math.min(data.collectorMax * HOUR, units + perHour * ((to - from) + (BOOST - 1) * boosted));
+  return Math.min(data.collectorMax * HOUR, units + perHour * (to - from - boosted) + boostedPerHour(perHour) * boosted);
 }
 
 /**
@@ -188,24 +197,24 @@ export function collectorsFullAt(state: BaseState): number | null {
     const perHour = collectorPerHour(b.type, b.level, state.tech);
     const max = at(b, b.level)?.collectorMax;
     if (!perHour || !max || b.upgradeEndsAt !== undefined) continue;
-    const work = (max * HOUR - (b.stockUnits ?? 0)) / perHour;
-    last = Math.max(last, from + (work <= BOOST * boosted ? work / BOOST : work - (BOOST - 1) * boosted));
+    last = Math.max(last, from + msFor(max * HOUR - (b.stockUnits ?? 0), perHour, boostedPerHour(perHour), boosted));
   }
   return last > from && last <= productionStopsAt(state) ? Math.ceil(last) : null;
 }
 
-const plainPerHour = (state: BaseState, resource: StoredResource): number => state.buildings
-  .reduce((sum, b) => sum + (COLLECTS[b.type] === resource && b.upgradeEndsAt === undefined ? collectorPerHour(b.type, b.level, state.tech) : 0), 0);
+const ratePerHour = (state: BaseState, resource: StoredResource, boosted: boolean): number => state.buildings.reduce((sum, b) => {
+  if (COLLECTS[b.type] !== resource || b.upgradeEndsAt !== undefined) return sum;
+  const perHour = collectorPerHour(b.type, b.level, state.tech);
+  return sum + (boosted ? boostedPerHour(perHour) : perHour);
+}, 0);
 
-/** What the working collectors of `resource` make an hour at `settledAt`: ×2 while the boost lasts, nothing from one being upgraded. */
+/** What the working collectors of `resource` make an hour at `settledAt`: more while the boost lasts, nothing from one being upgraded. */
 export const madePerHour = (state: BaseState, resource: StoredResource): number =>
-  plainPerHour(state, resource) * (state.boostUntil > state.settledAt ? BOOST : 1);
+  ratePerHour(state, resource, state.boostUntil > state.settledAt);
 
 /** How long the working collectors take to make `amount` from `settledAt` on, with the boost for as long as it lasts. */
 export function msToMake(state: BaseState, resource: StoredResource, amount: number): number {
-  const ms = (amount / plainPerHour(state, resource)) * HOUR;
-  const boostLeft = Math.max(0, state.boostUntil - state.settledAt);
-  return Math.max(ms / BOOST, ms - (BOOST - 1) * boostLeft);
+  return msFor(amount * HOUR, ratePerHour(state, resource, false), ratePerHour(state, resource, true), Math.max(0, state.boostUntil - state.settledAt));
 }
 
 export function settleBaseAt(state: BaseState, now: number): BaseState {

@@ -6603,7 +6603,7 @@ export interface V2DefenceReport {
   /** Granted by this defence (`protectionAfterDefence`); absent when none was. */
   shieldUntil?: string;
   guardUntil?: string;
-  /** ×2 production until then. */
+  /** Faster production until then (`RAID_BOOST_PERCENT`). */
   boostUntil?: string;
   /** Home ships shot down: wrecks for the Repair Yard. */
   wrecks: Partial<Record<ShipType, number>>;

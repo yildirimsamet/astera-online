@@ -45,6 +45,14 @@ describe('SiteTag', () => {
     expect(container.querySelectorAll('img')).toHaveLength(1);
   });
 
+  it('a boosted collector is two gears and an arrow read aloud as one thing, no words, and no press (owner 2026-12-29)', () => {
+    const { container } = render(<SiteTag kind="boost" text="Üretim +%10" />);
+    expect(screen.getByRole('img', { name: 'Üretim +%10' })).toBeTruthy();
+    expect(container.textContent).toBe('');
+    expect(container.querySelectorAll('.gk-gear')).toHaveLength(2);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('a note is words on the same plate', () => {
     render(<SiteTag kind="note" text="Dolu" />);
     expect(screen.getByText('Dolu')).toBeTruthy();
@@ -92,7 +100,9 @@ describe('SiteTag', () => {
     const css = readFileSync('src/game-ui/game-ui.css', 'utf8');
     const rules = css.split('}').filter((r) => r.includes('.gk-site'));
     expect(rules.length).toBeGreaterThan(5);
-    for (const rule of rules) expect(rule).not.toMatch(/animation/);
+    // The boost's gears turn and its arrow rises (owner 2026-12-29); every other tag stands still.
+    const moving = rules.filter((r) => r.includes('animation'));
+    expect(moving.map((r) => /(\.gk-[\w-]+) \{[^{]*$/.exec(r)?.[1])).toEqual(['.gk-site__rise']);
     expect(css).not.toMatch(/gk-site--up|gk-site-bob/);
     expect(readFileSync('src/v2base/MachineLayer.tsx', 'utf8')).not.toMatch(/kind="up"/);
   });

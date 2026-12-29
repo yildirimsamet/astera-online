@@ -18339,6 +18339,20 @@ html[data-hud-stage="2"] [data-dock] {
   background: var(--gk-tag-smoke); color: var(--gk-ink-2);
 }
 .gk-site--idle .gk-glyph { width: 11px; height: 11px; }
+/* A collector running faster (owner 2026-12-29): two gears rim against rim, eight teeth each, so they turn against each
+   other at one speed. Each is its own layer and only turns, so the phone's compositor does it without a repaint. */
+.gk-site--boost { position: relative; display: block; width: 28px; height: 26px; pointer-events: none; }
+.gk-site--boost svg { position: absolute; overflow: visible; }
+.gk-site--boost path { stroke: var(--gk-outline); stroke-linejoin: round; paint-order: stroke; }
+.gk-gear { width: 20px; height: 20px; animation: gk-gear 4s linear infinite; }
+.gk-gear path { fill: var(--gk-silver); stroke-width: 22; }
+.gk-gear--big { left: 0; bottom: 0; }
+.gk-gear--small { left: 9.8px; bottom: 9.8px; animation-direction: reverse; }
+.gk-gear--small path { fill: color-mix(in srgb, var(--gk-silver) 72%, var(--gk-silver-lo)); }
+@keyframes gk-gear { to { transform: rotate(360deg); } }
+.gk-site__rise { right: -1px; bottom: 0; width: 8px; height: 10px; animation: gk-rise 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+.gk-site__rise path { fill: var(--gk-good); stroke-width: 4; }
+@keyframes gk-rise { 0%, 100% { transform: translateY(1px); } 45%, 60% { transform: translateY(-2px); } }
 /* What was just won on the spot: the picture and its number, read at arm's length. */
 .gk-site--gain { gap: 3px; pointer-events: none; font-size: var(--gk-t-title); line-height: 1; color: var(--gk-good); }
 .gk-site--gain img { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 1px 1px var(--gk-outline)); }

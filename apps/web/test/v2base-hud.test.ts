@@ -52,12 +52,15 @@ describe('v2 base HUD', () => {
     expect(baseStock(hud).alloy.perHour).toBe(hud.resources.find((r) => r.id === 'ALLOY')!.perHour);
   });
 
-  it('while the comeback boost lasts, the rate is the doubled one the base really makes (audit 2026-12-24, B3)', () => {
+  it('while the comeback boost lasts, the rate is the raised one the base really makes, and its time left runs down (audit 2026-12-24, B3)', () => {
     const doc = withStarterCollectors(starterBase(T0));
     const boosted: BaseDoc = { ...doc, econ: { ...doc.econ, boostUntil: T0 + 30 * 60_000 } };
     const rate = (d: BaseDoc, at: number) => hudOf(view(d), at).resources.find((r) => r.id === 'ALLOY')!.perHour;
-    expect(rate(boosted, T0)).toBe(2 * rate(doc, T0));
+    expect(rate(boosted, T0)).toBe(Math.round(rate(doc, T0) * 1.1));
     expect(rate(boosted, T0 + 30 * 60_000)).toBe(rate(doc, T0));
+    expect(hudOf(view(boosted), T0 + 10 * 60_000).boostLeftMs).toBe(20 * 60_000);
+    expect(hudOf(view(boosted), T0 + 31 * 60_000).boostLeftMs).toBe(0);
+    expect(hudOf(view(doc), T0).boostLeftMs).toBe(0);
   });
 
   it('a collector being upgraded makes nothing, so it leaves the rate', () => {

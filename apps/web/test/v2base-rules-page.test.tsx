@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_MEND, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
+  AUTO_MEND, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, RAID_BOOST_PERCENT, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
 } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
@@ -54,6 +54,8 @@ describe('the rules page', () => {
     expect(protectionAfterDefence(0, f.smallPct, false).shieldUntil).toBe(f.smallHours * H);
     expect(protectionAfterDefence(0, f.bigPct - 1, false).shieldUntil).toBe(f.smallHours * H);
     expect(protectionAfterDefence(0, f.bigPct, false)).toEqual({ shieldUntil: f.bigHours * H, guardUntil: (f.bigHours + f.guardHours) * H, boostUntil: f.boostHours * H });
+    expect(f.boostPct).toBe(RAID_BOOST_PERCENT);
+    expect(en.rules.shield.big).toContain('{{boostPct}}');
     expect(shieldAfterOwnAttack(20 * H, 0)).toBe((20 - f.ownAttackHours) * H);
     expect(f.newHours * H).toBe(NEW_BASE_SHIELD_MS);
     expect(RULE_TOPICS[0].lines).toContain('fresh');

@@ -178,6 +178,37 @@ describe('V2Shell base corners', () => {
     expect(words.parentElement).toHaveTextContent(new RegExp(`${said()}$`));
   });
 
+  /** Owner 2026-12-29: whoever is raided sees the shield and the boost on the base, and a press says what the boost is. */
+  it('the boost a raid left stands beside the shield, and a press says why it is there', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(T0);
+    const until = T0 + 7 * 3_600_000 + 30_000;
+    const plain = baseData();
+    api.v2Base.mockResolvedValue({ ...plain, shieldUntil: new Date(until).toISOString(), doc: { ...plain.doc, econ: { ...plain.doc.econ, boostUntil: until } } });
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    const time = i18n.t('units.hours', { h: 7 });
+    expect(await screen.findByText(i18n.t('base2.shield', { time }))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: `${i18n.t('base2.boost.name')} · +10%` }));
+    expect(screen.getByRole('status')).toHaveTextContent(i18n.t('base2.boost.body', { boostPct: 10, time }));
+  });
+
+  it('stopped collectors are not said to run faster: the boost chip stands down while they are stopped', async () => {
+    const plain = baseData();
+    const now = Date.now();
+    api.v2Base.mockResolvedValue({ ...plain, serverNow: now, doc: { ...plain.doc, econ: { ...plain.doc.econ, settledAt: now, collectedAt: now - 25 * 3_600_000, boostUntil: now + 3_600_000 } } });
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    expect(await screen.findByRole('button', { name: i18n.t('base2.stopped.title') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.boost.name')) })).toBeNull();
+  });
+
+  it('no boost, no chip', async () => {
+    api.v2Base.mockResolvedValue(baseData());
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.boost.name')) })).toBeNull();
+  });
+
   it('draws no raid clock of its own: the fleet strip under the bar says it (owner 2026-12-06, 74.png)', async () => {
     const { container } = renderShell([myRaid]);
     await screen.findByTestId('base-scene');

@@ -734,17 +734,24 @@ type SiteTagProps =
   | { kind: 'blocked'; resource: keyof typeof COST_ART; text: string }
   | { kind: 'alert'; text: string }
   | { kind: 'idle'; glyph: GlyphId; text: string }
+  | { kind: 'boost'; text: string }
   | { kind: 'job'; progress: number; time: string; label: string; art?: string | undefined; glyph?: GlyphId; soon?: boolean }
   | { kind: 'title'; name: string; level?: string | undefined }
   | { kind: 'note'; text: string }
   | { kind: 'gain'; resource: keyof typeof COST_ART; amount: string; label: string };
+
+/** Two wheels of the library's "Wenrexa Gear Wheel 3", each round its own middle: the big one, and the small one that stands up and right of it. */
+const GEARS = [
+  ['big', 'M40.8 -50.0 66.2 -54.3 71.8 -45.7 77.4 -37.1 63.3 -15.6 65.5 -4.8 85.0 8.2 81.7 27.5 57.7 32.1 50.2 43.1 56.6 65.9 38.6 77.7 17.9 63.0 8.0 64.6 -8.2 85.0 -26.6 81.1 -31.2 57.2 -40.3 50.8 -64.8 54.6 -69.8 46.9 -74.9 39.2 -61.6 18.2 -63.8 7.4 -83.9 -6.4 -80.0 -24.9 -54.9 -31.5 -49.4 -40.0 -54.6 -64.8 -36.6 -76.6 -18.2 -61.6 -5.1 -64.0 8.7 -84.1 27.7 -79.4 31.8 -56.3zM30.8 0a30.8 30.8 0 1 0 -61.5 0a30.8 30.8 0 1 0 61.5 0z'],
+  ['small', 'M32.7 -7.9 33.8 -2.3 43.8 4.5 42.1 14.5 29.7 16.8 25.8 22.4 29.0 34.2 19.6 40.3 9.0 32.6 3.9 33.4 -4.5 43.8 -14.0 41.8 -16.3 29.4 -21.0 26.1 -33.6 28.0 -36.2 24.0 -38.8 20.0 -31.9 9.2 -33.0 3.6 -43.3 -3.6 -41.2 -13.1 -28.2 -16.4 -25.4 -20.8 -28.0 -33.6 -18.6 -39.7 -9.2 -31.9 -2.4 -33.1 4.8 -43.4 14.6 -40.9 16.6 -29.0 21.3 -25.7 34.4 -27.8 37.2 -23.4 40.1 -18.9zM15.9 0a15.9 15.9 0 1 0 -31.8 0a15.9 15.9 0 1 0 31.8 0z'],
+] as const;
 
 /**
  * OVER A BUILDING'S ROOF, in the world (owner 2026-12-03: as few words as possible; seen, never glaring):
  * what waits to be collected is a pin in the ground's own tone with only the resource in it (a press
  * brings it in; a full collector's pin is amber and larger); stock with nowhere to go is a faded
  * pin; what was just won is its picture and its number, large; a full store is the one written tag, small on smoked glass; a yard with nothing to do is its
- * tool alone; a job is its tool, its clock and a thin bar. Every wordless mark is read aloud. A press
+ * tool alone; a collector running faster is its two gears turning and a small green arrow; a job is its tool, its clock and a thin bar. Every wordless mark is read aloud. A press
  * stays here: the ground under it never hears it; what is no press lets the tap through.
  */
 export function SiteTag(props: SiteTagProps) {
@@ -759,6 +766,13 @@ export function SiteTag(props: SiteTagProps) {
       );
     case 'alert': return <span className="gk-site gk-site--alert gk-label">{props.text}</span>;
     case 'idle': return <span className="gk-site gk-site--idle" role="img" aria-label={props.text}><Glyph id={props.glyph} /></span>;
+    case 'boost':
+      return (
+        <span className="gk-site gk-site--boost" role="img" aria-label={props.text}>
+          {GEARS.map(([size, d]) => <svg key={size} className={`gk-gear gk-gear--${size}`} viewBox="-96 -96 192 192" aria-hidden="true"><path fillRule="evenodd" d={d} /></svg>)}
+          <svg className="gk-site__rise" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1 15 9H10.5V19h-5V9H1z" /></svg>
+        </span>
+      );
     case 'title':
       return (
         <span className="gk-site gk-site--title">

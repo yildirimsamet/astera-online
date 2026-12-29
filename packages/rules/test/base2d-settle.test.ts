@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COC_BUILDINGS, COC_TRAPS } from '../src/base2d/cocData.generated.js';
 import {
-  collect, commandCenterLevel, finishNow, levelsOf, madePerHour, msToMake, settleBaseAt, startUpgrade, stockOf, storageCapacity,
+  RAID_BOOST_PERCENT, collect, commandCenterLevel, finishNow, levelsOf, madePerHour, msToMake, settleBaseAt, startUpgrade, stockOf, storageCapacity,
   type BaseBuilding, type BaseState,
 } from '../src/base2d/settle.js';
 import { speedUpGems } from '../src/base2d/gems.js';
@@ -46,17 +46,28 @@ describe('base2d settle', () => {
     expect(s).toEqual(settleBaseAt(base(), T0 + 1000 * 7_777));
   });
 
-  it('the ×2 boost counts only the part of the gap it covers', () => {
+  it('the boost after a raid is a tenth more, and counts only the part of the gap it covers (owner 2026-12-29)', () => {
+    expect(RAID_BOOST_PERCENT).toBe(10);
     const s = settleBaseAt(base([], { boostUntil: T0 + H }), T0 + 2 * H);
-    expect(stockOf(mine(s))).toBe(600);
+    expect(stockOf(mine(s))).toBe(420);
     expect(stockOf(mine(settleBaseAt(base([], { boostUntil: T0 - 1 }), T0 + H)))).toBe(200);
   });
 
-  it('the rate and the time to make an amount are what the base then really makes, the ×2 boost counted (audit 2026-12-24)', () => {
-    for (const boost of [0, H / 2, 6 * H]) {
+  it('under the boost too, small steps give exactly the same base as one: a drill\'s boosted rate is a whole number', () => {
+    const start = base([{ id: 'dr', type: 'DEUTERIUM_DRILL', level: 1 }], { boostUntil: T0 + 5_000_000 });
+    let s = start;
+    for (let i = 1; i <= 1000; i++) s = settleBaseAt(s, T0 + i * 7_777);
+    expect(s).toEqual(settleBaseAt(start, T0 + 1000 * 7_777));
+    expect(madePerHour(start, 'DEUTERIUM')).toBe(13);
+  });
+
+  it('the rate and the time to make an amount are what the base then really makes, the boost counted (audit 2026-12-24)', () => {
+    for (const boost of [0, H / 2, 8 * H]) {
       const s = base([], { boostUntil: T0 + boost });
-      expect(madePerHour(s, 'ALLOY')).toBe(boost > 0 ? 400 : 200);
-      expect(stockOf(mine(settleBaseAt(s, T0 + msToMake(s, 'ALLOY', 700))))).toBe(700);
+      expect(madePerHour(s, 'ALLOY')).toBe(boost > 0 ? 220 : 200);
+      const ms = Math.ceil(msToMake(s, 'ALLOY', 700));
+      expect(stockOf(mine(settleBaseAt(s, T0 + ms)))).toBe(700);
+      expect(stockOf(mine(settleBaseAt(s, T0 + ms - 1_000)))).toBe(699);
     }
     expect(madePerHour(base(), 'CRYSTAL')).toBe(0);
     expect(msToMake(base(), 'CRYSTAL', 1)).toBe(Infinity);

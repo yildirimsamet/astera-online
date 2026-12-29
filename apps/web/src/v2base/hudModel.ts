@@ -7,11 +7,13 @@ import type { BaseViewWire } from '../api/v2Schemas.js';
  * between answers; the next answer replaces the guess.
  */
 export interface V2Hud {
-  /** `perHour`: what the collectors that are working make an hour (one being upgraded makes nothing), ×2 during the comeback boost. */
+  /** `perHour`: what the collectors that are working make an hour (one being upgraded makes nothing), with the comeback boost while it lasts. */
   resources: { id: StoredResource; amount: number; cap: number; perHour: number }[];
   gems: number;
   builders: { idle: number; total: number };
   shieldLeftMs: number;
+  /** Production runs faster that long yet, after a heavy raid (`RAID_BOOST_PERCENT`). */
+  boostLeftMs: number;
   /** A Death Star's EMP holds the base that long yet. */
   empLeftMs: number;
   trophies: number;
@@ -30,6 +32,7 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
     gems: doc.econ.gems,
     builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
     shieldLeftMs: Math.max(0, shieldUntil - now),
+    boostLeftMs: Math.max(0, doc.econ.boostUntil - now),
     empLeftMs: Math.max(0, (view.empUntil === null ? 0 : Date.parse(view.empUntil)) - now),
     trophies: view.trophies,
     km: commandCenterLevel(doc.econ),

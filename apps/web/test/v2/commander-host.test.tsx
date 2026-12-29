@@ -24,14 +24,14 @@ afterEach(() => { baseHud = null; shieldUntil = null; });
 
 describe('the commander card\'s shield', () => {
   it('is the base\'s own on a base season', () => {
-    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 23 * 3_600_000 + 31 * 60_000, empLeftMs: 0, trophies: 0, km: 1 };
+    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 23 * 3_600_000 + 31 * 60_000, boostLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
     render(<BaseGameContext.Provider value={game}><CommanderHost name="Kestrel" /></BaseGameContext.Provider>);
     expect(cell()).toBe(duration(23 * 60 + 31));
   });
 
   it('is none once the base\'s has run out, whatever the old season says', () => {
     shieldUntil = new Date(Date.now() + 3_600_000);
-    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
+    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, boostLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
     render(<BaseGameContext.Provider value={game}><CommanderHost name="Kestrel" /></BaseGameContext.Provider>);
     expect(cell()).toBe(i18n.t('menu.profile.shieldNone'));
   });

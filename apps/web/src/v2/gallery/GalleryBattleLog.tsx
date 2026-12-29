@@ -19,7 +19,7 @@ const ENTRIES: RaidLogEntry[] = [
   row('d1', 'DEFENDER', 'Sable', 4 * 60_000, {
     stars: 2, percent: 62, trophies: 18, defenderTrophies: -18,
     defence: {
-      shieldUntil: iso(NOW + 8 * H - 4 * 60_000), guardUntil: iso(NOW + 9 * H - 4 * 60_000), boostUntil: iso(NOW + 6 * H - 4 * 60_000),
+      shieldUntil: iso(NOW + 8 * H - 4 * 60_000), guardUntil: iso(NOW + 9 * H - 4 * 60_000), boostUntil: iso(NOW + 8 * H - 4 * 60_000),
       wrecks: { SNIPER: 3, SHIELD: 1 },
       rebuild: { cost: { ALLOY: 0, CRYSTAL: 2_380, DEUTERIUM: 12 }, seconds: 290 },
       lootLost: { ALLOY: 12_400, CRYSTAL: 8_150, DEUTERIUM: 0 },

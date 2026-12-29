@@ -1,5 +1,5 @@
 import {
-  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, FREE_CAPSULE, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
+  AUTO_MEND, COC_GLOBALS, COC_LOOT_PER_KM, FREE_CAPSULE, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, RAID_BOOST_PERCENT, REBUILD_SHARE, SILENT_SPACE_AFTER_MS,
   capsuleHeal, kmPenaltyPercent, protectionAfterDefence, shieldAfterOwnAttack, starsOf, treeNodeSpec,
 } from '@astera/rules/base2d';
 import type { GlyphId } from '../game-ui/index.js';
@@ -32,7 +32,7 @@ export function rulesFacts() {
   return {
     newHours: hours(NEW_BASE_SHIELD_MS),
     smallPct, smallHours: hours(protectionAfterDefence(0, smallPct, false).shieldUntil),
-    bigPct, bigHours: hours(big.shieldUntil), guardHours: hours(big.guardUntil) - hours(big.shieldUntil), boostHours: hours(big.boostUntil),
+    bigPct, bigHours: hours(big.shieldUntil), guardHours: hours(big.guardUntil) - hours(big.shieldUntil), boostHours: hours(big.boostUntil), boostPct: RAID_BOOST_PERCENT,
     ownAttackHours: 100 - hours(shieldAfterOwnAttack(100 * HOUR, 0)),
     storageMax: Math.max(...perKm.map((r) => r.storagePercent)), deuteriumMax: Math.max(...perKm.map((r) => r.deuteriumPercent)),
     collectorPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE, drillPct: COC_GLOBALS.RESOURCE_PRODUCTION_LOOT_PERCENTAGE_DARK_ELIXIR,

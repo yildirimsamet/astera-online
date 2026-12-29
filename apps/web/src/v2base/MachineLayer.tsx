@@ -3,7 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
-import { GRID, type StoredResource } from '@astera/rules/base2d';
+import { GRID, RAID_BOOST_PERCENT, type StoredResource } from '@astera/rules/base2d';
 import { SiteTag } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { countdown } from '../lib/time.js';
@@ -38,9 +38,11 @@ const SOON_MS = 10_000;
 /** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
 const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export function MachineLayer({ machines, marks, raised, cleared, chosen, items, live, now, onCollect }: {
+export function MachineLayer({ machines, marks, boosted, raised, cleared, chosen, items, live, now, onCollect }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
+  /** The collectors a raid's boost speeds up: gears turn over them, beside any mark. */
+  boosted: ReadonlySet<string>;
   /** Just reached a new level: its name stands over the roof for a moment. */
   raised: readonly Raised[];
   /** Debris just cleared: the dust of it, what it paid, and the gems on their way to the bar. */
@@ -72,12 +74,15 @@ export function MachineLayer({ machines, marks, raised, cleared, chosen, items, 
         const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
         const showMark = roofMarkVisible(mark, chosen === item.id);
-        if (!up && !showMark) return null;
+        // The chosen one's name and level stand where its gears would.
+        const fast = !up && chosen !== item.id && boosted.has(item.id);
+        if (!up && !showMark && !fast) return null;
         return (
           <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item, live?.get(item.id)), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
               {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
                 : showMark && mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
+              {fast && <span className="v2-tag__boost" {...(showMark ? { 'data-beside': '' } : {})}><SiteTag kind="boost" text={t('base2.log.defence.boost', { boostPct: RAID_BOOST_PERCENT })} /></span>}
             </div>
           </Html>
         );

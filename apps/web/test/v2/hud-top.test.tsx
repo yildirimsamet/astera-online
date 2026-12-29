@@ -247,7 +247,7 @@ describe('the wired top of the shell', () => {
   /** K5: one bar on the galaxy and on the base, reading the base's own stores and gems. */
   it('reads the base’s stores and gems, and a store opens its own page on the base', async () => {
     const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
-    baseHud = { resources: [{ id: 'ALLOY', amount: 750, cap: 1000, perHour: 0 }], gems: 321, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
+    baseHud = { resources: [{ id: 'ALLOY', amount: 750, cap: 1000, perHour: 0 }], gems: 321, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, boostLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(screen.getByRole('group', { name: /321/ })).toBeInTheDocument();
     expect(container.querySelector('[data-now-float]')).not.toHaveAttribute('hidden');
@@ -260,7 +260,7 @@ describe('the wired top of the shell', () => {
   it('on a base season the shield is the base’s own, not the old season’s', () => {
     shieldUntil = null;
     const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
-    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 5 * 3_600_000 + 60_000, empLeftMs: 0, trophies: 0, km: 1 };
+    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 5 * 3_600_000 + 60_000, boostLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" galaxy {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(container.querySelector('[data-status-line]')).toHaveTextContent('5h');
     baseHud = null;

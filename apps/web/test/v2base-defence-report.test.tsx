@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { RAID_BOOST_PERCENT } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import { keys } from '../src/api/keys.js';
@@ -20,7 +21,7 @@ import { BattleLogSheet } from '../src/v2base/BattleLogSheet.js';
 
 /**
  * Faz 5 G8 (docs/kusatma-tek-olcek-faz5-plani-2026-12-16.md §3.5; DI-02 legible consequence): after a defence the log
- * says what the defender got (shield, guard, ×2 production, each with its time left) and what it cost (the ships shot
+ * says what the defender got (shield, guard, faster production, each with its time left) and what it cost (the ships shot
  * down with their rebuild price and time, and the loot lost as a share of the most the raid could take).
  */
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -64,7 +65,7 @@ describe('the defence report on the battle log (G8)', () => {
     expect(screen.getByText(countdown(7 * H))).toBeInTheDocument();
     // The guard follows the shield: while the shield holds, it is not a second clock.
     expect(screen.queryByText(i18n.t('base2.log.defence.guard'))).toBeNull();
-    expect(screen.getByText(i18n.t('base2.log.defence.boost'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('base2.log.defence.boost', { boostPct: RAID_BOOST_PERCENT }))).toBeInTheDocument();
     expect(screen.getByText(countdown(5 * H))).toBeInTheDocument();
     expect(screen.getByText(i18n.t('base2.log.defence.wrecks', { count: 4 }))).toBeInTheDocument();
     expect(screen.getByText(compact(2400))).toBeInTheDocument();
@@ -87,7 +88,7 @@ describe('the defence report on the battle log (G8)', () => {
       rebuild: { cost: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, seconds: 0 }, lootLost: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } })]);
     expect(screen.queryByText(i18n.t('base2.log.defence.shield'))).toBeNull();
     expect(screen.queryByText(i18n.t('base2.log.defence.guard'))).toBeNull();
-    expect(screen.queryByText(i18n.t('base2.log.defence.boost'))).toBeNull();
+    expect(screen.queryByText(i18n.t('base2.log.defence.boost', { boostPct: RAID_BOOST_PERCENT }))).toBeNull();
     expect(screen.queryByText(i18n.t('base2.log.defence.wrecks', { count: 0 }))).toBeNull();
     expect(screen.getByText(i18n.t('base2.log.defence.lootNone'))).toBeInTheDocument();
   });
@@ -105,6 +106,7 @@ describe('the defence report on the battle log (G8)', () => {
       for (const k of ['granted', 'shield', 'guard', 'boost', 'loot', 'lootNone'] as const) expect(d[k], `${lang} ${k}`).toBeTruthy();
       expect(d.wrecks, `${lang} wrecks`).toContain('{{count}}');
       expect(d.lootShare, `${lang} lootShare`).toContain('{{share}}');
+      expect(d.boost, `${lang} boost`).toContain('{{boostPct}}');
       expect(JSON.stringify(d)).not.toMatch(/(?<!\p{L})bots?(?!\p{L})/iu);
     }
   });

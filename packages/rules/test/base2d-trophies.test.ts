@@ -71,11 +71,11 @@ describe('base2d trophies, leagues and protection', () => {
     expect(leagueOf(9999).id).toBe('LEGENDARY');
   });
 
-  it('protects the defender as the owner set it: nothing under 25 %, 4 h shield to 49 %, else 8 h + 1 h guard + 6 h ×2', () => {
+  it('protects the defender as the owner set it: nothing under 25 %, 4 h shield to 49 %, else 8 h + 1 h guard + 8 h boost', () => {
     expect(protectionAfterDefence(NOW, 24, false)).toEqual({});
     expect(protectionAfterDefence(NOW, 25, false)).toEqual({ shieldUntil: NOW + 4 * H });
     expect(protectionAfterDefence(NOW, 49, false)).toEqual({ shieldUntil: NOW + 4 * H });
-    const heavy = { shieldUntil: NOW + 8 * H, guardUntil: NOW + 9 * H, boostUntil: NOW + 6 * H };
+    const heavy = { shieldUntil: NOW + 8 * H, guardUntil: NOW + 9 * H, boostUntil: NOW + 8 * H };
     expect(protectionAfterDefence(NOW, 50, false)).toEqual(heavy);
     expect(protectionAfterDefence(NOW, 10, true)).toEqual(heavy);
   });

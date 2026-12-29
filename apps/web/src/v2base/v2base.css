@@ -432,6 +432,9 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 
 .v2-fly { position: fixed; left: 0; top: 0; z-index: 60; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
 .v2-tag { display: grid; justify-items: center; gap: 2px; width: max-content; transform: translate(-50%, -100%) scale(var(--v2-tag, 1)); transform-origin: 50% 100%; pointer-events: none; }
+/* The gears of a boosted collector: over its roof, or up beside the pin that waits there, so the pin still points at its roof. */
+.v2-tag__boost { position: absolute; left: 50%; bottom: 2px; margin-left: -14px; transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.v2-tag__boost[data-beside] { transform: translate(24px, -8px); }
 .v2-tag--raised { animation: v2-raised 2.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes v2-raised {
   0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { useChallenge, usePending, useWelcome } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -10,7 +10,7 @@ import type { BaseViewWire } from '../api/v2Schemas.js';
 import { ActionRow, ActionTile, Banner, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
-import { full } from '../lib/format.js';
+import { full, percent } from '../lib/format.js';
 import { chipTime, countdown } from '../lib/time.js';
 import { useAppScreen } from '../lib/appHeight.js';
 import { nativeMeta } from '../platform/meta.js';
@@ -62,7 +62,7 @@ import type { Focus, Hands, Point } from './CameraRig.js';
 import { sightOf } from './cameraView.js';
 import { ResourceSheet } from './ResourceSheet.js';
 import { collectableIds } from './resourceModel.js';
-import { marksOf } from './siteModel.js';
+import { boostedIds, marksOf } from './siteModel.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
 import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
@@ -254,7 +254,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const welcomeDoneOnServer = !sandbox && welcomeQuery.isSuccess && (!welcome || welcome.opened >= 1);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   // The stopped chip's press: why it stopped, said for a moment on the notices' layer (owner 2026-12-18).
-  const [stoppedWhy, setStoppedWhy] = useState(false);
+  const [chipWhy, setChipWhy] = useState<'stopped' | 'boost' | null>(null);
   const game = useBaseGame();
   const openChat = useContext(OpenChatContext);
   const raids = game?.raids ?? [];
@@ -304,10 +304,10 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     return () => { window.clearTimeout(timer); };
   }, [refusal]);
   useEffect(() => {
-    if (!stoppedWhy) return;
-    const timer = window.setTimeout(() => { setStoppedWhy(false); }, 3600);
+    if (!chipWhy) return;
+    const timer = window.setTimeout(() => { setChipWhy(null); }, 3600);
     return () => { window.clearTimeout(timer); };
-  }, [stoppedWhy]);
+  }, [chipWhy]);
   const busyHands = placing !== null || carry !== null || draft !== null || wallDrag !== null;
   useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
   const screenTaken = !warm || busyHands || practicing;
@@ -774,9 +774,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(toastCode)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? (toastCode === 'WALL_LIMIT' ? limitAt('ENERGY_WALL', hud.km) : '') })} />
     </div>,
     document.body,
-  ) : stoppedWhy && stopped && createPortal(
+  ) : (chipWhy === 'boost' ? hud.boostLeftMs > 0 && !stopped : chipWhy !== null && stopped) && createPortal(
     <div className="gk v2-base__toast">
-      <Banner variant="toast" tone="warn" glyph="warn" role="status" title={t('base2.stopped.title')} body={t('base2.stopped.body')} />
+      {chipWhy === 'boost'
+        ? <Banner variant="toast" tone="good" glyph="up" role="status" title={t('base2.boost.name')} body={t('base2.boost.body', { boostPct: RAID_BOOST_PERCENT, time: chipTime(hud.boostLeftMs) })} />
+        : <Banner variant="toast" tone="warn" glyph="warn" role="status" title={t('base2.stopped.title')} body={t('base2.stopped.body')} />}
     </div>,
     document.body,
   );
@@ -801,7 +803,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
-        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} boosted={boostedIds(settled, machines, now)} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain warm={warm} />
       {shown && <HaulWatch due={haulDue(home, logQuery.data ?? [], now, roomOf(data, now))} />}
@@ -816,9 +818,12 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: chipTime(hud.shieldLeftMs) })} value={chipTime(hud.shieldLeftMs)} />
         )}
+        {hud.boostLeftMs > 0 && !stopped && (
+          <StatusChip glyph="up" tone="good" label={t('base2.boost.name')} value={`+${percent(RAID_BOOST_PERCENT / 100)}`} onPress={() => { setChipWhy('boost'); }} />
+        )}
         {/* Stopped collectors are a state of the base, said in its row (owner 2026-12-18: no banner over the base). */}
         {stopped && (
-          <StatusChip glyph="warn" tone="warn" named label={t('base2.stopped.title')} value={t('base2.stopped.title')} onPress={() => { setStoppedWhy(true); }} />
+          <StatusChip glyph="warn" tone="warn" named label={t('base2.stopped.title')} value={t('base2.stopped.title')} onPress={() => { setChipWhy('stopped'); }} />
         )}
         {!guided && game?.openInvites && <InviteChip km={hud.km} onOpen={game.openInvites} />}
       </div>

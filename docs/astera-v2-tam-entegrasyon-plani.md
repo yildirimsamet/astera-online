@@ -18,7 +18,7 @@ Mevcut **Astera Online** (`master @ 1fcab49d`), sezonluk sıfırlanan, çoklu ko
 4. **Bizim 2D Fiziksel Savaş Motorumuz — Çift Mod:**
    - **`BASE_SIEGE` (`Filo vs Filo + Üs`):** `1–3–5 dk` kısa galaksi uçuşu → yörüngeye varınca `2–3 dk` **gerçek zamanlı canlı parmakla gemi bırakma (CoC Drop)** → 8 öz uzay gemimiz + üs binaları + enerji duvarları + 5 kule + 3 gizli tuzak + **savunanın üs garnizon filosu** gerçek 2D fiziksel motorla çarpışır!
    - **`FLEET_VS_FLEET` (Açık Uzay):** Anıt savaşları, korsan filoları ve açık uzay çatışmaları için saf 2D filo savaşı aynı motor çekirdeğinde hazırdır.
-5. **Yarı-Cosy Kayıp & Geri Dönüş Dengesi:** Üs binaları, kuleler, duvarlar ve tuzaklar savaş sonrası **ücretsiz otomatik onarılır**; ancak **hem saldıranın hem savunanın savaşta ölen gemileri gerçek kayıptır (yeniden üretilir)**. Savunan ağır hasarda **8 saat Kalkan + 6 saat `×2` Üretim Boost'u**, hafif-orta hasarda **4 saat Kalkan** kazanarak güvenle toparlanır.
+5. **Yarı-Cosy Kayıp & Geri Dönüş Dengesi:** Üs binaları, kuleler, duvarlar ve tuzaklar savaş sonrası **ücretsiz otomatik onarılır**; ancak **hem saldıranın hem savunanın savaşta ölen gemileri gerçek kayıptır (yeniden üretilir)**. Savunan ağır hasarda **8 saat Kalkan + 8 saat `+%10` Üretim Boost'u**, hafif-orta hasarda **4 saat Kalkan** kazanarak güvenle toparlanır.
 
 ### 0.2 Çalışma Alanı, İzolasyon ve Mevcut Varlık Haritası
 > [!CAUTION]
@@ -43,7 +43,7 @@ Mevcut **Astera Online** (`master @ 1fcab49d`), sezonluk sıfırlanan, çoklu ko
 | **3** | **Savaş Tipi** | **Gerçek Zamanlı Canlı CoC Drop (`2–3 dk`):** Saldırı ekranında üs açılır, oyuncu parmağıyla grid kenarından gemileri dalga dalga bırakır; bizim **2D fiziksel motorumuz** anlık akar. |
 | **4** | **Saldırı Başlatma** | **Kısa süreli `1–3–5 dk` galaksi uçuşları** ile başlar → yörüngeye varınca `10 dk` canlı başlatma penceresi açılır (bölüm `4.3`'te tam durum makinesi). |
 | **5** | **Kayıp Kuralı** | **Üs yer birimleri (binalar, kuleler, duvarlar, tuzaklar) ücretsiz otomatik tamir olur**; **hem saldıranın hem savunanın savaşta ölen gemileri ölür** (gerçek kaynakla yeniden üretilir). |
-| **6** | **Kalkan & Üretim Boost** | Hafif–orta hasar (`%25–49`) → **4 saat Kalkan** · Orta–ağır hasar (`≥ %50` veya Komuta Merkezi yıkımı) → **8 saat Kalkan + 6 saat `×2` Üretim Boost'u** (+ 1 saat Muhafız). |
+| **6** | **Kalkan & Üretim Boost** | Hafif–orta hasar (`%25–49`) → **4 saat Kalkan** · Orta–ağır hasar (`≥ %50` veya Komuta Merkezi yıkımı) → **8 saat Kalkan + 8 saat `+%10` Üretim Boost'u** (+ 1 saat Muhafız). |
 | **7** | **Duvarlar & Aegis** | **`1×1` Enerji Duvarları** var (standart gemiler kırmadan geçemez; Bombacı/EMP kırar; Suikastçı/Sürü aşar/sızar). **Aegis Kubbesi** şimdilik **kapalı**. |
 | **8** | **Galibiyet & Yağma** | **CoC 1–2–3 Yıldız** (`%50` = 1★, `Komuta Merkezi` = 1★, `%100` = 3★) + **Fiziksel Depo/Rafineri Yağması** (bina vuruldukça anlık ganimet akar). |
 | **9** | **Çift Savaş Modu & Hangar** | **`Filo vs Filo + Üs`** (gezegen baskını) ve **`Filo vs Filo`** (Anıtlar / açık uzay) hazır olacak. **Yapay 200 tavanı YOK:** Kışla, Filo Hangarı (`Army Camp`), Klan Hangarı (`Clan Castle`), Savunma Garnizonu ve gemi barınma alanları doğrudan **Clash of Clans** sisteminden örnek alınır. |
@@ -66,7 +66,7 @@ Bir agent kod yazarken **"Bunu CoC Wiki'den mi almalıyım, yoksa Astera'ya özg
 | **Ordu & Hangar (`Army Camp`)** | CoC Army Camp barınma alanı eğrisi (`20 → 30 → 70 → 80 → 135 → 150 → 200 → 220 → 240+`, yapay 200 tavanı yok!), CoC birlik barınma alanları (`1/2/4/5/8/14`), tek birleşik Tersane (modern CoC Barracks) sırayla gemi açılımı, Clan Castle (`10 → 35` alan) bağış sistemi. | **8 Öz Uzay Gemimiz** (`SWARM, SNIPER, SHIELD, BOMBER, REPAIR, ASSASSIN, VORTEX, EMP`) CoC barınma alanlarına oturtulur. Savunan ayrıca kendi **Savunma Garnizon Hangarı**'ndan (`CoC Clan Castle + Hero eşdeğeri` ölçeğinde) savunmaya filo sokar. |
 | **İnşaatçı & Elmas/Zümrüt** | Builder's Hut `1→5` (`Free / 250 / 500 / 1.000 / 2.000`), başlangıç `500` Elmas (`250` ile 2. dron alınır), haritada beliren enkaz/kaya temizleyince rastgele `0–6` Elmas, Kupa/Lig başarımlarıyla büyük Elmas ödülleri (`450 / 1.000 / 2.000`). | Uzay temasında engeller **Gezegen Enkazı / Meteor Krateri / Kristal Kümesi** olarak görünür. P2W olmayan adil çizgi korunur (`ML-05`). |
 | **Muharebe Motoru** | `30 sn` önizleme + `180 sn` canlı drop süresi, 1–2–3 Yıldız (`%50`, `KM`, `%100`), Depo/Rafineri vuruldukça anlık ganimet akışı, savunmaların öncelikli hedeflenmesi, gizli tuzak tetiklenmesi, Klan Hangarı `10` kare tetikleme çemberi. | CoC'un basit stat savaşı yerine **bizim 2D fiziksel motorumuz (`Int32` sabit-noktalı)**: yönlü ön kalkan (`200°`), düz zırh + EMP zırh kırma/kilitleme, Girdap çekimi, Bombacı `×4` duvar kırma, Suikastçı gizli duvar aşma, Tamir ışını + ayrıca **`FLEET_VS_FLEET`** açık uzay modu! |
-| **Saldırı Akışı & Koruma** | Yağma tavanları (`%20→%12`, toplayıcı `%50/%75`), KM farkı ganimet cezası (`%100→%5`), Elo Kupa (`0–59`), Aylık Kupa Ligleri, Günlük 5★ Yıldız Bonusu, Kalkan altında saldırınca `-3s / -4s / -5s` kesinti. | **Anlık eşleştirme yerine `1–3–5 dk` kısa galaksi uçuşları** → yörüngede `10 dk` canlı başlatma penceresi! **Kayıp kuralı:** Yer birimleri ücretsiz onarılır, **savunan ve saldıran ölen gemiler ölür**; savunana **4s Kalkan** (hafif-orta) veya **8s Kalkan + 6s `×2` Üretim Boost** (orta-ağır) verilir! |
+| **Saldırı Akışı & Koruma** | Yağma tavanları (`%20→%12`, toplayıcı `%50/%75`), KM farkı ganimet cezası (`%100→%5`), Elo Kupa (`0–59`), Aylık Kupa Ligleri, Günlük 5★ Yıldız Bonusu, Kalkan altında saldırınca `-3s / -4s / -5s` kesinti. | **Anlık eşleştirme yerine `1–3–5 dk` kısa galaksi uçuşları** → yörüngede `10 dk` canlı başlatma penceresi! **Kayıp kuralı:** Yer birimleri ücretsiz onarılır, **savunan ve saldıran ölen gemiler ölür**; savunana **4s Kalkan** (hafif-orta) veya **8s Kalkan + 8s `+%10` Üretim Boost** (orta-ağır) verilir! |
 
 ---
 
@@ -167,11 +167,11 @@ Bir agent kod yazarken **"Bunu CoC Wiki'den mi almalıyım, yoksa Astera'ya özg
 ### 3.6 Yağma, Kupa, Kalkan & Geri Dönüş Boost Formülleri (`PE-02, PE-06, PE-09`)
 - **Yağma Tavanı:** Depo + KM: `KM 1–6: %20 (500..200k)`, `KM 7: %18 (250k)`, `KM 8: %16 (300k)` · Rafineri/Çıkarıcı: **`%50` (tavansız)** · Döteryum Sondajı: **`%75` (tavansız)** · KM farkı cezası: `≤0: %100 · +1: %80 · +2: %50 · +3: %25 · ≥+4: %5`.
 - **Elo Kupa & Aylık Ligler:** Teklif aralığı `+0..+59` / `-0..-39` (eşit kupada `+30 / -20`); `1★ = 1/3`, `2★ = 2/3`, `3★ = 3/3`. Ligler: `Bronz (400+) → Gümüş (800+) → Altın (1.400+) → Kristal (2.000+) → Usta (2.600+) → Yıldız (3.200+)`. Günlük **`5★` Yıldız Bonusu** sandığı!
-- **Kademeli Kalkan & `×2` Üretim Boost'u (Owner Kararı):**
+- **Kademeli Kalkan & Üretim Boost'u (Owner Kararı; boost 2026-12-29'da `×2`, 6 saatten `+%10`, 8 saate indi: `×2`, canlıdaki 82 ağır baskının tahminen 36'sında savunana kaybından fazlasını veriyordu):**
   - `%25–49` yıkım (hafif–orta hasar) → **4 saat Kalkan**
-  - `≥ %50` yıkım veya `KM yıkımı` (orta–ağır hasar) → **8 saat Kalkan + 1 saat Muhafız + 6 saat `×2` Üretim Boost'u**
+  - `≥ %50` yıkım veya `KM yıkımı` (orta–ağır hasar) → **8 saat Kalkan + 1 saat Muhafız + 8 saat `+%10` Üretim Boost'u**
   - Kalkan altından saldırınca Kalkan'dan `-3 sa / -4 sa / -5 sa` düşülür (Muhafız bozulmaz).
-  - `×2` Üretim Boost'u cron olmadan `collectResources(lastTick, now, boostUntil, boostMult)` aralık kesişimiyle deterministik hesaplanır.
+  - Üretim Boost'u cron olmadan `collectResources(lastTick, now, boostUntil, boostMult)` aralık kesişimiyle deterministik hesaplanır.
 
 ---
 
@@ -225,7 +225,7 @@ stateDiagram-v2
 ### 5.1 `ASTERA_ENGINE_MODE=v2` ve Feature-Flag Kilidi
 - `packages/rules/src/featureFlags.ts` içine `ENGINE_MODE: 'v1' | 'v2'` + açık/kapalı bayraklar (`AEGIS_ENABLED`, `MULTI_PLANET_ENABLED`, `MOON_ENABLED`, `RADIATION_ENABLED`, `FAULTS_ENABLED`, `POWER_RANGE_ENABLED`, `HONOR_ENABLED`, `SYNTHESIS_ENABLED`, `SEASON_WIPE_ENABLED`) konur.
 - `apps/server/src/worker/loop.ts` v2 modunda **yalnız v2 worker işlerini** (`v2_flight_arrival`, `v2_raid_ttl_sweep`, `v2_return_arrival`, `v2_obstacle_spawn`, `v2_trophy_month_rollover`, `v2_bot_activity`, `monument_handlers`) çalıştırır; eski `fault_spawn`, `onSeasonRollover`, `radiationBombHandlers`, `moon*` ve eski `bots/brain.ts` tamamen kapalı kalır.
-- Kaynak üretimi, `×2` Üretim Boost, bina inşaatı, Tersane kuyruğu, Lab araştırması ve Kalkan/Muhafız süreleri cron'suz **lazy timestamp uzlaştırması (`settleBaseAt(now)`)** ile çözülür.
+- Kaynak üretimi, Üretim Boost'u, bina inşaatı, Tersane kuyruğu, Lab araştırması ve Kalkan/Muhafız süreleri cron'suz **lazy timestamp uzlaştırması (`settleBaseAt(now)`)** ile çözülür.
 
 ### 5.2 Mevcut Modül Bazlı İşlem Tablosu
 

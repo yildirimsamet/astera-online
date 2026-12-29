@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { armyCapacity, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
+import { armyCapacity, collectorResource, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
 import { jobsOf, suggestionsOf } from '../src/v2base/buildersModel.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { collectableIds, resourceView } from '../src/v2base/resourceModel.js';
-import { marksOf, type SiteMark } from '../src/v2base/siteModel.js';
+import { boostedIds, marksOf, type SiteMark } from '../src/v2base/siteModel.js';
 import { shopNews } from '../src/v2base/shopModel.js';
 import { withStarterCollectors } from './starterCollectors';
 
@@ -123,15 +123,15 @@ describe('v2 a resource’s whole story', () => {
     expect(resourceView(raised, machinesOf(raised, T0), 'ALLOY').perHour).toBeLessThan(v.perHour);
   });
 
-  it('while the comeback boost lasts, the rate is doubled and the stores fill sooner, by as much as the boost really makes (audit 2026-12-24, B3)', () => {
+  it('while the comeback boost lasts, the rate is a tenth higher and the stores fill sooner, by as much as the boost really makes (audit 2026-12-24, B3)', () => {
     const d = base();
     const plain = resourceView(d, machinesOf(d, T0), 'ALLOY');
     const during = (left: number) => { const b = { ...d, econ: { ...d.econ, boostUntil: T0 + left } }; return resourceView(b, machinesOf(b, T0), 'ALLOY'); };
-    expect(during(6 * HOUR).perHour).toBe(2 * plain.perHour);
-    // the boost outlasts the filling: half the time; it ends first: the time it saved, off the plain time
-    expect(during(1_000 * HOUR).fullInMs).toBeCloseTo(plain.fullInMs! / 2, 3);
+    expect(during(8 * HOUR).perHour).toBe(Math.round(1.1 * plain.perHour));
+    // the boost outlasts the filling: a tenth faster; it ends first: the time it saved, off the plain time
+    expect(during(1_000 * HOUR).fullInMs).toBeCloseTo(plain.fullInMs! / 1.1, 3);
     expect(plain.fullInMs!).toBeGreaterThan(HOUR);
-    expect(during(HOUR / 2).fullInMs).toBeCloseTo(plain.fullInMs! - HOUR / 2, 3);
+    expect(during(HOUR / 2).fullInMs).toBeCloseTo(plain.fullInMs! - HOUR / 20, 3);
     expect(during(0)).toEqual(plain);
   });
 
@@ -149,5 +149,27 @@ describe('v2 the shop’s news', () => {
     expect(n).toBeGreaterThan(0);
     const more: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'x', type: 'BASTION', level: 1 }] } };
     expect(shopNews(more)).toBeLessThanOrEqual(n);
+  });
+});
+
+describe('v2 the gears over a boosted collector (owner 2026-12-29)', () => {
+  const start = settleDoc(withStarterCollectors(starterBase(T0)), T0);
+  const boosted = (doc: BaseDoc, until: number): BaseDoc => ({ ...doc, econ: { ...doc.econ, boostUntil: until } });
+  const collectors = start.econ.buildings.filter((b) => collectorResource(b.type)).map((b) => b.id);
+  const idsAt = (doc: BaseDoc, now: number) => [...boostedIds(doc, machinesOf(doc, now), now)];
+
+  it('turn over every working collector while the boost lasts, and over nothing else', () => {
+    expect(collectors.length).toBeGreaterThan(0);
+    expect(idsAt(boosted(start, T0 + HOUR), T0)).toEqual(collectors);
+    expect(idsAt(boosted(start, T0), T0)).toEqual([]);
+    expect(idsAt(start, T0)).toEqual([]);
+  });
+
+  it('never over a collector that makes nothing: one being upgraded, or all of them after a day with no collect', () => {
+    const [first, ...rest] = collectors;
+    const upgrading = { ...start, econ: { ...start.econ, buildings: start.econ.buildings.map((b) => (b.id === first ? { ...b, upgradeEndsAt: T0 + HOUR } : b)) } };
+    expect(idsAt(boosted(upgrading, T0 + HOUR), T0)).toEqual(rest);
+    const late = T0 + 25 * HOUR;
+    expect(idsAt(settleDoc(boosted(start, late + HOUR), late), late)).toEqual([]);
   });
 });

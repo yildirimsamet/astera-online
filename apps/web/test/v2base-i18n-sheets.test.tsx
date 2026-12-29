@@ -102,6 +102,21 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
     expect(btn).not.toHaveTextContent(/Nothing to collect/i);
   });
 
+  it('the hourly rate says it holds the raid boost, only while the boost lasts (owner 2026-12-29)', () => {
+    const start = settleDoc(withStarterCollectors(starterBase(T0)), T0);
+    const doc = { ...start, econ: { ...start.econ, boostUntil: T0 + 3_600_000 } };
+    const note = i18n.t('base2.boost.included', { boost: '+10%' });
+    const sheet = (now: number) => <ResourceSheet resource="ALLOY" doc={doc} now={now} machines={machinesOf(doc, T0)} onCollect={vi.fn()} onClose={vi.fn()} />;
+    const { rerender } = render(sheet(T0));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    rerender(sheet(T0 + 3_600_000));
+    expect(screen.queryByText(note)).toBeNull();
+    // Every refinery being upgraded: nothing is made, so there is no boost in it to speak of.
+    const idle = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 3_600_000 } : b)) } };
+    rerender(<ResourceSheet resource="ALLOY" doc={idle} now={T0} machines={machinesOf(idle, T0)} onCollect={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('still says nothing to collect when storage has room and collectors are empty', () => {
     const start = withStarterCollectors(starterBase(T0));
     const emptyDoc = settleDoc({
