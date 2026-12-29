@@ -114,10 +114,12 @@ describe('v2 Commander Ship server integration (Faz 1.3)', () => {
     await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, atkRow.planetId));
     await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, defRow.planetId));
 
-    // Parked Commander visible on galaxy map before launch
+    // Parked Commander visible on galaxy map before launch (both public sight AND owner /api/commander-ship)
     const parkedBefore = await visibleParkedShips(t.db, [atkRow.planetId, defRow.planetId], t.clock.now());
     expect(parkedBefore.get(atkRow.planetId)).toMatchObject({ level: 3, docked: false });
     expect(parkedBefore.get(defRow.planetId)).toMatchObject({ level: 3, docked: false });
+    const ownBefore = (await atk.call('GET', '/api/commander-ship')).json<{ ship: { class: string; level: number; status: string } | null }>();
+    expect(ownBefore.ship).toMatchObject({ class: 'akinci', level: 3, status: 'ready' });
 
     const launched = await atk.call('POST', '/api/fleet/launch', {
       targetPlanetId: defRow.planetId,
@@ -126,6 +128,12 @@ describe('v2 Commander Ship server integration (Faz 1.3)', () => {
     });
     expect(launched.statusCode, launched.body).toBe(200);
     const launchData = launched.json<{ missionId: string; arriveAt: string }>();
+
+    // Own /api/commander-ship marks away ('admiral'), and own /api/session/pending carries `admiral` for Galaxy + countdown strip
+    const ownAway = (await atk.call('GET', '/api/commander-ship')).json<{ ship: { status: string } | null }>();
+    expect(ownAway.ship?.status).toBe('admiral');
+    const ownPending = (await atk.call('GET', '/api/session/pending')).json<{ pending: { id?: string; admiral?: { ship: string; level: number } }[] }>();
+    expect(ownPending.pending.find((p) => p.id === launchData.missionId)?.admiral).toEqual({ ship: 'akinci', level: 3 });
 
     // Dynamic commanderAway is true while in flight & blocks hull swap
     const awayView = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
@@ -239,6 +247,12 @@ describe('v2 Commander Ship server integration (Faz 1.3)', () => {
     expect(ret).toBeDefined();
     expect(ret?.commander).toEqual({ hull: 'AKINCI', level: 1 });
     expect(baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json()).doc.commanderAway).toBe(true);
+    // Player's own pending countdown strip + Galaxy flight list AND public traffic escorts both carry the lone returning Commander!
+    const retPending = (await atk.call('GET', '/api/session/pending')).json<{ pending: { id?: string; leg?: string; admiral?: { ship: string; level: number } }[] }>();
+    expect(retPending.pending.find((p) => p.id === ret!.id)).toMatchObject({ leg: 'return', admiral: { ship: 'akinci', level: 1 } });
+    const [atkPlanet] = await t.db.select({ seasonId: planets.seasonId }).from(planets).where(eq(planets.id, atkRow.planetId));
+    const retEscorts = await loadTrafficEscorts(t.db, atkPlanet!.seasonId);
+    expect(retEscorts.get(ret!.id)).toEqual({ ship: 'akinci', level: 1 });
 
     // Once the lone Commander return flight lands, commanderAway becomes falsy and Commander can be swapped again!
     t.clock.set(ret!.arriveAt);

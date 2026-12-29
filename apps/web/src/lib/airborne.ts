@@ -66,8 +66,9 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
   const threads = [...data?.pending ?? [], ...monumentPendingThreads(monuments.data, now)];
   const runs = (mining.data?.runs ?? []).filter((run) => run.status !== 'done');
   const seen = traffic.data?.contacts ?? [];
+  const baseGame = useBaseGame();
   /** Your fleets over a base: the flight is spent, and the orbit's clock is the one that counts (owner 2026-12-23). */
-  const overTarget = new Map(myRaids(useBaseGame()?.raids ?? []).map((raid) => [raid.missionId, raid]));
+  const overTarget = new Map(myRaids(baseGame?.raids ?? []).map((raid) => [raid.missionId, raid]));
   const moonPlanetIds = new Set(galaxy.data?.moons?.list.map((m) => m.planetId) ?? []);
   const worldKindById = new Map(galaxy.data?.planets.map((w) => [w.id, w.kind]) ?? []);
   const worldNameById = new Map(galaxy.data?.planets.map((w) => [w.id, w.name]) ?? []);
@@ -116,7 +117,7 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
         // A probe flies with an empty fleet: a count of nothing is no line (owner 2026-11-17).
         detail: [incomingDetail(thread, contactFor(thread, seen)) ?? (thread.fleet
           ? fleetCount(thread.fleet) > 0 ? t('pendingStrip.craftCount', { count: fleetCount(thread.fleet) }) : null
-          : t('pendingStrip.craftUnknown')), escortLine(thread)].filter(part => part !== null).join(' '),
+          : t('pendingStrip.craftUnknown')), escortLine(thread, baseGame !== null)].filter(part => part !== null).join(' '),
         ...(raid ? { state: t(raid.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${raid.phase}`) } : {}),
         arrival: raid ? raid.endsAt ?? now : arrivalOf(thread),
         ...(raid?.endsAt === null ? { clockless: true as const } : {}),

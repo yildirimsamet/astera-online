@@ -7,17 +7,17 @@ import { placed, shipProfile, type SiegeUnit } from '@astera/rules/siege2d';
  * the room it keeps, how high it cruises, where its nose and tail are, and when it flashes or shows its health.
  * Nothing here is read by the battle.
  */
-/** Heroic battlefield widths (tiles) for the 3 Commander Ship 3D models — visibly larger than escort hulls. */
+/** Heroic battlefield widths (tiles) for the 3 Commander Ship 3D models — unmistakably larger than escort hulls. */
 export const COMMANDER_LOOK: Readonly<Record<CommanderHull, number>> = {
-  AKINCI: 2.35,
-  HISAR: 2.75,
-  KILAVUZ: 2.45,
+  AKINCI: 3.05,
+  HISAR: 3.45,
+  KILAVUZ: 3.15,
 };
-/** Signature dark-outline inks matching each polished Commander Ship GLB. */
+/** Signature crisp Hero rim-outline inks matching each Commander hull's tactical palette. */
 export const COMMANDER_OUTLINE: Readonly<Record<CommanderHull, string>> = {
-  AKINCI: '#ce995a',
-  HISAR: '#5b8ba8',
-  KILAVUZ: '#3d6e57',
+  AKINCI: '#ffbe55',
+  HISAR: '#56d8ff',
+  KILAVUZ: '#c084fc',
 };
 /** How wide a ship's hull is drawn, in tiles: the battle engine's own size table, so what is drawn is what takes room. */
 export const shipLook = (ship: ShipType): number => SHIP_SIZE[ship];

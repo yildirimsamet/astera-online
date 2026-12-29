@@ -24,10 +24,10 @@ import { rocketMotes } from './siegeFx.js';
 import { meshopt } from './useKitMesh.js';
 
 const HALF = GRID.size / 2;
-/** Ship display scale on the 6×3 armored runway strip. */
-const SHIP_SCALE = 1.02;
+/** Hero flagship display scale on the 6×3 armored runway strip. */
+const SHIP_SCALE = 1.14;
 /** Landing-strut clearance above the armored deck plate. */
-const GEAR_CLEARANCE = 0.12;
+const GEAR_CLEARANCE = 0.14;
 
 const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
   AKINCI: '/assets/v2base/commander/commander_akinci.glb',
@@ -35,10 +35,17 @@ const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
   KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
 };
 
-const HULL_FLAME: Readonly<Record<CommanderHull, { variant: EngineFlameVariant; radius: number; seed: number }>> = {
-  AKINCI: { variant: 'solar', radius: 0.22, seed: 11 },
-  HISAR: { variant: 'cryo', radius: 0.30, seed: 23 },
-  KILAVUZ: { variant: 'vacuum', radius: 0.24, seed: 37 },
+/** Distinct premium Yarık volumetric flame recipe + multi-nozzle layout + hero deck accent per Commander hull (Cargo Rocket owns 'cryo'). */
+const HULL_FLAME: Readonly<Record<CommanderHull, {
+  variant: EngineFlameVariant;
+  nozzlesX: readonly number[];
+  radius: number;
+  seed: number;
+  accent: string;
+}>> = {
+  AKINCI: { variant: 'solar', nozzlesX: [-0.26, 0.26], radius: 0.16, seed: 11, accent: '#f5a623' },
+  HISAR: { variant: 'siege', nozzlesX: [-0.42, -0.15, 0.15, 0.42], radius: 0.14, seed: 23, accent: '#38bdf8' },
+  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0, 0.28], radius: 0.15, seed: 37, accent: '#a855f7' },
 };
 
 interface Move {
@@ -50,7 +57,9 @@ interface CommanderRig {
   group: THREE.Group;
   ship: THREE.Group;
   flames: EngineFlameBatch;
-  flameMatrix: THREE.Matrix4;
+  flameMatrices: THREE.Matrix4[];
+  heroRing: THREE.Mesh;
+  heroRingMaterial: THREE.ShaderMaterial;
   shadow: THREE.Mesh;
   shadowMaterial: THREE.ShaderMaterial;
   deckLift: number;
@@ -89,21 +98,61 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     const tailY = (box.min.y + box.max.y) * 0.48;
     const tailZ = box.max.z - 0.08;
 
+    const spec = HULL_FLAME[hull];
     noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
-    const flames = new EngineFlameBatch(noise, { capacity: 1, quality: 'standard' });
+    const flames = new EngineFlameBatch(noise, { capacity: spec.nozzlesX.length, quality: 'standard' });
     flames.mesh.renderOrder = ORDER + 0.5;
     flames.mesh.visible = false;
     owned.push(flames.mesh.geometry, flames.mesh.material);
 
-    // Ship GLB has nose along -Z and tail along +Z; rotate nozzle 180° around Y so exhaust fires behind tail (+Z).
-    const flameMatrix = new THREE.Matrix4()
-      .makeTranslation(0, tailY, tailZ)
-      .multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+    // Ship GLB has nose along -Z and tail along +Z; rotate each nozzle 180° around Y so exhaust fires behind tail (+Z).
+    const flipY = new THREE.Matrix4().makeRotationY(Math.PI);
+    const flameMatrices = spec.nozzlesX.map((nx) =>
+      new THREE.Matrix4().makeTranslation(nx, tailY, tailZ).multiply(flipY),
+    );
 
     const ship = new THREE.Group();
     ship.rotation.order = 'YXZ';
     ship.add(model, flames.mesh);
     ship.visible = false;
+
+    // Crisp hard-edged rotating Hero docking holo-ring on the runway deck around the parked flagship.
+    const heroRingMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(spec.accent) },
+        uTime: { value: 0 },
+        uAlpha: { value: 1 },
+      },
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: /* glsl */`
+        varying vec2 vP;
+        void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uColor;
+        uniform float uTime;
+        uniform float uAlpha;
+        varying vec2 vP;
+        void main() {
+          float r = length(vP);
+          float a = atan(vP.y, vP.x) + uTime * 0.55;
+          float w = max(fwidth(r), 0.01);
+          float outer = 1.0 - smoothstep(0.022 - w, 0.022 + w, abs(r - 0.45));
+          float arcs = step(0.16, mod(a / 1.5707963 + 8.0, 1.0));
+          float inner = (1.0 - smoothstep(0.012 - w, 0.012 + w, abs(r - 0.37))) * step(0.55, mod((-a * 1.4) / 1.0471975 + 12.0, 1.0));
+          float ticks = (1.0 - smoothstep(0.04 - w, 0.04 + w, abs(r - 0.48))) * step(0.95, abs(cos(a * 2.0)));
+          float mask = max(max(outer * arcs, inner * 0.65), ticks);
+          float alpha = mask * uAlpha * 0.9;
+          if (alpha < 0.02) discard;
+          gl_FragColor = vec4(uColor * 1.2, alpha);
+        }`,
+    });
+    const heroRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), heroRingMaterial);
+    heroRing.renderOrder = 2;
+    heroRing.frustumCulled = false;
+    heroRing.visible = false;
+    owned.push(heroRingMaterial, heroRing.geometry);
 
     const shadowMaterial = new THREE.ShaderMaterial({
       vertexShader: FLAME_VERTEX,
@@ -123,9 +172,9 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     owned.push(shadowMaterial, shadow.geometry);
 
     const group = new THREE.Group();
-    group.add(ship, shadow);
-    return { group, ship, flames, flameMatrix, shadow, shadowMaterial, deckLift, shadowSpan, owned };
-  }, [gl, gltf, noise]);
+    group.add(ship, heroRing, shadow);
+    return { group, ship, flames, flameMatrices, heroRing, heroRingMaterial, shadow, shadowMaterial, deckLift, shadowSpan, owned };
+  }, [gl, gltf, noise, hull]);
 
   useLayoutEffect(() => () => {
     for (const o of built.owned) o.dispose();
@@ -154,18 +203,32 @@ function applyCommanderPose(
   rig.shadow.scale.setScalar(rig.shadowSpan * ground.scale);
   rig.shadowMaterial.uniforms.uAlpha!.value = ground.alpha;
 
-  const burn = !pose.gone && (pose.throttle > 0.04 || pose.reverseBurn);
+  // Show crisp Hero docking ring cleanly above the armored runway deck while grounded/parked, fading as the ship climbs out.
+  const ringAlpha = pose.gone ? 0 : Math.max(0, 1 - pose.y / 2.2);
+  rig.heroRing.visible = ringAlpha > 0.02;
+  if (rig.heroRing.visible) {
+    rig.heroRing.position.set(world.x, RUNWAY_DECK_Y + 0.26, world.z);
+    rig.heroRing.scale.setScalar(rig.shadowSpan * 0.92);
+    rig.heroRingMaterial.uniforms.uTime!.value = seconds;
+    rig.heroRingMaterial.uniforms.uAlpha!.value = ringAlpha;
+  }
+
+  // Keep volumetric Yarık engines softly idling while parked so the Hero flagship reads alive and fueled.
+  const idleThrottle = pose.landed ? 0.48 + 0.08 * Math.sin(seconds * 2.8) : 0;
+  const effectiveThrottle = Math.max(idleThrottle, pose.reverseBurn ? Math.max(0.6, pose.throttle) : pose.throttle);
+  const burn = !pose.gone && effectiveThrottle > 0.04;
   rig.flames.mesh.visible = burn;
   if (burn) {
     const spec = HULL_FLAME[hull];
-    const throttle = pose.reverseBurn ? Math.max(0.55, pose.throttle) : pose.throttle;
-    rig.flames.set(0, {
-      variant: pose.reverseBurn ? 'cryo' : spec.variant,
-      matrix: rig.flameMatrix,
-      length: 0.6 + 1.5 * throttle,
-      nozzleRadius: spec.radius,
-      throttle,
-      seed: spec.seed,
+    rig.flameMatrices.forEach((matrix, i) => {
+      rig.flames.set(i, {
+        variant: pose.reverseBurn ? 'cryo' : spec.variant,
+        matrix,
+        length: pose.landed ? 0.56 + 0.18 * effectiveThrottle : 0.72 + 1.55 * effectiveThrottle,
+        nozzleRadius: spec.radius,
+        throttle: effectiveThrottle,
+        seed: spec.seed + i * 19,
+      });
     });
     rig.flames.update(seconds);
   }
@@ -207,6 +270,7 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
     if (m === null) {
       if (away) {
         rig.ship.visible = false;
+        rig.heroRing.visible = false;
         rig.shadow.visible = false;
         rig.flames.mesh.visible = false;
       } else {
@@ -221,6 +285,7 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
       if (sample.gone) {
         s.move = null;
         rig.ship.visible = false;
+        rig.heroRing.visible = false;
         rig.shadow.visible = false;
         rig.flames.mesh.visible = false;
         return;

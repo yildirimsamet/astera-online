@@ -1415,7 +1415,7 @@ export function GalaxyView({
   };
   const moonsAvailable = season.data?.features?.moons === true;
   const arenaAvailable = onEnterArena !== undefined;
-  const commanderShip = useCommanderShip(arenaAvailable);
+  const commanderShip = useCommanderShip(arenaAvailable || baseGame);
   const park = parkedShip(commanderShip.data, Date.now());
   const homeward = homewardShip(commanderShip.data, Date.now());
 
@@ -1732,7 +1732,11 @@ export function GalaxyView({
         aegisLevel={planet.data?.instruments.AEGIS ?? 0}
         parkedShip={park}
         homewardShip={homeward}
-        onOpenShip={() => { if (!onBase) onPanel('ship'); }}
+        onOpenShip={() => {
+          if (onBase) return;
+          if (game) game.openBase();
+          else onPanel('ship');
+        }}
         onOpenCommander={(node) => {
           if (onBase) return;
           if (node.controllerPlayerId !== undefined) setLegacyOf({ playerId: node.controllerPlayerId, name: node.owner });

@@ -1189,8 +1189,13 @@ function Flight({
           focused={focused}
         />
 
-        {thread.admiral && markers && <Suspense fallback={null}>
-          <EscortShipModel escort={thread.admiral} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickFleet} />
+        {thread.admiral && <Suspense fallback={null}>
+          <EscortShipModel
+            escort={thread.admiral}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            length={ESCORT_LENGTH * style.scale}
+            onPointerUp={pickFleet}
+          />
         </Suspense>}
 
         {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
@@ -2942,8 +2947,14 @@ function Foreign({
         {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickContact} hitboxKind="contact" />}
         {(contact.engagement ?? contact.orbiting) && markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => contactStatus(contact, now)} />}
 
-        {contact.kind === 'fleet' && contact.admiral && markers && <Suspense fallback={null}>
-          <EscortShipModel escort={contact.admiral} own={false} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickContact} />
+        {contact.kind === 'fleet' && contact.admiral && <Suspense fallback={null}>
+          <EscortShipModel
+            escort={contact.admiral}
+            own={false}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            length={ESCORT_LENGTH * style.scale}
+            onPointerUp={pickContact}
+          />
         </Suspense>}
 
         <TrackingMark

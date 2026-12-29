@@ -20448,3 +20448,166 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 /* What a place pays, in the gem's own colour (`GemPrize`). */
 .gk-gemprize { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 4px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-md); background: var(--gk-deck-ink); font-size: var(--gk-t-lead); font-weight: 700; line-height: 1.3; white-space: nowrap; color: var(--gk-gem); }
 .gk-gemprize img { width: 17px; height: 17px; object-fit: contain; }
+
+/* ── COMMANDER SHIP HANGAR SHEET (`CommanderSheet`, owner 2026-12-29): flagship showcase, 3-hull comparison deck, stat bars & ability dossier ── */
+.gk-cmd { display: grid; gap: 10px; }
+.gk-cmd-deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.gk-cmd-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 6px 8px;
+  border: 1px solid var(--gk-metal-edge);
+  background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
+  color: var(--gk-ink);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.gk-cmd-card:active { transform: translateY(1px); }
+.gk-cmd-card__bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--hull) 42%, transparent);
+}
+.gk-cmd-card[aria-selected='true'] {
+  border-color: var(--hull);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hull) 16%, var(--gk-metal-2)), var(--gk-metal-3));
+}
+.gk-cmd-card[aria-selected='true'] .gk-cmd-card__bar { background: var(--hull); }
+.gk-cmd-card[data-locked='true'] .gk-cmd-card__art { filter: grayscale(0.88) brightness(0.62); }
+.gk-cmd-card__art { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.65)); }
+.gk-cmd-card__name { font-size: var(--gk-t-body); line-height: 1.1; }
+.gk-cmd-card__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gk-ink-2);
+  background: var(--gk-deck-ink);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-card__tag .gk-glyph { width: 10px; height: 10px; }
+.gk-cmd-card__tag--on { color: var(--hull); border-color: color-mix(in srgb, var(--hull) 65%, transparent); }
+.gk-cmd-card__tag--lock { color: var(--gk-ink-3); }
+
+.gk-cmd-stage {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 11px;
+  border: 1px solid color-mix(in srgb, var(--hull) 52%, var(--gk-metal-edge));
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, color-mix(in srgb, var(--hull) 12%, #0c1420), #09101a);
+  overflow: hidden;
+}
+.gk-cmd-stage[data-ready='true'] { border-color: var(--gk-action-hi, var(--hull)); }
+.gk-cmd-stage__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.gk-cmd-stage__id { display: grid; gap: 2px; min-width: 0; }
+.gk-cmd-stage__role {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hull);
+}
+.gk-cmd-stage__role .gk-glyph { width: 13px; height: 13px; }
+.gk-cmd-stage__name { margin: 0; font-size: var(--gk-t-title); line-height: 1.05; color: var(--gk-ink); }
+.gk-cmd-stage__badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.gk-cmd-pill {
+  padding: 2px 7px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gk-ink-2);
+  background: var(--gk-deck-ink);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-pill--warn { color: var(--gk-warn); border-color: color-mix(in srgb, var(--gk-warn) 55%, transparent); }
+
+.gk-cmd-stage__bay {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 138px;
+  margin-block: -2px;
+}
+.gk-cmd-stage__ring {
+  position: absolute;
+  width: 146px;
+  height: 54px;
+  bottom: 10px;
+  border: 2px solid color-mix(in srgb, var(--hull) 55%, transparent);
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hull) 10%, transparent), rgba(4, 8, 14, 0.55));
+}
+.gk-cmd-stage__ship {
+  position: relative;
+  z-index: 1;
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.72));
+  animation: gk-podium-hang 4.4s ease-in-out infinite;
+}
+.gk-cmd-stage__xp { position: relative; z-index: 1; }
+.gk-cmd-stage__sub { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); text-align: center; }
+
+.gk-cmd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.gk-cmd-stat {
+  display: grid;
+  gap: 5px;
+  padding: 8px 9px;
+  background: var(--gk-metal-3);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-stat__head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.gk-cmd-stat__label { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-cmd-stat__label .gk-glyph { width: 13px; height: 13px; color: var(--hull); }
+.gk-cmd-stat__nums { display: inline-flex; align-items: baseline; gap: 4px; font-size: var(--gk-t-body); color: var(--gk-ink); }
+.gk-cmd-stat__next { font-style: normal; font-size: var(--gk-t-small); font-weight: 700; color: var(--gk-good); }
+.gk-cmd-stat__track { height: 5px; background: var(--gk-deck-ink); overflow: hidden; }
+.gk-cmd-stat__fill { display: block; height: 100%; background: var(--hull); }
+
+.gk-cmd-skills { display: grid; gap: 7px; }
+.gk-cmd-skill {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--gk-metal-3);
+  border: 1px solid var(--gk-metal-edge);
+  border-left-width: 3px;
+}
+.gk-cmd-skill--passive { border-left-color: var(--gk-self); }
+.gk-cmd-skill--active { border-left-color: var(--hull); }
+.gk-cmd-skill__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--gk-t-floor);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gk-ink);
+}
+.gk-cmd-skill--passive .gk-cmd-skill__badge { color: var(--gk-self-hi); }
+.gk-cmd-skill--active .gk-cmd-skill__badge { color: var(--hull); }
+.gk-cmd-skill__badge .gk-glyph { width: 13px; height: 13px; }
+.gk-cmd-skill__text { margin: 0; font-size: var(--gk-t-small); line-height: 1.38; color: var(--gk-ink-2); }
+
+.gk-cmd-foot { display: grid; gap: 8px; }
+.gk-cmd-instant { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gk-t-small); color: var(--gk-self-hi); }
+.gk-cmd-instant .gk-glyph { width: 12px; height: 12px; }

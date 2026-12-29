@@ -8,6 +8,7 @@ import { arenaCopy } from '../arena/copy.js';
 import { clockText } from '../arena/hangarDesk.js';
 import { useNow } from '../lib/time.js';
 import { radial, shipDecoders, useGalaxyShipModels, type ShipModel } from '../arena/hangar/shipModels.js';
+import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
 import { HitboxMaterial } from './hitboxDebug.js';
 import { PARK, parkPose, type ParkedShip } from './parkedShip.js';
 import type { PlanetNode } from './scene.js';
@@ -73,8 +74,73 @@ function LoadedShipBody({ model, lit }: { model: ShipModel; lit: boolean }) {
     <group rotation={[0, model.normalize?.yaw ?? 0, 0]} scale={model.normalize?.scale ?? 1}>
       <primitive object={body.scene} />
     </group>
-    {lit && <CommanderDrive model={model} glow={glow} />}
+    {model.heroAccent && <V2HeroRing color={model.heroAccent} />}
+    {lit && (model.flameVariant
+      ? <V2CommanderDrive model={model} variant={model.flameVariant} />
+      : <CommanderDrive model={model} glow={glow} />)}
   </>;
+}
+
+/** Crisp hard-edged segmented tactical ring identifying a v2 Hero Commander Flagship in Galaxy view. */
+function V2HeroRing({ color }: { color: string }) {
+  const mat = useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    vertexShader: /* glsl */`
+      varying vec2 vP;
+      void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor;
+      uniform float uTime;
+      varying vec2 vP;
+      void main() {
+        float r = length(vP);
+        float a = atan(vP.y, vP.x) + uTime * 0.45;
+        float w = max(fwidth(r), 0.008);
+        // Razor-crisp segmented 3-arc command reticle + 4 cardinal ticks
+        float ring = 1.0 - smoothstep(0.014 - w, 0.014 + w, abs(r - 0.41));
+        float arc = step(0.18, mod(a / 2.0943951 + 10.0, 1.0));
+        float tickRing = 1.0 - smoothstep(0.024 - w, 0.024 + w, abs(r - 0.44));
+        float tickAng = step(0.95, abs(cos(a * 2.0)));
+        float mask = max(ring * arc, tickRing * tickAng);
+        if (mask < 0.05) discard;
+        gl_FragColor = vec4(uColor * 1.15, mask * 0.85);
+      }`,
+  }), [color]);
+  const geo = useMemo(() => new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2), []);
+  useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
+  useVisualFrame(({ clock }) => { mat.uniforms.uTime!.value = clock.elapsedTime; });
+  return <mesh name="commander-hero-ring" geometry={geo} material={mat} position={[0, -0.04, 0]} renderOrder={998} />;
+}
+
+/** Volumetric Yarık EngineFlameBatch thrusters for v2 Commander Ships orbiting & escorting in Galaxy view. */
+function V2CommanderDrive({ model, variant }: { model: ShipModel; variant: EngineFlameVariant }) {
+  const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
+  const built = useMemo(() => {
+    noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+    const count = Math.max(1, model.engines.length);
+    const batch = new EngineFlameBatch(noise, { capacity: count, quality: 'standard' });
+    batch.mesh.renderOrder = 1000;
+    const m = new THREE.Matrix4();
+    model.engines.forEach((at, i) => {
+      m.makeTranslation(at[0], at[1], at[2]);
+      batch.set(i, {
+        variant,
+        matrix: m,
+        length: Math.max(0.32, model.nozzle * 9.5),
+        nozzleRadius: model.nozzle,
+        throttle: 0.92,
+        seed: 17 + i * 31,
+      });
+    });
+    return batch;
+  }, [noise, model, variant]);
+  useEffect(() => () => { built.mesh.geometry.dispose(); built.mesh.material.dispose(); }, [built]);
+  useVisualFrame(({ clock }) => { built.update(clock.elapsedTime); });
+  return <primitive object={built.mesh} />;
 }
 
 function CommanderDrive({ model, glow }: { model: ShipModel; glow: THREE.Texture }) {
@@ -134,7 +200,7 @@ export function ShipTag({ park, onSelect, own = true, v2 = false }: { park: Park
   return <button type="button" data-scene-tap="" onClick={event => { event.stopPropagation(); onSelect(); }}
     className="pointer-events-none -translate-x-1/2 translate-y-2 whitespace-nowrap px-2 py-1.5 galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label" data-part="commander-ship-tag">
     {park.docked && park.until !== null ? <DockClock reason={park.reason === 'service' ? c.servicing : c.repairing} until={park.until} />
-      : <span className={own ? "text-v2-self" : "text-v2-ink-2"}>{shipName} · {c.level(park.level)}</span>}
+      : <span className={own ? "text-v2-self" : "text-v2-ink-2"}>{v2 ? `★ ${shipName}` : shipName} · {c.level(park.level)}</span>}
   </button>;
 }
 

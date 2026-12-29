@@ -342,14 +342,14 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       const mark = struck.current.get(u.idx)!;
       mark.ghost = barGhost(mark.ghost, u.health, since, delta * speed);
       const worn = u.guard !== undefined && u.guard < 1 && since < BAR_HOLD_S;
-      // A broken barrier keeps its countdown in view until it is back (R3).
-      if (!barShown(u.health, since) && !worn && u.back === undefined) continue;
+      // Commander Ships always display their wider Hero HP bar; regular ships show when hurt or low.
+      if (!u.commander && !barShown(u.health, since) && !worn && u.back === undefined) continue;
       const key = `u${String(u.idx)}`;
       // Off the hull toward the screen's top, clear of it and of its mark: seen straight down a bar only raised over
       // the hull sat on the mark (owner 2026-12-09 R4).
-      const lift = SHIP_BAR.lift(u.ship) * (u.commander ? 1.2 : 1);
+      const lift = u.commander ? unitLook(u) * 0.55 + 0.5 : SHIP_BAR.lift(u.ship);
       const top = world(u.x, u.y, u.h + unitLook(u) * 0.35).addScaledVector(SCREEN_UP, lift);
-      barAt(key, top, SHIP_BAR.wide * (u.commander ? 1.45 : 1), u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR, mark.ghost);
+      barAt(key, top, SHIP_BAR.wide * (u.commander ? 1.72 : 1), u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR, mark.ghost);
       hurt.add(key);
       // The barrier: a thin cold bar over the hull's; empty while broken.
       // A broken one (R3): its return counted in dashes that light in turn, where the bar was.

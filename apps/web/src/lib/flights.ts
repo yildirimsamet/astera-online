@@ -186,8 +186,10 @@ export const runArrival = (run: MiningRun): number =>
 export const arrivalOf = (thread: PendingThread): number => thread.arriveAt.getTime();
 
 /** F25: the commander ship flying with a wave of yours, for the line under its row; null without one. */
-export function escortLine(thread: Pick<PendingThread, 'admiral'>): string | null {
+export function escortLine(thread: Pick<PendingThread, 'admiral'>, v2 = false): string | null {
   if (!thread.admiral) return null;
   const c = arenaCopy();
-  return i18n.t('pendingStrip.escorted', { ship: c.classes[thread.admiral.ship].name, level: c.level(thread.admiral.level) });
+  const hullKey = thread.admiral.ship === 'akinci' ? 'AKINCI' : thread.admiral.ship === 'muhafiz' ? 'HISAR' : 'KILAVUZ';
+  const ship = v2 ? i18n.t(`base2.commander.hulls.${hullKey}.name`) : c.classes[thread.admiral.ship].name;
+  return i18n.t('pendingStrip.escorted', { ship, level: c.level(thread.admiral.level) });
 }

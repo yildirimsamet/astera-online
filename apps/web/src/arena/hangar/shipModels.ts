@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SHIP_CLASSES, type ShipClass } from '@astera/rules/arena';
+import type { EngineFlameVariant } from '../../vfx/engineFlames.js';
 import { memoryTight, packsFor, WEBP_PACK } from '../assets/load.js';
 import { parseReferenceManifest } from '../assets/manifest.js';
 import { ktx2Ready, sharedKtx2 } from '../assets/memory.js';
@@ -27,30 +28,40 @@ export interface ShipModel {
   ktx2: boolean;
   /** Optional visual normalization for static v2 Commander GLBs (nose -Z, span ~2.3 units). */
   normalize?: { yaw?: number; scale?: number };
+  /** Premium Yarık volumetric EngineFlameBatch recipe for v2 Commander Ships. */
+  flameVariant?: EngineFlameVariant;
+  /** Crisp signature Hero tactical ring accent color for v2 Commander Ships. */
+  heroAccent?: string;
 }
 
 /** Static Meshopt+WebP Commander hulls bundled in `public/assets/v2base/commander/` for v2 servers (no arena backend). */
 const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
   akinci: {
     url: '/assets/v2base/commander/commander_akinci.glb',
-    engines: [[-0.04, 0.005, -0.22], [0.04, 0.005, -0.22]],
-    nozzle: 0.018,
+    engines: [[-0.055, 0.008, -0.27], [0.055, 0.008, -0.27]],
+    nozzle: 0.044,
     ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.21 },
+    normalize: { yaw: Math.PI, scale: 0.27 },
+    flameVariant: 'solar',
+    heroAccent: '#f5a623',
   },
   muhafiz: {
     url: '/assets/v2base/commander/commander_hisar.glb',
-    engines: [[-0.07, 0.0, -0.23], [0.07, 0.0, -0.23]],
-    nozzle: 0.022,
+    engines: [[-0.105, 0.0, -0.28], [-0.038, 0.0, -0.28], [0.038, 0.0, -0.28], [0.105, 0.0, -0.28]],
+    nozzle: 0.040,
     ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.22 },
+    normalize: { yaw: Math.PI, scale: 0.28 },
+    flameVariant: 'siege',
+    heroAccent: '#38bdf8',
   },
   kilavuz: {
     url: '/assets/v2base/commander/commander_kilavuz.glb',
-    engines: [[0, 0.01, -0.22]],
-    nozzle: 0.020,
+    engines: [[-0.068, 0.01, -0.27], [0, 0.014, -0.28], [0.068, 0.01, -0.27]],
+    nozzle: 0.040,
     ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.21 },
+    normalize: { yaw: Math.PI, scale: 0.27 },
+    flameVariant: 'vacuum',
+    heroAccent: '#a855f7',
   },
 };
 

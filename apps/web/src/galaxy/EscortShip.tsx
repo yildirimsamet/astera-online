@@ -39,6 +39,6 @@ export function EscortTag({ escort, own = true, v2 = false }: { escort: AdmiralS
   const { t } = useTranslation();
   const shipName = v2 ? t(`base2.commander.hulls.${V2_HULL_KEY[escort.ship]}.name`) : c.classes[escort.ship].name;
   return <div data-part="escort-ship-tag" className={`-translate-x-1/2 translate-y-3.5 whitespace-nowrap galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label ${own ? "text-v2-self" : "text-v2-ink-2"}`}>
-    {shipName} · {c.level(escort.level)}
+    {v2 ? `★ ${shipName}` : shipName} · {c.level(escort.level)}
   </div>;
 }

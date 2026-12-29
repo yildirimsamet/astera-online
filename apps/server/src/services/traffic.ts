@@ -1363,8 +1363,8 @@ export function projectGalaxyTraffic(
       const path = { origin: centres.origin, target: centres.target };
       const fleet = survivingFleet(snapshot, mission.id, now, at =>
         projectHpFlight(snapshot.missionCohorts?.get(flying.id) ?? [], missionFlightPath(flying, path), at, hpRadiation).fleet);
-      // Lost to radiation, it is gone; a raid's rocket that set off with no ships flies on.
-      if (fleetCount(fleet) === 0 && !(raidLeg && fleetCount(flying.fleet) === 0)) continue;
+      // Lost to radiation, it is gone; a raid's rocket or Commander Ship that set off with no regular ships flies on.
+      if (fleetCount(fleet) === 0 && !(raidLeg && fleetCount(flying.fleet) === 0) && !flying.commander) continue;
       mission = { ...mission, fleet };
     }
     // Where the craft is DRAWN flying between. The true centres are still what an

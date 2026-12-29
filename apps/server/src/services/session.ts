@@ -1,5 +1,5 @@
 import { rewardFlightFleet } from './fleetTowing.js';
-import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { AdmiralSnapshot } from '@astera/rules/arena';
 import { earlyWarningMinutes, settleDoc } from '@astera/rules/base2d';
 import { alias } from 'drizzle-orm/pg-core';
@@ -766,7 +766,7 @@ export async function pendingThreads(
       target: { x: row.targetX, y: row.targetY, z: row.targetZ } };
     const projection = model.model === 'HP' && m.kind !== 'probe' && m.kind !== 'death_star'
       ? projectHpFlight(cohorts.get(m.id) ?? [], missionFlightPath(m, ends), now, model) : null;
-    if (projection && fleetCount(projection.fleet) === 0) continue;
+    if (projection && fleetCount(projection.fleet) === 0 && !m.commander) continue;
     if (projection) m = { ...m, fleet: projection.fleet };
     const minutes = Math.max(0, Math.round((m.arriveAt.getTime() - now.getTime()) / 60_000));
 
@@ -1297,11 +1297,10 @@ export async function pendingThreads(
 async function markAdmiral(db: Queryable, playerId: string, pending: PendingThread[]): Promise<void> {
   // Most reads carry no own craft (a radar sweep, an idle world): no query for them.
   if (!pending.some(thread => thread.id && thread.kind !== 'incoming')) return;
+  const escorts = new Map<string, AdmiralSnapshot>();
   const legs = await db.select({ kind: arenaAdmiralLegs.kind, refId: arenaAdmiralLegs.refId, ship: arenaAdmirals.ship, level: arenaAdmirals.level })
     .from(arenaAdmiralLegs).innerJoin(arenaAdmirals, eq(arenaAdmirals.id, arenaAdmiralLegs.admiralId))
     .where(and(eq(arenaAdmirals.playerId, playerId), eq(arenaAdmirals.status, 'active'), isNull(arenaAdmiralLegs.finishedAt)));
-  if (legs.length === 0) return;
-  const escorts = new Map<string, AdmiralSnapshot>();
   for (const leg of legs) if (leg.kind === 'mission' || leg.kind === 'pirate') escorts.set(leg.refId, { ship: leg.ship, level: leg.level });
   const waves = legs.filter(leg => leg.kind === 'defence');
   if (waves.length > 0) {
@@ -1312,6 +1311,20 @@ async function markAdmiral(db: Queryable, playerId: string, pending: PendingThre
       for (const id of [row.out, row.back]) if (id) escorts.set(id, { ship: leg.ship, level: leg.level });
     }
   }
+  // v2 Commander Ships flying with outbound/return missions (including lone wipe returns)
+  const v2Flights = await db.select({ id: missions.id, commander: missions.commander })
+    .from(missions)
+    .where(and(eq(missions.ownerPlayerId, playerId), eq(missions.status, 'in_flight'), isNotNull(missions.commander)));
+  for (const flight of v2Flights) {
+    if (!flight.commander || escorts.has(flight.id)) continue;
+    const ship: AdmiralSnapshot['ship'] = flight.commander.hull === 'AKINCI'
+      ? 'akinci'
+      : flight.commander.hull === 'HISAR'
+        ? 'muhafiz'
+        : 'kilavuz';
+    escorts.set(flight.id, { ship, level: flight.commander.level });
+  }
+  if (escorts.size === 0) return;
   for (const thread of pending) {
     const escort = thread.id && thread.kind !== 'incoming' ? escorts.get(thread.id) : undefined;
     if (escort) thread.admiral = escort;

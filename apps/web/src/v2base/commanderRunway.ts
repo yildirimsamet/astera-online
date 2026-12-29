@@ -21,8 +21,8 @@ export const COMMANDER_PORTRAIT: Readonly<Record<CommanderHull, string>> = {
 };
 /** Height of the armored runway deck above terrain y = 0. */
 export const RUNWAY_DECK_Y = 0.16;
-/** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X, clear of blast deflector at -2.52). */
-export const PARK_LOCAL_X = -0.85;
+/** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X, stern & idling flames clear of blast deflector). */
+export const PARK_LOCAL_X = -0.55;
 const LIFTOFF_LOCAL_X = 2.4;
 
 const IGNITION_END = 0.5;

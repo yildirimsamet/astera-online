@@ -1918,8 +1918,8 @@ async function settleReturn(
     : { loot: flown.loot, salvage: flown.salvage };
   await clearMissionUnits(tx, storagePlanetId, mission.id);
   await finishAdmiralLeg(tx, at, 'mission', mission.id, fleetCount(returning));
-  // Nothing landed: the hold went with the last ship, and `radiation_lost` said so.
-  if (fleetCount(returning) === 0 && fleetCount(dosed.destroyed) > 0) return;
+  // Nothing landed: the hold went with the last ship, and `radiation_lost` said so (v2 Commander Ships still land).
+  if (fleetCount(returning) === 0 && fleetCount(dosed.destroyed) > 0 && !mission.commander) return;
   /*
     AY S34: HOME TO THE BODY IT LEFT. A wing that left from the moon lands back on it while the moon stands,
     its dock has room and the world is still the commander's; anything else comes down on the planet.
