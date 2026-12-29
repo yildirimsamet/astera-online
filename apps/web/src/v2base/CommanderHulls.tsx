@@ -42,7 +42,7 @@ const COMMANDER_BATTLE_MODEL: Readonly<Record<CommanderHull, string>> = {
   KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
 };
 
-/** Distinct premium Yarık volumetric EngineFlameBatch recipe + normalized stern nozzles per Commander hull (Cargo Rocket owns 'cryo'). */
+/** Sleek twin Yarık volumetric EngineFlameBatch nozzles (1 left, 1 right; ~17:1 aspect ratio prevents box clipping). */
 const COMMANDER_BATTLE_FLAME: Readonly<Record<CommanderHull, {
   variant: EngineFlameVariant;
   nozzlesX: readonly number[];
@@ -51,9 +51,9 @@ const COMMANDER_BATTLE_FLAME: Readonly<Record<CommanderHull, {
   length: number;
   seed: number;
 }>> = {
-  AKINCI: { variant: 'solar', nozzlesX: [-0.14, 0.14], back: 0.44, radius: 0.056, length: 0.46, seed: 11 },
-  HISAR: { variant: 'siege', nozzlesX: [-0.21, -0.075, 0.075, 0.21], back: 0.46, radius: 0.048, length: 0.42, seed: 23 },
-  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.15, 0, 0.15], back: 0.45, radius: 0.052, length: 0.44, seed: 37 },
+  AKINCI: { variant: 'solar', nozzlesX: [-0.135, 0.135], back: 0.45, radius: 0.023, length: 0.40, seed: 11 },
+  HISAR: { variant: 'siege', nozzlesX: [-0.155, 0.155], back: 0.46, radius: 0.025, length: 0.44, seed: 23 },
+  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.140, 0.140], back: 0.45, radius: 0.023, length: 0.40, seed: 37 },
 };
 
 const MAX_BATTLE_FLAMES = MAX_PER_HULL * 3 * 4;
@@ -381,7 +381,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
               u.y - HALF - fy * fSpec.back * span - fx * side * span,
             );
             state.nozzle.compose(state.nozzlePos, state.nozzleRot, state.nozzleScale);
-            const throttle = u.charged ? 1.0 : 0.82 + 0.08 * Math.sin(seconds * 5.0 + ni * 1.9);
+            const throttle = u.charged ? 0.94 : 0.74 + 0.06 * Math.sin(seconds * 5.0 + ni * 1.9);
             built.flames.set(flameIdx, {
               variant: fSpec.variant,
               matrix: state.nozzle,

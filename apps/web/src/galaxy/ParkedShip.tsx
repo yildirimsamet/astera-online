@@ -130,9 +130,10 @@ function V2CommanderDrive({ model, variant }: { model: ShipModel; variant: Engin
       batch.set(i, {
         variant,
         matrix: m,
-        length: Math.max(0.32, model.nozzle * 9.5),
+        // 17:1 length-to-nozzle aspect ratio tapers cleanly inside the raymarch proxy with zero box clipping.
+        length: Math.max(0.24, model.nozzle * 17),
         nozzleRadius: model.nozzle,
-        throttle: 0.92,
+        throttle: 0.76,
         seed: 17 + i * 31,
       });
     });

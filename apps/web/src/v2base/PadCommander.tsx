@@ -35,7 +35,7 @@ const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
   KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
 };
 
-/** Distinct premium Yarık volumetric flame recipe + multi-nozzle layout + hero deck accent per Commander hull (Cargo Rocket owns 'cryo'). */
+/** Sleek twin Yarık volumetric flame nozzles (1 left, 1 right; ~16:1 taper avoids boxy artifacts; Cargo Rocket owns 'cryo'). */
 const HULL_FLAME: Readonly<Record<CommanderHull, {
   variant: EngineFlameVariant;
   nozzlesX: readonly number[];
@@ -43,9 +43,9 @@ const HULL_FLAME: Readonly<Record<CommanderHull, {
   seed: number;
   accent: string;
 }>> = {
-  AKINCI: { variant: 'solar', nozzlesX: [-0.26, 0.26], radius: 0.16, seed: 11, accent: '#f5a623' },
-  HISAR: { variant: 'siege', nozzlesX: [-0.42, -0.15, 0.15, 0.42], radius: 0.14, seed: 23, accent: '#38bdf8' },
-  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0, 0.28], radius: 0.15, seed: 37, accent: '#a855f7' },
+  AKINCI: { variant: 'solar', nozzlesX: [-0.27, 0.27], radius: 0.068, seed: 11, accent: '#f5a623' },
+  HISAR: { variant: 'siege', nozzlesX: [-0.32, 0.32], radius: 0.076, seed: 23, accent: '#38bdf8' },
+  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0.28], radius: 0.070, seed: 37, accent: '#a855f7' },
 };
 
 interface Move {
@@ -96,7 +96,7 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     const deckLift = -box.min.y + GEAR_CLEARANCE;
     const shadowSpan = Math.max(size.x, size.z) * 1.05;
     const tailY = (box.min.y + box.max.y) * 0.48;
-    const tailZ = box.max.z - 0.08;
+    const tailZ = box.max.z + 0.02;
 
     const spec = HULL_FLAME[hull];
     noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
@@ -213,9 +213,9 @@ function applyCommanderPose(
     rig.heroRingMaterial.uniforms.uAlpha!.value = ringAlpha;
   }
 
-  // Keep volumetric Yarık engines softly idling while parked so the Hero flagship reads alive and fueled.
-  const idleThrottle = pose.landed ? 0.48 + 0.08 * Math.sin(seconds * 2.8) : 0;
-  const effectiveThrottle = Math.max(idleThrottle, pose.reverseBurn ? Math.max(0.6, pose.throttle) : pose.throttle);
+  // Keep twin volumetric Yarık engines cleanly idling while parked so the Hero flagship reads alive and fueled.
+  const idleThrottle = pose.landed ? 0.72 + 0.06 * Math.sin(seconds * 2.8) : 0;
+  const effectiveThrottle = Math.max(idleThrottle, pose.reverseBurn ? Math.max(0.65, pose.throttle) : pose.throttle);
   const burn = !pose.gone && effectiveThrottle > 0.04;
   rig.flames.mesh.visible = burn;
   if (burn) {
@@ -224,7 +224,7 @@ function applyCommanderPose(
       rig.flames.set(i, {
         variant: pose.reverseBurn ? 'cryo' : spec.variant,
         matrix,
-        length: pose.landed ? 0.56 + 0.18 * effectiveThrottle : 0.72 + 1.55 * effectiveThrottle,
+        length: pose.landed ? 0.92 + 0.18 * effectiveThrottle : 1.15 + 0.85 * effectiveThrottle,
         nozzleRadius: spec.radius,
         throttle: effectiveThrottle,
         seed: spec.seed + i * 19,

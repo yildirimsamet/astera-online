@@ -45,11 +45,13 @@ describe('Commander 3x6 Runway Kinematics (Faz 1.4)', () => {
     expect(roll1.y).toBe(0);
     expect(roll2.y).toBe(0);
 
-    // Climb lifts off with positive pitch and retracts gear
+    // Climb lifts off with nose locked to exact flight-path tangent atan2(dy, dx) and retracts gear
     const climb = takeoffAt(2.6);
+    const climbNext = takeoffAt(2.62);
     expect(climb.phase).toBe('CLIMB');
     expect(climb.y).toBeGreaterThan(2);
-    expect(climb.pitch).toBeGreaterThan(0.2);
+    const tangentTakeoff = Math.atan2(climbNext.y - climb.y, climbNext.localX - climb.localX);
+    expect(Math.abs(climb.pitch - tangentTakeoff)).toBeLessThan(0.03);
     expect(climb.gear).toBeLessThan(1);
     expect(climb.gone).toBe(false);
 
@@ -58,18 +60,22 @@ describe('Commander 3x6 Runway Kinematics (Faz 1.4)', () => {
   });
 
   it('reverses on return: glides down, flares, touches down, decelerates along the strip, and aligns to park', () => {
-    const appr = landingAt(0.3);
+    const appr = landingAt(0.35);
+    const apprNext = landingAt(0.37);
     expect(appr.phase).toBe('APPROACH');
-    expect(appr.y).toBeGreaterThan(8);
+    expect(appr.y).toBeGreaterThan(4);
     expect(appr.touched).toBe(false);
+    // Nose pitch on glide approach tracks exact descent tangent atan2(dy, -dx)
+    const tangentGlide = Math.atan2(apprNext.y - appr.y, -(apprNext.localX - appr.localX));
+    expect(Math.abs(appr.pitch - tangentGlide)).toBeLessThan(0.03);
 
-    const touch = landingAt(1.65);
+    const touch = landingAt(1.85);
     expect(touch.phase).toBe('TOUCHDOWN');
     expect(touch.y).toBeLessThan(0.5);
     expect(touch.touched).toBe(true);
 
-    const decelEarly = landingAt(1.95);
-    const decelLate = landingAt(2.45);
+    const decelEarly = landingAt(2.15);
+    const decelLate = landingAt(2.65);
     expect(decelEarly.phase).toBe('DECEL');
     expect(decelLate.phase).toBe('DECEL');
     // Decelerates backward along the strip toward PARK_LOCAL_X

@@ -38,8 +38,8 @@ export interface ShipModel {
 const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
   akinci: {
     url: '/assets/v2base/commander/commander_akinci.glb',
-    engines: [[-0.055, 0.008, -0.27], [0.055, 0.008, -0.27]],
-    nozzle: 0.044,
+    engines: [[-0.068, 0.006, -0.25], [0.068, 0.006, -0.25]],
+    nozzle: 0.015,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.27 },
     flameVariant: 'solar',
@@ -47,8 +47,8 @@ const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
   },
   muhafiz: {
     url: '/assets/v2base/commander/commander_hisar.glb',
-    engines: [[-0.105, 0.0, -0.28], [-0.038, 0.0, -0.28], [0.038, 0.0, -0.28], [0.105, 0.0, -0.28]],
-    nozzle: 0.040,
+    engines: [[-0.082, 0.0, -0.26], [0.082, 0.0, -0.26]],
+    nozzle: 0.017,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.28 },
     flameVariant: 'siege',
@@ -56,8 +56,8 @@ const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
   },
   kilavuz: {
     url: '/assets/v2base/commander/commander_kilavuz.glb',
-    engines: [[-0.068, 0.01, -0.27], [0, 0.014, -0.28], [0.068, 0.01, -0.27]],
-    nozzle: 0.040,
+    engines: [[-0.072, 0.008, -0.26], [0.072, 0.008, -0.26]],
+    nozzle: 0.015,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.27 },
     flameVariant: 'vacuum',

@@ -23,16 +23,17 @@ export const COMMANDER_PORTRAIT: Readonly<Record<CommanderHull, string>> = {
 export const RUNWAY_DECK_Y = 0.16;
 /** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X, stern & idling flames clear of blast deflector). */
 export const PARK_LOCAL_X = -0.55;
-const LIFTOFF_LOCAL_X = 2.4;
+const LIFTOFF_LOCAL_X = 2.45;
+const LIFTOFF_PITCH_DEG = 10;
 
-const IGNITION_END = 0.5;
-const ROLL_END = 1.9;
-export const TAKEOFF_TOTAL_S = 3.6;
+const IGNITION_END = 0.55;
+const ROLL_END = 1.85;
+export const TAKEOFF_TOTAL_S = 3.8;
 
-const APPROACH_END = 1.5;
-const TOUCHDOWN_END = 1.8;
-const DECEL_END = 2.6;
-export const LANDING_TOTAL_S = 3.2;
+const APPROACH_END = 1.7;
+const TOUCHDOWN_END = 2.0;
+const DECEL_END = 2.8;
+export const LANDING_TOTAL_S = 3.4;
 
 const MAX_SHADOW_H = 26;
 const DEG = Math.PI / 180;
@@ -113,13 +114,13 @@ export function takeoffAt(t: number): TakeoffSample {
     const u = clamp((t - IGNITION_END) / (ROLL_END - IGNITION_END), 0, 1);
     // Constant acceleration down the runway: s = d * u^2
     const localX = PARK_LOCAL_X + (LIFTOFF_LOCAL_X - PARK_LOCAL_X) * u * u;
-    // Nose rotation starts smoothly in the last 25% of the roll
+    // Nose rotation lifts smoothly in the final 25% of the roll up to LIFTOFF_PITCH_DEG (10°)
     const rotU = clamp((u - 0.75) / 0.25, 0, 1);
     return {
       phase: 'ROLL',
       localX,
       y: 0,
-      pitch: 16 * DEG * smooth(rotU),
+      pitch: LIFTOFF_PITCH_DEG * DEG * smooth(rotU),
       yaw: 0,
       throttle: 1,
       reverseBurn: false,
@@ -130,13 +131,16 @@ export function takeoffAt(t: number): TakeoffSample {
     };
   }
   const dt = t - ROLL_END;
-  const climbSpan = TAKEOFF_TOTAL_S - ROLL_END;
-  const u = clamp(dt / climbSpan, 0, 1);
-  // Continuous horizontal velocity from roll end: v_end = 2 * (LIFTOFF - PARK) / (ROLL_END - IGNITION_END)
-  const vEnd = (2 * (LIFTOFF_LOCAL_X - PARK_LOCAL_X)) / (ROLL_END - IGNITION_END);
-  const localX = LIFTOFF_LOCAL_X + vEnd * dt + 4.5 * dt * dt;
-  const y = 32 * Math.pow(u, 1.85);
-  const pitch = (16 + 12 * smooth(clamp(u / 0.5, 0, 1))) * DEG;
+  // Exact C1-continuous climb velocity: nose pitch tracks atan2(vy, vx) at every instant so heading === flight path!
+  const v0 = (2 * (LIFTOFF_LOCAL_X - PARK_LOCAL_X)) / (ROLL_END - IGNITION_END);
+  const vy0 = v0 * Math.tan(LIFTOFF_PITCH_DEG * DEG);
+  const ax = 7.2;
+  const ay = 8.0;
+  const vx = v0 + ax * dt;
+  const vy = vy0 + ay * dt;
+  const localX = LIFTOFF_LOCAL_X + v0 * dt + 0.5 * ax * dt * dt;
+  const y = vy0 * dt + 0.5 * ay * dt * dt;
+  const pitch = Math.atan2(vy, vx);
   const gear = 1 - smooth(clamp(dt / 0.6, 0, 1));
   const gone = t >= TAKEOFF_TOTAL_S;
   return {
@@ -154,14 +158,31 @@ export function takeoffAt(t: number): TakeoffSample {
   };
 }
 
-/** `t` seconds since return approach began on raid homecoming (reverse down the runway + turntable align). */
+/** `t` seconds since return approach began on raid homecoming (exact tangent-locked glide down the runway + flare + reverse brake + turntable align). */
 export function landingAt(t: number): LandingSample {
+  const approachPose = (u: number) => {
+    const rem = 1 - clamp(u, 0, 1);
+    // Forward speed along -X heading decelerates smoothly from 19.2 -> 4.2 tiles/s
+    const vFwd = 4.2 + 15.0 * rem;
+    const localX = LIFTOFF_LOCAL_X + APPROACH_END * (4.2 * rem + 7.5 * rem * rem);
+    // Sink rate flattens smoothly to 0 right at touchdown (u = 1)
+    const sinkExp = 1.45;
+    const vy = -14.5 * Math.pow(rem, sinkExp);
+    const y = APPROACH_END * (14.5 / (sinkExp + 1)) * Math.pow(rem, sinkExp + 1);
+    // Nose tracks exact glide slope atan2(vy, vFwd), blending gently into a +4° touchdown flare in the final 18%
+    const glidePitch = Math.atan2(vy, vFwd);
+    const flareU = smooth(clamp((u - 0.82) / 0.18, 0, 1));
+    const pitch = glidePitch * (1 - flareU) + 4 * DEG * flareU;
+    return { localX, y, pitch };
+  };
+
   if (t <= 0) {
+    const start = approachPose(0);
     return {
       phase: 'APPROACH',
-      localX: 18,
-      y: 24,
-      pitch: -12 * DEG,
+      localX: start.localX,
+      y: start.y,
+      pitch: start.pitch,
       yaw: Math.PI,
       throttle: 0.45,
       reverseBurn: false,
@@ -173,18 +194,13 @@ export function landingAt(t: number): LandingSample {
   }
   if (t < APPROACH_END) {
     const u = clamp(t / APPROACH_END, 0, 1);
-    // Decelerating glide from +18 -> +2.6 heading -X (yaw = π)
-    const localX = 18 - (18 - (LIFTOFF_LOCAL_X + 0.2)) * Math.pow(u, 0.88);
-    const y = 24 * Math.pow(1 - u, 2) + 0.35 * (1 - smooth(clamp((u - 0.85) / 0.15, 0, 1)));
-    // Nose-down glide (-12°), flaring to +6° in the final 0.4s before touchdown
-    const flareU = clamp((u - 0.72) / 0.28, 0, 1);
-    const pitch = (-12 + 18 * smooth(flareU)) * DEG;
+    const p = approachPose(u);
     const gear = smooth(clamp((u - 0.45) / 0.35, 0, 1));
     return {
       phase: 'APPROACH',
-      localX,
-      y,
-      pitch,
+      localX: p.localX,
+      y: p.y,
+      pitch: p.pitch,
       yaw: Math.PI,
       throttle: 0.45 - 0.2 * u,
       reverseBurn: false,
@@ -196,13 +212,12 @@ export function landingAt(t: number): LandingSample {
   }
   if (t < TOUCHDOWN_END) {
     const u = clamp((t - APPROACH_END) / (TOUCHDOWN_END - APPROACH_END), 0, 1);
-    const localX = (LIFTOFF_LOCAL_X + 0.2) - 0.6 * u;
-    const y = 0.2 * (1 - smooth(u));
-    const pitch = 6 * DEG * (1 - smooth(u));
+    const localX = LIFTOFF_LOCAL_X - 1.0 * u;
+    const pitch = 4 * DEG * (1 - smooth(u));
     return {
       phase: 'TOUCHDOWN',
       localX,
-      y,
+      y: 0,
       pitch,
       yaw: Math.PI,
       throttle: 0.2,
@@ -215,8 +230,8 @@ export function landingAt(t: number): LandingSample {
   }
   if (t < DECEL_END) {
     const u = clamp((t - TOUCHDOWN_END) / (DECEL_END - TOUCHDOWN_END), 0, 1);
-    // Smooth quadratic deceleration from +2.0 -> PARK_LOCAL_X (-1.6)
-    const startX = LIFTOFF_LOCAL_X - 0.4;
+    // Smooth quadratic deceleration from (LIFTOFF - 1.0) -> PARK_LOCAL_X
+    const startX = LIFTOFF_LOCAL_X - 1.0;
     const easeOut = 1 - (1 - u) * (1 - u);
     const localX = startX + (PARK_LOCAL_X - startX) * easeOut;
     return {
