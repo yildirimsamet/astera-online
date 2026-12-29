@@ -5529,17 +5529,14 @@ html:lang(ja) .gk-tab {
   font-family: var(--gk-font-text);
   font-size: var(--gk-t-lead);
   color: var(--gk-ink);
-  transition: box-shadow var(--gk-quick) var(--gk-ease), border-color var(--gk-quick) var(--gk-ease);
+  outline: none;
 }
+/* One line, however long a commander's name: a field of several lines would wrap it out of its slot. */
 .gk-field__input::placeholder {
   color: var(--gk-ink-3);
-}
-/* The rim lights under the thumb, before the keyboard opens. */
-.gk-field__input:active,
-.gk-field__input:focus {
-  outline: none;
-  border-color: var(--gk-self);
-  box-shadow: inset 0 2px 4px var(--gk-outline), 0 0 0 3px color-mix(in srgb, var(--gk-self) 30%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── list rows ─────────────────────────────────────────────────────────────── */
@@ -7221,11 +7218,6 @@ button.gk-probe__head:active {
   font-size: var(--gk-t-lead);
   color: var(--gk-ink);
   outline: none;
-}
-/* a touch on the figure lights it too: the keyboard is coming */
-.gk-qty__field:active,
-.gk-qty__field:focus {
-  box-shadow: inset 0 0 0 2px var(--gk-self);
 }
 .gk-qty__max,
 .gk-qty__reset {
@@ -17300,7 +17292,6 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   appearance: none;
   outline: none;
 }
-.gk-unit__count:focus-visible { box-shadow: 0 0 0 2px var(--gk-self-hi); }
 .gk-unit__count.gk-count--idle { color: var(--gk-ink-3); }
 .gk-unit__count:disabled { opacity: 0.5; }
 .gk-unit__art--mark { display: grid; place-items: center; }
@@ -18368,6 +18359,26 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-srow__clock { display: flex; align-items: center; gap: 6px; font-size: var(--gk-t-small); }
 .gk-srow__clock .gk-site__track { flex: 1; width: auto; }
 
+/* ── WarnPress: a warning is an icon on what it is about, its words in a box over what is below ── */
+.gk-warnpress { display: contents; }
+.gk-warnpress__key { position: relative; display: flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.gk-warnpress__key::before { content: ''; position: absolute; inset: 50% -4px auto; height: var(--gk-hit); translate: 0 -50%; }
+.gk-warnpress__key > .gk-glyph:last-child { width: 18px; height: 18px; flex: none; color: var(--gk-warn); }
+.gk-warnpress__key[aria-expanded='true'] > .gk-glyph:last-child { color: var(--gk-ink); }
+.gk-warnbox {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  z-index: 3;
+  padding: 7px 10px;
+  border: 1px solid var(--gk-warn);
+  background: var(--gk-metal-3);
+  font-size: var(--gk-t-small);
+  line-height: 1.35;
+  text-align: start;
+  color: var(--gk-ink);
+  animation: gk-rise var(--gk-quick) var(--gk-ease);
+}
+
 /* ── BattleResult (v2 battle end, UI-07/UI-08): the field darkens under a panel; the outcome in the display face,
    three stars that pop in one by one when earned (no glow: a hard scale pop and the gold paint), the wins
    counting up in rows, one press home. Owner 2026-12-03: the end of a raid is its reward moment. ── */
@@ -18383,19 +18394,32 @@ html[data-hud-stage="2"] [data-dock] {
   animation: gk-result-fade 220ms ease-out both;
 }
 /* The stage never outgrows the screen: the plate's body scrolls, its button stays (owner 2026-12-17). */
-.gk-result__stage { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; width: min(100%, 320px); max-height: 100%; min-height: 0; animation: gk-result-rise 320ms var(--gk-pop) both; }
+.gk-result__stage { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; width: min(100%, 332px); max-height: 100%; min-height: 0; animation: gk-result-rise 320ms var(--gk-pop) both; }
+/* In the painted window every other panel wears (owner 2026-12-29), its bracket on the bottom edge; the crest is the top's. */
 .gk-result__panel {
-  --cut: 14px;
+  position: relative;
   width: 100%;
   min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  padding: 44px 0 0;
-  background: linear-gradient(180deg, var(--gk-glass), var(--gk-glass-2));
-  border: 1px solid var(--gk-glass-edge);
+  padding: 36px 0 0;
+  border: 11px solid transparent;
+  border-image: url('/assets/v2base/kit/window.webp') 192 176 187 178 fill / 38px 35px 37px 36px stretch;
 }
-.gk-result__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 12px 10px; }
-.gk-result__foot { padding: 10px 12px 12px; border-top: 1px solid var(--gk-glass-edge); background: var(--gk-glass-2); }
+.gk-result__panel::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 80px;
+  height: 14px;
+  translate: -50% 0;
+  scale: 1 -1;
+  background: url('/assets/v2base/kit/crest-bottom.webp') center / contain no-repeat;
+  pointer-events: none;
+}
+.gk-result__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 6px 10px; }
+.gk-result__foot { padding: 8px 6px 6px; border-top: 1px solid var(--gk-glass-edge); }
 .gk-result__title {
   margin: 0;
   font-size: var(--gk-t-hero);
@@ -18413,24 +18437,25 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__won { transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 /* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
 .gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
-/* What was won: one row of chips, each a resource's picture and its figure. */
-.gk-result__rows { list-style: none; margin: 2px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
-.gk-result__row {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 6px 4px 5px;
-  background: var(--gk-glass-2);
-  border: 1px solid var(--gk-glass-edge);
-}
-.gk-result__row img, .gk-result__row .gk-glyph { width: 22px; height: 22px; object-fit: contain; }
-.gk-result__flag { position: absolute; top: 2px; right: 3px; display: grid; color: var(--gk-warn); }
-.gk-result__flag .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; flex: none; }
+/* How it went on one line: the destruction and the trophies. */
+.gk-result__line { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; width: 100%; }
+.gk-result__rows { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin: 0; padding: 0; list-style: none; }
+.gk-result__row { display: flex; align-items: center; gap: 5px; }
+.gk-result__row > img, .gk-result__row > .gk-glyph, .gk-result__row .gk-warnpress__key > img { width: 22px; height: 22px; flex: none; object-fit: contain; }
+/* What the rocket brings: a bar each, as long as the rocket's room for it. */
+.gk-result__cargo { display: grid; gap: 2px; width: 100%; }
+.gk-result__cargo ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.gk-result__cargo .gk-result__row { position: relative; min-height: 30px; padding-right: 23px; }
+.gk-result__cargo .gk-result__row:has(.gk-warnpress) { padding: 0; }
+.gk-result__cargo :is(.gk-result__row > img, .gk-warnpress__key > img) { width: 28px; height: 28px; }
+.gk-result__cargo .gk-warnpress__key { width: 100%; min-height: 30px; }
+.gk-result__cargo .gk-bar { flex: 1; height: 21px; }
+.gk-result__cargo .gk-bar__fill { transition: none; }
+.gk-result__cargo .gk-bar__text { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.gk-result__cargo .gk-bar__text b { font-size: var(--gk-t-lead); }
+.gk-result__cargo .gk-bar__text span { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-result__note .gk-glyph { width: 13px; height: 13px; flex: none; }
 .gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
-.gk-result__note[data-warn] { color: var(--gk-warn); }
 .gk-result__value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-lead); line-height: 1.1; color: var(--gk-ink); }
 .gk-comeback { display: grid; gap: var(--gk-s1); padding: var(--gk-s2); border-radius: var(--gk-r-sm); background: var(--gk-metal-3); border: 1px solid var(--gk-metal-edge); }
 .gk-comeback__why { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
@@ -18677,18 +18702,18 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-deckband::-webkit-scrollbar { display: none; }
 .gk-deckband > * { flex: 0 0 auto; }
 .gk-deckband__divider { align-self: center; width: 1px; height: 70%; margin-inline: 3px; background: var(--gk-deck-edge-line); }
-/* What the finger would drop, over the band at the left. */
+/* What the finger would drop, over the band at the left: a quiet tag, never louder than the keys under it (owner 2026-12-29). */
 .gk-pickline {
   margin: 0;
   padding-inline: var(--gk-gutter);
-  font-size: var(--gk-t-small);
-  letter-spacing: 0.08em;
+  font-size: var(--gk-t-tag);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--gk-ink);
-  -webkit-text-stroke: 3px var(--gk-outline);
+  color: var(--gk-ink-3);
+  -webkit-text-stroke: 2px var(--gk-outline);
   paint-order: stroke fill;
 }
 
@@ -18778,7 +18803,6 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skillpick__effect { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--gk-t-small); line-height: 1.25; color: var(--gk-ink-2); }
 .gk-skillpick__count { display: flex; align-items: center; gap: 3px; }
 .gk-skillpick__field { width: 26px; padding: 0; border: 0; text-align: center; font: inherit; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-size: var(--gk-t-lead); color: var(--gk-ink); background: none; appearance: none; outline: none; }
-.gk-skillpick__field:focus-visible { box-shadow: 0 0 0 2px var(--gk-self-hi); }
 .gk-skillpick:not([data-chosen]) .gk-skillpick__field { color: var(--gk-ink-3); }
 .gk-skillpick__have { margin-right: 2px; font-size: var(--gk-t-small); color: var(--gk-ink-3); }
 .gk-skillpick:not([data-chosen]) .gk-skillpick__less, .gk-skillpick[data-full] .gk-skillpick__more { opacity: 0.35; pointer-events: none; }
@@ -19729,7 +19753,7 @@ html[data-hud-stage="2"] [data-dock] {
 }
 
 /* ── the painted forms and notices (owner 2026-12-04, UI_FORMS + UI_TOGGLES) ── */
-/* a text field: a sunken well with its cyan foot; the thumb lights its rim */
+/* a text field: a sunken well with its cyan foot */
 .gk-skin .gk-field__input {
   border: 1px solid transparent;
   border-radius: 0;
@@ -19737,8 +19761,6 @@ html[data-hud-stage="2"] [data-dock] {
   background: none;
   box-shadow: none;
 }
-.gk-skin .gk-field__input:active,
-.gk-skin .gk-field__input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gk-self) 55%, transparent); }
 /* a list row: the plate with its amber notch; your own row keeps its teal wash over it */
 .gk-skin .gk-row {
   border: 1px solid transparent;

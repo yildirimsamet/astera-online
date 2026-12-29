@@ -750,6 +750,8 @@ export const notifications = {
   fleetFallback: 'Filon evde.',
   fleetHomeLooted: 'Filo evde{{where}} · {{count}} gemi · +{{amount}} ganimet',
   fleetHomeEmpty: 'Filo evde{{where}} · {{count}} gemi · eli boş',
+  rocketHomeLooted: 'Kargo roketi evde{{where}} · +{{amount}} ganimet',
+  rocketHomeEmpty: 'Kargo roketi evde{{where}} · gemi kalmadı, eli boş',
   fleetHomeRecalled: 'Filo evde{{where}} · {{count}} gemi · saldırmadan geri çağrıldı',
   fleetHomeBare: 'Filo evde{{where}} · {{count}} gemi',
   /**

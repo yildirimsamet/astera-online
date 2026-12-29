@@ -209,8 +209,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
         {visiting !== null && <VisitScreen target={visiting} onClose={() => { setVisiting(null); }} />}
         {watching !== null && <ReplayScreen raidId={watching.id} mock={watching.mock !== undefined} onClose={() => { setWatching(null); setChallengeAsk(watching.mock?.back ?? null); }} />}
         {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={() => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk('ATTACK'); }} />}
-        {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }}
-          onRefit={tutorialLocked ? undefined : () => { closeFight(fighting); value.openArmy?.('SHIPYARD'); }} />}
+        {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }} />}
         {sharing && <ShareStudio battle={sharing.battle} commander={commander} onClose={() => { setSharing(null); }} />}
       </Suspense>
     </BaseGameContext.Provider>

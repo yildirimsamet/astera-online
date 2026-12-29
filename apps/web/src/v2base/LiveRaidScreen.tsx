@@ -66,14 +66,14 @@ function overField(side: BaseSide, deep: number): Focus {
   return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
 }
 
-export function LiveRaidScreen({ raid, ...rest }: { raid: RaidView; onRefused: (r: Refusal) => void; onDone: () => void; onRefit?: (() => void) | undefined }) {
+export function LiveRaidScreen({ raid, ...rest }: { raid: RaidView; onRefused: (r: Refusal) => void; onDone: () => void }) {
   const api = useApi();
   const door = useMemo(() => raidDoor(api, raid), [api, raid]);
   return <BattleScreen door={door} {...rest} />;
 }
 
 /** The battle itself, whichever door it came in by (C3). */
-export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: BattleDoor; onRefused: (r: Refusal) => void; onDone: () => void; onRefit?: (() => void) | undefined }) {
+export function BattleScreen({ door, onRefused, onDone }: { door: BattleDoor; onRefused: (r: Refusal) => void; onDone: () => void }) {
   const { raid } = door;
   // The dust parts once the scene's shaders are compiled behind it (optimisation 2026-12-18, `SceneShaders`).
   const [warm, setWarm] = useState(false);
@@ -359,10 +359,10 @@ export function BattleScreen({ door, onRefused, onDone, onRefit }: { door: Battl
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
-        room={room} full={filled} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : <>
+        hold={hold ? hauled(hold, hold, tree) : undefined} room={room} full={filled} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : <>
           {(result.stars ?? 0) > 0 && <ComebackOffer raidId={raid.id} />}
           {game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />}
-        </>} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onRefit={onRefit} onDone={onDone} />}
+        </>} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} target={door.target} mock={raid === null} gone={gone} onDone={onDone} />

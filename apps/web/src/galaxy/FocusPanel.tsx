@@ -106,6 +106,7 @@ import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { ScoutDoor } from '../v2base/ScoutScreen.js';
 import { neutralBaseState, pairLimits, quitBans, raidStatus } from '../v2base/raidModel.js';
+import { rocketAlone } from '../lib/flights.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -3406,6 +3407,7 @@ export function ThreadFocus({
     && targetMoon && remainingMs > 0;
   const currentBody: WorldBody = thread.targetBody ?? 'PLANET';
   const titleBase = thread.kind === 'trade' ? t('trade.title') : thread.targetName;
+  const alone = rocketAlone(thread);
   const titleText = thread.targetBody === 'MOON' ? `${titleBase} · ${tMoon('body.MOON')}` : titleBase;
 
   if (orbit) {
@@ -3445,9 +3447,11 @@ export function ThreadFocus({
           ? thread.leg === 'return'
             ? 'focus.thread.eyebrowProbeHome'
             : 'focus.thread.eyebrowProbeOut'
-          : thread.leg === 'return'
-            ? 'focus.thread.eyebrowFleetHome'
-            : 'focus.thread.eyebrowFleetOut',
+          : alone
+            ? 'focus.contact.titleRocket'
+            : thread.leg === 'return'
+              ? 'focus.thread.eyebrowFleetHome'
+              : 'focus.thread.eyebrowFleetOut',
       )}
       title={titleText}
       open={open}
@@ -3468,16 +3472,16 @@ export function ThreadFocus({
       ) : undefined}
     >
       <div className="gk-fbody">
-      <div className="gk-well gk-figures gk-figures--well gk-figures--two">
+      <div className={`gk-well gk-figures gk-figures--well${alone ? '' : ' gk-figures--two'}`}>
         <Figure label={t('focus.thread.arrivesIn')} value={duration(minutesRemaining)} />
-        <Figure
+        {!alone && <Figure
           label={t('focus.thread.craft')}
           value={
             composition
               ? String(fleetCount(thread.fleet ?? {}))
               : t('focus.thread.craftUnknown')
           }
-        />
+        />}
       </div>
 
       {thread.admiral && <FlightEscort admiral={thread.admiral} />}
@@ -3489,7 +3493,7 @@ export function ThreadFocus({
         outbound fleet read "a launched fleet cannot be recalled" — right over the Recall button.
       */}
       <p className="gk-sub">
-        {t(thread.leg === 'return'
+        {t(alone ? 'focus.contact.rocketAlone' : thread.leg === 'return'
           ? 'focus.thread.returning'
           : recallable
             ? thread.kind === 'monument' ? 'monument.recallFlightRule' : 'focus.thread.recallable'

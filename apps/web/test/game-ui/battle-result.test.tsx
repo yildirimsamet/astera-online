@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BattleResult } from '../../src/game-ui/index.js';
 
@@ -6,7 +6,7 @@ import { BattleResult } from '../../src/game-ui/index.js';
  * The end of a battle (UI-07, UI-08): the field darkens, the outcome is named, the earned stars pop
  * one by one, then what was won counts up; one press goes home.
  */
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 const rows = [
   { art: '/alloy.webp', label: 'Alaşım', value: 12_000, format: (n: number) => n.toLocaleString('tr-TR') },
   { glyph: 'star' as const, label: 'Kupa', value: 14, format: (n: number) => `+${String(n)}`, tone: 'good' as const },
@@ -44,12 +44,11 @@ describe('BattleResult', () => {
   });
 
   /** Owner 2026-12-04 (K1): the crest was cut by the plate, and what a full store loses was not said. */
-  it('keeps the crest off the plate that clips, and says what a row loses and where the rest is', () => {
+  it('keeps the crest off the plate that clips, and says where the rest is', () => {
     const { container } = render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" note="Filo 2 dk sonra üste"
-      rows={[{ label: 'Alaşım', value: 520, format: String, tone: 'good', warn: 'Depo dolu, kaybolur' }]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+      rows={[{ label: 'Alaşım', value: 520, format: String, tone: 'good' }]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
     expect(container.querySelector('.gk-cut .gk-result__crest')).toBeNull();
     expect(container.querySelector('.gk-result__crest')).not.toBeNull();
-    expect(screen.getByRole('listitem')).toHaveAccessibleName('Alaşım 520. Depo dolu, kaybolur');
     expect(screen.getByText('Filo 2 dk sonra üste')).toBeInTheDocument();
   });
 
@@ -61,13 +60,58 @@ describe('BattleResult', () => {
     expect(container.querySelector('.gk-result__foot')?.contains(button)).toBe(true);
   });
 
-  it('says a warning several rows share once, naming the rows', () => {
-    const warn = 'Depo dolu, kaybolur';
-    render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" action={{ label: 'Üsse dön', onPress: () => undefined }} rows={[
-      { label: 'Alaşım', value: 9, format: String, warn }, { label: 'Kristal', value: 9, format: String, warn }, { label: 'Döteryum', value: 9, format: String },
+  /** Owner 2026-12-29: "Alaşım, Kristal ve Döteryum kazançlarını yatay bar olarak tasarla, doluluk oranları füzenin kapasitesine göre". */
+  it('draws what the rocket carries as bars, each filled to its share of the rocket\'s room', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const of = (value: number, tone: 'alloy' | 'crystal' | 'deut') => ({ value, text: String(value), tone });
+    render(<BattleResult tone="win" title="Zafer" stars={0} starsLabel="x" cargo="Kargo" action={{ label: 'Üsse dön', onPress: () => undefined }} rows={[
+      { label: 'Kupa', value: 14, format: (n) => `+${String(n)}` },
+      { label: 'Alaşım', value: 640, format: (n) => `+${String(n)}`, of: of(1000, 'alloy') },
+      { label: 'Kristal', value: 1000, format: (n) => `+${String(n)}`, of: of(1000, 'crystal') },
+      { label: 'Döteryum', value: 0, format: String, of: of(20, 'deut') },
     ]} />);
-    expect(screen.getAllByText(`Alaşım, Kristal: ${warn}`)).toHaveLength(1);
-    expect(screen.getByLabelText(`Kristal 9. ${warn}`)).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(3_000); });
+    const cargo = screen.getByRole('list', { name: 'Kargo' });
+    expect([...cargo.querySelectorAll('.gk-bar__fill')].map((f) => (f as HTMLElement).style.width)).toEqual(['64%', '100%', '0%']);
+    expect([...cargo.querySelectorAll('.gk-bar')].map((f) => f.textContent)).toEqual(['+640/1000', '+1000/1000', '0/20']);
+    expect(screen.getByRole('listitem', { name: 'Alaşım +640/1000' })).toBeTruthy();
+    expect(cargo.contains(screen.getByRole('listitem', { name: 'Kupa +14' }))).toBe(false);
+  });
+
+  /** Owner 2026-12-29: "sarı uyarı textlerini kaldır, uyarı iconları kalsın ve infobox'a çevir, uyarıları oraya taşı". */
+  describe('its warnings', () => {
+    const show = () => render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" detail="%66 yıkım" aside="Erken çekildin" cargo="Kargo" action={{ label: 'Üsse dön', onPress: () => undefined }} rows={[
+      { label: 'Alaşım', value: 9, format: String, warn: 'Depo dolu', of: { value: 10, text: '10', tone: 'alloy' } },
+      { label: 'Kristal', value: 9, format: String, warn: 'Depoya 5 sığar', of: { value: 10, text: '10', tone: 'crystal' } },
+      { label: 'Döteryum', value: 9, format: String, of: { value: 10, text: '10', tone: 'deut' } },
+    ]} />);
+
+    it('are an icon on what they are about, their words on no line of the plate', () => {
+      const { container } = show();
+      for (const words of ['Depo dolu', 'Depoya 5 sığar', 'Erken çekildin']) expect(screen.queryByText(words)).toBeNull();
+      expect(container.querySelectorAll('.gk-warnpress .gk-glyph')).toHaveLength(3);
+      // A reader still hears each at once, and a row with nothing wrong is no button.
+      expect(screen.getByRole('button', { name: 'Alaşım 9/10. Depo dolu' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Döteryum/ })).toBeNull();
+    });
+
+    it('open in a box on a press, one at a time, and close on a second press or one anywhere else', () => {
+      show();
+      const press = (el: Element) => { fireEvent.pointerDown(el); fireEvent.click(el); };
+      const alloy = screen.getByRole('button', { name: /^Alaşım/ });
+      press(alloy);
+      expect(screen.getByText('Depo dolu')).toHaveClass('gk-warnbox');
+      expect(alloy).toHaveAttribute('aria-expanded', 'true');
+      press(screen.getByRole('button', { name: /^Kristal/ }));
+      expect(screen.queryByText('Depo dolu')).toBeNull();
+      expect(screen.getByText('Depoya 5 sığar')).toBeTruthy();
+      press(screen.getByRole('button', { name: /^Kristal/ }));
+      expect(screen.queryByText('Depoya 5 sığar')).toBeNull();
+      press(screen.getByRole('button', { name: /^%66 yıkım/ }));
+      expect(screen.getByText('Erken çekildin')).toBeTruthy();
+      fireEvent.pointerDown(screen.getByRole('heading', { name: 'Zafer' }));
+      expect(screen.queryByText('Erken çekildin')).toBeNull();
+    });
   });
 
   it('opens a ship type\'s report from its card, and marks the one that did the most', () => {

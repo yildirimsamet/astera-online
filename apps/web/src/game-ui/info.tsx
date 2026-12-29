@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
@@ -134,6 +134,34 @@ function dropOf(img: HTMLImageElement): number {
   ctx.canvas.height = h;
   ctx.drawImage(img, 0, 0);
   return clearRowsBelow(ctx.getImageData(0, 0, w, h).data, w, h) / h;
+}
+
+/**
+ * A WARNING AS AN ICON ON WHAT IT IS ABOUT (owner 2026-12-29): the whole of it is the key, and a press opens the words in a
+ * box over what is below, so nothing on the plate moves. A second press, or one anywhere else, closes it. The box stands
+ * under the nearest positioned parent, as wide as it. A reader hears the words with the name.
+ */
+export function WarnPress({ label, text, children }: { label: string; text: string; children: ReactNode }) {
+  const id = useId();
+  const root = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => { if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => { document.removeEventListener('pointerdown', away); };
+  }, [open]);
+  const own = useOwnPress(() => { playSound('tap'); haptic('tap'); setOpen((was) => !was); });
+  return (
+    <span ref={root} className="gk-warnpress">
+      <button type="button" {...OWN_SOUND} className="gk-warnpress__key" aria-label={`${label}. ${text}`} aria-expanded={open} aria-controls={id}
+        onPointerDown={own.onPointerDown} onClick={own.onClick}>
+        {children}
+        <Glyph id="warn" />
+      </button>
+      {open && <span id={id} className="gk-warnbox">{text}</span>}
+    </span>
+  );
 }
 
 /** `art`: the figure's painted icon, when the fact is one of the coloured figures (range, speed, room…). */

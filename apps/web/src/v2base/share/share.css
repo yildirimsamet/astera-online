@@ -1,6 +1,7 @@
 /* SHARE A BATTLE (owner 2026-12-25). VFX brief:
-   - What happens: a camera drone hangs in the air by its own thrusters, its record lamp switching on and off; now and then
-     the ship's lights run over the offer's metal.
+   - What happens: on the victory plate the drone's camera shutter snaps open on the film it took (owner 2026-12-29: the offer
+     came too late); then the drone hangs in the air by its own thrusters, its record lamp switching on and off, and now and
+     then the ship's lights run over the offer's metal.
    - From the library: `v2base/share/camera-drone-v1.webp`, `ui/gem`, the front door's painted world behind the studio.
    - Why it tells this event: the drone filmed this battle, and its film is what is offered. No glow, no halo: a lamp is on or off. */
 
@@ -29,24 +30,25 @@
   border: 1px solid var(--gk-metal-edge); border-left: 3px solid var(--gk-self);
   background: linear-gradient(100deg, var(--gk-metal-3) 0 24%, var(--gk-metal-1) 24.3%, var(--gk-metal-2));
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  /* After the stars and the haul have been counted: it answers the win, it does not talk over it. */
-  animation: share-arrive 420ms cubic-bezier(0.2, 0.9, 0.25, 1.12) 1.7s backwards;
+  /* It stands there as the plate lands, its room kept from the first frame: the two blades part from the middle. */
+  animation: share-shutter 240ms cubic-bezier(0.2, 0.9, 0.25, 1) 200ms backwards;
 }
 .share-offer[data-pays] { border-left-color: var(--gk-gem); }
 .share-offer:active { transform: scale(0.98); }
 .share-offer .share-drone { position: absolute; left: 5px; top: 50%; width: 68px; margin-top: -26px; }
 .share-offer__words { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .share-offer__words b { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); font-size: var(--gk-t-lead); line-height: 1.12; }
-.share-offer .share-prize { margin: -2px 0; padding: 1px 7px 1px 4px; font-size: var(--gk-t-lead); }
+.share-offer .share-prize { animation: share-stamp 180ms cubic-bezier(0.2, 0.9, 0.25, 1) 380ms backwards; margin: -2px 0; padding: 1px 7px 1px 4px; font-size: var(--gk-t-lead); }
 .share-offer .share-prize img { width: 18px; height: 18px; }
 .share-offer__words > span { font-size: var(--gk-t-small); line-height: 1.22; color: var(--gk-ink-2); }
 /* The deck lights running over the plate: a hard band, once in a while. */
 .share-offer[data-pays]::after {
   content: ''; position: absolute; inset: 0 auto 0 0; width: 26px; pointer-events: none; opacity: 0;
   background: linear-gradient(90deg, transparent 0 30%, color-mix(in srgb, var(--gk-ink) 20%, transparent) 30% 62%, transparent 62% 74%, color-mix(in srgb, var(--gk-ink) 12%, transparent) 74% 84%, transparent 84%);
-  transform: translateX(-40px) skewX(-18deg); animation: share-lights 6.5s linear 3s infinite;
+  transform: translateX(-40px) skewX(-18deg); animation: share-lights 6.5s linear 1.6s infinite;
 }
-@keyframes share-arrive { from { opacity: 0; transform: translateX(36px); } }
+@keyframes share-shutter { from { clip-path: polygon(0 50%, calc(100% - 12px) 50%, 100% 50%, 100% 50%, 12px 50%, 0 50%); } }
+@keyframes share-stamp { from { opacity: 0; transform: scale(2.1); } }
 @keyframes share-lights { 0% { opacity: 1; transform: translateX(-40px) skewX(-18deg); } 11% { opacity: 1; transform: translateX(440px) skewX(-18deg); } 11.1%, 100% { opacity: 0; transform: translateX(440px) skewX(-18deg); } }
 
 /* ── the way to the gems ───────────────────────────────────────────────────── */

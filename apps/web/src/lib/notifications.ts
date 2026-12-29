@@ -1342,6 +1342,8 @@ export function describeNotification(notification: NotificationView, now: number
           return i18n.t('notifications.fleetHomeRecalled', { where, count: trip.ships });
         }
         const loot = trip.lootAlloy + trip.lootCrystal + trip.lootDeuterium;
+        // Every ship lost: what landed is the raid's cargo rocket (owner 2026-12-29).
+        if (trip.ships === 0) return i18n.t(loot > 0 ? 'notifications.rocketHomeLooted' : 'notifications.rocketHomeEmpty', { where, amount: compact(loot) });
         const lifted = salvageClause(trip);
         return withDock(withSalvage(i18n.t(
           loot > 0

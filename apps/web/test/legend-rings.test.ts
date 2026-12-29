@@ -84,6 +84,16 @@ describe('legendary rings', () => {
   });
 });
 
+describe('a ring seen from afar', () => {
+  // The same fault as the capital's (`legend-worlds.test.ts`): a dragon's scale a tenth of a pixel wide shone like a sun.
+  it.each(RINGS)('never reads the %s ring outside its own triangles', (ring) => {
+    for (const { name, material } of partsOf(ring)) for (const shader of [material.vertexShader, material.fragmentShader]) {
+      expect(shader.match(/\bvarying\b/g)?.length, name).toBeGreaterThan(0);
+      expect(shader, name).not.toMatch(/(?<!centroid )\bvarying\b/);
+    }
+  });
+});
+
 describe('the clock', () => {
   it('shows the time it is given, as shares of a turn', () => {
     const at = (hour: number, minute: number, second: number) => handsAt(new Date(2026, 0, 1, hour, minute, second, 500));

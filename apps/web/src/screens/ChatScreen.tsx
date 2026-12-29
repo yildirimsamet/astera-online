@@ -595,7 +595,7 @@ function DmPanel({ isAdmin }: { isAdmin: boolean }) {
               listLabel={t('chat.dm.list', { name: activePeer.username })}
               empty={{ title: t('chat.dm.emptyConversation', { name: activePeer.username }), art: 'menu-friends' }}
               loadingOlder={t('chat.loadingOlder')}
-              placeholder={t('chat.dm.placeholder', { name: activePeer.username })}
+              placeholder={t('chat.dm.placeholder')}
               draft={drafts[activePeerId] ?? ''}
               replyTarget={replies[activePeerId] ?? null}
               onReplyTarget={(target) => { setReplies((current) => ({ ...current, [activePeerId]: target })); }}

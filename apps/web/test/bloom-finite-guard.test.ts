@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { BloomEffect } from 'postprocessing';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FINITE_SAMPLE, guardBloomInput, LUMINANCE_SAMPLE } from '../src/galaxy/finiteGuard.js';
+import { FINITE_FUNCTION, FINITE_SAMPLE, guardBloomInput, LUMINANCE_SAMPLE } from '../src/galaxy/finiteGuard.js';
+import { QUALITY_PRESETS } from '../src/lib/quality.js';
 
 /**
  * BLACK RECTANGLES ON THE GALAXY. Owner report, 2026-10-06: "ekranın bir kısmına siyah
@@ -32,7 +33,12 @@ describe('the bloom input guard', () => {
     expect(shader).not.toContain(LUMINANCE_SAMPLE);
     // The helper is declared before `main` reads it.
     expect(shader.indexOf('vec4 asteraFinite(')).toBeLessThan(shader.indexOf('void main('));
-    expect(shader).toMatch(/all\(lessThan\(abs\(c\),vec4\(6\.0e4\)\)\)/);
+    expect(shader).toMatch(/all\(lessThan\(abs\(c\),vec4\(1\.6e4\)\)\)/);
+  });
+
+  it('knows a pixel that overflowed in one of its four samples: the resolve has already averaged it down', () => {
+    const limit = Number(/vec4\(([\d.e]+)\)\)\)\?c/.exec(FINITE_FUNCTION)?.[1]);
+    expect(limit).toBeLessThan(65_504 / Math.max(...Object.values(QUALITY_PRESETS).map(({ multisampling }) => multisampling)));
   });
 
   it('patches once, however often the ref is called', () => {
@@ -97,7 +103,7 @@ describe('the original scene sample', () => {
     const material = pass.fullscreenMaterial;
     if (!(material instanceof THREE.ShaderMaterial)) throw new Error('Expected an effect shader material');
     const shader = material.fragmentShader;
-    expect(shader).toContain('all(lessThan(abs(inputColor),vec4(6.0e4)))');
+    expect(shader).toContain('all(lessThan(abs(inputColor),vec4(1.6e4)))');
     expect(shader.indexOf('e0MainImage(color0')).toBeLessThan(shader.indexOf('e1MainImage(color0'));
     // SET must replace NaN rather than mix it at opacity 1: NaN * 0 is still NaN.
     expect(shader).toContain('return src;');

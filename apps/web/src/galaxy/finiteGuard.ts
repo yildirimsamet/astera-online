@@ -16,8 +16,9 @@ import { BlendFunction, Effect } from 'postprocessing';
  * through only while every channel is finite and in range, and sends anything else in as
  * nothing. One bad pixel stays one bad pixel; it can no longer become a block.
  *
- * NaN and Inf both FAIL a bounded comparison, which is why the test is `abs(c) < 6e4` rather
- * than `isnan` — it needs no GLSL 3 builtin and no driver that honours one.
+ * NaN and Inf both FAIL a bounded comparison, which is why the test is `abs(c) < 1.6e4` rather
+ * than `isnan` — it needs no GLSL 3 builtin and no driver that honours one. The bound sits under a
+ * QUARTER of 65,504: one sample of four overflowing reaches here already averaged by the resolve.
  */
 
 /** The sample the shipped `LuminanceMaterial` takes (postprocessing 6.x, minified). */
@@ -25,7 +26,7 @@ export const LUMINANCE_SAMPLE = 'vec4 texel=texture2D(inputBuffer,vUv);';
 /** The same sample, through the guard. */
 export const FINITE_SAMPLE = 'vec4 texel=asteraFinite(texture2D(inputBuffer,vUv));';
 
-const FINITE_FUNCTION = 'vec4 asteraFinite(in vec4 c){return all(lessThan(abs(c),vec4(6.0e4)))?c:vec4(0.0);}\n';
+export const FINITE_FUNCTION = 'vec4 asteraFinite(in vec4 c){return all(lessThan(abs(c),vec4(1.6e4)))?c:vec4(0.0);}\n';
 const MAIN = 'void main(';
 
 /**
@@ -59,7 +60,7 @@ export class FiniteSceneEffect extends Effect {
   constructor() {
     super('FiniteScene', `
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-        outputColor=all(lessThan(abs(inputColor),vec4(6.0e4)))?inputColor:vec4(0.0);
+        outputColor=all(lessThan(abs(inputColor),vec4(1.6e4)))?inputColor:vec4(0.0);
       }
     `, { blendFunction: BlendFunction.SET });
   }

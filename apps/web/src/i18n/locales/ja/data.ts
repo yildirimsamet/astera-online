@@ -677,6 +677,8 @@ export const notifications = {
   fleetFallback: "艦隊は帰国しました。",
   fleetHomeLooted: "艦隊本拠地{{where}} · {{count}} 船 · +{{amount}} 略奪されました",
   fleetHomeEmpty: "艦隊ホーム{{where}}・{{count}}船・手ぶら",
+  rocketHomeLooted: "貨物ロケット帰還{{where}} · +{{amount}} 略奪",
+  rocketHomeEmpty: "貨物ロケット帰還{{where}} · 残った艦なし・手ぶら",
   fleetHomeRecalled: "艦隊の本拠地{{where}} · {{count}} の船 · 攻撃前にコールバックされました",
   /** Nothing looted, but the collectors' salvage follows it — so not "empty-handed". */
   fleetHomeBare: "艦隊本拠地{{where}}・{{count}}艦",
@@ -707,7 +709,7 @@ export const notifications = {
   pirateHomeBare: "レイダース ホーム · {{count}} 船",
   pirateHomeTowed_looted: "襲撃者の本拠地 · {{count}} 船 · +{{amount}} 略奪 · {{hull}} 捕獲",
   pirateHomeTowed_empty: "レイダーのホーム · {{count}} 船 · {{hull}} 捕獲",
-  fleetFrom: "から{{origin}}",
+  fleetFrom: "（{{origin}}から）",
   probeLost: "あなたの探査機は失われました · その飛行は完了できませんでした",
   recalled: "{{count}} クラフトが返送されました · フライトを完了できませんでした",
   miningRecalledHome: "{{count}} プロスペクターズ ホーム · リコール完了",

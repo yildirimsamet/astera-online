@@ -677,6 +677,8 @@ export const notifications = {
   fleetFallback: 'Deine Flotte ist zu Hause.',
   fleetHomeLooted: 'Flottenheimat{{where}} · {{count}} Schiffe · +{{amount}} geplündert',
   fleetHomeEmpty: 'Flottenheimat{{where}} · {{count}} Schiffe · mit leeren Händen',
+  rocketHomeLooted: 'Frachtrakete zurück{{where}} · +{{amount}} geplündert',
+  rocketHomeEmpty: 'Frachtrakete zurück{{where}} · keine Schiffe übrig, ohne Beute',
   fleetHomeRecalled: 'Flotte zurück{{where}} · {{count}} Schiffe · vor dem Angriff zurückgerufen',
   /** Nothing looted, but the collectors' salvage follows it — so not "empty-handed". */
   fleetHomeBare: 'Flottenheimat{{where}} · {{count}} Schiffe',
@@ -707,7 +709,7 @@ export const notifications = {
   pirateHomeBare: 'Rückkehr der Piraten · {{count}} Schiffe',
   pirateHomeTowed_looted: 'Rückkehr der Piraten · {{count}} Schiffe · +{{amount}} geplündert · {{hull}} gefangen',
   pirateHomeTowed_empty: 'Rückkehr der Piraten · {{count}} Schiffe · {{hull}} gefangen',
-  fleetFrom: 'von {{origin}}',
+  fleetFrom: ' von {{origin}}',
   probeLost: 'Deine Sonde ging verloren · dieser Flug konnte nicht abgeschlossen werden',
   recalled: '{{count}} Raumschiff zurückgekehrt · dieser Flug konnte nicht abgeschlossen werden',
   miningRecalledHome: '{{count}} Prospektoren-Startseite · Rückruf abgeschlossen',

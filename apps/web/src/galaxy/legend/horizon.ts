@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CRITICAL_AIM, FURTHEST_TURN, lightTable, WIDEST_AIM } from './horizonLight.js';
-import { INSTANCE_LIGHT, SCAR_SLOT, worldMap } from './legendShader.js';
+import { insideShape, INSTANCE_LIGHT, SCAR_SLOT, worldMap } from './legendShader.js';
 
 /** The shadow's radius in world radii; the rest of the world's room belongs to the disc. */
 export const SHADOW = 0.58;
@@ -171,7 +171,7 @@ const fragmentShader = /* glsl */ `
 export function horizonMaterial(gas: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: { value: 0 }, uPaths: { value: lightTexture() }, uGas: { value: worldMap(gas) } },
-    vertexShader, fragmentShader, fog: true, toneMapped: false, transparent: true, depthWrite: false,
+    vertexShader: insideShape(vertexShader), fragmentShader: insideShape(fragmentShader), fog: true, toneMapped: false, transparent: true, depthWrite: false,
     premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
 }

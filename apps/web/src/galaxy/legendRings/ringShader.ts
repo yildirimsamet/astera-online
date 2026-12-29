@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LegendUniforms } from '../legend/legendShader.js';
+import { insideShape, type LegendUniforms } from '../legend/legendShader.js';
 
 /**
  * WHAT THE LEGENDARY RINGS ARE LIT BY. Their bodies are solid things standing round a world, so they share one light: the
@@ -87,6 +87,6 @@ export const RING_FRAGMENT_END = /* glsl */ `
 export function ringMaterial(vertex: string, fragment: string, uniforms: LegendUniforms = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: { value: 0 }, uKey: { value: KEY }, uLowKey: { value: LOW_KEY }, ...uniforms },
-    vertexShader: `${RING_VERTEX_PARS}\n${vertex}`, fragmentShader: `${RING_FRAGMENT_PARS}\n${fragment}`, fog: true, toneMapped: false,
+    vertexShader: insideShape(`${RING_VERTEX_PARS}\n${vertex}`), fragmentShader: insideShape(`${RING_FRAGMENT_PARS}\n${fragment}`), fog: true, toneMapped: false,
   });
 }

@@ -12,7 +12,7 @@ import { armyOf, tallyShips } from './world.js';
 
 /**
  * THE WAY HOME FROM A BASE (notebook §11 G2): the galaxy's own return flight, as long as the way out, carrying the
- * ships that live, their wounds and the loot; and the landing, where light wounds mend, heavy ones wait for the
+ * ships that live, their wounds and the loot (the cargo rocket flies it even with nothing left aboard, owner 2026-12-29); and the landing, where light wounds mend, heavy ones wait for the
  * repair dock and the storages take what they have room for (CoC: the rest is lost).
  */
 const LOOT = [['ALLOY', 'alloy'], ['CRYSTAL', 'crystal'], ['DEUTERIUM', 'deuterium']] as const;
@@ -24,7 +24,7 @@ export async function flyHome(
   at: Date,
   loot?: Record<StoredResource, number>,
   capsules?: CapsuleCounts | null,
-): Promise<Date | null> {
+): Promise<Date> {
   const [out] = await tx.select().from(missions).where(eq(missions.id, missionId)).for('update');
   if (!out) throw new Error(`raid mission ${missionId} vanished`);
   await tx.update(missions).set({ status: 'resolved' }).where(eq(missions.id, missionId));
@@ -32,21 +32,16 @@ export async function flyHome(
   const tally = tallyShips(ships);
   const fleet: Fleet = Object.fromEntries([...tally].map(([ship, r]) => [ship, r.count]));
   const damage = [...tally.values()].flatMap((r) => r.damage);
-  const carries = loot !== undefined && LOOT.some(([r]) => loot[r] > 0);
-  const hasCapsules = capsules !== undefined && capsules !== null && capsulesCount(capsules) > 0;
-  let arriveAt: Date | null = null;
-  if (fleetCount(fleet) > 0 || carries || hasCapsules) {
-    arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
-    const [home] = await tx.insert(missions).values({
-      fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
-      fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
-      battleCapsules: hasCapsules ? capsules : null,
-      tech: out.tech, distance: out.distance, pace: out.pace, departAt: at, arriveAt, parentMissionId: out.id,
-    }).returning();
-    if (!home) throw new Error('return flight insert returned nothing');
-    await setUnits(tx, out.originPlanetId, fleet, home.id, out.ownerPlayerId);
-    await schedule(tx, { seasonId: out.seasonId, kind: 'mission_arrival', refId: home.id, resolveAt: arriveAt });
-  }
+  const arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
+  const [home] = await tx.insert(missions).values({
+    fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
+    fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
+    battleCapsules: capsules && capsulesCount(capsules) > 0 ? capsules : null,
+    tech: out.tech, distance: out.distance, pace: out.pace, departAt: at, arriveAt, parentMissionId: out.id,
+  }).returning();
+  if (!home) throw new Error('return flight insert returned nothing');
+  await setUnits(tx, out.originPlanetId, fleet, home.id, out.ownerPlayerId);
+  await schedule(tx, { seasonId: out.seasonId, kind: 'mission_arrival', refId: home.id, resolveAt: arriveAt });
   await publishShard(tx, out.seasonId, 'launch');
   return arriveAt;
 }

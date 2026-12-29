@@ -750,6 +750,8 @@ export const notifications = {
   fleetFallback: 'Votre flotte est à la maison.',
   fleetHomeLooted: 'Accueil de la flotte{{where}} · Navires {{count}} · +{{amount}} pillés',
   fleetHomeEmpty: 'Accueil de la flotte{{where}} · {{count}} navires · les mains vides',
+  rocketHomeLooted: 'Fusée cargo rentrée{{where}} · +{{amount}} pillés',
+  rocketHomeEmpty: 'Fusée cargo rentrée{{where}} · plus aucun vaisseau, les mains vides',
   fleetHomeRecalled: "Flotte rentrée{{where}} · {{count}} vaisseaux · rappelée avant l'assaut",
   fleetHomeBare: 'Accueil de la flotte{{where}} · Navires {{count}}',
   /**
@@ -779,7 +781,7 @@ export const notifications = {
   pirateHomeBare: 'Retour des pirates · {{count}} vaisseaux',
   pirateHomeTowed_looted: 'Retour des pirates · {{count}} vaisseaux · +{{amount}} pillés · {{hull}} capturé',
   pirateHomeTowed_empty: 'Retour des pirates · {{count}} vaisseaux · {{hull}} capturés',
-  fleetFrom: 'de {{origin}}',
+  fleetFrom: ' de {{origin}}',
   probeLost: 'Votre sonde a été perdue · ce vol n\'a pas pu être effectué',
   recalled: 'L\'engin {{count}} est revenu · ce vol n\'a pas pu être effectué',
   miningRecalledHome: '{{count}} Accueil des prospecteurs · rappel terminé',

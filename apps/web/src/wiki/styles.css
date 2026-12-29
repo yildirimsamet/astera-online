@@ -3,7 +3,7 @@ body.wiki-public { margin: 0; background: var(--color-v2-void); color: var(--col
 .wiki *, .wiki *::before, .wiki *::after { box-sizing: border-box; }
 .wiki a { color: var(--color-v2-self); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .wiki a:hover { text-decoration-color: currentColor; }
-.wiki :is(a, button, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-v2-self); outline-offset: 4px; }
+.wiki :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-v2-self); outline-offset: 4px; }
 .wiki h1:focus { outline: none; }
 .wiki h1, .wiki h2, .wiki h3 { line-height: 1.15; color: var(--color-v2-ink); }
 .wiki h1 { font-size: clamp(29px, 4vw, 47px); font-stretch: condensed; font-weight: 650; letter-spacing: -.035em; margin: 11px 0 16px; }

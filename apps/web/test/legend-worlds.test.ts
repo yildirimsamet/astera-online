@@ -72,6 +72,17 @@ describe('legendary worlds', () => {
     }
   });
 
+  // Owner report 2026-12-29: a capital seen from afar blew up into a white sun. A streak thinner than a pixel was read outside
+  // its own triangle (multisampling), so `pow(vUv.x, 8.)` ran into the thousands and the bloom spread it over the screen.
+  it('never reads a shape outside its own triangle, however small it is drawn', () => {
+    for (const id of LEGEND_WORLD_IDS) for (const { name, material } of partsOf(id)) if (material instanceof THREE.ShaderMaterial) {
+      for (const shader of [material.vertexShader, material.fragmentShader]) {
+        expect(shader.match(/\bvarying\b/g)?.length, `${id} ${name}`).toBeGreaterThan(0);
+        expect(shader, `${id} ${name}`).not.toMatch(/(?<!centroid )\bvarying\b/);
+      }
+    }
+  });
+
   it('turns grey outside live sight and carries the scars of a strike', () => {
     for (const id of LEGEND_WORLD_IDS) for (const part of partsOf(id)) {
       const source = part.material instanceof THREE.ShaderMaterial ? part.material.fragmentShader : null;

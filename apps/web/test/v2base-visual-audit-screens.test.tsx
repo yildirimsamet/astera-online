@@ -189,18 +189,11 @@ describe('G-22: a win says what it cost', () => {
   const outcome = outcomeOf({ stars: 3, percent: 100, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 5 });
   const fleet = [{ ship: 'SWARM' as const, used: 30, lost: 25 }, { ship: 'SHIELD' as const, used: 12, lost: 10 }];
 
-  it('how many of the ships sent come back stands beside the fleet, and the way to train more under it', () => {
-    const onRefit = vi.fn();
-    render(<RaidEnd outcome={outcome} fleet={fleet} onRefit={onRefit} onDone={vi.fn()} />);
+  /** Owner 2026-12-29: "Filoyu yenile butonu kaldır". The one way out is home. */
+  it('how many of the ships sent come back stands beside the fleet, and the only key goes home', () => {
+    render(<RaidEnd outcome={outcome} fleet={fleet} onDone={vi.fn()} />);
     expect(screen.getByText(i18n.t('base2.live.fleetBack', { back: 7, sent: 42 }))).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.live.refit') }));
-    expect(onRefit).toHaveBeenCalledTimes(1);
-  });
-
-  it('a raid that lost nothing offers no refit', () => {
-    render(<RaidEnd outcome={outcome} fleet={[{ ship: 'SWARM', used: 3, lost: 0 }]} onRefit={vi.fn()} onDone={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: i18n.t('base2.live.refit') })).toBeNull();
-    expect(screen.getByText(i18n.t('base2.live.fleetBack', { back: 3, sent: 3 }))).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([i18n.t('base2.live.home')]);
   });
 });
 

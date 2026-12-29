@@ -115,7 +115,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Nadiren okunan veya bir kez ayarlanan | `Fold` |
 | Silah akordiyonu | `StrikeFold` |
 
-**Açıklamak:** Paragraf yerine `InfoPeek` kullanılır. Satır olguyu söyler, "?" kuralı yerinde açar. Uzun kural metni `InfoPeek` ya da `Fold` arkasına gider.
+**Açıklamak:** Paragraf yerine `InfoPeek` kullanılır. Bir uyarı, ilgili olduğu şeyin üstünde sarı ikondur: `WarnPress` (basınca sözü kutuda açılır, altındakiler kaymaz; `BattleResult` satırları). Satır olguyu söyler, "?" kuralı yerinde açar. Uzun kural metni `InfoPeek` ya da `Fold` arkasına gider.
 
 **Listeler**
 

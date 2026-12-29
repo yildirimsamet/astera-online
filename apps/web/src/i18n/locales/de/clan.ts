@@ -373,7 +373,7 @@ export const clan = {
     emptyBody: "Fang mit dem nächsten Zug an.",
     older: 'Ältere Nachrichten laden',
     loadingOlder: 'Ältere Nachrichten werden geladen',
-    placeholder: 'Schreibe deinem Clan eine Nachricht',
+    placeholder: 'Nachricht an deinen Clan',
     send: 'Senden',
   },
 } as const;

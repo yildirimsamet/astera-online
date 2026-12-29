@@ -96,6 +96,10 @@ export const contactFor = (
   ? undefined
   : contacts.find((c) => c.id === thread.contactId));
 
+/** A raid that lost every ship: its cargo rocket flies home alone (owner 2026-12-29). */
+export const rocketAlone = (thread: PendingThread): boolean =>
+  thread.kind === 'fleet' && thread.leg === 'return' && thread.fleet !== undefined && fleetCount(thread.fleet) === 0;
+
 export const flightTitle = (thread: PendingThread): string => {
   const moonSuffix = thread.targetBody === 'MOON' ? ` · ${moonT('body.MOON')}` : '';
   if (thread.kind === 'unknown_signal') return i18n.t(thread.leg === 'return' ? 'unknownSignal.flightHome' : 'unknownSignal.flightOut');
@@ -156,7 +160,7 @@ export const flightTitle = (thread: PendingThread): string => {
       { target: name },
     );
   }
-  return i18n.t(thread.leg === 'return' ? 'pendingStrip.fleetHome' : 'pendingStrip.fleetOut', {
+  return i18n.t(rocketAlone(thread) ? 'pendingStrip.rocketHome' : thread.leg === 'return' ? 'pendingStrip.fleetHome' : 'pendingStrip.fleetOut', {
     target: thread.targetName,
   });
 };

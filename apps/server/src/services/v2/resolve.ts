@@ -67,7 +67,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
         survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
         loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(quit ? { quit } : {}),
         ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
-        ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
+        homeAt: homeAt.toISOString(),
       },
     }).where(eq(v2Raids.id, r.id)).returning();
     if (!next) throw new Error(`raid ${r.id} vanished under lock`);
@@ -115,7 +115,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
       loot: paid, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
-      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}), defence },
+      homeAt: homeAt.toISOString(), defence },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   await keepLook(tx, next, now);

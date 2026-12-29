@@ -397,7 +397,7 @@ export const clan = {
     emptyBody: "Que le premier message prépare le prochain mouvement.",
     older: "Charger les anciens messages",
     loadingOlder: "Chargement des anciens messages",
-    placeholder: "Écrire un message à ton clan",
+    placeholder: "Écrire à ton clan",
     send: "Envoyer",
   },
 } as const;

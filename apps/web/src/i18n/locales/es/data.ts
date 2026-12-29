@@ -677,6 +677,8 @@ export const notifications = {
   fleetFallback: 'Tu flota está en casa.',
   fleetHomeLooted: 'Inicio de la flota{{where}} · {{count}} naves · +{{amount}} saqueados',
   fleetHomeEmpty: 'Inicio de la flota{{where}} · {{count}} naves · con las manos vacías',
+  rocketHomeLooted: 'Cohete de carga en casa{{where}} · +{{amount}} saqueados',
+  rocketHomeEmpty: 'Cohete de carga en casa{{where}} · sin naves y con las manos vacías',
   fleetHomeRecalled: 'Flota en casa{{where}} · {{count}} naves · retirada antes de atacar',
   /** Nothing looted, but the collectors' salvage follows it — so not "empty-handed". */
   fleetHomeBare: 'Inicio flota{{where}} · {{count}} naves',
@@ -707,7 +709,7 @@ export const notifications = {
   pirateHomeBare: 'Regreso de los piratas · {{count}} naves',
   pirateHomeTowed_looted: 'Regreso de los piratas · {{count}} naves · +{{amount}} saqueado · {{hull}} capturado',
   pirateHomeTowed_empty: 'Regreso de los piratas · {{count}} naves · {{hull}} capturados',
-  fleetFrom: 'de {{origin}}',
+  fleetFrom: ' de {{origin}}',
   probeLost: 'Su sonda se perdió · ese vuelo no se pudo completar',
   recalled: '{{count}} nave regresada · ese vuelo no pudo completarse',
   miningRecalledHome: '{{count}} Inicio de prospectores · recuperación completa',

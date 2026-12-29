@@ -79,7 +79,7 @@ describe('direct messages in chat', () => {
     await user.click(screen.getByRole('tab', { name: /DM.*1 unread/i }));
     await user.dblClick(screen.getByText('Private hello'));
     await user.click(screen.getByRole('button', { name: 'Reply' }));
-    await user.type(screen.getByRole('textbox', { name: 'Message Commander Atlas' }), 'Agreed');
+    await user.type(screen.getByRole('textbox', { name: 'Write a message' }), 'Agreed');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => { expect(postDm).toHaveBeenCalledWith('peer-1', 'Agreed', 'message-1'); });
   });
@@ -91,7 +91,7 @@ describe('direct messages in chat', () => {
     act(() => {
       client.setQueryData(keys.dmConversations, { conversations: [{ ...conversation, canSend: false, unavailableReason: 'WAITING' }], totalUnread: 1 });
     });
-    await waitFor(() => { expect(screen.getByRole('textbox', { name: 'Message Commander Atlas' })).toBeDisabled(); });
+    await waitFor(() => { expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeDisabled(); });
     await user.dblClick(screen.getByText('Private hello'));
     expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add emoji reaction' })).not.toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('direct messages in chat', () => {
     const { postDm } = show();
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: /DM.*1 unread/i }));
-    const composer = screen.getByRole('textbox', { name: 'Message Commander Atlas' });
+    const composer = screen.getByRole('textbox', { name: 'Write a message' });
     await user.type(composer, 'First');
     await user.keyboard('{Shift>}{Enter}{/Shift}Second');
     expect(composer).toHaveValue('First\nSecond');
@@ -116,7 +116,7 @@ describe('direct messages in chat', () => {
     const { postDm, client } = show();
     const user = userEvent.setup();
     await user.click(screen.getByRole('tab', { name: /DM.*1 unread/i }));
-    const composer = screen.getByRole('textbox', { name: 'Message Commander Atlas' });
+    const composer = screen.getByRole('textbox', { name: 'Write a message' });
     await user.type(composer, 'Wait for Atlas');
     act(() => {
       client.setQueryData(keys.dmConversations, { conversations: [{ ...conversation, canSend: false, unavailableReason: 'WAITING' }], totalUnread: 1 });
@@ -150,7 +150,7 @@ describe('direct messages in chat', () => {
     await waitFor(() => { expect(api.dmContacts).toHaveBeenCalledWith('Luna'); });
     await user.click(await screen.findByRole('button', { name: 'Commander Luna' }));
     expect(screen.getByRole('tab', { name: 'Commander Luna' })).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Message Commander Luna' }), 'Reply');
+    await user.type(screen.getByRole('textbox', { name: 'Write a message' }), 'Reply');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => { expect(postDm).toHaveBeenCalledWith('peer-2', 'Reply'); });
   });
@@ -160,18 +160,18 @@ describe('direct messages in chat', () => {
     await userEvent.setup().click(screen.getByRole('tab', { name: /DM.*1 unread/i }));
     client.setQueryData(keys.dmConversations, { conversations: [{ ...conversation, canSend: false, unavailableReason: 'WAITING' }], totalUnread: 1 });
     expect(await screen.findByText(/Silent Space/)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message Commander Atlas' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeDisabled();
     fireEvent.contextMenu(document.querySelector('[data-chat-message="message-1"]')!);
     expect(screen.queryByRole('button', { name: 'Add emoji reaction' })).not.toBeInTheDocument();
     client.setQueryData(keys.dmMessagesFor('thread-1'), {
       pages: [{ messages: [firstMessage], nextBefore: null, canSend: false, unavailableReason: 'WAITING' }], pageParams: [null],
     });
-    expect(screen.getByRole('textbox', { name: 'Message Commander Atlas' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeDisabled();
     client.setQueryData(keys.dmConversations, { conversations: [conversation], totalUnread: 1 });
     client.setQueryData(keys.dmMessagesFor('thread-1'), {
       pages: [{ messages: [firstMessage], nextBefore: null, canSend: true, unavailableReason: null }], pageParams: [null],
     });
-    await waitFor(() => { expect(screen.getByRole('textbox', { name: 'Message Commander Atlas' })).toBeEnabled(); });
+    await waitFor(() => { expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeEnabled(); });
     fireEvent.contextMenu(document.querySelector('[data-chat-message="message-1"]')!);
     expect(screen.getByRole('button', { name: 'Add emoji reaction' })).toBeInTheDocument();
   });
@@ -184,7 +184,7 @@ describe('direct messages in chat', () => {
       pages: [{ messages: [firstMessage], nextBefore: null, canSend: false, unavailableReason: 'SEASON_ENDED' }], pageParams: [null],
     });
     expect(await screen.findByText(/season has ended/i)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message Commander Atlas' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Write a message' })).toBeDisabled();
   });
 
   it('can block and unblock a peer while retaining the message history', async () => {
@@ -209,7 +209,7 @@ describe('direct messages in chat', () => {
     fireEvent.contextMenu(document.querySelector('[data-chat-message="message-1"]')!);
     await user.click(screen.getByRole('button', { name: 'Reply' }));
     expect(screen.getByText('Replying to Commander Atlas')).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Message Commander Atlas' }), 'Agreed');
+    await user.type(screen.getByRole('textbox', { name: 'Write a message' }), 'Agreed');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => { expect(postDm).toHaveBeenCalledWith('peer-1', 'Agreed', 'message-1'); });
   });

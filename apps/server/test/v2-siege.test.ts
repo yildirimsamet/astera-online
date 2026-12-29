@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EARLY_QUIT, capTaken, cargoHold, lootTaken, storageCapacity, trophyOffer, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { BATTLE_ENGINE, battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { accounts, cosmeticEntitlements, missions, planets, v2Raids } from '../src/db/schema.js';
+import { galaxyTraffic } from '../src/services/traffic.js';
 import { V2_ENGINE_VERSION } from '../src/services/v2/siege.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -200,6 +201,42 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     // The storages take what they have room for (a KM 1 base has little).
     const cap = storageCapacity(landed.doc.econ);
     expect(landed.doc.econ.resources.ALLOY).toBe(Math.min(cap.ALLOY, before.atk.doc.econ.resources.ALLOY + out.result.loot.ALLOY));
+  });
+
+  /** Owner 2026-12-29: with the whole fleet lost and nothing taken, the rocket was home at once. It flies back like any other. */
+  it('a raid that lost every ship and took nothing still sends its rocket home: on the timers, in the galaxy and before the next launch', async () => {
+    const [out] = await t.db.select().from(missions).where(eq(missions.kind, 'attack'));
+    await t.db.update(v2Raids).set({ fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }] });
+    await post(atk, 'scout');
+    expect((await commit()).statusCode).toBe(200);
+    t.later(31 * SEC);
+    await t.tick();
+    const fought = await stored();
+    expect(fought).toMatchObject({ status: 'RESOLVED', result: { survivors: [], loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } });
+
+    const home = await homeward();
+    expect(home).toMatchObject({ fleet: {}, battleCapsules: null, parentMissionId: out!.id });
+    expect(home!.arriveAt.getTime() - home!.departAt.getTime(), 'as long as the way out').toBe(out!.arriveAt.getTime() - out!.departAt.getTime());
+    expect(fought.result?.homeAt, 'the end screen counts down to it').toBe(home!.arriveAt.toISOString());
+
+    const timers = async () => (await atk.call('GET', '/api/session/pending')).json<{ pending: { id?: string }[] }>().pending.filter((p) => p.id === home!.id);
+    expect(await timers()).toMatchObject([{ kind: 'fleet', leg: 'return', fleet: {}, arriveAt: home!.arriveAt.toISOString() }]);
+    t.later(2 * SEC);
+    const keeper = (await t.row(def)).planetId;
+    const seen = await galaxyTraffic(t.db, home!.seasonId, keeper, t.clock.now());
+    expect(seen.find((c) => c.id === home!.id), 'as another commander sees it').toMatchObject({ kind: 'fleet', capsule: true, fleet: {} });
+
+    await t.setHome(atk, { army: ARMY, resources: { DEUTERIUM: 100 } });
+    const third = await t.commander('Third');
+    await third.call('GET', '/api/v2/base');
+    await t.setHome(third, {});
+    await t.db.update(planets).set({ x: 0, y: 900, z: 0 }).where(eq(planets.id, (await t.row(third)).planetId));
+    const again = async () => (await atk.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(third)).planetId, fleet: { SNIPER: 1 } })).json<{ error?: string }>().error;
+    expect(await again()).toBe('CAPSULE_AWAY');
+    t.clock.set(home!.arriveAt);
+    await t.tick();
+    expect(await timers()).toEqual([]);
+    expect(await again()).toBeUndefined();
   });
 
   it('nothing older than the last word heard (5 s of slack) is taken: no rewriting the battle with hindsight (R2 S2)', async () => {

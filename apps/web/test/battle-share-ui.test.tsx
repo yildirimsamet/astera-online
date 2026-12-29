@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { ReactNode } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,6 +72,14 @@ describe('the offer on a won battle (owner 2026-12-25)', () => {
     render(<ShareOffer onShare={onShare} />, { wrapper: hold(share, how).wrapper });
     return onShare;
   };
+
+  /** Owner 2026-12-29: "Savaşı paylaş kartı çok geç geliyor, oyuncular çıkmış oluyor": it waited 1.7 s. */
+  it('stands on the plate as it lands: all of it is open within half a second', () => {
+    const css = readFileSync('src/v2base/share/share.css', 'utf8');
+    const rule = css.split('\n.share-offer {')[1]!.split('}')[0]!;
+    const [length, wait] = [.../animation: share-shutter ([^;]+);/.exec(rule)![1]!.matchAll(/([\d.]+)ms/g)].map((m) => Number(m[1]));
+    expect(length! + (wait ?? 0)).toBeLessThanOrEqual(500);
+  });
 
   it('says what to do and what it pays, and opens the studio', async () => {
     const onShare = offer(view());

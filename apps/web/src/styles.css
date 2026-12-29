@@ -819,6 +819,10 @@ html:lang(ja) {
     outline: 2px solid var(--color-crystal-glow);
     outline-offset: 2px;
   }
+  /* What is written in shows its caret: no ring round it (owner 2026-12-29). Ticks and sliders have no caret and keep theirs. */
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea):focus-visible {
+    outline: none;
+  }
 
   button {
     font: inherit;

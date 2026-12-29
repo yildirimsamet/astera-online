@@ -113,7 +113,6 @@ describe('an attack on the week\'s base', () => {
     await waitFor(() => { expect(card.textContent).toContain(t('base2.challenge.place', { rank: 4 })); });
     expect(card.textContent).toContain(t('base2.challenge.attacks', { left: 2, max: 3 }));
     expect(card.querySelector('.gk-result__rows')).toBeNull();
-    expect(within(card).queryByRole('button', { name: t('base2.live.refit') })).toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: t('base2.mock.back') }));
     expect(onDone).toHaveBeenCalledOnce();
   });

@@ -36,7 +36,7 @@ export function AdPlacesGallery({ view }: { view: typeof AD_PLACE_VIEWS[number] 
   }
   if (view === 'ad-raid-end') {
     return (
-      <RaidEnd outcome={outcomeOf({ stars: 2, percent: 64, loot: { ALLOY: 4_000, CRYSTAL: 2_000 }, trophies: 18 })} fleet={[]}
+      <RaidEnd outcome={outcomeOf({ stars: 2, percent: 64, loot: { ALLOY: 4_000, CRYSTAL: 2_000 }, trophies: 18 })} fleet={[]} hold={{ ALLOY: 25_000, CRYSTAL: 25_000, DEUTERIUM: 50 }}
         offer={<ComebackOffer raidId="3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b" />} onDone={noop} />
     );
   }

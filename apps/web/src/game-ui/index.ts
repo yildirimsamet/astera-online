@@ -35,4 +35,4 @@ export { WorldCard, type WorldFact } from './WorldCard.js';
 export { GemPrize, Podium, type PodiumSpot } from './Podium.js';
 export { DustCurtain } from './DustCurtain.js';
 export { UnitBay, UnitCard, type UnitCardProps } from './UnitCard.js';
-export { FactGrid, PortraitTile, StatBar, UnitStage, type Fact, type PortraitFamily, type StatFrom, type StatHue } from './info.js';
+export { FactGrid, PortraitTile, StatBar, UnitStage, WarnPress, type Fact, type PortraitFamily, type StatFrom, type StatHue } from './info.js';

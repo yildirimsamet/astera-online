@@ -5,6 +5,8 @@ import { V2_ART } from '../ui/assets.js';
 import { starRate } from './battle.js';
 import { GameButton } from './buttons.js';
 import { Glyph, type GlyphId } from './icons.js';
+import { WarnPress } from './info.js';
+import { ProgressBar, type BarTone } from './readouts.js';
 
 /** Between one earned star and the next: long enough to count them, short enough not to wait. */
 export const STAR_STEP_MS = 380;
@@ -19,8 +21,10 @@ export interface BattleResultRow {
   value: number;
   format: (value: number) => string;
   tone?: 'good' | 'bad';
-  /** What goes wrong with it (a store with no room for it). */
+  /** What goes wrong with it (a store with no room for it): an icon on it, its words a press away. */
   warn?: string;
+  /** All the rocket could bring of it: it is drawn as a bar, filled to its share of that (owner 2026-12-29). */
+  of?: { value: number; text: string; tone: BarTone };
 }
 
 /**
@@ -39,13 +43,14 @@ export interface BattleResultProps {
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
-  /** A warning about what was won, under the rows (the cargo rocket filled: the rest stayed behind). */
+  /** The name over the bars. */
+  cargo?: string;
+  /** A warning about the battle itself (the fleet pulled out early): an icon beside `detail`, its words a press away. */
   aside?: string;
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
-  /** `hint` says what a press on a card does. */
-  /** `back`, how many came through; `refit`, the way to make good the losses. */
-  ships?: { title: string; back?: string; hint?: string; refit?: { label: string; onPress: () => void }; list: readonly BattleResultShip[] };
+  /** `back`, how many came through; `hint` says what a press on a card does. */
+  ships?: { title: string; back?: string; hint?: string; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
   story?: { title: string; lines: readonly string[] };
   /** One offer over the way home (the comeback bonus ad, owner 2026-12-19). */
@@ -56,23 +61,26 @@ export interface BattleResultProps {
 /**
  * THE END OF A BATTLE (UI-07 three beats, UI-08 a rare moment gets its own panel): the field darkens,
  * the outcome is named, the earned stars are stamped in one by one, each ringing higher, with a buzz each, then what was
- * won counts up. The reader hears the full figures at once; one press goes home. What is won sits in one
- * row of chips, a warning several share is said once; the plate scrolls, its button never does (owner 2026-12-17).
+ * won counts up. The reader hears the full figures at once; one press goes home. What the rocket brings is a bar each,
+ * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17).
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, story, offer, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, aside, note, ships, story, offer, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
+  const chips = rows.filter((r) => r.of === undefined);
+  const bars = rows.filter((r) => r.of !== undefined);
+  const figure = detail !== undefined && <span className="gk-result__detail gk-num">{detail}</span>;
   useEffect(() => {
     const timers = Array.from({ length: earned }, (_, i) => window.setTimeout(() => { playSound('starWon', { rate: starRate(i + 1) }); haptic('commit'); }, 250 + i * STAR_STEP_MS));
     const end = window.setTimeout(() => { playSound(tone === 'win' ? 'rankup' : 'refuse'); }, 250 + earned * STAR_STEP_MS);
     return () => { for (const t of [...timers, end]) window.clearTimeout(t); };
   }, [earned, tone]);
   return (
-    <div className="gk-result" role="dialog" aria-modal="true" aria-label={title} data-tone={tone}>
+    <div className="gk-result gk-skin" role="dialog" aria-modal="true" aria-label={title} data-tone={tone}>
       <section className="gk-result__stage">
       {/* Over the plate's edge: the plate's cut corners clip what is inside it. */}
       <img className="gk-result__crest" src={tone === 'win' ? V2_ART.victory : V2_ART.defeat} alt="" draggable={false} />
-      <div className="gk-result__panel gk-cut">
+      <div className="gk-result__panel">
         <div className="gk-result__body">
         <h2 className="gk-result__title gk-display">{title}</h2>
         <div className="gk-result__stars" role="img" aria-label={starsLabel}>
@@ -83,20 +91,18 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
             </span>
           ))}
         </div>
-        {detail !== undefined && <p className="gk-result__detail gk-num">{detail}</p>}
-        {rows.length > 0 && (
-          <ul className="gk-result__rows">
-            {rows.map((r) => (
-              <li key={r.label} className="gk-result__row" data-tone={r.tone} data-warn={r.warn !== undefined || undefined} aria-label={[`${r.label} ${r.format(r.value)}`, ...(r.warn === undefined ? [] : [r.warn])].join('. ')}>
-                {r.art !== undefined ? <img src={r.art} alt="" draggable={false} /> : r.glyph && <Glyph id={r.glyph} />}
-                <span className="gk-result__value gk-num" aria-hidden="true">{r.format(Math.round(r.value * counted))}</span>
-                {r.warn !== undefined && <span className="gk-result__flag" aria-hidden="true"><Glyph id="warn" /></span>}
-              </li>
-            ))}
-          </ul>
+        {(figure || chips.length > 0) && (
+          <div className="gk-result__line">
+            {aside === undefined ? figure : <WarnPress label={detail ?? title} text={aside}>{figure}</WarnPress>}
+            {chips.length > 0 && <ul className="gk-result__rows">{chips.map((r) => <Won key={r.label} row={r} counted={counted} />)}</ul>}
+          </div>
         )}
-        {warnings(rows).map((w) => <p key={w} className="gk-result__note" data-warn="" aria-hidden="true"><Glyph id="warn" />{w}</p>)}
-        {aside !== undefined && <p className="gk-result__note" data-warn=""><Glyph id="warn" />{aside}</p>}
+        {bars.length > 0 && (
+          <div className="gk-result__cargo">
+            {cargo !== undefined && <span className="gk-label" aria-hidden="true">{cargo}</span>}
+            <ul {...(cargo === undefined ? {} : { 'aria-label': cargo })}>{bars.map((r) => <Won key={r.label} row={r} counted={counted} />)}</ul>
+          </div>
+        )}
         {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
@@ -117,7 +123,6 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
               })}
             </ul>
             {ships.hint !== undefined && <span className="gk-result__hint">{ships.hint}</span>}
-            {ships.refit && <GameButton tone="steel" size="sm" glyph="rocket" wide onPress={ships.refit.onPress}>{ships.refit.label}</GameButton>}
           </div>
         )}
         {story && story.lines.length > 0 && (
@@ -139,11 +144,21 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
   );
 }
 
-/** Each warning once, after the rows it is about ("Alaşım, Kristal: Depo dolu, kaybolur"). */
-function warnings(rows: readonly BattleResultRow[]): string[] {
-  const by = new Map<string, string[]>();
-  for (const r of rows) if (r.warn !== undefined) by.set(r.warn, [...(by.get(r.warn) ?? []), r.label]);
-  return [...by].map(([warn, labels]) => `${labels.join(', ')}: ${warn}`);
+/** One thing won: a chip, or a bar against all there was room for. With a warning the whole of it is its key. */
+function Won({ row: r, counted }: { row: BattleResultRow; counted: number }) {
+  const name = `${r.label} ${r.format(r.value)}${r.of ? `/${r.of.text}` : ''}`;
+  const figure = r.format(Math.round(r.value * counted));
+  const face = (<>
+    {r.art !== undefined ? <img src={r.art} alt="" draggable={false} /> : r.glyph && <Glyph id={r.glyph} />}
+    {r.of
+      ? <ProgressBar value={r.value * counted} max={r.of.value} tone={r.of.tone} text={<><b className="gk-num">{figure}</b><span className="gk-num">/{r.of.text}</span></>} />
+      : <span className="gk-result__value gk-num" aria-hidden="true">{figure}</span>}
+  </>);
+  return (
+    <li className="gk-result__row" data-tone={r.tone} {...(r.warn === undefined ? { 'aria-label': name } : {})}>
+      {r.warn === undefined ? face : <WarnPress label={name} text={r.warn}>{face}</WarnPress>}
+    </li>
+  );
 }
 
 /** 0 → 1 over `COUNT_MS`, starting after `delayMs`: how far the won figures have counted. */

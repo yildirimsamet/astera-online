@@ -60,11 +60,17 @@ export const SOLID_FRAGMENT_END = /* glsl */ `
 
 export type LegendUniforms = Record<string, THREE.IUniform>;
 
+/**
+ * Reads every `varying` where the shape truly covers the pixel. Under multisampling a plain one is read at the pixel's middle,
+ * which a sliver may miss: seen from afar the capital's ships were read far past their own ends, and shone like suns.
+ */
+export const insideShape = (shader: string): string => shader.replace(/\bvarying\b/g, 'centroid varying');
+
 /** One of a legendary world's opaque materials. `toneMapped` off: the shop's filmic curve must not re-grade the galaxy's colours. */
 export function solidMaterial(fragment: string, uniforms: LegendUniforms, vertexShader = SOLID_VERTEX): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: { value: 0 }, uKey: { value: KEY }, ...uniforms },
-    vertexShader, fragmentShader: `${SOLID_FRAGMENT_PARS}\n${fragment}`, fog: true, toneMapped: false,
+    vertexShader: insideShape(vertexShader), fragmentShader: insideShape(`${SOLID_FRAGMENT_PARS}\n${fragment}`), fog: true, toneMapped: false,
   });
 }
 

@@ -816,11 +816,11 @@ function ResultDemo() {
         <BattleResult key={round} tone={win ? 'win' : 'loss'} title={win ? 'Zafer' : 'Yenilgi'} stars={win ? 2 : 0} starsLabel={win ? '3 yıldızdan 2' : '3 yıldızdan 0'}
           detail={win ? '%66 yıkım' : '%31 yıkım'}
           rows={win ? [
-            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr, warn: 'Depo dolu, kaybolur' },
-            { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr, warn: 'Depo dolu, kaybolur' },
-            { art: RESOURCE_ART.deuterium, label: 'Döteryum', value: 19, format: tr, warn: 'Depoya 10 sığar, gerisi kaybolur' },
+            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr, warn: 'Depo dolu. Ganimet üste inmeden yer açmazsan kaybolur.', of: { value: 200_000, text: tr(200_000), tone: 'alloy' } },
+            { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr, of: { value: 200_000, text: tr(200_000), tone: 'crystal' } },
+            { art: RESOURCE_ART.deuterium, label: 'Döteryum', value: 19, format: tr, warn: 'Depoya 10 sığar. Ganimet üste inmeden yer açmazsan gerisi kaybolur.', of: { value: 150, text: '150', tone: 'deut' } },
             { art: V2_ART.trophy, label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
-          ] : [{ art: V2_ART.trophy, label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
+          ] : [{ art: V2_ART.trophy, label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]} cargo="Kargo"
           {...(win ? { note: 'Filo ganimetle 2 dk 10 sn sonra üste' } : {})}
           ships={{ title: 'Filo', hint: 'Gemiye dokun: ne yaptığını gör', list: [{ art: shipArt('SWARM'), label: 'Sürü: 12 gönderildi, 5 kayıp', used: 12, lost: 5, best: true, onOpen: () => undefined }, { art: shipArt('SNIPER'), label: 'Nişancı: 4 gönderildi, 0 kayıp', used: 4, lost: 0, onOpen: () => undefined }] }}
           action={{ label: 'Üsse dön', onPress: () => { setRound((n) => n + 1); } }} />
