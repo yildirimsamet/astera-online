@@ -90,6 +90,8 @@ export function commanderAbilityScale(level: number): number {
 export interface CommanderHullSpec {
   readonly hp: number;
   readonly blow: number;
+  /** What is left of its own fire over the base (not its ability's). */
+  readonly siegeFire: number;
   readonly every: number;
   readonly range: number;
   readonly near: number;
@@ -116,7 +118,7 @@ export interface BreakerSpec {
 
 /**
  * Every number of a hull at level 1, its ability's too (2026-12-30: measured on the field in full fleets, `tools/commander-balance.ts`).
- * `siegeBlow` and `siegeScan` are set to land at level 5 as before the steeper growth; the siege is still to be measured.
+ * `siegeBlow` and `siegeScan` are set to land at level 5 as before the steeper growth.
  */
 export const COMMANDER_HULL_SPECS: {
   readonly AKINCI: CommanderHullSpec & { readonly salvo: SalvoSpec };
@@ -124,21 +126,27 @@ export const COMMANDER_HULL_SPECS: {
   readonly KILAVUZ: CommanderHullSpec & { readonly breaker: BreakerSpec };
 } = {
   AKINCI: {
-    hp: 1720, blow: 13, every: 0.34, range: 8.8, near: 0, speed: 5,
+    hp: 1720, blow: 13, siegeFire: 0.55, every: 0.34, range: 8.8, near: 0, speed: 5,
     armor: 2, passiveBarrier: 0, radius: 1.0, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
     salvo: { shots: 4, blow: 62, reach: 15, siegeReach: 10 },
   },
   HISAR: {
-    hp: 1350, blow: 19, every: 1.35, range: 10.5, near: 0, speed: 2.0,
+    hp: 1350, blow: 19, siegeFire: 1.9, every: 1.35, range: 10.5, near: 0, speed: 2.0,
     armor: 8, passiveBarrier: 0, radius: 1.25, initialCdS: 6, activeCdS: 24, aegisArcDeg: 160, plasmaShare: 0.5,
     shock: { blow: 7, siegeBlow: 35 }, aegis: { wall: 300, reach: 8.5, siegeReach: 5.5 },
   },
   KILAVUZ: {
-    hp: 1550, blow: 51, every: 1.75, range: 16.5, near: 8.5, speed: 2.35,
+    hp: 1550, blow: 51, siegeFire: 0.75, every: 1.75, range: 16.5, near: 8.5, speed: 2.35,
     armor: 2, passiveBarrier: 0, radius: 1.05, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
     breaker: { scan: 38, siegeScan: 24.9, reach: 17.5, siegeReach: 7.5, radius: 3.8, siegeBlow: 50.6, siegeSlowS: 4 },
   },
 };
+
+/**
+ * Over the base every hull keeps the fleet's pace. With their field speeds Akıncı reached the guns first and drew their fire
+ * while Hisar, the wall, came last: 2.9 stars against 0.8 for the same half-full fleet (KM4, 48 battles, 2026-12-30).
+ */
+export const COMMANDER_SIEGE_SPEED = 2.75;
 
 /**
  * Ship against ship (owner 2026-12-29: rock, paper, scissors): what a hull (row) deals to another (column), times its

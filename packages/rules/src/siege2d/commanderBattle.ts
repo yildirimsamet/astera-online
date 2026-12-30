@@ -1,5 +1,6 @@
 import {
   COMMANDER_HULL_SPECS,
+  COMMANDER_SIEGE_SPEED,
   commanderAbilityScale,
   commanderArmorMult,
   commanderDmgMult,
@@ -399,9 +400,9 @@ export function handoffSiegeCommander(
     idx, team: 'ATTACK', ship: HULL_PROXY[fieldRt.hull], level: fieldRt.level, drop: -1,
     commander: fieldRt.hull,
     x: worldX, y: worldY, hp, maxHp, alive: true,
-    speed: spec.speed * SIEGE_PACE, range,
+    speed: COMMANDER_SIEGE_SPEED * SIEGE_PACE, range,
     attackTicks: Math.max(1, Math.round(spec.every * SIEGE.tickRate)),
-    hitDamage: spec.blow * dmgM, splash: 0,
+    hitDamage: spec.blow * spec.siegeFire * dmgM, splash: 0,
     jumper: false, prefersDefense: true, prefersShips: false, escort: false,
     wallMult: 1, healer: false, stealth: 0, struck: false,
     armor: Math.round(spec.armor * armM),

@@ -17,7 +17,8 @@ import {
   type BattleCommand,
   type FleetShip,
 } from '../src/siege2d/index.js';
-import { templateBase } from '../src/base2d/index.js';
+import { COMMANDER_HULLS, COMMANDER_HULL_SPECS, COMMANDER_SIEGE_SPEED, commanderDmgMult, templateBase } from '../src/base2d/index.js';
+import { SIEGE_PACE } from '../src/siege2d/roles.js';
 
 const FLEET: FleetShip[] = [
   { ship: 'BULWARK', level: 2, hpLost: 0 },
@@ -213,6 +214,20 @@ describe('siege2d Commander Ship integration (Faz 1.2)', () => {
         expect(ak.x).toBeGreaterThanOrEqual(-MEYDAN.width);
         expect(ak.x).toBeLessThanOrEqual(SIEGE.size + MEYDAN.width);
       }
+    }
+  });
+
+  it('flies every hull at the fleet\'s pace over the base and gives each its own siege fire (measured 2026-12-30)', () => {
+    for (const hull of COMMANDER_HULLS) {
+      const state = createBattle({
+        layout: templateBase(5, 42), seed: 42, fleet: FLEET, held: [], formation: 'STANDARD', plan: { side: 'S', places: formationPlaces(FLEET, 'STANDARD', 'ATTACK') },
+        attackerCommander: { hull, level: 5 },
+      });
+      while (state.siegeAt < 0 && !state.finished) stepBattle(state);
+      const ship = state.siege.units.find((u) => u.commander === hull)!;
+      const spec = COMMANDER_HULL_SPECS[hull];
+      expect(ship.speed, hull).toBe(COMMANDER_SIEGE_SPEED * SIEGE_PACE);
+      expect(ship.hitDamage, hull).toBeCloseTo(spec.blow * spec.siegeFire * commanderDmgMult(5), 9);
     }
   });
 
