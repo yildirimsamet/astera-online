@@ -99,7 +99,7 @@ export const contactFor = (
   ? undefined
   : contacts.find((c) => c.id === thread.contactId));
 
-/** A raid that lost every ship: its cargo rocket flies home alone (owner 2026-12-29). */
+/** A raid that lost every ship: its cargo rocket flies home alone, or the Commander Ship that flew with it (owner 2026-12-29). */
 export const rocketAlone = (thread: PendingThread): boolean =>
   thread.kind === 'fleet' && thread.leg === 'return' && thread.fleet !== undefined && fleetCount(thread.fleet) === 0;
 
@@ -166,7 +166,7 @@ export const flightTitle = (thread: PendingThread): string => {
       { target: name },
     );
   }
-  return i18n.t(rocketAlone(thread) ? 'pendingStrip.rocketHome' : thread.leg === 'return' ? 'pendingStrip.fleetHome' : 'pendingStrip.fleetOut', {
+  return i18n.t(rocketAlone(thread) ? (thread.admiral ? 'pendingStrip.commanderHome' : 'pendingStrip.rocketHome') : thread.leg === 'return' ? 'pendingStrip.fleetHome' : 'pendingStrip.fleetOut', {
     target: thread.targetName,
   });
 };
@@ -196,10 +196,12 @@ export const runArrival = (run: MiningRun): number =>
 export const arrivalOf = (thread: PendingThread): number => thread.arriveAt.getTime();
 
 /** F25: the commander ship flying with a wave of yours, for the line under its row; null without one. */
-export function escortLine(thread: Pick<PendingThread, 'admiral'>, v2 = false): string | null {
+export function escortLine(thread: Pick<PendingThread, 'admiral' | 'fleet'>, v2 = false): string | null {
   if (!thread.admiral) return null;
   const c = arenaCopy();
   const hullKey = thread.admiral.ship === 'akinci' ? 'AKINCI' : thread.admiral.ship === 'muhafiz' ? 'HISAR' : 'KILAVUZ';
   const ship = v2 ? i18n.t(`base2.commander.hulls.${hullKey}.name`) : c.classes[thread.admiral.ship].name;
-  return i18n.t('pendingStrip.escorted', { ship, level: c.level(thread.admiral.level) });
+  const level = c.level(thread.admiral.level);
+  if (v2) return `${thread.fleet && fleetCount(thread.fleet) === 0 ? '' : '+ '}${ship} ${level}`;
+  return i18n.t('pendingStrip.escorted', { ship, level });
 }

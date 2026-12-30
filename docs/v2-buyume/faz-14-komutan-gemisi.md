@@ -88,3 +88,29 @@ Owner büyük olasılıkla pazartesiyi beklemeyecek. Motor adı hafta ortasında
 **14C, sayılar.** `COMMANDER_HULL_SPECS` + yetenek/şok sayıları aynı tabloda; `COMMANDER_EDGE` gemiden gemiye her hasarda. `tools/commander-balance.ts`.
 
 **Kaçabilecek durumlar:** eski API'nin yazdığı baskında `commander` null; savaş sürerken motor adı değişir; pist yükseltme/yapım hâlindeyken gemi; pist depoya kalkarken gemi seferde; aynı anda iki seçim; geri çağrılan ve radyasyonda ölen filo; gemisiz savaşın bir bit bile değişmesi; gemi idx'i (`fleetIdx: -1`) kullanan bizim yeni kodlar (hikâye, otomatik diziliş, korsan sağ kalanları, intikam); savunan geminin XP'si (0).
+
+## 14D uygulama planı, D1 (agent A, 2026-12-29)
+
+**Ne, nasıl.**
+- Modeller: `tools/v2-commander-lods.mjs` (gltf-transform + meshoptimizer, repodaki öteki araçlar gibi) üç gövdeden ve pistten ≤120 KB `*_lod.glb` üretir. Üs, savaş ve galaksi LOD'u, yalnız gemi ekranının sahnesi tam modeli yükler.
+- Gemi ekranı (`CommanderSheet`): `Sheet` + `UnitStage` + `StatBar`, gösterdiği her şeyi saf `commanderView.ts` hesaplar: sekme durumu, düğme (pisti kur, seç, onayla, terfi et; owner 2026-12-29: üç gövde de pistle açılır, kilitli hâl yok), eksik olan (XP ya da hangi kaynak), üç gemiye göre ölçekli çubuklar, kimi yendiği. Sahnede dönen 3B gemi hangarda durur; sekmeler resimli küçük karttır, "Yener / Yenilir" iki rakibin resmidir, açık geminin resmi üçüncü kez çıkmaz.
+- Yetenek ikonu: ortak kütüphaneden her gemiye bir ikon (füze, kalkan duvarı, bozucu darbe). Savaş düğmesi D2'de aynı ikonu kullanır.
+- Seçim: seçilmemiş gemide tek düğme; basınca kitin onay penceresi, "sonra değiştiremezsin". Seçimden sonra öteki sekmeler okunur ama düğmesizdir.
+- Üs: `PadCommander` halkasız, motor yalnız kalkış ve inişte yanar; gemi boyu pistin içine sığdırılır (testi: gövde kutusu ≤ pist kutusu). Pist oklarının yönü modelin boyasında; ters ise model bir kere döndürülür, kinematik değişmez.
+- Pist bilgi ekranı: `InfoSheet`'in sahnesinde pist, üstünde seçili gemi; altında "Komutan Gemisi" kapısı.
+- Galaksi: etiket kitin yazı tipinde (`gk`), gezegenin altında değil geminin altında ve gezegen diskinin dışında; park hâlinde alev ve halka yok.
+- Hasarlı dönüş: şemada isteğe bağlı `admiral.hurt` (galaksi, uçuş) ve belgede isteğe bağlı `commanderHurt` (B8'in adı). Alan yoksa bugünkü görünüş.
+- Sefer: `UnitCard` ızgarasında ilk kart; "17 gemi" sayısına 1 eklenir; hiç savaş gemisi gitmiyorsa kart kapalı ve nedeni yazılı.
+- Sonuç: `BattleResult`'a isteğe bağlı `hero` yuvası (resim, ad, durum, XP çubuğu, terfi işareti); XP satırı kalkar. Korsan ve otomatik saldırı aynı yuvayı kullanır.
+- Üç küçük iş: `homeInEmpty` cümlesi, uçuş şeridinde dengeli satır kırma, korsan işaretinin sayaçtan kaçması.
+
+**VFX briefi: hasarlı dönüş.**
+1. Olan: gemi savaşta düştü, bir motoru söndü; yarılan gövdeden kirli gri duman sızıyor, plakaları is ve yanık içinde, uçarken duman arkasında kalıyor.
+2. Asset: kütüphanenin duman yaprağı (`t-smoke01`, oyunda `SMOKE`) ve yanık lekesi (`SCORCH`), ikisi de `siege-fx.webp` içinde zaten yüklü. Adaylar uygulamada yan yana denenir: `SMOKE` topakları, `DUST`, `FLAME`+`SMOKE`.
+3. Neden: duman ve is hareket eden bir şeyin yaralı olduğunu uzaktan tek bakışta söyler; hale ya da kırmızı yanıp sönme hiçbir şey anlatmaz.
+
+**Ne etkilenir.** `BattleResult` (RaidEnd, AutoRaidEnd, antrenman), `UnitCard` ızgarası, uçuş şeridi, `useGalaxyShipModels` (v1 modelleri değişmez), savaş gövdeleri (`CommanderHulls` yalnız yeni dosya yolunu okur), galeri ve `docs/ui-kit.md`.
+
+**Ne kaçabilir.** XP tavanı ve KM tavanı aynı anda; XP tamam ama kaynak eksik (ve tersi); seferdeyken açılan ekran; pist yokken ya da yapımdayken seçim; eski API'de `hurt` ve sonuç alanlarının olmaması; galakside filosuz gemi (yalnız roket + gemi); Almanca uzun yetenek adları; masaüstünde geniş sahne.
+
+**Kural dosyasından bekleyen.** `COMMANDER_EDGE` bu ağaçta yok: "Yener" satırı o gelene kadar `commanderView.ts` içindeki tek sabitten okunur, birleştirmede kurala bağlanır.

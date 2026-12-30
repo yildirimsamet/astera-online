@@ -105,6 +105,7 @@ export const pendingStrip = {
   intergalacticConvoyHome: "攻撃隊が帰還中 · 銀河間輸送船団",
   fleetHome: "艦隊が{{target}}から帰還中",
   rocketHome: "貨物ロケットが{{target}}から帰還中",
+  commanderHome: "司令艦が{{target}}から帰還中",
   fleetOut: "艦隊 → {{target}}",
   engaging: "交戦中",
   more: "+{{count}}",

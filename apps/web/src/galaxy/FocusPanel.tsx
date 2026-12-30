@@ -3468,7 +3468,7 @@ export function ThreadFocus({
             ? 'focus.thread.eyebrowProbeHome'
             : 'focus.thread.eyebrowProbeOut'
           : alone
-            ? 'focus.contact.titleRocket'
+            ? (thread.admiral ? 'launch.escortLabel' : 'focus.contact.titleRocket')
             : thread.leg === 'return'
               ? 'focus.thread.eyebrowFleetHome'
               : 'focus.thread.eyebrowFleetOut',

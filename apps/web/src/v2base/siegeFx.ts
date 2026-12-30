@@ -1211,6 +1211,19 @@ export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number)
 }
 
 /**
+ * A COMMANDER SHIP THAT FELL FLIES HOME (owner 2026-12-29, VFX brief). What happens: one engine is out and oil burns under
+ * torn plates, so dirty smoke leaks from the hull (grey: black is lost on the dark deck) and stays behind on its way in; on the deck it rises. Asset: `SMOKE`
+ * (`t-smoke01`), the soot of every wreck here. Why: smoke behind a moving ship says "hurt" at a glance from afar.
+ */
+export function hurtMotes(x: number, y: number, z: number, still: boolean): Mote[] {
+  const way = Math.random() * Math.PI * 2, drift = 0.12 + Math.random() * 0.2;
+  return [mote('SMOKE', [x + Math.cos(way) * 0.12, y + Math.sin(way) * 0.12, z], {
+    to: [x + Math.cos(way) * drift, y + Math.sin(way) * drift, z + (still ? 1.9 : 0.6)], color: '#7d746c', glow: 0, heat: true,
+    life: still ? 1.5 : 1, size: [0.35, still ? 1.2 : 0.9], turn: way, spin: 0.5, fade: [0.08, 0.6],
+  })];
+}
+
+/**
  * THE BASE AT WORK (owner 2026-12-15: "Üs'de hiç animasyon hareket vs yok. Ölü gibi."): each working building gives off
  * small effects from the spots its model marks (empties named `fx_*`, BuildingRig `spots`), on its own clock. VFX briefs
  * in test/v2base-base-fx.test.ts: a refinery stack's exhaust (SMOKE), a pump's steam jets (SMOKE, light and quick), a

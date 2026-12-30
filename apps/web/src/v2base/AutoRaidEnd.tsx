@@ -6,7 +6,8 @@ import type { RaidLogEntry } from '../api/v2Schemas.js';
 import { useApi } from '../api/context.js';
 import { GameButton } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
-import { useRoomBefore } from './baseQuery.js';
+import { useRoomBefore, useV2Base } from './baseQuery.js';
+import { commanderEnd } from './commanderView.js';
 import { ComebackOffer } from './ComebackOffer.js';
 import type { FieldStory } from './fieldStory.js';
 import { attackWon, loggedFleet, outcomeOf, rocketFull } from './outcome.js';
@@ -43,9 +44,10 @@ export function AutoRaidEnd({ entry, onWatch, onWatchMoment, onDone }: { entry: 
   const homeMs = result?.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow());
   // Opened once the haul is home, nothing is known of the room it found.
   const room = useRoomBefore(!homeMs);
+  const heroEnd = commanderEnd(useV2Base().data?.doc, result ?? {});
   return createPortal(
     <div className="gk">
-      <RaidEnd outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}
+      <RaidEnd commander={heroEnd} outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}
         hold={result?.hold} room={room} full={rocketFull(result?.loot, result?.hold)}
         offer={<>
           {(result?.stars ?? 0) > 0 && <ComebackOffer raidId={entry.id} />}

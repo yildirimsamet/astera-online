@@ -10,30 +10,29 @@ import { ORDER } from './Hulls.js';
 import type { SceneItem } from './baseView.js';
 import {
   RUNWAY_DECK_Y,
+  COMMANDER_LIGHT_MODEL,
+  GEAR_CLEARANCE,
   landingAt,
   parkedPose,
   runwayShadowAt,
   runwayWorldPose,
+  shipScaleOnDeck,
   takeoffAt,
   type RunwayPose,
 } from './commanderRunway.js';
 import { FLAME_VERTEX, SHADOW_DISC } from './rocketLook.js';
+import { scorchable } from './hullScorch.js';
 import { AfterOpening } from './sceneReady.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
-import { rocketMotes } from './siegeFx.js';
+import { hurtMotes, rocketMotes } from './siegeFx.js';
 import { meshopt } from './useKitMesh.js';
 
 const HALF = GRID.size / 2;
-/** Hero flagship display scale on the 6×3 armored runway strip. */
-const SHIP_SCALE = 1.14;
-/** Landing-strut clearance above the armored deck plate. */
-const GEAR_CLEARANCE = 0.14;
-
-const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
-  AKINCI: '/assets/v2base/commander/commander_akinci.glb',
-  HISAR: '/assets/v2base/commander/commander_hisar.glb',
-  KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
-};
+/** A ship that fell in its battle smokes and wears its burns this long on the deck, till it is patched up. */
+const PATCH_S = 7;
+const SMOKE_EVERY_S = 0.13;
+/** `HULL_FLAME` was measured on hulls drawn this large. */
+const FLAME_SCALE = 1.14;
 
 /** Sleek twin Yarık volumetric flame nozzles (1 left, 1 right; ~16:1 taper avoids boxy artifacts; Cargo Rocket owns 'cryo'). */
 const HULL_FLAME: Readonly<Record<CommanderHull, {
@@ -41,11 +40,10 @@ const HULL_FLAME: Readonly<Record<CommanderHull, {
   nozzlesX: readonly number[];
   radius: number;
   seed: number;
-  accent: string;
 }>> = {
-  AKINCI: { variant: 'solar', nozzlesX: [-0.27, 0.27], radius: 0.068, seed: 11, accent: '#f5a623' },
-  HISAR: { variant: 'siege', nozzlesX: [-0.32, 0.32], radius: 0.076, seed: 23, accent: '#38bdf8' },
-  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0.28], radius: 0.070, seed: 37, accent: '#a855f7' },
+  AKINCI: { variant: 'solar', nozzlesX: [-0.27, 0.27], radius: 0.068, seed: 11 },
+  HISAR: { variant: 'siege', nozzlesX: [-0.32, 0.32], radius: 0.076, seed: 23 },
+  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0.28], radius: 0.070, seed: 37 },
 };
 
 interface Move {
@@ -58,8 +56,9 @@ interface CommanderRig {
   ship: THREE.Group;
   flames: EngineFlameBatch;
   flameMatrices: THREE.Matrix4[];
-  heroRing: THREE.Mesh;
-  heroRingMaterial: THREE.ShaderMaterial;
+  flameScale: number;
+  /** How burnt the hull looks, 0 (whole) to 1. */
+  scorch: { value: number };
   shadow: THREE.Mesh;
   shadowMaterial: THREE.ShaderMaterial;
   deckLift: number;
@@ -69,13 +68,17 @@ interface CommanderRig {
 
 function useCommanderRig(hull: CommanderHull): CommanderRig {
   const gl = useThree((s) => s.gl);
-  const gltf = useLoader(GLTFLoader, COMMANDER_MODEL[hull], meshopt);
+  const gltf = useLoader(GLTFLoader, COMMANDER_LIGHT_MODEL[hull], meshopt);
   const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
   const built = useMemo<CommanderRig>(() => {
     const owned: { dispose: () => void }[] = [];
     const env = roomLight(gl);
+    const scorch = { value: 0 };
     const model = gltf.scene.clone(true);
-    model.scale.setScalar(SHIP_SCALE);
+    model.updateMatrixWorld(true);
+    const natural = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    const scale = shipScaleOnDeck({ width: natural.x, length: natural.z }), flameScale = scale / FLAME_SCALE;
+    model.scale.multiplyScalar(scale);
     model.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
       part.raycast = () => undefined;
@@ -85,6 +88,7 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
         const cloned = mat.clone();
         cloned.envMap = env;
         cloned.envMapIntensity = REFLECTION;
+        scorchable(cloned, scorch);
         part.material = cloned;
         owned.push(cloned);
       }
@@ -108,51 +112,13 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     // Ship GLB has nose along -Z and tail along +Z; rotate each nozzle 180° around Y so exhaust fires behind tail (+Z).
     const flipY = new THREE.Matrix4().makeRotationY(Math.PI);
     const flameMatrices = spec.nozzlesX.map((nx) =>
-      new THREE.Matrix4().makeTranslation(nx, tailY, tailZ).multiply(flipY),
+      new THREE.Matrix4().makeTranslation(nx * flameScale, tailY, tailZ).multiply(flipY),
     );
 
     const ship = new THREE.Group();
     ship.rotation.order = 'YXZ';
     ship.add(model, flames.mesh);
     ship.visible = false;
-
-    // Crisp hard-edged rotating Hero docking holo-ring on the runway deck around the parked flagship.
-    const heroRingMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color(spec.accent) },
-        uTime: { value: 0 },
-        uAlpha: { value: 1 },
-      },
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-      vertexShader: /* glsl */`
-        varying vec2 vP;
-        void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`
-        uniform vec3 uColor;
-        uniform float uTime;
-        uniform float uAlpha;
-        varying vec2 vP;
-        void main() {
-          float r = length(vP);
-          float a = atan(vP.y, vP.x) + uTime * 0.55;
-          float w = max(fwidth(r), 0.01);
-          float outer = 1.0 - smoothstep(0.022 - w, 0.022 + w, abs(r - 0.45));
-          float arcs = step(0.16, mod(a / 1.5707963 + 8.0, 1.0));
-          float inner = (1.0 - smoothstep(0.012 - w, 0.012 + w, abs(r - 0.37))) * step(0.55, mod((-a * 1.4) / 1.0471975 + 12.0, 1.0));
-          float ticks = (1.0 - smoothstep(0.04 - w, 0.04 + w, abs(r - 0.48))) * step(0.95, abs(cos(a * 2.0)));
-          float mask = max(max(outer * arcs, inner * 0.65), ticks);
-          float alpha = mask * uAlpha * 0.9;
-          if (alpha < 0.02) discard;
-          gl_FragColor = vec4(uColor * 1.2, alpha);
-        }`,
-    });
-    const heroRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), heroRingMaterial);
-    heroRing.renderOrder = 2;
-    heroRing.frustumCulled = false;
-    heroRing.visible = false;
-    owned.push(heroRingMaterial, heroRing.geometry);
 
     const shadowMaterial = new THREE.ShaderMaterial({
       vertexShader: FLAME_VERTEX,
@@ -172,8 +138,8 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     owned.push(shadowMaterial, shadow.geometry);
 
     const group = new THREE.Group();
-    group.add(ship, heroRing, shadow);
-    return { group, ship, flames, flameMatrices, heroRing, heroRingMaterial, shadow, shadowMaterial, deckLift, shadowSpan, owned };
+    group.add(ship, shadow);
+    return { group, ship, flames, flameMatrices, flameScale, scorch, shadow, shadowMaterial, deckLift, shadowSpan, owned };
   }, [gl, gltf, noise, hull]);
 
   useLayoutEffect(() => () => {
@@ -203,29 +169,20 @@ function applyCommanderPose(
   rig.shadow.scale.setScalar(rig.shadowSpan * ground.scale);
   rig.shadowMaterial.uniforms.uAlpha!.value = ground.alpha;
 
-  // Show crisp Hero docking ring cleanly above the armored runway deck while grounded/parked, fading as the ship climbs out.
-  const ringAlpha = pose.gone ? 0 : Math.max(0, 1 - pose.y / 2.2);
-  rig.heroRing.visible = ringAlpha > 0.02;
-  if (rig.heroRing.visible) {
-    rig.heroRing.position.set(world.x, RUNWAY_DECK_Y + 0.26, world.z);
-    rig.heroRing.scale.setScalar(rig.shadowSpan * 0.92);
-    rig.heroRingMaterial.uniforms.uTime!.value = seconds;
-    rig.heroRingMaterial.uniforms.uAlpha!.value = ringAlpha;
-  }
-
-  // Keep twin volumetric Yarık engines cleanly idling while parked so the Hero flagship reads alive and fueled.
-  const idleThrottle = pose.landed ? 0.72 + 0.06 * Math.sin(seconds * 2.8) : 0;
-  const effectiveThrottle = Math.max(idleThrottle, pose.reverseBurn ? Math.max(0.65, pose.throttle) : pose.throttle);
+  // A parked ship's engines are off: they burn only to roll, climb and brake.
+  const effectiveThrottle = pose.reverseBurn ? Math.max(0.65, pose.throttle) : pose.throttle;
   const burn = !pose.gone && effectiveThrottle > 0.04;
   rig.flames.mesh.visible = burn;
   if (burn) {
     const spec = HULL_FLAME[hull];
     rig.flameMatrices.forEach((matrix, i) => {
+      // A hurt ship comes in on what is left of its engines.
+      if (i === 0 && rig.scorch.value > 0) return;
       rig.flames.set(i, {
         variant: pose.reverseBurn ? 'cryo' : spec.variant,
         matrix,
-        length: pose.landed ? 0.92 + 0.18 * effectiveThrottle : 1.15 + 0.85 * effectiveThrottle,
-        nozzleRadius: spec.radius,
+        length: (1.15 + 0.85 * effectiveThrottle) * rig.flameScale,
+        nozzleRadius: spec.radius * rig.flameScale,
         throttle: effectiveThrottle,
         seed: spec.seed + i * 19,
       });
@@ -234,15 +191,18 @@ function applyCommanderPose(
   }
 }
 
-function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHull; away: boolean }) {
+function CommanderOnPad({ pad, hull, away, hurt }: { pad: SceneItem; hull: CommanderHull; away: boolean; hurt: boolean }) {
   const rig = useCommanderRig(hull);
   const fx = useRef<FxHandle>(null);
-  const st = useRef<{ seenAway: boolean | null; clock: number; move: Move | null; touched: boolean; burned: boolean }>({
+  const st = useRef<{ seenAway: boolean | null; clock: number; move: Move | null; touched: boolean; burned: boolean; hurt: boolean; smokeAt: number; landedAt: number }>({
     seenAway: null,
     clock: 0,
     move: null,
     touched: false,
     burned: false,
+    hurt: false,
+    smokeAt: 0,
+    landedAt: 0,
   });
 
   useFrame(({ clock }, delta) => {
@@ -250,6 +210,16 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
     const s = st.current;
     s.clock += dt;
     fx.current?.step(dt);
+    // The server calls it whole as it lands: it comes down as it flew, and is patched up on the deck.
+    if (away) s.hurt = hurt;
+    const burnt = !s.hurt ? 0 : s.landedAt === 0 ? 1 : Math.max(0, 1 - (s.clock - s.landedAt) / PATCH_S);
+    if (s.landedAt > 0 && burnt === 0) s.hurt = false;
+    rig.scorch.value = burnt;
+    if (burnt > 0.25 && rig.ship.visible && s.clock >= s.smokeAt) {
+      s.smokeAt = s.clock + SMOKE_EVERY_S;
+      const p = rig.ship.position;
+      fx.current?.spawn(hurtMotes(p.x + HALF, p.z + HALF, p.y + 0.1, s.landedAt > 0));
+    }
 
     if (s.seenAway === null) {
       s.seenAway = away;
@@ -262,6 +232,7 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
         s.move = { kind: 'LANDING', start: s.clock };
         s.touched = false;
         s.burned = false;
+        s.landedAt = 0;
       }
       s.seenAway = away;
     }
@@ -270,7 +241,6 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
     if (m === null) {
       if (away) {
         rig.ship.visible = false;
-        rig.heroRing.visible = false;
         rig.shadow.visible = false;
         rig.flames.mesh.visible = false;
       } else {
@@ -285,7 +255,6 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
       if (sample.gone) {
         s.move = null;
         rig.ship.visible = false;
-        rig.heroRing.visible = false;
         rig.shadow.visible = false;
         rig.flames.mesh.visible = false;
         return;
@@ -303,7 +272,7 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
         fx.current?.spawn(rocketMotes('TOUCHDOWN', pad.wx + HALF, pad.wz + HALF));
       }
       applyCommanderPose(rig, hull, pad, sample, clock.elapsedTime);
-      if (sample.landed) s.move = null;
+      if (sample.landed) { s.move = null; s.landedAt = s.clock; }
     }
   });
 
@@ -318,9 +287,10 @@ function CommanderOnPad({ pad, hull, away }: { pad: SceneItem; hull: CommanderHu
 /**
  * THE COMMANDER SHIP ON ITS 6×3 RUNWAY PAD (owner 2026-12-28):
  * stands parked on `COMMAND_PAD` while home, rolls down the runway and climbs out on raid departure,
- * and glides back down, touches down, decelerates, and pivots on the turntable when the fleet returns.
+ * and glides back down, touches down, decelerates, and pivots on the turntable when the fleet returns. One that fell in
+ * its battle (`hurt`) comes down burnt and smoking (owner 2026-12-29).
  */
-export function PadCommander({ pad, hull, away }: { pad: SceneItem | null; hull: CommanderHull | null; away: boolean }) {
+export function PadCommander({ pad, hull, away, hurt }: { pad: SceneItem | null; hull: CommanderHull | null; away: boolean; hurt: boolean }) {
   if (!pad || !hull) return null;
-  return <CommanderOnPad pad={pad} hull={hull} away={away} />;
+  return <CommanderOnPad pad={pad} hull={hull} away={away} hurt={hurt} />;
 }

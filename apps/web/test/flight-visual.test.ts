@@ -341,5 +341,6 @@ describe('the escort slot', () => {
   it('trails a lone craft by the same gap', () => {
     const layout = formationLayout(null, 1);
     expect(escortSlot(layout, 1)[2]).toBeLessThan(-(1 + ESCORT_LENGTH) / 2);
+    expect(escortSlot(formationLayout([], 1), 1), 'alone it flies on the way itself (owner 2026-12-29)').toEqual([0, 0, 0]);
   });
 });

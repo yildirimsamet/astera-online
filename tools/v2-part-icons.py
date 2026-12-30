@@ -3,7 +3,8 @@ THE MID AND END GAME PARTS' ICONS (docs/orta-son-oyun-savas-plani-2026-12-24.md 
 built here, in the look of the four painted ones: one chunky gunmetal object, black outline, orange slot lights, one accent.
 
   ~/Desktop/Blender-5.2.2/blender -b --factory-startup -P tools/v2-part-icons.py -- <folder for 640 px PNGs> [name ...]
-Then each is trimmed, sharpened and saved as a 160 px webp in apps/web/public/assets/v2base/parts.
+Then each is trimmed, sharpened and saved as a 160 px webp in apps/web/public/assets/v2base/parts
+(the last three, the Commander Ships' abilities, in .../v2base/commander as ability_<hull>.webp).
 """
 import math
 import sys
@@ -278,6 +279,68 @@ def avenger():
     b.shoot('avenger', (0, 0, 0.3), 4.6, (-3.0, -7.6, 4.4))
 
 
-for name, make in (('ricochet', ricochet), ('reactive-plates', reactive_plates), ('run-up', run_up), ('tether', tether), ('evade', evade), ('avenger', avenger)):
+def salvo():
+    """AKINCI's ability (phase 14D, 2026-12-29): three fat rockets leave together, fire behind them."""
+    b = Bench('#ff9a2e')
+    way = Vector((0.82, 0, 0.57)).normalized()
+    side = Vector((-0.57, 0, 0.82))
+    for k, (off, back, y) in enumerate(((1.05, 0.55, 0.5), (0.0, 0.0, -0.55), (-1.05, 0.75, 0.2))):
+        at = side * off - way * back + Vector((0, y, 0))
+        b.rod(at - way * 1.05, at + way * 0.75, 0.4, 0.4, 12, b.gun, bevel=0.05)
+        b.rod(at + way * 0.72, at + way * 0.95, 0.42, 0.38, 12, b.glow, bevel=0.03)
+        b.rod(at + way * 0.93, at + way * 1.75, 0.38, 0.0, 12, b.pale, bevel=0.02)
+        for r in range(4):
+            a = r / 4 * math.tau + 0.6
+            out = side * math.cos(a) + Vector((0, 1, 0)) * math.sin(a)
+            b.rod(at - way * 1.0 + out * 0.4, at - way * 1.25 + out * 0.85, 0.24, 0.08, 4, b.dark, bevel=0.03)
+        b.rod(at - way * 1.05, at - way * 1.25, 0.3, 0.36, 12, b.dark, bevel=0.03)
+        b.rod(at - way * 1.2, at - way * 2.55, 0.36, 0.0, 10, b.glow, bevel=0, line=0.05)
+        b.rod(at - way * 1.22, at - way * 2.0, 0.22, 0.0, 8, b.core, bevel=0, line=0)
+    b.shoot('salvo', (-0.55, 0, -0.3), 6.0, (-0.6, -8.4, 3.6))
+
+
+def aegis():
+    """HISAR's ability: a curved wall of hexagonal light stands up in front of its emitter."""
+    b = Bench('#3fb4ff')
+    b.rod((0, 1.0, -1.65), (0, 1.0, -1.1), 1.15, 0.95, 8, b.gun, bevel=0.1)
+    b.rod((0, 1.0, -1.1), (0, 1.0, -0.35), 0.42, 0.34, 8, b.dark, bevel=0.05)
+    b.rod((0, 1.0, -0.4), (0, 1.0, 0.1), 0.5, 0.2, 8, b.glow, bevel=0.03)
+    for x in (-0.62, 0.62):
+        b.box((x, 0.12, -1.38), (0.42, 0.08, 0.16), mat=b.slot, bevel=0.02, line=0.02)
+    reach = 2.35
+    for row, z in enumerate((-0.95, 0.02, 0.99)):
+        n = 4 if row % 2 else 5
+        for k in range(n):
+            a = (k - (n - 1) / 2) * 0.47
+            out = Vector((math.sin(a), -math.cos(a), 0))
+            at = Vector((0, 1.0, 0)) + out * reach + Vector((0, 0, z))
+            b.rod(at, at + out * 0.12, 0.54, 0.5, 6, b.core if (row + k) % 3 == 0 else b.glow, bevel=0.03, line=0.07)
+    for s in (-1, 1):
+        a = s * 1.2
+        at = Vector((math.sin(a) * reach, 1.0 - math.cos(a) * reach, 0))
+        b.box(at + Vector((0, 0, 0)), (0.42, 0.42, 3.1), (0, 0, a), b.gun, bevel=0.1)
+        b.box(at + Vector((0, -0.25, 0.9)), (0.2, 0.1, 0.5), (0, 0, a), b.slot, bevel=0.02, line=0.02)
+    b.shoot('aegis', (0, 0, -0.1), 5.2, (-2.6, -7.8, 3.4))
+
+
+def breaker():
+    """KILAVUZ's ability: a bolt splits a shield plate in two, and the halves fall apart."""
+    b = Bench('#8f6bff')
+    for s in (-1, 1):
+        lean = s * 0.2
+        b.rod((s * 0.78, 0.25, 0.05), (s * 0.78, 0.0, 0.05), 1.5, 1.42, 6, b.gun, bevel=0.1)
+        b.rod((s * 0.82, 0.02, 0.05), (s * 0.82, -0.1, 0.05), 1.05, 1.0, 6, b.dark, bevel=0.04)
+        b.box((s * 1.5, -0.14, 0.62), (0.16, 0.08, 0.5), (0, lean, 0), b.slot, bevel=0.02, line=0.02)
+        b.box((s * 1.5, -0.14, -0.55), (0.16, 0.08, 0.5), (0, -lean, 0), b.slot, bevel=0.02, line=0.02)
+        for x, z, r in ((s * 2.25, 1.25, 0.2), (s * 2.35, -1.05, 0.26)):
+            b.rod((x, -0.2, z), (x + 0.1, -0.45, z + 0.12), r, r * 0.7, 5, b.gun, bevel=0.02)
+    path = [Vector((0.55, -0.45, 2.2)), Vector((-0.42, -0.5, 0.5)), Vector((0.36, -0.5, 0.32)), Vector((-0.5, -0.45, -2.2))]
+    for a, c, r0, r1 in zip(path, path[1:], (0.42, 0.3, 0.36), (0.32, 0.34, 0.0)):
+        b.rod(a, c, r0, r1, 4, b.core, bevel=0, line=0.09)
+    b.shoot('breaker', (0, 0, 0), 5.5, (-1.8, -8.2, 2.6))
+
+
+for name, make in (('ricochet', ricochet), ('reactive-plates', reactive_plates), ('run-up', run_up), ('tether', tether), ('evade', evade), ('avenger', avenger),
+                   ('salvo', salvo), ('aegis', aegis), ('breaker', breaker)):
     if not ONLY or name in ONLY:
         make()

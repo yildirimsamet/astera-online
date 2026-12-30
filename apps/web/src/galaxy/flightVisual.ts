@@ -147,8 +147,9 @@ export const ESCORT_LENGTH = 2.3;
 /** A warship craft's length on the disc, in `CRAFT_SCALE`s (the fleet route's model). */
 export const FLEET_CRAFT = 0.225;
 
-/** Behind the rearmost slot (the wing flies nose +Z), on the formation's centre line. */
+/** Behind the rearmost slot (the wing flies nose +Z), on the formation's centre line; with no wing left, on the centre. */
 export function escortSlot(layout: FormationLayout, base: number): Vec3Tuple {
+  if (layout.slots.length === 0) return [0, 0, 0];
   const rear = layout.slots.reduce((last, slot) => Math.min(last, slot[2]), 0);
   return [0, 0, rear - (layout.scale + ESCORT_LENGTH * base) / 2 - layout.scale * 0.3];
 }

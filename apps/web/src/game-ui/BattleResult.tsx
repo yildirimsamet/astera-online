@@ -36,6 +36,9 @@ export interface BattleResultShip { art: string; label: string; used: number; lo
 /** A story line that opens what it tells: the line on the left, what a press does on the right; `strong`, it stands out. */
 export interface StoryKey { text: string; label: string; strong: boolean; onPress: () => void }
 
+/** The Commander Ship's own card over the fleet's: how it came back, and its XP. */
+export interface BattleResultHero { art: string; name: string; level: string; state: string; hurt: boolean; xp?: { value: number; max: number; text: string }; gained?: string; ready?: string }
+
 export interface BattleResultProps {
   tone: 'win' | 'loss';
   title: string;
@@ -52,6 +55,7 @@ export interface BattleResultProps {
   aside?: string;
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
+  hero?: BattleResultHero;
   /** `back`, how many came through; `hint` says what a press on a card does. */
   ships?: { title: string; back?: string; hint?: string; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card); a line may be a key to what it tells. */
@@ -68,7 +72,7 @@ export interface BattleResultProps {
  * won counts up. The reader hears the full figures at once; one press goes home. What the rocket brings is a bar each,
  * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17).
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, aside, note, ships, story, offer, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, aside, note, hero, ships, story, offer, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars ?? 0)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   const chips = rows.filter((r) => r.of === undefined);
@@ -108,6 +112,19 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
           </div>
         )}
         {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
+        {hero && (
+          <div className="gk-result__hero" data-hurt={hero.hurt || undefined}>
+            <img src={hero.art} alt="" draggable={false} />
+            <div>
+              <p className="gk-result__heroname"><b>{hero.name}</b><small>{hero.level}</small><span><Glyph id={hero.hurt ? 'damaged' : 'check'} />{hero.state}</span></p>
+              {(hero.xp !== undefined || hero.gained !== undefined) && <p className="gk-result__heroxp">
+                {hero.xp && <ProgressBar value={hero.xp.value} max={hero.xp.max} tone="deut" text={hero.xp.text} label={hero.name} />}
+                {hero.gained !== undefined && <b className="gk-num">{hero.gained}</b>}
+              </p>}
+              {hero.ready !== undefined && <p className="gk-result__heroready"><Glyph id="up" />{hero.ready}</p>}
+            </div>
+          </div>
+        )}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
             <span className="gk-result__fleethead"><span className="gk-label">{ships.title}</span>{ships.back !== undefined && <b className="gk-num">{ships.back}</b>}</span>

@@ -7,6 +7,7 @@ import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
 import { bakeLight, bakeSky } from './bakedLight.js';
 import { DROP_FROM, type FleetHandle } from './Fleet.js';
+import { COMMANDER_LIGHT_MODEL } from './commanderRunway.js';
 import { Banking, bakeHull, hullMatrix } from './hullModel.js';
 import { ORDER, OUTLINE_VERTEX } from './Hulls.js';
 import { uploadFirst } from './instanceUpload.js';
@@ -36,11 +37,6 @@ const MAX_PER_HULL = 4;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const MARK_ORDER = ORDER + 0.55;
 
-const COMMANDER_BATTLE_MODEL: Readonly<Record<CommanderHull, string>> = {
-  AKINCI: '/assets/v2base/commander/commander_akinci.glb',
-  HISAR: '/assets/v2base/commander/commander_hisar.glb',
-  KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
-};
 
 /** Sleek twin Yarık volumetric EngineFlameBatch nozzles (1 left, 1 right; ~17:1 aspect ratio prevents box clipping). */
 const COMMANDER_BATTLE_FLAME: Readonly<Record<CommanderHull, {
@@ -142,7 +138,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
   scale: number;
   largest: number;
 }) {
-  const urls = useMemo(() => commanders.map((h) => COMMANDER_BATTLE_MODEL[h]), [commanders]);
+  const urls = useMemo(() => commanders.map((h) => COMMANDER_LIGHT_MODEL[h]), [commanders]);
   const gltfs = useLoader(GLTFLoader, urls, meshopt);
   const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
   const size = useThree((s) => s.size);

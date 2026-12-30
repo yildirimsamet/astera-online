@@ -85,6 +85,7 @@ export const pendingStrip = {
   intergalacticConvoyHome: "Raid en retour · Convoi Intergalactique",
   fleetHome: "Ta flotte revient · {{target}}",
   rocketHome: "Ta fusée cargo revient · {{target}}",
+  commanderHome: "Ton Vaisseau Amiral revient · {{target}}",
   fleetOut: "Ta flotte → {{target}}",
   engaging: "Combat en cours",
   more: "+{{count}}",

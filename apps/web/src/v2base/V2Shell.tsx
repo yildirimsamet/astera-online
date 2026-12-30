@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseDoc, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import type { LessonId } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { useChallenge, usePending, useWelcome } from '../api/queries.js';
@@ -74,7 +74,7 @@ import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PadRocket } from './PadRocket.js';
 import { PadCommander } from './PadCommander.js';
-import { CommanderSheet } from './CommanderSheet.js';
+import { CommanderDoor, CommanderSheet } from './CommanderSheet.js';
 import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { rocketHome } from './rocketHome.js';
 import { parkedShips, type ArmyCounts, type Yard } from './parkedModel.js';
@@ -743,7 +743,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const activeCommanderHull = settled.commander?.hull ?? null;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
     : card?.type === 'COMMAND_PAD'
-      ? { label: t('base2.commander.title'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
+      ? { label: t('base2.commander.door'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
       : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
@@ -780,6 +780,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
+  /** The server's own word on how the ship flies home; the rules' document type does not carry it yet. */
+  const flownHome: BaseDoc & { commanderHurt?: boolean } = data.doc;
   const commandPad = standing.find((i) => i.type === 'COMMAND_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
   /** The rocket is down: what it carried flies from the pad to the bar, which then counts it in. */
@@ -838,7 +840,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
         {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
         <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
-        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} /></Suspense>
+        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} hurt={flownHome.commanderHurt === true} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
@@ -932,7 +934,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           }} onClose={() => { setArmyTab(null); }} />
       )}
       {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
-      {commanderOpen && <CommanderSheet doc={settled} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setCommanderOpen(false); }} />}
+      {commanderOpen && <CommanderSheet doc={settled} held={settled.econ.resources} onCommand={(cmd) => { if (send(cmd)) playSound(cmd.kind === 'SELECT_COMMANDER' ? 'claim' : 'build'); }}
+        onPad={settled.econ.buildings.some((b) => b.type === 'COMMAND_PAD') ? undefined : () => { setCommanderOpen(false); choose('COMMAND_PAD'); }} onClose={() => { setCommanderOpen(false); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
@@ -962,13 +965,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         <InfoSheet type={info.type} level={info.level}
           {...(settled.tree ? { tree: settled.tree } : {})}
           {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
+          {...(info.type === 'COMMAND_PAD' ? { commander: settled.commanderAway === true ? undefined : activeCommanderHull ?? undefined, foot: <CommanderDoor onOpen={() => { setInfo(null); setCommanderOpen(true); }} /> } : {})}
           {...(info.type === 'FLEET_HANGAR' ? { foot: <HangarFleet army={settled.army} view={armyView(settled, now)} /> } : {})}
           onClose={() => { setInfo(null); }} />
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
       {story && <ResourceSheet resource={story} doc={settled} now={now} machines={machines} onClose={() => { onStory(null); }}
         onCollect={(ids) => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from, ids); }} />}
-      {(shopOpen || shopShelf) && <ShopSheet doc={settled} held={have} {...(shopShelf ? { tab: shopShelf } : {})} guideTarget={lessonBuildTarget} onChoose={choose} onClose={() => { setShopOpen(false); onShopShelf(null); }} />}
+      {(shopOpen || shopShelf) && <ShopSheet doc={settled} held={have} {...(shopShelf ? { tab: shopShelf } : {})} guideTarget={lessonBuildTarget} onChoose={choose} onCommander={() => { setShopOpen(false); onShopShelf(null); setCommanderOpen(true); }} onClose={() => { setShopOpen(false); onShopShelf(null); }} />}
       {draft && !placing && (
         <div className="v2-base__card">
           <ContextCard tone="self" glyph="move" eyebrow={t('base2.edit.title')}

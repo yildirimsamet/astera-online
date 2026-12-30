@@ -10,6 +10,7 @@ import { ContextCard, GameButton, nextWordId } from '../game-ui/index.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { serverNow } from '../lib/clock.js';
 import { useRoomBefore, useV2Base } from './baseQuery.js';
+import { commanderEnd } from './commanderView.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
@@ -313,6 +314,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
 
   const base = useV2Base().data;
   const room = useRoomBefore(over);
+  const heroEnd = result ? commanderEnd(base?.doc, result) : null;
   const s = live.current;
   const layout = s?.layout;
   // A touched field: the camera over it, its home fleet in sight (owner 2026-12-08); let go, back over the base.
@@ -404,7 +406,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
       <FormationDragGhost drag={formationDrag.drag} />
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
-      {phase === 'RESULT' && lifted && result && <RaidEnd story={s ? storyTold(s, 'ATTACK', attackWon(result)) : undefined} onWatchMoment={s ? () => { setReplayed(foughtAgain(s, { result, target: door.target, skins })); } : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} avenger={raid === null ? undefined : avengerOf(raid, result)} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && lifted && result && <RaidEnd commander={heroEnd} story={s ? storyTold(s, 'ATTACK', attackWon(result)) : undefined} onWatchMoment={s ? () => { setReplayed(foughtAgain(s, { result, target: door.target, skins })); } : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} avenger={raid === null ? undefined : avengerOf(raid, result)} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
         hold={cargo} room={room} full={rocketFull(result.loot, cargo)} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : <>
           {(result.stars ?? 0) > 0 && <ComebackOffer raidId={raid.id} />}
           {game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />}

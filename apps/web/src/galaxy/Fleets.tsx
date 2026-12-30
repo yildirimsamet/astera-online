@@ -1039,7 +1039,8 @@ function Flight({
   const formation = useMemo(() => markers ? towing : formationLayout(null, style.scale), [markers, towing, style.scale]);
   const slots = formation.slots;
   const place = rocketPlace(thread, cargoRocket);
-  const rocketAt = place ? rocketSlot(place, formation, style.scale, thread.admiral !== undefined && markers !== null) : null;
+  // A Commander Ship that comes back without its fleet flies alone (owner 2026-12-29).
+  const rocketAt = place && !(place === 'centre' && thread.admiral) ? rocketSlot(place, formation, style.scale, thread.admiral !== undefined && markers !== null) : null;
   const formationScale = formation.scale;
 
   // Over a base (v2 G5) the fleet waits in orbit for its commander; the battle is fought on its own screen.
@@ -1192,7 +1193,7 @@ function Flight({
         {thread.admiral && <Suspense fallback={null}>
           <EscortShipModel
             escort={thread.admiral}
-            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, 0]}
             length={ESCORT_LENGTH * style.scale}
             onPointerUp={pickFleet}
           />
@@ -2853,7 +2854,7 @@ function Foreign({
   const slots = formation.slots;
   const formationScale = formation.scale;
   const place = contactRocketPlace(contact);
-  const rocketAt = place ? rocketSlot(place, formation, style.scale, contact.admiral !== undefined && markers !== null) : null;
+  const rocketAt = place && !(place === 'centre' && contact.admiral) ? rocketSlot(place, formation, style.scale, contact.admiral !== undefined && markers !== null) : null;
 
   useFrame((_, delta) => {
     const node = group.current;
@@ -2951,7 +2952,7 @@ function Foreign({
           <EscortShipModel
             escort={contact.admiral}
             own={false}
-            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, 0]}
             length={ESCORT_LENGTH * style.scale}
             onPointerUp={pickContact}
           />

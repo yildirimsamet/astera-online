@@ -53,14 +53,19 @@ export function createSignalGuideProjection() {
   };
 }
 
-/** The shell's top bar over the canvas (`data-shell-top`), read again only when the canvas's size changes. */
+/** How long a reading holds, in ms: the timer comes and goes with the canvas unchanged. */
+const COVER_HOLDS = 500;
+
+/** What stands over the canvas's top: the shell's bar (`data-shell-top`) and the timer under it (`data-now-line`). */
 export function createTopCoverReader() {
   let last: object | null = null;
-  let cover = 0;
-  return (size: { top?: number }): number => {
-    if (size !== last) {
+  let cover = 0, until = 0;
+  return (size: { top?: number }, now = performance.now()): number => {
+    if (size !== last || now >= until) {
       last = size;
-      cover = topCover({ top: size.top ?? 0 }, document.querySelector('[data-shell-top]')?.getBoundingClientRect() ?? null);
+      until = now + COVER_HOLDS;
+      const canvas = { top: size.top ?? 0 };
+      cover = Math.max(...['[data-shell-top]', '[data-now-line]'].map((part) => topCover(canvas, document.querySelector(part)?.getBoundingClientRect() ?? null)));
     }
     return cover;
   };

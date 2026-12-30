@@ -30,38 +30,33 @@ export interface ShipModel {
   normalize?: { yaw?: number; scale?: number };
   /** Premium Yarık volumetric EngineFlameBatch recipe for v2 Commander Ships. */
   flameVariant?: EngineFlameVariant;
-  /** Crisp signature Hero tactical ring accent color for v2 Commander Ships. */
-  heroAccent?: string;
 }
 
 /** Static Meshopt+WebP Commander hulls bundled in `public/assets/v2base/commander/` for v2 servers (no arena backend). */
 const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
   akinci: {
-    url: '/assets/v2base/commander/commander_akinci.glb',
+    url: '/assets/v2base/commander/commander_akinci_lod.glb',
     engines: [[-0.068, 0.006, -0.25], [0.068, 0.006, -0.25]],
     nozzle: 0.015,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.27 },
     flameVariant: 'solar',
-    heroAccent: '#f5a623',
   },
   muhafiz: {
-    url: '/assets/v2base/commander/commander_hisar.glb',
+    url: '/assets/v2base/commander/commander_hisar_lod.glb',
     engines: [[-0.082, 0.0, -0.26], [0.082, 0.0, -0.26]],
     nozzle: 0.017,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.28 },
     flameVariant: 'siege',
-    heroAccent: '#38bdf8',
   },
   kilavuz: {
-    url: '/assets/v2base/commander/commander_kilavuz.glb',
+    url: '/assets/v2base/commander/commander_kilavuz_lod.glb',
     engines: [[-0.072, 0.008, -0.26], [0.072, 0.008, -0.26]],
     nozzle: 0.015,
     ktx2: false,
     normalize: { yaw: Math.PI, scale: 0.27 },
     flameVariant: 'vacuum',
-    heroAccent: '#a855f7',
   },
 };
 

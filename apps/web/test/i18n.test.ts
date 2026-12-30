@@ -312,6 +312,7 @@ const IDENTICAL_ON_PURPOSE = new Set([
   'base2.army.price', // "{{amount}} {{resource}}": only the joint, the resource word is translated.
   'base2.card.tagCount', // "{{name}} ({{used}}/{{cap}})": only the joint, the name is translated.
   'base2.ships.EMP', // EMP is the weapon's abbreviation in Turkish as in English.
+  'base2.commander.result.gained', // "+{{xp}} XP": the game says XP in Turkish too.
   'synthesis.moon.title', // Asteryum is the resource's proper name in every language.
   'leaderboard.honorTarget.fold', // "{{kind}} · {{value}}": only the joint, every word inside it is translated.
   'starter.jump.scene.fall', // Only the galaxy's name, which is a name in every language.

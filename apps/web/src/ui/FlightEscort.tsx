@@ -30,8 +30,8 @@ export function FlightEscort({ admiral }: { admiral: AdmiralSnapshot }) {
     <span className="text-micro uppercase tracking-label text-v2-ink-3">{t('launch.escortLabel')}</span>
     <span className="flex items-baseline gap-2 text-caption text-v2-ink">
       <span className="font-semibold">{name}</span>
-      <span className="font-v2-mono text-micro text-v2-ink-3">{c.level(admiral.level)}</span>
+      <span className={v2 ? 'text-micro text-v2-ink-2' : 'font-v2-mono text-micro text-v2-ink-3'}>{c.level(admiral.level)}</span>
     </span>
-    <span className="font-v2-mono text-caption tabular-nums" style={{ color: SHIP_TONE[admiral.ship] }}>{gives}</span>
+    <span className={v2 ? 'text-caption text-v2-ink-2' : 'font-v2-mono text-caption tabular-nums'} style={v2 ? undefined : { color: SHIP_TONE[admiral.ship] }}>{gives}</span>
   </div>;
 }

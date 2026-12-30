@@ -69,6 +69,7 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
     skin: z.string().nullable().optional(),
   }).optional(),
   commanderAway: z.boolean().optional(),
+  /** Flying home after it fell in its battle; an older server does not say (owner 2026-12-29). */
   commanderHurt: z.boolean().optional(),
 });
 export const baseViewSchema = z.object({

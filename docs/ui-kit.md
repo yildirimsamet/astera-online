@@ -83,6 +83,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Tek değer | `StatPlaque` |
 | Bilgi ekranında büyüyen bir değer | `StatBar`: değer ve sonraki seviyenin artışı çubuğun üstünde yazılı; çubuk son seviyedeki değere göre dolar, artış aynı rengin açık parçasıdır; tepedeyse `maxed` çipi. Her değerin kendi rengi var (`--gk-stat-*`), ikonu `STAT_ART` (D1, owner 2026-12-04) |
 | Bilgi ekranının kahramanı | `UnitStage`: birim büyük, altıgen metal kaide, aydınlık çelikten karanlığa zemin; arkasında parlama yok |
+| Komutan Gemisi | `CommanderSheet`: `UnitStage` içinde dönen tam model (`CommanderFigure`), üç gemi sekmesi, yetenek, yener/yenilir; ne yazacağını `commanderView.ts` hesaplar. Savaş sonunda `BattleResult`in `hero` kartı. Üs, savaş ve galaksi `*_lod.glb` yükler (`tools/v2-commander-lods.mjs`) |
 | Değişmeyen olgular (menzil, hedef, özellik) | `FactGrid`: iki sütun küçük kart; uzun olgu `wide` |
 | Bedel | `CostLine` (karşılanamayan kalem uyarı renginde ve noktalı alt çizgiyle) |
 | İlerleme | `ProgressBar` |

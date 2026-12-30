@@ -8,6 +8,8 @@ import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { tickClock } from './challengeModel.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
+import type { CommanderEnd } from './commanderView.js';
 import { useShipArt } from './shipSkin.js';
 import type { Deeds, FieldStory } from './fieldStory.js';
 import { fighterName, mostWords } from './momentWords.js';
@@ -20,7 +22,7 @@ const CARRIED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, offer, onAgain, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, offer, onAgain, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
   mock?: boolean;
@@ -44,6 +46,8 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   offer?: ReactNode;
   /** Fights the same battle again: the key a lost one leads with, the second one after a win. */
   onAgain?: (() => void) | undefined;
+  /** The Commander Ship that flew with the fleet (owner 2026-12-29). */
+  commander?: CommanderEnd | null;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -73,16 +77,8 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
       ...(hold ? { of: { value: hold[l.resource], text: full(hold[l.resource]), tone: TONE[l.resource] } } : {}) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
-    ...(outcome.commanderXp !== undefined ? [{
-      art: V2_ART.army,
-      label: outcome.commanderSurvived && outcome.commanderXp > 0
-        ? `${t('base2.commander.xpGained')} (${t('base2.commander.survivedBonus')})`
-        : t('base2.commander.xpGained'),
-      value: outcome.commanderXp,
-      format: (n: number) => `+${full(n)} XP`,
-      ...(outcome.commanderXp > 0 ? { tone: 'good' as const } : {}),
-    }] : []),
   ];
+  const taken = outcome.loot.some((l) => l.amount > 0);
   const back = { label: t(mock ? 'base2.mock.back' : 'base2.live.home'), glyph: 'home' as const, onPress: onDone };
   const again = onAgain && { label: t('base2.mock.again'), glyph: 'refresh' as const, onPress: onAgain };
   const [main, second] = again && !outcome.win ? [again, back] : [back, again];
@@ -91,7 +87,14 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
       {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
         : { stars: outcome.stars, starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: t('base2.live.destroyed', { percent: outcome.percent }) })} rows={rows} cargo={t('base2.live.cargo')}
       {...(aside === '' ? {} : { aside })}
-      {...(homeMs === undefined ? {} : { note: t(sent > lost ? (homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow') : homeMs > 0 ? 'base2.live.rocketIn' : 'base2.live.rocketNow', { time: countdown(homeMs) }) })}
+      {...(homeMs === undefined ? {} : { note: t(sent > lost ? (homeMs > 0 ? (taken ? 'base2.live.homeIn' : 'base2.live.homeInEmpty') : taken ? 'base2.live.homeNow' : 'base2.live.homeNowEmpty') : commander ? (homeMs > 0 ? 'base2.commander.result.landsIn' : 'base2.commander.result.landed') : homeMs > 0 ? 'base2.live.rocketIn' : 'base2.live.rocketNow', { time: countdown(homeMs) }) })}
+      {...(commander ? { hero: {
+        art: COMMANDER_PORTRAIT[commander.hull], name: t(`base2.commander.hulls.${commander.hull}.name`), level: t('base2.commander.level', { level: commander.level }),
+        state: t((homeMs ?? 0) > 0 ? (commander.hurt ? 'base2.commander.result.homewardHurt' : 'base2.commander.result.homeward') : commander.hurt ? 'base2.commander.result.hurt' : 'base2.commander.result.home'), hurt: commander.hurt,
+        ...(commander.xp ? { xp: { value: commander.xp.now, max: commander.xp.need, text: t('base2.commander.xp', { now: full(commander.xp.now), need: full(commander.xp.need) }) } } : {}),
+        ...(commander.gained > 0 ? { gained: t('base2.commander.result.gained', { xp: full(commander.gained) }) } : {}),
+        ...(commander.promotable ? { ready: t('base2.commander.result.promotable') } : {}),
+      } } : {})}
       ships={{ title: t('base2.live.fleet'), back: t(mock ? 'base2.mock.left' : 'base2.live.fleetBack', { back: sent - lost, sent }), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}

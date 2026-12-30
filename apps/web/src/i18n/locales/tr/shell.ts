@@ -84,6 +84,7 @@ export const pendingStrip = {
   intergalacticConvoyHome: 'Akın dönüyor · Galaksilerarası Konvoy',
   fleetHome: 'Filon dönüyor · {{target}}',
   rocketHome: 'Kargo roketin dönüyor · {{target}}',
+  commanderHome: "Komutan Gemin dönüyor · {{target}}",
   fleetOut: 'Filon → {{target}}',
   engaging: 'Çatışıyor',
   more: '+{{count}}',

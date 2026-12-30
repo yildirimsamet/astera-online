@@ -7,6 +7,7 @@ import { V2_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { costOf } from './cost.js';
+import { CommanderDoor } from './CommanderSheet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { tileFacts } from './infoModel.js';
 import { SHOP_TABS, shopEntries, type ShopTab } from './shopModel.js';
@@ -22,7 +23,7 @@ const FAMILY: Readonly<Record<ShopTab, ShopFamily>> = { RESOURCES: 'resource', D
 /** Each shelf's mark over its name, as the Army's tabs wear theirs (owner 2026-12-27). */
 const TAB_GLYPH: Readonly<Record<ShopTab, GlyphId>> = { RESOURCES: 'mine', DEFENSE: 'shield', ARMY: 'rocket', TRAPS: 'trap' };
 
-export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = null, onChoose, onClose }: {
+export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = null, onChoose, onCommander, onClose }: {
   doc: BaseDoc;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   /** The shelf it opens on. */
@@ -30,13 +31,15 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = n
   /** When onboarding guides the player to buy one specific building, lock all other tabs and cards. */
   guideTarget?: BaseItemType | null;
   onChoose: (type: BaseItemType) => void;
+  /** The runway's own sheet leads to the ship that stands on it, before it is built too. */
+  onCommander?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<ShopTab>(shelf);
   const [about, setAbout] = useState<BaseItemType | null>(null);
   const activeTab = guideTarget ? shelf : tab;
-  if (about && !guideTarget) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
+  if (about && !guideTarget) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} {...(about === 'COMMAND_PAD' && onCommander ? { commander: doc.commander?.hull, foot: <CommanderDoor onOpen={onCommander} /> } : {})} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self', art: V2_ART.build }} title={t('base2.shop.title')} detents={['fit']} placement="page" hideClose={guideTarget !== null} onClose={guideTarget ? () => undefined : onClose}>
       <div className="v2-shop__body grid gap-3">

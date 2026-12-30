@@ -1,314 +1,134 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  COMMANDER_HULLS,
-  commandCenterLevel,
-  commanderPromotionCost,
-  commanderStatsAt,
-  maxCommanderLevel,
-  xpForNextCommanderLevel,
-  type BaseCommand,
-  type BaseDoc,
-  type CommanderHull,
-} from '@astera/rules/base2d';
-import { CostLine, GameButton, Glyph, LevelBadge, ProgressBar, SectionTag, type GlyphId } from '../game-ui/index.js';
-import type { CssVars } from '../game-ui/style.js';
+import { COMMANDER_HULLS, COMMANDER_HULL_SPECS, commandCenterLevel, type BaseCommand, type BaseDoc, type CommanderHull, type StoredResource } from '@astera/rules/base2d';
+import { CostLine, Dialog, GameButton, Glyph, LevelBadge, ProgressBar, StatBar, UnitStage } from '../game-ui/index.js';
+import { decimal, full, percent, stock } from '../lib/format.js';
+import { STAT_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { compact } from '../lib/format.js';
-import { COMMANDER_PORTRAIT } from './commanderRunway.js';
+import { CommanderFigure } from './CommanderFigure.js';
+import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
+import { BEATS, beatenBy, commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
 
-const HULL_META: Readonly<Record<CommanderHull, { accent: string; glyph: GlyphId }>> = {
-  AKINCI: { accent: '#f5a623', glyph: 'class_skirmisher' },
-  HISAR: { accent: '#38bdf8', glyph: 'class_bulwark' },
-  KILAVUZ: { accent: '#a855f7', glyph: 'class_support' },
-};
+const RESOURCE_WORD = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const satisfies Record<StoredResource, string>;
+
+/** A figure as the player reads it: the ability's power as a percentage, a range and a speed with one decimal. */
+const figure = (id: CommanderBar['id'], n: number): string =>
+  id === 'ability' ? percent(n) : id === 'hp' || id === 'armor' ? full(Math.round(n)) : decimal(Math.round(n * 10) / 10);
 
 /**
- * COMMANDER SHIP HANGAR SHEET (Faz 1.4 — UI-01, SB-14, single-Canvas discipline).
- *
- * Premium gunmetal sci-fi flagship dossier matching `ArmySheet` & `ShipInfoSheet`:
- * - Interactive 3-hull comparison deck (inspect Akıncı / Hisar / Kılavuz stats & skills before picking or swapping)
- * - Chamfered blueprint Hero Showcase Stage with level badge & shared combat XP gauge
- * - 2×2 tactical stat matrix with proportional bars & next-level promotion deltas
- * - Distinct Passive / Active skill callout dossier cards and instant promotion footer.
+ * THE COMMANDER SHIP'S SHEET (phase 14D, owner 2026-12-29): the ship on the hangar's stage, the three to compare, what
+ * the shown one does and whom it beats; under them its figures and its XP. One key at the foot: choose it (once, for
+ * good), or raise it. Without a runway the sheet only shows them; `onPad` leads to building one.
  */
-export function CommanderSheet({ doc, held, onCommand, onClose }: {
+export function CommanderSheet({ doc, held, onCommand, onPad, onClose }: {
   doc: BaseDoc;
-  held: { alloy: number; crystal: number; deuterium: number; gem: number };
+  held: Readonly<Record<StoredResource, number>>;
   onCommand: (cmd: BaseCommand) => void;
+  onPad?: (() => void) | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const km = commandCenterLevel(doc.econ);
-  const state = doc.commander ?? null;
-  const away = doc.commanderAway === true;
-  const cap = maxCommanderLevel(km);
-
-  const [inspected, setInspected] = useState<CommanderHull>(() => state?.hull ?? 'AKINCI');
-  const activeHull = state?.hull ?? null;
-  const previewLevel = state?.level ?? 1;
-  const atCap = state !== null && state.level >= cap;
-  const needXp = state !== null ? xpForNextCommanderLevel(state.level) : 0;
-  const nextCost = state !== null && !atCap ? commanderPromotionCost(state.level + 1) : null;
-
-  const previewStats = commanderStatsAt(inspected, previewLevel);
-  const nextStats = state !== null && !atCap ? commanderStatsAt(inspected, previewLevel + 1) : null;
-  const capStats = commanderStatsAt(inspected, Math.max(cap, 10));
-  const inspectedIsEquipped = activeHull === inspected;
-  const meta = HULL_META[inspected];
-  const stageVars: CssVars = { '--hull': meta.accent };
-
-  const canAfford = nextCost !== null
-    && held.alloy >= nextCost.ALLOY
-    && held.crystal >= nextCost.CRYSTAL
-    && held.deuterium >= nextCost.DEUTERIUM;
-  const promoteReady = state !== null && !away && !atCap && state.xp >= needXp && canAfford;
-  const promoteRefusal = state === null
-    ? null
-    : away
-      ? t('base2.refuse.COMMANDER_AWAY')
-      : atCap
-        ? t('base2.commander.xpMaxed', { km })
-        : state.xp < needXp
-          ? t('base2.refuse.NOT_ENOUGH_XP')
-          : !canAfford
-            ? t('base2.refuse.NOT_ENOUGH')
-            : null;
-
-  const selectHull = (hull: CommanderHull) => {
-    if (state !== null) return;
-    onCommand({ kind: 'SELECT_COMMANDER', hull });
-  };
-
-  const statRows: { id: string; glyph: GlyphId; label: string; value: string; next?: string; pct: number }[] = [
-    {
-      id: 'hp',
-      glyph: 'heart',
-      label: t('base2.commander.stats.hp'),
-      value: compact(previewStats.hp),
-      ...(nextStats ? { next: compact(nextStats.hp) } : {}),
-      pct: Math.min(100, (previewStats.hp / Math.max(1, capStats.hp)) * 100),
-    },
-    {
-      id: 'dps',
-      glyph: 'attack',
-      label: t('base2.commander.stats.dps'),
-      value: String(previewStats.dps),
-      ...(nextStats ? { next: String(nextStats.dps) } : {}),
-      pct: Math.min(100, (previewStats.dps / Math.max(1, capStats.dps)) * 100),
-    },
-    {
-      id: 'armor',
-      glyph: 'shield',
-      label: t('base2.commander.stats.armor'),
-      value: String(previewStats.armor),
-      ...(nextStats ? { next: String(nextStats.armor) } : {}),
-      pct: Math.min(100, (previewStats.armor / Math.max(1, capStats.armor)) * 100),
-    },
-    {
-      id: 'ability',
-      glyph: 'star',
-      label: t('base2.commander.stats.ability'),
-      value: `×${previewStats.abilityScale.toFixed(2)}`,
-      ...(nextStats ? { next: `×${nextStats.abilityScale.toFixed(2)}` } : {}),
-      pct: Math.min(100, (previewStats.abilityScale / Math.max(1, capStats.abilityScale)) * 100),
-    },
-  ];
-
-  const footer = (() => {
-    // The one pick of a hull; the others stay closed after it (owner 2026-12-29).
-    if (!inspectedIsEquipped) {
-      return (
-        <div className="gk gk-cmd-foot">
-          <GameButton
-            tone={state === null ? 'action' : 'self'}
-            size="lg"
-            wide
-            heavy
-            glyph={meta.glyph}
-            disabledReason={state !== null ? t('base2.refuse.COMMANDER_CHOSEN') : null}
-            onPress={() => { selectHull(inspected); }}
-          >
-            {`${t(`base2.commander.hulls.${inspected}.name`)} — ${t('base2.commander.select')}`}
-          </GameButton>
-        </div>
-      );
-    }
-    if (state !== null && !atCap && nextCost) {
-      return (
-        <div className="gk gk-cmd-foot">
-          <CostLine
-            cost={{ alloy: nextCost.ALLOY, crystal: nextCost.CRYSTAL, deuterium: nextCost.DEUTERIUM }}
-            held={held}
-            time={<span className="gk-cmd-instant"><Glyph id="speed_up" />{t('base2.commander.promoteInstant')}</span>}
-          />
-          <GameButton
-            tone="action"
-            size="lg"
-            wide
-            heavy
-            glyph="star"
-            disabledReason={promoteRefusal}
-            onPress={() => { onCommand({ kind: 'PROMOTE_COMMANDER' }); }}
-          >
-            {t('base2.commander.promote', { next: state.level + 1 })}
-          </GameButton>
-        </div>
-      );
-    }
-    return undefined;
-  })();
+  const own = doc.commander ?? null;
+  const [hull, setHull] = useState<CommanderHull>(own?.hull ?? 'AKINCI');
+  const [asking, setAsking] = useState(false);
+  const state = sheetState(doc, held, hull);
+  const level = own?.level ?? 1;
+  const name = (h: CommanderHull) => t(`base2.commander.hulls.${h}.name`);
+  const spec = COMMANDER_HULL_SPECS[hull];
 
   return (
-    <Sheet
-      kit={{
-        tone: 'self',
-        art: COMMANDER_PORTRAIT[inspected],
-        ...(state !== null ? { meta: t('base2.commander.levelCap', { level: state.level, cap }) } : {}),
-      }}
-      detents={['fit']}
-      fill
-      placement="page"
-      title={t('base2.commander.title')}
-      onClose={onClose}
-      footer={footer}
-    >
-      <div className="gk gk-cmd" style={stageVars}>
-        {/* 3-hull comparison & quick-switch tactical deck */}
-        <div className="gk-cmd-deck" role="tablist" aria-label={t('base2.commander.title')}>
-          {COMMANDER_HULLS.map((hull) => {
-            const equipped = activeHull === hull;
-            const viewing = inspected === hull;
-            const cardVars: CssVars = { '--hull': HULL_META[hull].accent };
-            return (
-              <button
-                key={hull}
-                type="button"
-                role="tab"
-                aria-selected={viewing}
-                className="gk-cmd-card gk-cut"
-                style={cardVars}
-                data-equipped={equipped ? 'true' : undefined}
-                onClick={() => { setInspected(hull); }}
-              >
-                <span className="gk-cmd-card__bar" aria-hidden="true" />
-                <img
-                  className="gk-cmd-card__art"
-                  src={COMMANDER_PORTRAIT[hull]}
-                  alt=""
-                  width={56}
-                  height={56}
-                  draggable={false}
-                />
-                <span className="gk-cmd-card__name gk-display gk-outlined">
-                  {t(`base2.commander.hulls.${hull}.name`)}
-                </span>
-                {equipped ? (
-                  <span className="gk-cmd-card__tag gk-cmd-card__tag--on">
-                    <Glyph id="check" />{t('base2.commander.selected')}
-                  </span>
-                ) : (
-                  <span className="gk-cmd-card__tag">
-                    {t(`base2.commander.hulls.${hull}.role`).split('·')[0]?.trim()}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Hero Flagship Hangar Showcase Stage */}
-        <section className="gk-cmd-stage gk-cut" data-ready={promoteReady ? 'true' : undefined}>
-          <div className="gk-cmd-stage__top">
-            <div className="gk-cmd-stage__id">
-              <span className="gk-cmd-stage__role">
-                <Glyph id={meta.glyph} />
-                <span>{t(`base2.commander.hulls.${inspected}.role`)}</span>
-              </span>
-              <h3 className="gk-cmd-stage__name gk-display gk-outlined">
-                {t(`base2.commander.hulls.${inspected}.name`)}
-              </h3>
-            </div>
-            <div className="gk-cmd-stage__badges">
-              {away && inspectedIsEquipped && (
-                <span className="gk-cmd-pill gk-cmd-pill--warn">{t('base2.commander.away')}</span>
-              )}
-              {state !== null ? (
-                <LevelBadge level={state.level} />
-              ) : (
-                <span className="gk-cmd-pill">{t('base2.commander.level', { level: 1 })}</span>
-              )}
-            </div>
-          </div>
-
-          <div className="gk-cmd-stage__bay">
-            <div className="gk-cmd-stage__ring" aria-hidden="true" />
-            <img
-              className="gk-cmd-stage__ship"
-              src={COMMANDER_PORTRAIT[inspected]}
-              alt={t(`base2.commander.hulls.${inspected}.name`)}
-              width={136}
-              height={136}
-              draggable={false}
-            />
-          </div>
-
-          {state !== null ? (
-            <div className="gk-cmd-stage__xp">
-              <ProgressBar
-                value={atCap ? 1 : Math.min(state.xp, Math.max(1, needXp))}
-                max={atCap ? 1 : Math.max(1, needXp)}
-                text={atCap
-                  ? t('base2.commander.xpMaxed', { km })
-                  : t('base2.commander.xp', { now: compact(state.xp), need: compact(needXp) })}
-                label={t('base2.commander.xpGained')}
-              />
-            </div>
-          ) : (
-            <p className="gk-cmd-stage__sub">{t('base2.commander.subtitle')}</p>
-          )}
-        </section>
-
-        {/* 2x2 Tactical Stat Matrix with proportional bars & promotion deltas */}
-        <div className="gk-cmd-stats">
-          {statRows.map((s) => (
-            <div key={s.id} className="gk-cmd-stat">
-              <div className="gk-cmd-stat__head">
-                <span className="gk-cmd-stat__label">
-                  <Glyph id={s.glyph} />
-                  <span>{s.label}</span>
-                </span>
-                <span className="gk-cmd-stat__nums gk-num">
-                  <strong>{s.value}</strong>
-                  {s.next && <em className="gk-cmd-stat__next">→ {s.next}</em>}
-                </span>
-              </div>
-              <div className="gk-cmd-stat__track" aria-hidden="true">
-                <span className="gk-cmd-stat__fill" style={{ width: `${s.pct.toFixed(1)}%` }} />
-              </div>
-            </div>
+    <Sheet kit={{ tone: 'self', meta: t('base2.commander.level', { level }) }} title={t('base2.commander.title')} detents={['fit']} placement="page"
+      onClose={onClose} footer={<Foot state={state} name={name(hull)} own={own ? name(own.hull) : ''} held={held} onChoose={() => { setAsking(true); }}
+        onPromote={() => { onCommand({ kind: 'PROMOTE_COMMANDER' }); }} onPad={onPad} />}>
+      <div className="gk gk-cship">
+        <UnitStage key={hull} art={COMMANDER_PORTRAIT[hull]} label={name(hull)} figure={<CommanderFigure hull={hull} />}>
+          {(!own || own.hull === hull) && <LevelBadge level={level} />}
+          {state.kind === 'MINE' && state.away && <span className="gk-cship__away">{t('base2.commander.away')}</span>}
+        </UnitStage>
+        <div className="gk-cship__tabs" role="tablist" aria-label={t('base2.commander.title')}>
+          {COMMANDER_HULLS.map((h) => (
+            <button key={h} type="button" role="tab" aria-selected={h === hull} className="gk-cship__tab" data-own={own?.hull === h || undefined} data-dim={(own !== null && own.hull !== h) || undefined}
+              onClick={() => { setHull(h); }}>
+              <img src={COMMANDER_PORTRAIT[h]} alt="" draggable={false} />
+              <span><b>{name(h)}</b><small>{t(`base2.commander.hulls.${h}.kind`)}</small></span>
+              {own?.hull === h && <Glyph id="check" />}
+            </button>
           ))}
         </div>
-
-        {/* Passive & Active Ability Dossier */}
-        <SectionTag>{t('base2.commander.freeSwap')}</SectionTag>
-        <div className="gk-cmd-skills">
-          <div className="gk-cmd-skill gk-cmd-skill--passive">
-            <span className="gk-cmd-skill__badge">
-              <Glyph id="shield" />
-              <span className="gk-display">{t('base2.commander.passive')}</span>
-            </span>
-            <p className="gk-cmd-skill__text">{t(`base2.commander.hulls.${inspected}.passive`)}</p>
-          </div>
-          <div className="gk-cmd-skill gk-cmd-skill--active">
-            <span className="gk-cmd-skill__badge">
-              <Glyph id="attack_up" />
-              <span className="gk-display">{t('base2.commander.active')}</span>
-            </span>
-            <p className="gk-cmd-skill__text">{t(`base2.commander.hulls.${inspected}.active`)}</p>
+        <p className="gk-cship__role">{t(`base2.commander.hulls.${hull}.role`)}</p>
+        <div className="gk-cship__ability">
+          <img src={ABILITY_ART[hull]} alt="" draggable={false} />
+          <div>
+            <p className="gk-cship__name"><b>{t(`base2.commander.hulls.${hull}.ability.name`)}</b><small>{t('base2.commander.every', { s: spec.activeCdS })}</small></p>
+            <p className="gk-sub m-0">{t(`base2.commander.hulls.${hull}.ability.text`)}</p>
           </div>
         </div>
+        <div className="gk-cship__edge">
+          <Rival tone="good" word={t('base2.commander.beats')} hull={BEATS[hull]} name={name(BEATS[hull])} />
+          <Rival tone="bad" word={t('base2.commander.losesTo')} hull={beatenBy(hull)} name={name(beatenBy(hull))} />
+        </div>
+        <p className="gk-sub m-0">{t('base2.commander.edgeNote')}</p>
+        <Bars bars={commanderBars(hull, level, state.kind === 'MINE' ? state.promotion?.next ?? null : null)} />
+        {state.kind === 'MINE' && (state.xp
+          ? <ProgressBar value={state.xp.now} max={state.xp.need} tone="deut" text={t('base2.commander.xp', { now: full(state.xp.now), need: full(state.xp.need) })} label={t('base2.commander.title')} />
+          : <p className="gk-label m-0">{t('base2.commander.xpMaxed', { km: commandCenterLevel(doc.econ) })}</p>)}
+        <p className="gk-sub m-0">{t('base2.commander.xpHow')}</p>
       </div>
+      {asking && (
+        <Dialog ribbon={t('base2.commander.confirm.title')} onBack={() => { setAsking(false); }} actions={<>
+          <GameButton tone="ghost" wide onPress={() => { setAsking(false); }}>{t('base2.commander.confirm.no')}</GameButton>
+          <GameButton tone="action" wide glyph="check" onPress={() => { setAsking(false); onCommand({ kind: 'SELECT_COMMANDER', hull }); }}>{t('base2.commander.confirm.yes')}</GameButton>
+        </>}>
+          <div className="gk-cship__ask"><img src={COMMANDER_PORTRAIT[hull]} alt="" draggable={false} /><p>{t('base2.commander.confirm.text', { name: name(hull) })}</p></div>
+        </Dialog>
+      )}
     </Sheet>
+  );
+}
+
+/** The way from the runway's sheet to the ship's. */
+export function CommanderDoor({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation();
+  return <GameButton tone="self" wide onPress={onOpen}>{t('base2.commander.open')}</GameButton>;
+}
+
+function Rival({ tone, word, hull, name }: { tone: 'good' | 'bad'; word: string; hull: CommanderHull; name: string }) {
+  return <div className="gk-cship__rival" data-tone={tone}><span><small>{word}</small><b>{name}</b></span><img src={COMMANDER_PORTRAIT[hull]} alt="" draggable={false} /></div>;
+}
+
+function Bars({ bars }: { bars: readonly CommanderBar[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-1">
+      {bars.map((b) => (
+        <StatBar key={b.id} hue={b.hue} art={b.id === 'armor' ? '/assets/v2base/tree/HULL_PLATE.webp' : b.id === 'ability' ? '/assets/v2base/parts/power-core.webp' : STAT_ART[b.hue]}
+          label={t(`base2.commander.stats.${b.id}`)} value={figure(b.id, b.now)} {...(b.next === null ? {} : { gain: `+${figure(b.id, b.next - b.now)}` })} now={b.now} next={b.next ?? b.now} max={b.max} />
+      ))}
+    </div>
+  );
+}
+
+function Foot({ state, name, own, held, onChoose, onPromote, onPad }: {
+  state: SheetState; name: string; own: string; held: Readonly<Record<StoredResource, number>>; onChoose: () => void; onPromote: () => void; onPad: (() => void) | undefined;
+}): ReactNode {
+  const { t } = useTranslation();
+  if (state.kind === 'NO_PAD') {
+    if (state.needsKm !== null) return <p className="gk-cship__say">{`${t('base2.commander.noPad')} ${t('base2.shop.needsKm', { km: state.needsKm })}`}</p>;
+    if (state.building || !onPad) return <p className="gk-cship__say">{t(state.building ? 'base2.commander.padRising' : 'base2.commander.noPad')}</p>;
+    return <><p className="gk-cship__say">{t('base2.commander.noPad')}</p><GameButton tone="action" wide heavy onPress={onPad}>{t('base2.commander.buildPad')}</GameButton></>;
+  }
+  if (state.kind === 'CHOOSE') return <GameButton tone="action" wide heavy onPress={onChoose}>{t('base2.commander.choose', { name })}</GameButton>;
+  if (state.kind === 'OTHER') return <p className="gk-cship__say">{t('base2.commander.other', { name: own })}</p>;
+  if (!state.promotion) return null;
+  const { next, cost, short } = state.promotion;
+  const missing = (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).flatMap((r) => (short[r] === undefined ? [] : [`${stock(short[r])} ${t(`vocabulary.resource.${RESOURCE_WORD[r]}`)}`]));
+  const refused = state.away ? t('base2.refuse.COMMANDER_AWAY') : short.XP !== undefined ? t('base2.commander.needXp', { xp: full(short.XP) }) : missing.length > 0 ? t('base2.commander.missing', { what: missing.join(', ') }) : null;
+  return (
+    <div className="grid gap-1">
+      <CostLine cost={{ alloy: cost.ALLOY, crystal: cost.CRYSTAL, deuterium: cost.DEUTERIUM }} held={{ alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM }} />
+      <GameButton tone={refused === null ? 'action' : 'ghost'} wide heavy glyph={refused === null ? 'up' : 'lock'} disabledReason={refused} onPress={onPromote}>
+        {t('base2.commander.promote', { next })}
+      </GameButton>
+    </div>
   );
 }

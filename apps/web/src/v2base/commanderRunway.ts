@@ -21,8 +21,31 @@ export const COMMANDER_PORTRAIT: Readonly<Record<CommanderHull, string>> = {
 };
 /** Height of the armored runway deck above terrain y = 0. */
 export const RUNWAY_DECK_Y = 0.16;
-/** Tail parking point along the 6-tile strip (localX ∈ [-3, +3], nose facing +X, stern & idling flames clear of blast deflector). */
-export const PARK_LOCAL_X = -0.55;
+/** Landing-strut clearance above the armored deck plate. */
+export const GEAR_CLEARANCE = 0.14;
+/** Where it is parked along the 6-tile strip (localX in [-3, +3], nose facing +X): on the turntable, clear of the blast deflector. */
+export const PARK_LOCAL_X = -1;
+/** What the deck holds between its rims, the deflector and the strip's first arrows. */
+export const DECK_ROOM = { width: 1.75, length: 2 } as const;
+/** The largest a hull of this size stands on the deck without reaching over its rims. */
+export const shipScaleOnDeck = (size: { width: number; length: number }): number => Math.min(DECK_ROOM.width / size.width, DECK_ROOM.length / size.length);
+
+/** The light hulls the base, the battle and the galaxy draw (`tools/v2-commander-lods.mjs`); the ship's own sheet loads the full one. */
+export const COMMANDER_LIGHT_MODEL: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '/assets/v2base/commander/commander_akinci_lod.glb',
+  HISAR: '/assets/v2base/commander/commander_hisar_lod.glb',
+  KILAVUZ: '/assets/v2base/commander/commander_kilavuz_lod.glb',
+};
+export const COMMANDER_MODEL: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '/assets/v2base/commander/commander_akinci.glb',
+  HISAR: '/assets/v2base/commander/commander_hisar.glb',
+  KILAVUZ: '/assets/v2base/commander/commander_kilavuz.glb',
+};
+export const ABILITY_ART: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '/assets/v2base/commander/ability_akinci.webp',
+  HISAR: '/assets/v2base/commander/ability_hisar.webp',
+  KILAVUZ: '/assets/v2base/commander/ability_kilavuz.webp',
+};
 const LIFTOFF_LOCAL_X = 2.45;
 const LIFTOFF_PITCH_DEG = 10;
 

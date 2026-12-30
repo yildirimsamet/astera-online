@@ -3,13 +3,13 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
 import {
-  QUICK_RAIDS, REVENGE_MS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, commandPadBuilt, researchLevel, settleDoc, type CapsuleCounts,
+  QUICK_RAIDS, REVENGE_MS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, commandPadBuilt, commanderStatsAt, researchLevel, settleDoc, type CapsuleCounts,
 } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
-import { EmptyState, GameHold, Glyph, Toggle, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, Glyph, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { useV2Base } from './baseQuery.js';
 import { compact, decimal } from '../lib/format.js';
@@ -24,6 +24,7 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { AutoAttackSwitch } from './AutoAttackSwitch.js';
 import { CapsulePicks, capsulesGoing } from './CapsulePicks.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { shieldCost, shieldLine } from './ownShield.js';
@@ -61,10 +62,9 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
   const [wanted, setWanted] = useState<MissionPace>(1);
-  const commanderUnlocked = Boolean(settled?.commander && commandPadBuilt(settled.econ));
+  const commander = settled?.commander && commandPadBuilt(settled.econ) ? settled.commander : null;
   const commanderAway = settled?.commanderAway === true;
   const [withCommander, setWithCommander] = useState(true);
-  const includeCommander = commanderUnlocked ? (!commanderAway && withCommander) : undefined;
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
   const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
@@ -83,6 +83,8 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
   );
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);
   const total = fleetCount(sending);
+  // It flies with a fleet, never alone (owner 2026-12-29).
+  const commanderOpen = !commanderAway && total > 0, commanderGoes = commander !== null && commanderOpen && withCommander;
   const stays = types.reduce((n, s) => n + (ready[s] ?? 0), 0) - total;
   const flying = plan.minutes > 0;
   // A neutral base costs no shield; a shield over before the fleet arrives has nothing to lose.
@@ -97,7 +99,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
       targetPlanetId: target.id, fleet: sending, pace: plan.pace,
       ...(capsulesCount(caps) > 0 ? { capsules: caps } : {}),
       ...(planet.honorBenefits ? { expectedHonorTier: planet.honorBenefits.tier } : {}),
-      ...(includeCommander !== undefined ? { includeCommander } : {}),
+      ...(commander ? { includeCommander: commanderGoes } : {}),
     }, {
       onSuccess: () => { say(t('base2.launch.sent', { time: duration(plan.minutes) })); onLaunched(); },
       onError: (error) => { say(describe(error), 'error'); },
@@ -115,13 +117,27 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
             </p>
           )}
           <SpendBar inline stock={planet.planet.deuterium} spend={plan.fuel} tone="deuterium" label={t('launch.fuel')} />
-          <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total })}
+          <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total + (commanderGoes ? 1 : 0) })}
             disabledReason={launch.isPending ? t('launch.launching') : plan.refusal && t(`base2.launch.${plan.refusal}`)} onCommit={commit} />
         </div>
       )}>
       <div className="gk gk-launch">
         {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD')} title={t('base2.raid.noShips')} body="" /> : (
           <div className="gk-unitgrid">
+            {commander && (() => {
+              const figures = commanderStatsAt(commander.hull, commander.level);
+              return (
+                <UnitCard data-commander-card="" name={t(`base2.commander.hulls.${commander.hull}.name`)} art={COMMANDER_PORTRAIT[commander.hull]} home={commanderAway ? 0 : 1} max={commanderOpen ? 1 : 0} chosen={commanderGoes ? 1 : 0}
+                  onChange={(n) => { setWithCommander(n > 0); }}
+                  badge={t('base2.commander.level', { level: commander.level })}
+                  extra={commanderOpen ? t('base2.commander.launchFree') : <span className="gk-cship__closed">{t(commanderAway ? 'base2.commander.launchAway' : 'base2.commander.launchAlone')}</span>}
+                  stats={[
+                    { id: 'attack', glyph: 'attack', label: t('base2.commander.stats.dps'), short: t('base2.launch.card.dps'), value: compact(Math.round(figures.dps)) },
+                    { id: 'hull', glyph: 'heart', label: t('base2.commander.stats.hp'), short: t('base2.launch.card.hp'), value: compact(Math.round(figures.hp)) },
+                    { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), short: t('base2.launch.card.fuel'), value: '0' },
+                  ]} />
+              );
+            })()}
             {types.map((s) => {
               // What it hits (or mends) and how much it holds, at its researched level with research and parts (owner 2026-12-18, 12-24), then speed and fuel.
               const figures = settled ? shipStats(s, researchLevel(settled, s), shipLiftOf(settled, s)) : shipStats(s, 1);
@@ -141,15 +157,6 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
           </div>
         )}
         <CapsulePicks ready={readyCapsules} chosen={chosenCapsules} tree={tree} onChange={(c, n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
-        {commanderUnlocked && settled?.commander && (
-          <Toggle
-            checked={!commanderAway && withCommander}
-            locked={commanderAway}
-            onChange={setWithCommander}
-            label={`${t('base2.commander.launchJoin')} · ${t(`base2.commander.hulls.${settled.commander.hull}.name`)} (${t('base2.commander.level', { level: settled.commander.level })})`}
-            sub={commanderAway ? t('base2.commander.launchAway') : t('base2.commander.launchFreeFuel')}
-          />
-        )}
         {/* At full speed the fuel is in the footer and the time just below: the row speaks only of what another speed changes. */}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
           {...(flying && plan.pace !== 1 ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />
