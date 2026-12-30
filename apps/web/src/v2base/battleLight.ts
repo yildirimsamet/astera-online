@@ -66,7 +66,7 @@ export function flashesOf(m: SiegeMoment, place: (idx: number) => Place | undefi
       return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 7.5, c, 1.45, 0.38);
     }
     case 'HERO_SHOCK': return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 6.2, SHIELD, 1.25, 0.30);
-    case 'SHOT': return m.by === 'MORTAR' ? at(m.x1, m.y1, 0.8, 3.5, FIRE, 1, 0.3, m.flight ?? 0) : [];
+    case 'BURST': return at(m.x1, m.y1, 0.8, 3.5, FIRE, 1, 0.3);
     default: return [];
   }
 }

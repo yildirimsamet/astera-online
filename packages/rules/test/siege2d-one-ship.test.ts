@@ -7,6 +7,7 @@ import {
   ARMOR_FLOOR, BARRIER, FIELD_ROLE, SIEGE_PACE, armourAt, armourDealt, attackTicksOf, SIEGE_REACH, STEALTH_SECONDS, bodiesOf, createField, createSiege, deployShip, formationPlaces, levelMult,
   shipProfile, stepSiege, type FleetShip, type SiegeLayoutItem, type SiegeState,
 } from '../src/siege2d/index.js';
+import { untilHit } from './fixtures/landed.js';
 
 /**
  * FAZ 5, ONE SHIP (docs/kusatma-tek-olcek-faz5-plani-2026-12-16.md G1, G3; owner 2026-12-16: "bir gemi neyse o olsun.
@@ -133,7 +134,7 @@ describe('the field rules at a base (G2)', () => {
       deployShip(s, { ship, level: 1, x: 21.5, y: 29.5 });
       still(s);
       for (const u of s.units) Object.assign(u, { barrier: 0, barrierMax: 0 }); // the hull's armour, not the Guardian's dome
-      stepSiege(s);
+      untilHit(s);
       const hit = s.units.find((u) => u.hp < u.maxHp)!;
       expect(hit.maxHp - hit.hp, ship).toBeCloseTo(Math.max(blow * ARMOR_FLOOR, blow - FIELD_ROLE[ship].armor), 9);
     }
@@ -145,7 +146,7 @@ describe('the field rules at a base (G2)', () => {
     still(front);
     const w = front.units[0]!;
     w.face = -Math.PI / 2; // nose to the gun (north, y falls)
-    stepSiege(front);
+    untilHit(front);
     expect(w.hp).toBe(w.maxHp);
     expect(w.barrierMax - w.barrier).toBeCloseTo(blow, 9);
     const back = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });
@@ -153,7 +154,7 @@ describe('the field rules at a base (G2)', () => {
     still(back);
     back.units[0]!.face = Math.PI / 2; // nose away
     back.units[0]!.turnRate = 0;
-    stepSiege(back);
+    untilHit(back);
     expect(back.units[0]!.barrier).toBe(back.units[0]!.barrierMax);
     expect(back.units[0]!.hp).toBeLessThan(back.units[0]!.maxHp);
   });
@@ -166,7 +167,7 @@ describe('the field rules at a base (G2)', () => {
     const [w, back] = [s.units[0]!, s.units[1]!];
     w.face = -Math.PI / 2; w.turnRate = 0;
     s.buildings[0]!.targetIdx = back.idx;
-    stepSiege(s);
+    untilHit(s);
     expect(back.hp).toBe(back.maxHp);
     expect(w.barrier).toBeLessThan(w.barrierMax);
   });
@@ -178,7 +179,7 @@ describe('the field rules at a base (G2)', () => {
     const w = s.units[0]!;
     w.face = -Math.PI / 2; w.turnRate = 0;
     w.barrier = 1;
-    stepSiege(s);
+    untilHit(s);
     expect(w.barrier).toBe(0);
     expect(w.down).toBe(Math.round(BARRIER.downSeconds * 30));
     w.hp = w.maxHp * 100; w.maxHp = w.hp; // keep it alive through the overload

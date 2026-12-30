@@ -43,14 +43,15 @@ function soundOf(m: SiegeMoment): Said | null {
       return null;
     case 'SHOT':
       if (m.by === 'THORN') return { cue: 'beam', gain: 1, rate: 1 };
-      if (m.by === 'ARC_PYLON') return { cue: 'zap', gain: 1, rate: 1 };
+      if (m.by === 'ARC_PYLON') return { cue: 'zap', gain: 1, rate: 1, ...(m.flight ? { delay: m.flight } : {}) };
       return { cue: 'gunHeavy', gain: 1, rate: m.by === 'MORTAR' ? 0.8 : 1 };
     // A round landing on a ship's hull (savaş okunabilirliği R1) is heard in its gun's report; only a heavy one buckles
     // the plate aloud (owner 2026-12-22). A building rings.
     case 'HIT':
       if (m.first === true) return { cue: 'strike', gain: 1, rate: 1 };
-      if (m.weight === undefined) return { cue: 'hitMetal', gain: 0.6, rate: 1 };
-      return m.weight >= HIT_BANDS[1] ? { cue: 'hitHeavy', gain: 1, rate: 1 } : null;
+      if (m.weight !== undefined && m.weight >= HIT_BANDS[1]) return { cue: 'hitHeavy', gain: 1, rate: 1 };
+      return m.to === undefined ? { cue: 'hitMetal', gain: 0.6, rate: 1 } : null;
+    case 'BURST': return { cue: 'blast', gain: 1, rate: 0.9 };
     case 'BREAK': return { cue: 'crunch', gain: 1, rate: 1 };
     case 'TRAP': return { cue: m.by === 'EMP_TRAP' ? 'zap' : 'blast', gain: 1, rate: 1 };
     // By its size, and mine lower and louder than theirs: the ear tells who is losing (owner 2026-12-22).
@@ -88,7 +89,7 @@ function soundOf(m: SiegeMoment): Said | null {
     case 'PLATE': return { cue: 'hitMetal', gain: 0.8, rate: 0.9 };
     case 'AVENGE': return { cue: 'gunHeavy', gain: 1, rate: 0.75 };
     case 'EVADE': return { cue: 'landLight', gain: 0.7, rate: 1.3 };
-    case 'SHARE': case 'HURT': case 'OUT': return null;
+    case 'SHARE': case 'OUT': return null;
   }
 }
 

@@ -285,7 +285,7 @@ Hepsi `HIT` olaylarının `by` başına 0,6 sn'lik toplamıdır; darbenin odak n
 | Kural, hasar, zırh, kalkan, onarım değeri değişikliği | Owner: mekaniğe dokunma. `packages/rules` ve golden testler aynı kalır. |
 | Kritik vuruş ya da seken mermi mekaniği eklemek | Sunum yeter: ilk darbe ve sektirme zaten var. |
 | Her vuruşa hasar sayısı | Owner kararı 2; GF-15. 12 px/karo'da okunur bir sayı gemiden geniş olur. |
-| Kuşatmada hasar sayıları ve sektirme ailesi | Kuşatma motoru darbe başına olay üretmiyor; kare farkından tahmin yanlış sayı gösterebilir. Meydan oyun testinden sonra ayrıca ele alınır. |
+| Kuşatmada hasar sayıları ve sektirme ailesi | Kuşatma motoru darbe başına olay üretmiyor; kare farkından tahmin yanlış sayı gösterebilir. Meydan oyun testinden sonra ayrıca ele alınır. **2026-12-29 owner kararıyla yapıldı:** kuşatma motoru artık olay üretiyor, sayılar tahmin değil (docs/kusatma-atis-plani-2026-12-29.md). |
 | Kamera eğimi | Owner: tam tepeden kalsın (R9 son madde). |
 | Kameranın kendiliğinden hareketi | Owner kararı (2026-12-09, 12-15). El kitabındaki GF-13 burada uygulanmaz. |
 | Can durumuna göre bar rengi | Bar rengi takımı taşıyor. |

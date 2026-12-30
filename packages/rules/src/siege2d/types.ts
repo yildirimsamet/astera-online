@@ -16,6 +16,46 @@ export type SiegeLayoutItem = PlacedItem & { level: number };
 /** A shot a barrier took on its way: whose, and where on the shot's line (a dome's edge, a Shield, the mark's own front). */
 export interface ShotStop { by: number; x: number; y: number }
 
+/** A building (its index), a wall piece (its tile, y·size + x) or a ship (its index): what fires, what is struck. */
+export interface SiegeMark { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number }
+
+/**
+ * A blow in the air (owner 2026-12-29: the siege strikes as the field does, rounds.ts). It was weighed as it left; all it
+ * does, it does as it lands.
+ */
+export interface SiegeRound {
+  by: SiegeMark;
+  /** Where it left from. */
+  x: number;
+  y: number;
+  to: SiegeMark;
+  land: number;
+  blow: number;
+  /** What it holds in its mark's ledger (`incoming`, `soaking`, `wallIncoming`) until it lands. */
+  toll: number;
+  /** A shell's burst, its radius in tiles; 0: it lands on its mark alone. */
+  burst: number;
+  /** The barrier that takes it on its way, and where, as seen when it left; null: none. */
+  stop: ShotStop | null;
+  /** A Ricochet's second leg, a Mirror's shot back, a sweep past its mark: it carries no further. */
+  hop?: true;
+}
+
+/** What happened this tick, for the picture (as `FieldEvent`): it never feeds back into the battle. */
+export type SiegeEvent =
+  | { kind: 'AIM'; by: number; ticks: number }
+  | { kind: 'SHOT'; by: SiegeMark; to: SiegeMark; flight: number; stop: ShotStop | null; burst: number }
+  /** From (x, y): what came off a hull, a building or a wall piece, and what its armour kept out. `by` null: a trap, a capsule, a wreck. */
+  | { kind: 'HIT'; by: SiegeMark | null; x: number; y: number; to: SiegeMark; amount: number; absorbed: number }
+  /** A gun's or a Bomber's shell bursts, on the ground or (`stopped`) on the dome it met. */
+  | { kind: 'BURST'; by: SiegeMark; x: number; y: number; radius: number; stopped: boolean }
+  | { kind: 'BLOCK'; by: number; from: { x: number; y: number }; x: number; y: number }
+  | { kind: 'SHRAPNEL'; by: number; radius: number }
+  | { kind: 'TETHER'; from: number; to: number; amount: number }
+  | { kind: 'RICOCHET'; by: number; from: number; to: number; flight: number }
+  | { kind: 'REFLECT'; by: number; to: number; flight: number }
+  | { kind: 'SWEEP'; by: number; face: number; ticks: number };
+
 export interface SiegeBuilding {
   idx: number;
   id: string;
@@ -31,12 +71,12 @@ export interface SiegeBuilding {
   hp: number;
   maxHp: number;
   alive: boolean;
+  /** What the rounds in the air will take off it. */
+  incoming: number;
   isDefense: boolean;
   /** Defenses: ticks until it may fire again, and the unit it aims at (−1 none). */
   cooldown: number;
   targetIdx: number;
-  /** Where its last shot ended short of its mark, and the ship whose barrier or dome took it; null: it got there. */
-  stopped: ShotStop | null;
   /** A hidden defense (Arc Pylon) shows itself and fights only once revealed. */
   revealed: boolean;
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
@@ -72,6 +112,9 @@ export interface SiegeUnit {
   hp: number;
   maxHp: number;
   alive: boolean;
+  /** What the rounds in the air will take off its hull, and off its barrier. */
+  incoming: number;
+  soaking: number;
   /** Tiles a second, reach in tiles (to the target's edge), ticks between blows, damage a blow, splash radius in tiles. */
   speed: number;
   range: number;
@@ -115,6 +158,8 @@ export interface SiegeUnit {
   pace: number;
   stand: number;
   aim: number;
+  /** Its aim for the next blow has been told (`AIM`). */
+  aimed: boolean;
   placedFor: number;
   /** A mender drawing in on the ship it follows, until well inside its reach (`actHealer`). */
   closing: boolean;
@@ -141,15 +186,10 @@ export interface SiegeUnit {
   /** The mid and end game parts, as on the field (`FieldShip`). */
   ricochetPct: number; plates: number; runUpPct: number; run: number;
   tetherPct: number; evadeAt: number; dash: number; avengePct: number; grief: number; mourned: boolean;
-  /** Its last blow's Ricochet, building to building (the picture's to tell). */
-  hop: { tick: number; from: number; to: number } | null;
   /** The gun or trap of the base (its id) that hurt its hull last, through a Tether too; null: none has (the picture's to tell). */
   struckBy: string | null;
-  /** A Mirror's last shot sent back, and the gun it went to; a Colossus's last sweep and its heading (the picture's to tell). */
-  sentBack: { tick: number; to: number } | null;
-  swept: { tick: number; face: number } | null;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
-  target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
+  target: SiegeMark | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */
   order: number;
   /** The building it breaks through on its way to one closed in on every side (index), −1 none. */
@@ -178,6 +218,11 @@ export interface SiegeState {
   /** Wall hit points by tile (y·42 + x), 0 = no wall. */
   walls: Float64Array;
   wallMaxHp: Float64Array;
+  /** What the rounds in the air will take off each wall tile. */
+  wallIncoming: Float64Array;
+  /** The blows in the air, in the order they left; and this tick's news. */
+  rounds: SiegeRound[];
+  events: SiegeEvent[];
   /** Gate tiles (y·42 + x): 1 = gate (defenders pass through, attackers break like a wall). */
   gates: Uint8Array;
   traps: SiegeTrap[];

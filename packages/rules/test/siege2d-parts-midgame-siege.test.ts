@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ModuleId } from '../src/base2d/modules.js';
 import { MODULES } from '../src/base2d/modules.js';
+import type { BlowFrom } from '../src/siege2d/defenses.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  AVENGE, EVADE, RICOCHET, SIEGE, TETHER, createBattle, createSiege, deployShip, hurtUnit, shootShip, stepBattle, stepSiege,
-  type SiegeLayoutItem, type SiegeState, type SiegeUnit,
+  AVENGE, EVADE, RICOCHET, SIEGE, TETHER, createBattle, createSiege, deployShip, hurtUnit, landRounds, shootShip, stepBattle, stepSiege,
+  type SiegeEvent, type SiegeLayoutItem, type SiegeState, type SiegeUnit,
 } from '../src/siege2d/index.js';
 
 /** THE SAME PARTS OVER THE BASE (docs/orta-son-oyun-savas-plani-2026-12-24.md §5): one ship, one part, both battles. */
@@ -28,11 +29,13 @@ const building = (s: SiegeState, id: string) => s.buildings.find((b) => b.id ===
 describe('Ricochet over the base', () => {
   it('a blow on a building carries on to the nearest building beside it, with its share', () => {
     const { s, u } = siege('SNIPER', 'RICOCHET');
-    steps(s, 12);
+    const hops: SiegeEvent[] = [];
+    steps(s, 12, () => { hops.push(...s.events.filter((e) => e.kind === 'RICOCHET')); });
+    while (s.rounds.length > 0) landRounds(Object.assign(s, { tick: s.tick + 1 }));
     const a = building(s, 'a'), b = building(s, 'b');
     expect(a.maxHp - a.hp).toBeGreaterThan(0);
     expect((b.maxHp - b.hp) / (a.maxHp - a.hp)).toBeCloseTo(MODULES.RICOCHET.effect.ricochetPct![0] / 100, 6);
-    expect(u.hop).toMatchObject({ from: a.idx, to: b.idx });
+    expect(hops[0]).toMatchObject({ by: u.idx, from: a.idx, to: b.idx });
     expect(building(s, 'cc').hp).toBe(building(s, 'cc').maxHp);
     expect(RICOCHET.siegeRadius).toBeLessThan(14);
   });
@@ -80,7 +83,7 @@ describe('Tether over the base', () => {
     deployShip(s, { ship: 'BULWARK', level: 1, x: 13.5, y: 20, ...worn('TETHER') });
     const v = s.units[1]!;
     v.x = u.x + gap; v.y = u.y;
-    hurtUnit(u, 100, s.units);
+    hurtUnit(s, u, 100);
     return [u, v].map((x) => x.maxHp - x.hp);
   };
   it('shares a hit with a linked ship near it, and not with one far off', () => {
@@ -95,7 +98,7 @@ describe('Evade over the base', () => {
     const { s, u } = siege('BULWARK', 'EVADE');
     steps(s, 6);
     const y = u.y;
-    hurtUnit(u, u.maxHp * 0.7, s.units);
+    hurtUnit(s, u, u.maxHp * 0.7);
     expect(u.evadeAt).toBe(0);
     steps(s, EVADE.seconds);
     expect(u.y - y).toBeGreaterThan(EVADE.siegeTiles * 0.5);
@@ -107,7 +110,7 @@ describe('Avenger over the base', () => {
   it('ships of its side falling near it load one heavy blow', () => {
     const { s, u } = siege('SNIPER', 'AVENGER');
     for (let i = 0; i < AVENGE.pips; i++) deployShip(s, { ship: 'BOMBER', level: 1, x: u.x, y: u.y });
-    for (const d of s.units.slice(1)) hurtUnit(d, d.hp + 1, s.units);
+    for (const d of s.units.slice(1)) hurtUnit(s, d, d.hp + 1);
     const a = building(s, 'a'), blows: number[] = [];
     let hp = a.hp;
     steps(s, 12, () => { if (a.hp < hp) { blows.push(hp - a.hp); hp = a.hp; } });
@@ -132,6 +135,7 @@ describe('what the field spent stays spent at the base', () => {
 
 /** The breaking moment names what felled the ship (owner 2026-12-26), so the engine tells it: nobody can work it out from outside. */
 describe('what struck a ship last', () => {
+  const byTrap = (trap: string): BlowFrom => ({ by: null, trap, x: 0, y: 0 });
   const GUNS: SiegeLayoutItem[] = [...BASE, at('gun', 'BASTION', 20, 20, 8), at('mortar', 'MORTAR', 16, 20, 5)];
   const over = (parts: (ModuleId | undefined)[], ship: ShipType = 'SNIPER'): SiegeState => {
     const s = createSiege({ layout: GUNS, seed: 1 });
@@ -153,23 +157,23 @@ describe('what struck a ship last', () => {
     expect(g.units[0]!.struckBy).toBe('gun');
   });
 
-  it('is not a gun whose hit a plate swallowed', () => {
+  it('is not a trap whose hit a plate swallowed', () => {
     const { s, u } = siege('SNIPER', 'REACTIVE_PLATES');
-    hurtUnit(u, 50, s.units, 'gun');
+    hurtUnit(s, u, 50, byTrap('mine'));
     expect(u.struckBy).toBeNull();
     u.plates = 0;
-    hurtUnit(u, 50, s.units, 'mine');
+    hurtUnit(s, u, 50, byTrap('mine'));
     expect(u.struckBy).toBe('mine');
   });
 
-  it('is the gun that hurt the ship it is tethered to, when the share of that fells it', () => {
+  it('is what hurt the ship it is tethered to, when the share of that fells it', () => {
     const { s, u } = siege('BULWARK', 'TETHER');
     deployShip(s, { ship: 'BULWARK', level: 1, x: 13.5, y: 20, ...worn('TETHER') });
     const v = s.units[1]!;
     v.x = u.x + 1; v.y = u.y; v.hp = 1;
-    hurtUnit(v, 0.5, [], 'mortar');
-    hurtUnit(u, 100, s.units, 'gun');
-    expect(v).toMatchObject({ alive: false, struckBy: 'gun' });
+    v.struckBy = 'mortar';
+    hurtUnit(s, u, 100, byTrap('mine'));
+    expect(v).toMatchObject({ alive: false, struckBy: 'mine' });
   });
 
   it('a burst tells it of every ship it reaches', () => {

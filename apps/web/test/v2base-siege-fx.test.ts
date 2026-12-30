@@ -187,7 +187,8 @@ describe('v2 battle effects', () => {
       const flight = motes.find((m) => m.to[0] === 13 && m.to[1] === 14 && m.from[0] === 10);
       expect(flight, by).toBeDefined();
       const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
-      expect(hits.length, by).toBeGreaterThan(0);
+      // a mortar's burst is told as its shell comes down (v2base-siege-moments)
+      if (by !== 'MORTAR') expect(hits.length, by).toBeGreaterThan(0);
       for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(flight!.reach === 'BEAM' ? 0 : flight!.delay + flight!.life - 1e-9);
     }
   });
@@ -195,7 +196,8 @@ describe('v2 battle effects', () => {
   it('the Mortar lobs its shell and bursts where it lands', () => {
     const motes = motesOf(moment({ kind: 'SHOT', by: 'MORTAR', id: 'g' }), none);
     expect(motes.some((m) => m.lob > 1)).toBe(true);
-    expect(motes.some((m) => m.art === 'BOOM' && m.from[0] === 13)).toBe(true);
+    expect(motes.some((m) => m.art === 'BOOM')).toBe(false);
+    expect(motesOf(moment({ kind: 'BURST', by: 'MORTAR', reach: 1.5 }), none).some((m) => m.art === 'BOOM' && m.from[0] === 13)).toBe(true);
   });
 
   it('shoots from and at the ships where they are drawn, not where the battle stacks them', () => {
@@ -277,9 +279,8 @@ describe('v2 battle effects', () => {
     expect(shakeOf(moment({ kind: 'LOSS', by: 'BULWARK' }))).toBe(0);
   });
 
-  it('a hit on a building and a hurt ship draw nothing of their own (the blow already did)', () => {
+  it('a hit that no round made draws nothing of its own (the trap or the capsule already did)', () => {
     expect(motesOf(moment({ kind: 'HIT', id: 'b' }), none)).toEqual([]);
-    expect(motesOf(moment({ kind: 'HURT' }), none)).toEqual([]);
   });
 
   // Owner 2026-12-05: aggressive, not cute. The ships were doubled; the shots and hits lose their twinkles.
@@ -862,14 +863,13 @@ describe('a mend\'s flow', () => {
  * siege-fx.webp, smaller); the wall's own break, told small, so each blow on it reads and its fall still reads bigger.
  */
 describe('a blow on a wall piece', () => {
-  it('flickers and chips where it lands, smaller than the piece breaking, and a building\'s hit stays bare', () => {
-    const chip = motesOf(moment({ kind: 'HIT', wall: true }), none);
+  it('flickers and chips where it lands, smaller than the piece breaking, however hard the blow', () => {
+    const chip = motesOf(moment({ kind: 'HIT', wall: true, weight: 1 }), none);
     const brk = motesOf(moment({ kind: 'BREAK' }), none);
     expect(chip.length).toBeGreaterThan(0);
     expect(chip.some((m) => m.art === 'ELECTRIC')).toBe(true);
     const biggest = (ms: readonly { size: readonly number[] }[]) => Math.max(...ms.map((m) => Math.max(...m.size)));
     expect(biggest(chip)).toBeLessThan(biggest(brk));
-    expect(motesOf(moment({ kind: 'HIT', id: 'st' }), none)).toEqual([]);
   });
 });
 

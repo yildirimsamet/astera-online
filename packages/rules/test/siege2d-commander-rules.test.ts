@@ -85,7 +85,7 @@ describe('the ship fights on alone only from the tick its commander fell silent 
   it('is the same battle up to that tick, tick for tick', () => {
     const hashes = (from: number | null): string[] => {
       const { side, places } = plan();
-      const s = createBattle({ ...input('HISAR'), plan: { side, places }, ...(from === null ? {} : { autoCommanderFrom: from }) });
+      const s = createBattle({ ...input('AKINCI'), plan: { side, places }, ...(from === null ? {} : { autoCommanderFrom: from }) });
       const out: string[] = [];
       while (!s.finished && s.tick < 700) { out.push(hashBattle(s)); stepBattle(s); }
       return out;
@@ -161,7 +161,7 @@ describe('where it stands and what it is told (B10)', () => {
 
 describe('ship against ship (14C)', () => {
   it('Hisar beats Akıncı, Akıncı beats Kılavuz, Kılavuz beats Hisar; any other pair is even', () => {
-    expect(COMMANDER_EDGE).toEqual({ AKINCI: { AKINCI: 1, HISAR: 0.3, KILAVUZ: 3 }, HISAR: { AKINCI: 3, HISAR: 1, KILAVUZ: 0.3 }, KILAVUZ: { AKINCI: 0.3, HISAR: 3, KILAVUZ: 1 } });
+    expect(COMMANDER_EDGE).toEqual({ AKINCI: { AKINCI: 1, HISAR: 0.3, KILAVUZ: 14 }, HISAR: { AKINCI: 28, HISAR: 1, KILAVUZ: 0.3 }, KILAVUZ: { AKINCI: 0.3, HISAR: 3.5, KILAVUZ: 1 } });
     expect(commanderEdge('HISAR', undefined)).toBe(1);
     expect(commanderEdge(undefined, 'HISAR')).toBe(1);
   });
@@ -175,5 +175,87 @@ describe('ship against ship (14C)', () => {
       hit = s.field.events.reduce((m, e) => (e.kind === 'HIT' && e.by === a.idx && e.to === d.idx ? Math.max(m, e.amount) : m), 0);
     }
     expect(hit).toBeGreaterThan(COMMANDER_HULL_SPECS.HISAR.blow * 2);
+  });
+});
+
+describe('two Commander Ships find each other in a full fleet (2026-12-30)', () => {
+  const PAIRS = [['HISAR', 'AKINCI'], ['AKINCI', 'KILAVUZ'], ['KILAVUZ', 'HISAR']] as const;
+  const FLEETS = {
+    29: of([['SHIELD', 4], ['BULWARK', 3], ['SNIPER', 8], ['HUNTER', 4], ['SWARM', 8], ['REPAIR', 2]]),
+    45: of([['SHIELD', 6], ['BULWARK', 6], ['SNIPER', 12], ['HUNTER', 6], ['SWARM', 12], ['REPAIR', 3]]),
+    70: of([['SHIELD', 8], ['BULWARK', 8], ['SNIPER', 18], ['HUNTER', 10], ['SWARM', 22], ['REPAIR', 4]]),
+  };
+  const duel = (a: CommanderHull, d: CommanderHull, size: keyof typeof FLEETS = 29, formation: Formation = 'STANDARD'): BattleState => {
+    const fleet = FLEETS[size];
+    const s = createBattle({
+      layout: sampleKm5Base(), seed: 5, fleet, held: [{ buildingId: 'h1', ships: fleet }], formation, plan: { side: 'S', places: formationPlaces(fleet, formation, 'ATTACK') },
+      attackerCommander: { hull: a, level: 5 }, defenderCommander: { hull: d, level: 5 }, autoCommanderFrom: 0,
+    });
+    s.field.trace = [];
+    return s;
+  };
+  const shipOf = (s: BattleState, team: 'ATTACK' | 'DEFENSE') => s.field.ships.find((u) => u.commander && u.team === team)!;
+  const fieldTo = (s: BattleState, until: () => boolean): void => { while (!s.finished && s.phase === 'FIELD' && !until()) stepBattle(s); };
+
+  it.each(PAIRS.flatMap(([by, to]) => ([29, 45, 70] as const).map((size) => [by, to, size] as const)))('%s strikes %s or falls on its way to it, %i ships a side, on either side of the field', (by, to, size) => {
+    let met = 0, fought = 0;
+    for (const formation of ['STANDARD', 'PINCER', 'FORTRESS'] as const) for (const attacks of [true, false]) {
+      const s = attacks ? duel(by, to, size, formation) : duel(to, by, size, formation);
+      const me = shipOf(s, attacks ? 'ATTACK' : 'DEFENSE'), foe = shipOf(s, attacks ? 'DEFENSE' : 'ATTACK');
+      let hit = false;
+      fieldTo(s, () => (hit ||= s.field.events.some((e) => e.kind === 'HIT' && e.by === me.idx && e.to === foe.idx)));
+      fought++;
+      if (hit) met++;
+      else expect(me.alive, `${formation} ${String(attacks)}: it never got there`).toBe(false);
+    }
+    expect(met, `${String(met)} of ${String(fought)}`).toBeGreaterThanOrEqual(fought / 2);
+  }, 60_000);
+
+  it.each([...PAIRS, ['AKINCI', 'HISAR'] as const])('%s goes for %s from the first tick it sees it, and says why', (by, to) => {
+    const s = duel(by, to), me = shipOf(s, 'ATTACK'), foe = shipOf(s, 'DEFENSE');
+    for (let i = 0; i < 60; i++) { stepBattle(s); if (me.aiming === 0) expect(me.target).toBe(foe.idx); }
+    expect(s.field.trace!.find((n) => n.ship === me.idx && n.kind === 'TARGET')?.why).toBe(by === 'AKINCI' && to === 'HISAR' ? 'drawn by Hisar' : 'hunts the ship it beats');
+  });
+
+  it('one that beats nothing over there keeps its own mind', () => {
+    for (const [by, to] of [['KILAVUZ', 'AKINCI'], ['HISAR', 'KILAVUZ'], ['HISAR', 'HISAR']] as const) {
+      const s = duel(by, to), me = shipOf(s, 'ATTACK');
+      fieldTo(s, () => s.tick > 600);
+      expect(s.field.trace!.filter((n) => n.ship === me.idx).map((n) => n.why).filter((w) => w.startsWith('hunts') || w.startsWith('drawn by'))).toEqual([]);
+    }
+  });
+
+  it.each([...PAIRS, ['AKINCI', 'HISAR'] as const])('a focus order goes before it: %s sent at a ship of the line leaves %s alone, and hunts once that ship is down', (by, to) => {
+    const s = duel(by, to), me = shipOf(s, 'ATTACK'), foe = shipOf(s, 'DEFENSE');
+    const mark = s.field.ships.find((u) => u.team === 'DEFENSE' && u.ship === 'BULWARK')!;
+    s.focuses.push({ tick: 0, ships: [-1], foes: [mark.fleetIdx] });
+    for (let i = 0; i < 60; i++) { stepBattle(s); if (me.aiming === 0) expect(me.target).toBe(mark.idx); }
+    mark.alive = false; mark.hp = 0;
+    fieldTo(s, () => me.aiming === 0 && me.target === foe.idx || s.tick > 200);
+    expect(me.target).toBe(foe.idx);
+  });
+
+  it.each([...PAIRS, ['AKINCI', 'HISAR'] as const])('%s has its own mind back once %s is down', (by, to) => {
+    const s = duel(by, to), me = shipOf(s, 'ATTACK'), foe = shipOf(s, 'DEFENSE');
+    while (s.tick < 30) stepBattle(s);
+    foe.alive = false; foe.hp = 0;
+    const from = s.tick;
+    fieldTo(s, () => s.tick > from + 60);
+    const later = s.field.trace!.filter((n) => n.ship === me.idx && n.kind === 'TARGET' && n.tick >= from);
+    expect(later[0]?.to).toBeGreaterThanOrEqual(0);
+    expect(later.some((n) => n.to === foe.idx || n.why.startsWith('hunts') || n.why.startsWith('drawn by'))).toBe(false);
+  });
+
+  it('does not see through smoke: a defender hunts only what it sees', () => {
+    const s = duel('AKINCI', 'HISAR'), me = shipOf(s, 'DEFENSE'), foe = shipOf(s, 'ATTACK');
+    stepBattle(s);
+    expect(me.target).toBe(foe.idx);
+    s.field.zones.push({ capsule: 'SMOKE', x: foe.x, y: foe.y, radius: 6, from: s.tick, until: s.tick + 300, nextBolt: 0, boltsLeft: 0 });
+    for (let i = 0; i < 30; i++) { stepBattle(s); if (me.aiming === 0) expect(me.target).not.toBe(foe.idx); }
+  });
+
+  it('plays again to the same end', () => {
+    const end = (): string => { const s = duel('KILAVUZ', 'HISAR', 45); fieldTo(s, () => false); return hashBattle(s); };
+    expect(end()).toBe(end());
   });
 });

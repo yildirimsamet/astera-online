@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, levelsOf, researchStep, type ShipType } from '../src/base2d/index.js';
 import {
-  CABLE, FIELD_ROLE, MEYDAN, MIRROR, PULSE, SIEGE, SWEEP, createField, createSiege, deployShip, shootShip, stepField, stepSiege,
+  CABLE, FIELD_ROLE, MEYDAN, MIRROR, PULSE, SIEGE, SWEEP, createField, createSiege, deployShip, landRounds, shootShip, stepField, stepSiege,
   type FieldEvent, type FieldShip, type FieldState, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 
@@ -295,8 +295,9 @@ describe('over the base', () => {
     const gun = s.buildings.find((b) => b.id === 'gun')!, hook = s.units[0]!;
     let held = 0;
     for (let i = 0; i < 12 * SIEGE.tickRate && hook.alive && gun.alive; i++) {
+      const caught = gun.held?.by === hook.idx && gun.held.until > s.tick;
       stepSiege(s);
-      if (gun.held?.by === hook.idx && gun.held.until > s.tick) { held++; expect([hook.idx, -1]).toContain(gun.targetIdx); }
+      if (caught) { held++; expect([hook.idx, -1]).toContain(gun.targetIdx); }
     }
     expect(held).toBeGreaterThan(CABLE.holdSeconds * SIEGE.tickRate * 0.5);
   });
@@ -307,6 +308,10 @@ describe('over the base', () => {
     const gun = s.buildings.find((b) => b.id === 'gun')!, u = s.units[0]!;
     u.face = -Math.PI / 2;
     shootShip(s, u, 40, gun.cx, gun.cy, gun);
+    // a flight like any other: it lands on the gun with its share
+    expect(gun.hp).toBe(gun.maxHp);
+    s.tick = s.rounds[0]!.land;
+    landRounds(s);
     expect(gun.maxHp - gun.hp).toBeCloseTo(40 * MIRROR.share, 6);
     expect(u.hp).toBe(u.maxHp);
   });

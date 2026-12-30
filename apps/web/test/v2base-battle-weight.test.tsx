@@ -38,8 +38,8 @@ describe('a heavy hit', () => {
   });
 
   it('is heard on the hull it lands on; a light or a middling one only in its gun', () => {
-    expect(heard({ kind: 'HIT', weight: 0.3 })?.cue).toBe('hitHeavy');
-    expect(heard({ kind: 'HIT', weight: 0.29 })).toBeUndefined();
+    expect(heard({ kind: 'HIT', to: 1, weight: 0.3 })?.cue).toBe('hitHeavy');
+    expect(heard({ kind: 'HIT', to: 1, weight: 0.29 })).toBeUndefined();
   });
 });
 

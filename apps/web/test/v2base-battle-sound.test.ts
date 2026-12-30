@@ -90,7 +90,7 @@ describe('what each moment sounds like', () => {
     expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))!.gain).toBeLessThan(1);
     // A mend's splash onto its neighbours (savaş okunabilirliği R2) is the same mend: one sound, not a run of them.
     expect(only(moment({ kind: 'HEAL', by: 'REPAIR', splash: true }))).toEqual([]);
-    for (const kind of ['HURT', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
+    for (const kind of ['OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
   });
 
   it('no battle sound lasts longer than 1.5 s (owner 2026-12-15); the rocket\'s burn is a flight, not a hit', () => {
@@ -169,6 +169,6 @@ describe('a frame of many moments', () => {
 
   it('is silent for nothing, or for only moments that make no sound', () => {
     expect(battleCues([], across)).toEqual([]);
-    expect(battleCues([moment({ kind: 'HURT' }), moment({ kind: 'AIM' })], across)).toEqual([]);
+    expect(battleCues([moment({ kind: 'AIM' })], across)).toEqual([]);
   });
 });

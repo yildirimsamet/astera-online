@@ -266,6 +266,11 @@ describe('a Guardian left with menders only (owner 2026-12-22, docs/gemi-zekasi-
 describe('the dome in the siege (K1: one ship in both battles)', () => {
   const B = (id: string, x: number, y: number): SiegeLayoutItem => ({ id, kind: 'BUILDING', type: 'BASTION', level: 1, x, y });
   const still = (s: SiegeState): void => { for (const u of s.units) { u.speed = 0; u.hitDamage = 0; } };
+  /** Steps until a barrier stops a round. */
+  const stopped = (s: SiegeState) => {
+    for (let i = 0; i < 60; i++) { stepSiege(s); const e = s.events.find((x) => x.kind === 'BLOCK'); if (e) return e; }
+    throw new Error('nothing was stopped');
+  };
 
   it('a tower\'s shot at a ship under the dome stops on the dome', () => {
     const s = createSiege({ layout: [B('c', 20, 20)], seed: 1 });
@@ -275,17 +280,16 @@ describe('the dome in the siege (K1: one ship in both battles)', () => {
     const [g, gun] = [s.units[0]!, s.units[1]!];
     expect(g.dome).toBe(DOME.radius);
     s.buildings[0]!.targetIdx = gun.idx;
-    stepSiege(s);
+    const stop = stopped(s);
     expect(gun.hp).toBe(gun.maxHp);
     expect(g.hp).toBe(g.maxHp);
     expect(g.barrier).toBeLessThan(g.barrierMax);
-    const stop = s.buildings[0]!.stopped!;
     expect(stop.by).toBe(g.idx);
     expect(span(stop.x - g.x, stop.y - g.y), 'the tower tells where: on the dome\'s edge').toBeCloseTo(DOME.radius, 6);
   });
 
   /** docs/gemi-zekasi-incelemesi-2026-12-22.md M11: the screen drew every stopped shot on through to the hull. */
-  it('a tower tells the barrier its last shot stopped on, and none once a shot reaches its mark', () => {
+  it('a round\'s barrier is told as it leaves, and none once nothing stands in its way', () => {
     const s = createSiege({ layout: [B('c', 20, 20)], seed: 1 });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 27.5 });
     deployShip(s, { ship: 'SNIPER', level: 1, x: 21.5, y: 29.5 });
@@ -293,14 +297,13 @@ describe('the dome in the siege (K1: one ship in both battles)', () => {
     const [w, gun] = [s.units[0]!, s.units[1]!], tower = s.buildings[0]!;
     for (const u of s.units) u.turnRate = 0;
     w.face = -Math.PI / 2;
-    expect(tower.stopped).toBeNull();
     tower.targetIdx = gun.idx;
-    stepSiege(s);
+    const shot = () => { for (let i = 0; i < 60; i++) { stepSiege(s); const e = s.events.find((x) => x.kind === 'SHOT'); if (e) return e; } return undefined; };
+    expect(shot()).toMatchObject({ to: { kind: 'UNIT', idx: gun.idx }, stop: { by: w.idx } });
     expect(gun.hp).toBe(gun.maxHp);
-    expect(tower.stopped).toMatchObject({ by: w.idx });
     w.down = 1000; w.barrier = 0;
+    expect(shot()).toMatchObject({ to: { kind: 'UNIT', idx: gun.idx }, stop: null });
     while (gun.hp === gun.maxHp) stepSiege(s);
-    expect(tower.stopped).toBeNull();
   });
 
   it('a mortar\'s shell that meets the dome tells its edge', () => {
@@ -308,8 +311,7 @@ describe('the dome in the siege (K1: one ship in both battles)', () => {
     deployShip(s, { ship: 'GUARDIAN', level: 1, x: 21.5, y: 29.5 });
     still(s);
     const g = s.units[0]!;
-    stepSiege(s);
-    const stop = s.buildings[0]!.stopped!;
+    const stop = stopped(s);
     expect(stop.by).toBe(g.idx);
     expect(span(stop.x - g.x, stop.y - g.y)).toBeCloseTo(DOME.radius, 6);
   });
@@ -320,7 +322,7 @@ describe('the dome in the siege (K1: one ship in both battles)', () => {
     still(s);
     const g = s.units[0]!;
     g.barrier = 1;
-    stepSiege(s);
+    stopped(s);
     expect(g.barrier).toBe(0);
     expect(g.down).toBe(Math.round(DOME.downSeconds * 30));
     g.hp = g.maxHp = 1e6;

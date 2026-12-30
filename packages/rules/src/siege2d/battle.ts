@@ -150,7 +150,10 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[], comm
 //       they brought.
 // v5.1: a base's five guns deal and stand a tenth more (owner 2026-12-26, docs/v2-buyume/faz-06-savunma.md).
 // v5.2: the Commander Ship (docs/v2-buyume/faz-14-komutan-gemisi.md). A battle without one ends bit for bit as on v5.1.
-export const BATTLE_ENGINE = 'v5.2';
+// v5.3: the siege strikes as the field does (owner 2026-12-29, docs/kusatma-atis-plani-2026-12-29.md, rounds.ts): a ship's blow
+//       and a gun's round fly, and hurt as they land; a shell bursts where its mark is by then; an Assassin is seen as its
+//       first blow lands. Reach, pace, blow and reload stand; over 788 battles the base lost 0.3 % less than on v5.0.
+export const BATTLE_ENGINE = 'v5.3';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

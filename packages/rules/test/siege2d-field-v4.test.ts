@@ -40,8 +40,8 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('names the engine in play (v5.2: the Commander Ship, 2026-12-29) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v5.2');
+  it('names the engine in play (v5.3: the Commander Ship, 2026-12-29) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v5.3');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
     // three drones, a touch weaker together than the four before (owner 2026-12-25)

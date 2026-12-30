@@ -1,36 +1,42 @@
 /**
- * THE THREE COMMANDER SHIPS ON THE FIELD (phase 14C, owner 2026-12-29): how often each beats the one it should, and how much more
- * fleet each is worth. Field only, equal fleets, both sides, no lab research; every number read from `COMMANDER_HULL_SPECS`.
- * Goals: each pair 58–67 % at levels 3, 5 and 9; no ship worth more than 15 % more fleet.
- * Run: npx tsx tools/commander-balance.ts   (under a minute on a free PC; `full` for twice the battles)
+ * THE COMMANDER SHIPS IN FULL FLEETS (2026-12-30): equal fleets that fill the hangars of a Command Center tier, four mixes of
+ * them, four formations, both sides, the ship at that tier's top level (`maxCommanderLevel`). Field only, no lab research; every
+ * number read from `COMMANDER_HULL_SPECS`.
+ * Run: npx tsx tools/commander-balance.ts <tier> <HISAR:AKINCI | w-HISAR | v-HISAR> [battles a side, 32]
+ *   HISAR:AKINCI  how often the first beats the second, which fell first and when
+ *   w-HISAR       how much more fleet the ship is worth
+ *   v-HISAR       against an equal fleet without a ship: wins, and how long it lives
  */
-import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { COMMANDER_HULLS, neutralSeed, templateBase, type CommanderHull, type ShipType } from '../packages/rules/src/base2d/index.js';
+import { SHIPS, isCommanderHull, levelsOf, limitAt, maxCommanderLevel, mixedFleet, neutralSeed, templateBase, type CommanderHull, type ShipType } from '../packages/rules/src/base2d/index.js';
 import { createBattle, formationPlaces, stepBattle, type FieldState, type FleetShip, type Formation, type SiegeTeam } from '../packages/rules/src/siege2d/index.js';
 
-const LEVELS = [3, 5, 9] as const;
-/** Each hull and the one it should beat (`COMMANDER_EDGE`). */
-const PAIRS = [['HISAR', 'AKINCI'], ['AKINCI', 'KILAVUZ'], ['KILAVUZ', 'HISAR']] as const;
 const FORMS: readonly Formation[] = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'];
-const EXTRA = [1.1, 1.3] as const;
-const THREADS = 6;
-
-const fleetOf = (mix: Partial<Record<ShipType, number>>): FleetShip[] =>
-  (Object.entries(mix) as [ShipType, number][]).flatMap(([ship, n]) => Array.from({ length: n }, () => ({ ship, level: 3, hpLost: 0 })));
-const FLEETS = [
-  fleetOf({ SHIELD: 3, SNIPER: 6, BULWARK: 3, SWARM: 4, REPAIR: 1 }),
-  fleetOf({ BULWARK: 5, HUNTER: 5, SNIPER: 4, REPAIR: 2 }),
-  fleetOf({ SWARM: 10, SHIELD: 3, ASSASSIN: 3, SNIPER: 3 }),
+/** The tier's own mix, one leaning on guns, one on bodies, one on numbers: the same ships and levels in other shares. */
+const LEANS: readonly Partial<Record<ShipType, number>>[] = [
+  {}, { SNIPER: 3, HUNTER: 2, SHIELD: 0.7, BOMBER: 0.5 }, { SHIELD: 2, GUARDIAN: 2, SNIPER: 2, BOMBER: 0.4, HUNTER: 0.7 }, { SWARM: 5, BOMBER: 0.5, HUNTER: 0.7 },
 ];
+const TICKS = 30;
 
-interface Job { id: number; x: CommanderHull; y: CommanderHull | null; level: number; extra: number; every: number }
-interface Score { id: number; won: number; fought: number; margin: number }
+const [kmArg, mode = '', battlesArg = '32'] = process.argv.slice(2);
+const km = Number(kmArg), battles = Number(battlesArg), level = maxCommanderLevel(km);
+const [x, y] = (/^[wv]-/.test(mode) ? [mode.slice(2)] : mode.split(':')) as [string, string?];
+if (level < 1 || !Number.isInteger(battles) || battles < 1 || !isCommanderHull(x) || (y !== undefined ? !isCommanderHull(y) : !/^[wv]-/.test(mode))) {
+  console.error('Usage: npx tsx tools/commander-balance.ts <tier, 4 and up> <HISAR:AKINCI | w-HISAR | v-HISAR> [battles a side]');
+  process.exit(1);
+}
+const rival = y as CommanderHull | undefined;
 
-/** `extra` times the fleet, the added ships taken evenly from its own mix. */
-const grown = (fleet: FleetShip[], extra: number): FleetShip[] => {
-  const more = Math.round(fleet.length * (extra - 1));
-  return [...fleet, ...Array.from({ length: more }, (_, i) => fleet[Math.floor((i * fleet.length) / more)]!)];
-};
+const room = limitAt('FLEET_HANGAR', km) * Math.max(...levelsOf('FLEET_HANGAR').filter((l) => l.km <= km).map((l) => l.housing ?? 0));
+const own: readonly FleetShip[] = mixedFleet(km, neutralSeed('f0'), room);
+const kinds = [...new Map(own.map((s) => [s.ship, s])).values()];
+
+/** The four mixes, each filling `scale` times the hangars. */
+const fleetsOf = (scale: number): FleetShip[][] => LEANS.map((lean) => {
+  const wanted = kinds.map((k) => ({ k, n: own.filter((s) => s.ship === k.ship).length * (lean[k.ship] ?? 1) }));
+  const fill = (room * scale) / wanted.reduce((sum, { k, n }) => sum + n * SHIPS[k.ship].housing, 0);
+  return wanted.flatMap(({ k, n }) => Array.from({ length: Math.max(1, Math.round(n * fill)) }, () => ({ ...k })));
+});
+const plain = fleetsOf(1);
 
 /** The share of its fleet's hull a side has left. */
 const hullLeft = (field: FieldState, team: SiegeTeam): number => {
@@ -39,59 +45,46 @@ const hullLeft = (field: FieldState, team: SiegeTeam): number => {
   return hp / max;
 };
 
-function fight({ x, y, level, extra, every }: Omit<Job, 'id'>): Omit<Score, 'id'> {
-  let won = 0, fought = 0, margin = 0;
-  const side = (attack: boolean) => {
-    FLEETS.forEach((mix, f) => { FORMS.forEach((af, i) => { FORMS.forEach((df, j) => {
-      if ((i + j + f) % every !== 0) return;
-      const seed = neutralSeed(`${af}${df}${String(f)}`), theirs = grown(mix, extra);
-      const fleet = attack ? mix : theirs, home = attack ? theirs : mix;
-      const attacker = attack ? x : y, defender = attack ? y : x;
-      const s = createBattle({
-        layout: templateBase(5, seed), seed, fleet, held: [{ buildingId: 'fh', ships: home }], formation: df,
-        plan: { side: 'S', places: formationPlaces(fleet, af, 'ATTACK') },
-        ...(attacker ? { attackerCommander: { hull: attacker, level }, autoCommanderFrom: 0 } : {}),
-        ...(defender ? { defenderCommander: { hull: defender, level } } : {}),
-      });
-      while (!s.finished && s.phase === 'FIELD') stepBattle(s);
-      const mine = hullLeft(s.field, attack ? 'ATTACK' : 'DEFENSE'), other = hullLeft(s.field, attack ? 'DEFENSE' : 'ATTACK');
-      fought++;
-      if ((s.phase === 'SIEGE') === attack) won++;
-      margin += mine - other;
-    }); }); });
-  };
-  side(true);
-  side(false);
-  return { won, fought, margin: margin / fought };
+interface Fought { won: boolean; margin: number; ticks: number; down: number | null; rivalDown: number | null; struck: boolean }
+
+function fight(theirs: FleetShip[][], k: number, attack: boolean): Fought {
+  const mix = k % 4, set = k >> 2, seed = neutralSeed(String(k));
+  const [mine, other]: [SiegeTeam, SiegeTeam] = attack ? ['ATTACK', 'DEFENSE'] : ['DEFENSE', 'ATTACK'];
+  const [fleet, home] = attack ? [plain[mix]!, theirs[mix]!] : [theirs[mix]!, plain[mix]!];
+  const [attacker, defender] = attack ? [x as CommanderHull, rival] : [rival, x as CommanderHull];
+  const s = createBattle({
+    layout: templateBase(km, seed), seed, fleet, held: [{ buildingId: 'fh', ships: home }], formation: FORMS[(k + 2 * set + (k >> 4)) % 4]!,
+    plan: { side: 'S', places: formationPlaces(fleet, FORMS[set % 4]!, 'ATTACK') },
+    ...(attacker ? { attackerCommander: { hull: attacker, level }, autoCommanderFrom: 0 } : {}),
+    ...(defender ? { defenderCommander: { hull: defender, level } } : {}),
+  });
+  const ship = s.field.ships.find((u) => u.commander && u.team === mine)!, foe = s.field.ships.find((u) => u.commander && u.team === other);
+  let down: number | null = null, rivalDown: number | null = null, struck = false;
+  while (!s.finished && s.phase === 'FIELD') {
+    stepBattle(s);
+    if (!ship.alive) down ??= s.tick;
+    if (foe && !foe.alive) rivalDown ??= s.tick;
+    if (foe) struck ||= s.field.events.some((e) => e.kind === 'HIT' && e.by === ship.idx && e.to === foe.idx);
+  }
+  return { won: (s.phase === 'SIEGE') === attack, margin: hullLeft(s.field, mine) - hullLeft(s.field, other), ticks: s.tick, down, rivalDown, struck };
 }
 
-if (!isMainThread) parentPort!.on('message', (job: Job) => { parentPort!.postMessage({ id: job.id, ...fight(job) } satisfies Score); });
-else {
-  const full = process.argv.includes('full'), jobs: Job[] = [];
-  const add = (x: CommanderHull, y: CommanderHull | null, level: number, extra: number): number => jobs.push({ id: jobs.length, x, y, level, extra, every: (full ? 1 : 2) * (y ? 1 : 2) }) - 1;
-  const pairs = PAIRS.map(([x, y]) => ({ x, y, ids: LEVELS.map((l) => add(x, y, l, 1)) }));
-  const worth = COMMANDER_HULLS.map((x) => ({ x, ids: LEVELS.map((l) => EXTRA.map((extra) => add(x, null, l, extra))) }));
+const fightAll = (theirs: FleetShip[][]): Fought[] => [true, false].flatMap((attack) => Array.from({ length: battles }, (_, k) => fight(theirs, k, attack)));
+const mean = (of: readonly number[]): number => of.reduce((sum, v) => sum + v, 0) / Math.max(1, of.length);
+const share = (of: readonly Fought[], is: (f: Fought) => boolean): string => `${String(Math.round((100 * of.filter(is).length) / of.length))} %`;
+const seconds = (ticks: number): string => `${(ticks / TICKS).toFixed(0)} s`;
+const margin = (of: readonly Fought[]): number => mean(of.map((f) => f.margin));
+const at = `KM${String(km)} lv${String(level)}  ${x}`;
 
-  // A worker starts without the tsx loader.
-  const boot = `import { register } from 'tsx/esm/api'; register(); await import(${JSON.stringify(import.meta.url)});`;
-  const scores: Score[] = [], queue = [...jobs];
-  await Promise.all(Array.from({ length: THREADS }, () => new Promise<void>((done, failed) => {
-    const worker = new Worker(boot, { eval: true, resourceLimits: { maxOldGenerationSizeMb: 512 } });
-    const next = (): void => { const job = queue.shift(); if (job) worker.postMessage(job); else void worker.terminate().then(() => { done(); }); };
-    worker.on('message', (s: Score) => { scores[s.id] = s; next(); });
-    worker.on('error', failed);
-    next();
-  })));
-
-  const cell = (text: string): string => text.padStart(12);
-  const line = (name: string, cells: string[]): void => { console.log(name.padEnd(20) + cells.map(cell).join('')); };
-  line('wins (goal 58–67 %)', LEVELS.map((l) => `level ${String(l)}`));
-  for (const { x, y, ids } of pairs) line(`${x} > ${y}`, ids.map((id) => `${String(Math.round((100 * scores[id]!.won) / scores[id]!.fought))} %`));
-  console.log('');
-  line('worth (at most 15 %)', LEVELS.map((l) => `level ${String(l)}`));
-  // Where a fleet with the ship and a bigger one without it come out even: the line through the margins, read at zero.
-  for (const { x, ids } of worth) line(x, ids.map((at) => {
-    const [low, high] = at.map((id) => scores[id]!.margin) as [number, number], [from, to] = EXTRA;
-    return `+${String(Math.round(100 * (from + (low / (low - high)) * (to - from) - 1)))} %`;
-  }));
+if (mode.startsWith('w-')) {
+  // Where a fleet with the ship and a bigger one without it come out even: the line through two margins, read at zero.
+  const [low, high] = [margin(fightAll(fleetsOf(1.1))), margin(fightAll(fleetsOf(1.3)))];
+  console.log(`${at} worth +${String(Math.round(100 * (0.1 + (low / (low - high)) * 0.2)))} % fleet  (margins ${low.toFixed(2)} ${high.toFixed(2)})`);
+} else if (rival === undefined) {
+  const all = fightAll(plain);
+  console.log(`${at} against an equal fleet without one: ${share(all, (f) => f.won)}  margin ${margin(all).toFixed(2)}  | down ${share(all, (f) => f.down !== null)}, lives ${seconds(mean(all.map((f) => f.down ?? f.ticks)))} of ${seconds(mean(all.map((f) => f.ticks)))}`);
+} else {
+  const all = fightAll(plain), fell = (which: 'down' | 'rivalDown'): string => `${share(all, (f) => f[which] !== null)} at ${seconds(mean(all.flatMap((f) => f[which] ?? [])))}`;
+  const first = share(all, (f) => f.rivalDown !== null && (f.down === null || f.rivalDown < f.down));
+  console.log(`${at} > ${rival}  ${share(all, (f) => f.won)}  margin ${margin(all).toFixed(2)}  | ${rival} fell first ${first}, ${x} down ${fell('down')}, ${rival} down ${fell('rivalDown')}, ${x} struck it ${share(all, (f) => f.struck)}, field ${seconds(mean(all.map((f) => f.ticks)))}`);
 }

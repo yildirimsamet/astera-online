@@ -99,16 +99,10 @@ describe('the Guardian\'s dome in the siege', () => {
     expect(siegeRings(s).find((r) => r.idx === g.idx)!.guard).toBe(0);
   });
 
-  it('the watcher sees a stopped shot at the dome\'s edge, the dome breaking and coming back', () => {
+  it('the watcher sees the dome breaking and coming back', () => {
     const { s, g } = withGuardian();
     const watch = new SiegeWatcher();
     watch.observe(s);
-    g.barrier -= 40;
-    const [stop] = watch.observe(s).filter((m) => m.kind === 'GUARD');
-    // drawn where the rules' geometry puts it, not moved with the Guardian's drawn place: no `to`
-    expect(stop).toMatchObject({ by: 'GUARDIAN', dome: DOME.radius });
-    expect(stop!.to).toBeUndefined();
-    expect(Math.hypot(stop!.x1 - g.x, stop!.y1 - g.y)).toBeCloseTo(DOME.radius, 6);
     g.barrier = 0; g.down = 60;
     expect(watch.observe(s).filter((m) => m.kind === 'SHATTER').map((m) => m.dome)).toEqual([DOME.radius]);
     g.down = 0; g.barrier = g.barrierMax / 2;

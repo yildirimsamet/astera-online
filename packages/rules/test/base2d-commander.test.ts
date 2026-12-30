@@ -118,9 +118,22 @@ describe('Commander Ship open-ended KM4–KM20+ scaling', () => {
       const { hp, blow, armor } = COMMANDER_HULL_SPECS[hull];
       expect(at1).toMatchObject({ hp, blow, armor, passiveBarrier: 0, initialCdS: 6, activeCdS: 24 });
     }
-    expect([COMMANDER_HULL_SPECS.HISAR.armor, COMMANDER_HULL_SPECS.HISAR.shock.blow]).toEqual([8, 44]); // phase 14C start
+    // Measured in full fleets (coordinator 2026-12-30).
+    expect(COMMANDER_HULL_SPECS.AKINCI).toMatchObject({ hp: 1720, blow: 13, speed: 5, range: 8.8 });
+    expect(COMMANDER_HULL_SPECS.HISAR).toMatchObject({ hp: 1350, blow: 19, range: 10.5, armor: 8, shock: { blow: 7 }, aegis: { wall: 300 } });
+    expect(COMMANDER_HULL_SPECS.KILAVUZ).toMatchObject({ hp: 1550, blow: 51, range: 16.5 });
+    expect([2, 5, 6, 9].map(commanderHpMult).map((m) => +m.toFixed(4))).toEqual([1.184, 1.736, 1.9545, 2.61]);
+    expect([2, 5, 6, 9].map(commanderDmgMult).map((m) => +m.toFixed(4))).toEqual([1.2, 1.8, 2.02, 2.68]);
     expect(COMMANDER_HULL_SPECS.HISAR.aegisArcDeg).toBe(160);
   });
+});
+
+it('over the base, what grows with the level is at level 5 what it was before the steeper growth', () => {
+  const { HISAR, KILAVUZ } = COMMANDER_HULL_SPECS;
+  const was = 1.4;
+  expect(HISAR.shock.siegeBlow * commanderDmgMult(5)).toBeCloseTo(45 * was, 0);
+  expect(KILAVUZ.breaker.siegeScan * commanderDmgMult(5)).toBeCloseTo(32 * was, 0);
+  expect(KILAVUZ.breaker.siegeBlow * commanderDmgMult(5)).toBeCloseTo(65 * was, 0);
 });
 
 describe('Commander Ship monotonic promotion economy (KM4–KM20)', () => {

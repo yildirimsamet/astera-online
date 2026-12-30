@@ -200,8 +200,10 @@ describe('siege2d capsules validation and effects', () => {
     const hpBefore = exp.buildings[0]!.hp;
     exp.units[0]!.cooldown = 0;
     exp.units[0]!.aim = 0;
+    exp.rounds = [];
     stepSiege(exp);
     expect(exp.zones).toHaveLength(0);
+    while (exp.buildings[0]!.hp === hpBefore && exp.tick < 270) stepSiege(exp);
     expect(hpBefore - exp.buildings[0]!.hp).toBeCloseTo(lossPlain, 6);
 
     // Leaving circle loses boost: place RAGE far away (radius 3)

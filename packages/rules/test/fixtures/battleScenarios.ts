@@ -1,3 +1,4 @@
+import type { CommanderHull } from '../../src/base2d/index.js';
 import { sampleKm5Base, sampleKm5Garrisons, sampleShips, type FleetShip } from '../../src/siege2d/index.js';
 import type { BattleInput } from '../../src/siege2d/battle.js';
 
@@ -63,4 +64,18 @@ export const BATTLE_SCENARIOS: Record<string, () => BattleInput> = {
     const fleet = late();
     return { layout: sampleKm5Base(), seed: 5, fleet, plan: { side: 'W', places: LATE_GAME }, held: [{ buildingId: sampleKm5Garrisons()[0]!.buildingId, ships: late().slice(4) }], formation: 'FORTRESS' };
   },
+};
+
+/** `fieldAndSiege` with a Commander Ship on one side or on both, the raider's using its ability by itself (phase 14). */
+const withShips = (attacker: CommanderHull | null, defender: CommanderHull | null) => (): BattleInput => ({
+  ...BATTLE_SCENARIOS['fieldAndSiege']!(), autoCommanderFrom: 0,
+  ...(attacker ? { attackerCommander: { hull: attacker, level: 5 } } : {}), ...(defender ? { defenderCommander: { hull: defender, level: 5 } } : {}),
+});
+export const ONE_SHIP_SCENARIOS: Record<string, () => BattleInput> = {
+  'AKINCI v -': withShips('AKINCI', null), 'HISAR v -': withShips('HISAR', null), 'KILAVUZ v -': withShips('KILAVUZ', null),
+  '- v AKINCI': withShips(null, 'AKINCI'), '- v HISAR': withShips(null, 'HISAR'), '- v KILAVUZ': withShips(null, 'KILAVUZ'),
+};
+export const TWO_SHIP_SCENARIOS: Record<string, () => BattleInput> = {
+  'HISAR v AKINCI': withShips('HISAR', 'AKINCI'), 'AKINCI v KILAVUZ': withShips('AKINCI', 'KILAVUZ'), 'KILAVUZ v HISAR': withShips('KILAVUZ', 'HISAR'),
+  'AKINCI v HISAR': withShips('AKINCI', 'HISAR'), 'KILAVUZ v AKINCI': withShips('KILAVUZ', 'AKINCI'), 'HISAR v KILAVUZ': withShips('HISAR', 'KILAVUZ'),
 };

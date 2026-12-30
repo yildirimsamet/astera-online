@@ -6,7 +6,7 @@ import type { FxArt } from './siegeFxArt.generated.js';
 import { floorAt } from './moonLand.js';
 import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
-import { MORTAR_FALL, type SiegeMoment } from './siegeView.js';
+import type { SiegeMoment } from './siegeView.js';
 
 /**
  * THE BATTLE'S EFFECTS (owner 2026-12-03, 7–8). VFX briefs: what happens in the world, the library picture, why.
@@ -248,6 +248,30 @@ function impactOf(at: At, weight: number, turn: number, scale = 1, bits = true):
 }
 
 /**
+ * A round strikes a building or a wall piece (owner 2026-12-29; VFX brief). What happens: the round punches through the
+ * armour plate; the plate pops, and hot scrap is thrown back out of the hole the way the round came in; a hard blow
+ * knocks the dust off the walls. Assets: `HULL` (Astera's own render, assets/source/battle-fx/hull-hit), `STREAK`
+ * (`trail01`) fanned back at the gun, `SMOKE` clumps (`t-smoke01`). Why: a building does not give as a ship does, so the
+ * scrap flying back says "armour, and it bit"; its size says how hard, and the side it flies to says who fired.
+ */
+function plateHitOf(at: At, from: readonly [number, number], weight: number, turn: number, scale = 1): Mote[] {
+  const band = bandOf(weight), size = HIT_SIZE[band] * 1.15 * scale, count = HIT_BITS[band] + 1;
+  const back = Math.atan2(from[1] - at[1], from[0] - at[0]);
+  return [
+    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
+    ...Array.from({ length: count }, (_, i) => {
+      const way = back + (i / (count - 1) - 0.5) * 1.7 + Math.sin(turn * 7 + i * 5) * 0.15;
+      const far = size * (1.5 + 0.7 * Math.abs(Math.sin(turn * 3 + i * 2.3)));
+      return mote('STREAK', at, {
+        to: [at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far, Math.max(0.05, at[2] - 0.5)], color: '#ffc98a', lob: 0.7,
+        life: 0.3 + 0.12 * Math.abs(Math.sin(turn + i)), size: [0.18, 0.05], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0.5],
+      });
+    }),
+    ...(band === 2 ? dust(at, 2 * scale, 0.03, '#9a9088').slice(0, 4) : []),
+  ];
+}
+
+/**
  * An Assassin's first strike (savaş okunabilirliği R8; VFX brief). What happens: the blade out of stealth opens the hull
  * in one stroke, a bright sickle cut across it, gone in a blink. Asset: `CRESCENT`, picked in fx-lab `show=tear` over
  * `SLASH` (reads as a round splash), `BLADE` (cut off) and `TEAR` (square edges), in the Assassin's colour. Why: the one hit that is a crit reads apart from every other — no screen freeze
@@ -436,38 +460,79 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
   }
 }
 
-/** A gun's shot, from its muzzle to the ship it is after, or to the barrier that stops it (`motesOf` cuts what would land). */
-function shot(by: string | undefined, a: At, b: At): Mote[] {
+/**
+ * A gun's shot, from its muzzle to the ship it is after, or to the barrier that stops it (`motesOf` cuts what would land):
+ * in the air for `flight` s, as the engine flies it; `land`, whether it draws the hull's hurt where it strikes. A mortar's
+ * burst is its own moment (`burstOf`), where the shell came down.
+ */
+function shot(by: string | undefined, a: At, b: At, flight: number | undefined, land: boolean): Mote[] {
   const color = HOSTILE;
   const turn = turnOf(b[0], b[1]);
   switch (by) {
-    case 'HARPOON': return [
-      muzzle(a, b, 1.2, color, 0),
-      mote('BLADE', a, { to: b, color, life: 0.13, size: [0.16, 0.16], wide: 6, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...hit(b, 0.9, 0.13, turn),
-    ];
+    // THE HARPOON'S SPEAR (owner 2026-12-29; VFX brief). What happens: a rail throws a spear so fast that its tail burns. Asset:
+    // `TEAR` (unique-projectiles-v1 trail01), picked over `BLADE` and `COMET` filmed at 350 px: a blade read as a pebble, a
+    // comet as smoke. Why: a sharp head and a long tail tell which way it flies and which gun threw it.
+    case 'HARPOON': {
+      const t = flight ?? 0.13;
+      return [
+        muzzle(a, b, 1.2, color, 0),
+        mote('TEAR', a, { to: b, color, life: t, size: [0.44, 0.44], wide: 4.4, reach: 'ALONG', play: false, fade: [0, 0] }),
+        ...(land ? hit(b, 0.9, t, turn) : []),
+      ];
+    }
+    // THE MORTAR'S SHELL (owner 2026-12-29; VFX brief). What happens: a heavy shell is thrown high and falls burning. Asset:
+    // `COMET`, the bomb a Bomber drops, half as large again. Why: one thing means "this bursts where it falls" in both phases;
+    // the dark `BLADE` it was could not be seen on the ground at 350 px.
     case 'MORTAR': return [
       mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
-      mote('BLADE', a, { to: b, color: '#3a2a20', glow: 0, life: MORTAR_FALL, lob: 4.5, size: [0.42, 0.42], wide: 1.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...boom(b, 3.4, MORTAR_FALL), ...dust(b, 4, MORTAR_FALL, '#9a9088'),
+      mote('COMET', a, { to: b, color: BOMB_FIRE, life: flight ?? 0.34, lob: 4.5, size: [0.72, 0.8], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
     ];
-    case 'THORN': return [
-      muzzle(a, b, 0.7, color, 0),
-      mote('BOLT', a, { to: b, color, life: 0.17, size: [0.55, 0.55], wide: 3, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('RING', b, { color, delay: 0.17, life: 0.28, size: [1.2, 2.4], turn, fade: [0, 0.4] }),
-      mote('FLAME', b, { color, delay: 0.17, life: 0.3, size: [1.4, 2.0], turn }),
-    ];
-    case 'ARC_PYLON': return [
-      mote('ELECTRIC', a, { to: b, color, life: 0.2, size: [1.1, 1.1], reach: 'BEAM', fade: [0, 0.2] }),
-      mote('ELECTRIC', b, { color, life: 0.26, size: [1.6, 1.6], turn, fade: [0, 0.3] }),
-    ];
-    default: return [
-      muzzle(a, b, 0.9, color, 0),
-      mote('FLAME', a, { color, life: 0.18, size: [0.9, 1.3], turn }),
-      mote('BOLT', a, { to: b, color, life: 0.13, size: [0.36, 0.36], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
-      spark(b, color, 1.3, 0.13, turn),
-    ];
+    case 'THORN': {
+      const t = flight ?? 0.17;
+      return [
+        muzzle(a, b, 0.7, color, 0),
+        mote('BOLT', a, { to: b, color, life: t, size: [0.55, 0.55], wide: 3, reach: 'ALONG', play: false, fade: [0, 0] }),
+        mote('RING', b, { color, delay: t, life: 0.28, size: [1.2, 2.4], turn, fade: [0, 0.4] }),
+        mote('FLAME', b, { color, delay: t, life: 0.3, size: [1.4, 2.0], turn }),
+      ];
+    }
+    // THE ARC PYLON DISCHARGES (owner 2026-12-29; VFX brief). What happens: charge crawls over the coil until it is full,
+    // then the bolt jumps to the ship at once, as lightning does. Assets: `ELECTRIC` on the coil and as the forks, `PLASMA` as
+    // the bolt's hot core (alone, the forks were a thread at 350 px). Why: the coil lit before the strike says which gun it is
+    // and that it is about to; nothing flies, for lightning does not.
+    case 'ARC_PYLON': {
+      const t = flight ?? 0;
+      return [
+        ...(t > 0 ? [mote('ELECTRIC', a, { color, life: t, size: [0.6, 1.5], turn, fade: [0.2, 0] })] : []),
+        mote('PLASMA', a, { to: b, color, delay: t, life: 0.22, size: [0.7, 0.3], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+        mote('ELECTRIC', a, { to: b, color, delay: t, life: 0.2, size: [1.3, 1.3], reach: 'BEAM', fade: [0, 0.2] }),
+        mote('ELECTRIC', b, { color, delay: t, life: 0.26, size: [1.6, 1.6], turn, fade: [0, 0.3] }),
+      ];
+    }
+    default: {
+      const t = flight ?? 0.13;
+      return [
+        muzzle(a, b, 0.9, color, 0),
+        mote('FLAME', a, { color, life: 0.18, size: [0.9, 1.3], turn }),
+        mote('BOLT', a, { to: b, color, life: t, size: [0.6, 0.6], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
+        ...(land ? [spark(b, color, 1.3, t, turn)] : []),
+      ];
+    }
   }
+}
+
+/**
+ * A mortar's shell goes off (owner 2026-12-29; VFX brief). What happens: the shell digs in and bursts, the shock runs out
+ * along the ground as far as it hurts and throws the floor's grit; on a dome it bursts in the air and the ground is
+ * untouched. Assets: `BOOM` (space-combat-kit `explosionanimated`), `WAVE` and the `SMOKE` clumps (`dust`). Why: a big
+ * slow gun's blow must be seen where it came down, and the shock's edge says who was near enough to be hurt.
+ */
+function burstOf([x, y]: readonly [number, number], reach: number, air: boolean): Mote[] {
+  if (air) return boom([x, y, SHIP_H], 3, 0);
+  return [
+    ...boom([x, y, 0.8], 3.4, 0), ...dust([x, y, 0], 4, 0, '#9a9088'),
+    mote('WAVE', [x, y, 0.1], { ground: true, color: '#ffa86a', life: 0.3, size: [0.8, reach * 2], turn: turnOf(x, y), play: false, fade: [0, 0.6] }),
+  ];
 }
 
 /**
@@ -1033,11 +1098,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     if (ship === 'SNIPER' && src?.fire) return ended(breathOf(nose ?? [x0, y0, h0], [ex, ey, eh], m.flight, src.width, land));
     return [...ended(flown(strike(ship ?? 'SWARM', [x0, y0, h0], [ex, ey, eh], color, nose, src?.width, land), [ex, ey], m.flight)), ...markOf(m, mark)];
   };
-  const turretShot = (): Mote[] => {
-    const motes = shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [ex, ey, h1]);
-    // A mortar's shell bursts on the dome it meets, in the air: its fire stays, no dust off the ground.
-    return m.by === 'MORTAR' && m.blocked === true ? motes.filter((x) => x.art !== 'SMOKE' || x.from[2] > 0.2) : ended(motes);
-  };
+  const turretShot = (): Mote[] => ended(shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [ex, ey, h1], m.flight, land));
   switch (m.kind) {
     case 'BLOW': return fired(COLD[ship ?? 'SWARM'], BOMB_MARK.ours);
     case 'SHOT': return ship ? fired(HOSTILE, BOMB_MARK.theirs) : turretShot();
@@ -1120,19 +1181,19 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       : m.by === 'EMP_TRAP'
         ? [...boom([x0, y0, 0.5], 4, 0, '#ffb44a'), mote('ELECTRIC', [x0, y0, 0.6], { color: '#ffe27a', life: 0.4, size: [4, 4], turn, fade: [0, 0.3] }), ...dust([x0, y0, 0], 5, 0.04, '#a0988c', 0.7)]
         : [...boom([x0, y0, 0.4], 2.8, 0), ...dust([x0, y0, 0], 3.4, 0.03, '#a0988c', 0.6)];
-    // A blow on a wall piece (owner 2026-12-15): the barrier's field flickers where it lands and chips fly off its frame,
-    // the piece's break told small.
-    case 'HIT': if (m.weight !== undefined) {
-      const sweep = m.sweep ? sweepOf([x1, y1, h1], m.sweep, place, m.foe === true ? HOSTILE : COLD[ship ?? 'SWARM']) : [];
-      if (m.first === true) return [...impactOf([x1, y1, h1], Math.max(m.weight, HIT_BANDS[1]), turn), ...tearOf([x1, y1, h1], m.foe === true ? HOSTILE : COLD.ASSASSIN)];
-      return [...impactOf([x1, y1, h1], m.weight, turn), ...sweep];
+    case 'BURST': return burstOf([x1, y1], m.reach ?? 1.5, m.blocked === true);
+    // On a building or a wall piece the plate pops and its scrap flies back; a wall's field flickers with it (owner
+    // 2026-12-15). One with no weight is a trap's or a capsule's, whose own fire tells it.
+    case 'HIT': {
+      if (m.weight === undefined) return [];
+      const at: At = [x1, y1, m.to === undefined ? 0.8 : h1], hard = m.first === true ? Math.max(m.weight, HIT_BANDS[1]) : m.weight;
+      const torn = m.first === true ? tearOf(at, m.foe === true ? HOSTILE : COLD.ASSASSIN) : [];
+      if (m.to === undefined) return [
+        ...(m.wall === true ? [mote('ELECTRIC', at, { color: '#7cc4ff', life: 0.2, size: [0.75, 0.75], turn, fade: [0, 0.3] })] : []),
+        ...plateHitOf(at, [m.x0, m.y0], hard, turnOf(x1 + x0, y1 + y0), m.wall === true ? 0.8 : 1), ...torn,
+      ];
+      return [...impactOf(at, hard, turn), ...torn, ...(m.sweep && m.first !== true ? sweepOf(at, m.sweep, place, m.foe === true ? HOSTILE : COLD[ship ?? 'SWARM']) : [])];
     }
-      return m.wall ? [
-      mote('ELECTRIC', [x0, y0, 0.8], { color: '#7cc4ff', life: 0.2, size: [0.75, 0.75], turn, fade: [0, 0.3] }),
-      spark([x0, y0, 0.8], '#cfe8ff', 0.7, 0, turn),
-      ...dust([x0, y0, 0.2], 0.5, 0.02, '#9aa4b4', 0.3).slice(0, 3),
-    ] : [];
-    case 'HURT': return [];
   }
 }
 

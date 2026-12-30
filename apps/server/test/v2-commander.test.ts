@@ -363,9 +363,9 @@ describe('v2 Commander Ship server integration (Faz 1.3)', () => {
     expect((await t.view(atk)).doc.commanderAway).toBeUndefined();
   });
 
-  it('B4: the line lost, the ship fights on by itself from there; the stored battle is what a replay plays', async () => {
-    await t.setHome(def, { doc: withShip('HISAR', 6, 5), army: Array.from({ length: 10 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })) });
-    await t.setHome(atk, { doc: withShip('HISAR', 6, 5), army: RAID_ARMY, resources: { DEUTERIUM: 5000 } });
+  it.each([['HISAR', 'HISAR'], ['HISAR', 'AKINCI'], ['AKINCI', 'KILAVUZ'], ['KILAVUZ', 'HISAR']] as const)('B4: the line lost, the ship fights on by itself from there; the stored battle is what a replay plays (%s at %s)', async (mine, theirs) => {
+    await t.setHome(def, { doc: withShip(theirs, 6, 5), army: Array.from({ length: 10 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })) });
+    await t.setHome(atk, { doc: withShip(mine, 6, 5), army: RAID_ARMY, resources: { DEUTERIUM: 5000 } });
     const id = await committed();
     t.later(8_000);
     expect((await atk.call('POST', `/api/v2/raids/${id}/checkpoint`, { commands: [] })).statusCode).toBe(200);

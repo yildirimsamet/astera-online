@@ -7,7 +7,7 @@ import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
   SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked, queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders,
-  type BaseSide, type BattleCommand, type AbilityBlock, type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
+  type BaseSide, type BattleCommand, type AbilityBlock, type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type SiegeEvent, type FieldPlace, type FleetShip, type Formation,
   type FieldShip, type FocusCommand, type HeroAbilityCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
@@ -80,6 +80,8 @@ export interface LiveRaid {
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
   fieldEvents: FieldEvent[];
+  /** The same of the siege (`takeSiegeEvents`). */
+  siegeEvents: SiegeEvent[];
   /** The report card's tally of the battle (`fieldStory`), every step, drawn or not. */
   tally: FieldTally;
   /** What the battle was begun with, to make it again from its start (`replayAgain`); null before it. */
@@ -112,7 +114,7 @@ export function scoutSession(input: {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, fieldOnly: input.fieldOnly ?? false, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null, dragged: null,
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
-    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), begun: null, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], siegeEvents: [], tally: newTally(), begun: null, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
   if (s.fieldOnly) confirmSide(s);
   return s;
@@ -391,6 +393,7 @@ function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
     tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
     if (!quiet) s.fieldEvents.push(...b.field.events);
   }
+  if (!onField && !quiet) s.siegeEvents.push(...b.siege.events);
 }
 
 // ── The battle ────────────────────────────────────────────────────────────────────────────────────────────
@@ -624,6 +627,13 @@ function letLostGo(s: LiveRaid): void {
 export function takeFieldEvents(s: LiveRaid): FieldEvent[] {
   const out = s.fieldEvents;
   s.fieldEvents = [];
+  return out;
+}
+
+/** The siege's events since the last call. */
+export function takeSiegeEvents(s: LiveRaid): SiegeEvent[] {
+  const out = s.siegeEvents;
+  s.siegeEvents = [];
   return out;
 }
 

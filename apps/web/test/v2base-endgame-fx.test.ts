@@ -136,29 +136,6 @@ describe('the base tells them too', () => {
     return { s, w };
   };
 
-  it('a blow hopping on, a shot sent back into its gun, a sweep over the buildings', () => {
-    const { s, w } = siege();
-    const [hook, mirror, colossus, sniper] = s.units;
-    const [a, b] = s.buildings;
-    const gun = s.buildings.find((x) => x.isDefense)!;
-    sniper!.hop = { tick: s.tick, from: a!.idx, to: b!.idx };
-    mirror!.sentBack = { tick: s.tick, to: gun.idx };
-    colossus!.swept = { tick: s.tick, face: 1 };
-    colossus!.cooldown = 10;
-    colossus!.target = { kind: 'BUILDING', idx: a!.idx };
-    s.tick++;
-    const seen = w.observe(s);
-    expect(seen).toContainEqual(expect.objectContaining({ kind: 'BOUNCE', by: 'SNIPER', x0: a!.cx, y0: a!.cy, x1: b!.cx, y1: b!.cy }));
-    expect(seen).toContainEqual(expect.objectContaining({ kind: 'REFLECT', by: 'MIRROR', from: mirror!.idx, x1: gun.cx, y1: gun.cy }));
-    expect(seen.filter((m) => m.kind === 'SWEEP')).toHaveLength(1);
-    // the beam is the blow: no second shot is drawn under it
-    expect(seen.some((m) => m.kind === 'BLOW' && m.by === 'COLOSSUS')).toBe(false);
-    // told once
-    s.tick++;
-    expect(w.observe(s).some((m) => m.kind === 'BOUNCE' || m.kind === 'REFLECT' || m.kind === 'SWEEP')).toBe(false);
-    expect(hook!.ship).toBe('HOOK');
-  });
-
   it('a plate spent, a leap, a gun held on the cable, a Colossus charging', () => {
     const { s, w } = siege();
     const [hook, , colossus, sniper] = s.units;

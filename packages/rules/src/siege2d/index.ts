@@ -8,6 +8,7 @@ export * from './defenses.js';
 export * from './traps.js';
 export * from './drops.js';
 export * from './result.js';
+export * from './rounds.js';
 export * from './hash.js';
 export * from './samples.js';
 export * from './aftermath.js';

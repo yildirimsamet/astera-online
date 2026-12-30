@@ -1,5 +1,5 @@
 import { CAPSULES, capsuleHeal, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
-import { COMMANDER_HULL_SPECS, type CommanderHull } from '../base2d/commander.js';
+import { COMMANDER_HULL_SPECS, commanderEdge, type CommanderHull } from '../base2d/commander.js';
 import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
 import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
 import { commanderSpot, injectFieldCommander, type BattleCommander, type FieldCommanderRuntime } from './commanderBattle.js';
@@ -583,6 +583,18 @@ function sightOf(state: FieldState, team: SiegeTeam, index: TickIndex): Sight {
   return { barriers: index.barriers[foeTeam], strikers: strikersOf(state, foeTeam), back: index.alive[team].filter(isBack), cabled: new Set(state.cables.map((c) => c.to)) };
 }
 
+/**
+ * The Commander Ship another goes for before anything else (2026-12-30: in a full fleet the two never met, so
+ * the edge of one on the other never told): the one it beats, and for Akıncı also Hisar, which draws it on. None else.
+ */
+export function quarryOf(u: FieldShip, foes: readonly FieldShip[]): Choice | null {
+  if (!u.commander) return null;
+  const foe = foes.find((o) => o.commander !== undefined);
+  if (!foe) return null;
+  if (commanderEdge(u.commander, foe.commander) > 1) return { idx: foe.idx, why: 'hunts the ship it beats' };
+  return u.commander === 'AKINCI' && foe.commander === 'HISAR' ? { idx: foe.idx, why: 'drawn by Hisar' } : null;
+}
+
 function choose(state: FieldState, u: FieldShip, index: TickIndex, locks: SwarmLocks, sight: Sight, comesReady: boolean): Choice {
   const foeTeam = foeTeamOf(u.team);
   const foes = u.team === 'DEFENSE' && state.zones.length > 0 ? index.visible[foeTeam].filter((o) => sees(state, u, o)) : index.visible[foeTeam];
@@ -596,6 +608,9 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, locks: SwarmL
     }
   }
   if (foes.length === 0) return NONE;
+
+  const quarry = quarryOf(u, foes);
+  if (quarry) return quarry;
 
   // A foe on a Hook's cable is the whole side's mark while it is in reach: dragged out of its line, it is there to be brought down.
   if (sight.cabled.size > 0) {
@@ -1283,6 +1298,8 @@ function backOff({ state, u, mark }: GoalCtx): Goal | null {
 /** A flanker's first leg: round the open end of the foe line level with its mark (null: it goes straight in). */
 function swingRound({ index, u, mark }: GoalCtx): Goal | null {
   if (!mark?.alive || u.leg !== 0) return null;
+  // Drawn by Hisar it comes straight on: round the end of the line the two walked past each other (measured 2026-12-30).
+  if (u.commander && mark.commander === 'HISAR') return null;
   const lane = flankLane(index.alive[foeTeamOf(u.team)], u, mark);
   if (lane === null || Math.abs(u.sy - mark.sy) < 2.5 || gapOf(u, mark) < 3) { u.leg = 1; return null; }
   return { x: lane, sy: mark.sy, hold: false };

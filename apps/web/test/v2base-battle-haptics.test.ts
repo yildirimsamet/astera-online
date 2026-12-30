@@ -26,6 +26,6 @@ describe('battle haptics', () => {
 
   it('the strongest of a frame wins; shots and hits are never felt', () => {
     expect(battleHaptic([m('LOSS', { by: 'HUNTER', foe: false }), m('FALL', { by: 'COMMAND_CENTER' })], Infinity)).toBe('quake');
-    expect(battleHaptic([m('SHOT'), m('BLOW'), m('HIT'), m('HURT')], Infinity)).toBeNull();
+    expect(battleHaptic([m('SHOT'), m('BLOW'), m('HIT')], Infinity)).toBeNull();
   });
 });

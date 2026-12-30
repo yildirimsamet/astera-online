@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLE_ENGINE, battleResult, createBattle, hashBattle, stepBattle } from '../src/siege2d/index.js';
-import { BATTLE_SCENARIOS } from './fixtures/battleScenarios.js';
+import { BATTLE_ENGINE, battleResult, createBattle, hashBattle, stepBattle, type BattleInput } from '../src/siege2d/index.js';
+import { BATTLE_SCENARIOS, ONE_SHIP_SCENARIOS, TWO_SHIP_SCENARIOS } from './fixtures/battleScenarios.js';
 
 /**
  * R2 D1 + S4. Golden two-phase battles: these hashes pin every bit of the field and the siege after every tick, so any
@@ -165,6 +165,41 @@ const GOLDEN: Record<string, Record<string, string>> = {
     homeHolds: '844f6b42@419 DEFENSE 0% 0★',
     lateGame: '9829de66@5132 ATTACK 100% 3★',
   },
+  // 2026-12-30: v5.3 — the siege's blows and shots fly and hurt as they land (rounds.ts); the hash holds the rounds in the
+  // air. homeHolds never reaches the base and keeps its pin.
+  'v5.3': {
+    fieldAndSiege: '9361e1ce@4358 ATTACK 100% 3★',
+    emptySky: '2ccaa5d7@5278 ATTACK 100% 3★',
+    homeHolds: 'e7acab42@419 DEFENSE 0% 0★',
+    lateGame: 'e286401a@5400 ATTACK 96% 2★',
+  },
+};
+
+/** v5.2 with a Commander Ship on one side: taken before the hunt between two of them was written, which must not move them. */
+const ONE_SHIP: Record<string, string> = {
+  'AKINCI v -': 'f9a15a23@4230 ATTACK 100% 3★',
+  'HISAR v -': 'e6e97aaa@4542 ATTACK 100% 3★',
+  'KILAVUZ v -': '3cc269d7@4017 ATTACK 100% 3★',
+  '- v AKINCI': '6dd74ec0@5400 ATTACK 48% 0★',
+  '- v HISAR': '8494c1d6@5400 ATTACK 58% 1★',
+  '- v KILAVUZ': 'ba016abe@5400 ATTACK 93% 2★',
+};
+/** v5.2 with one on both sides, where one hunts the other (`quarryOf`, 2026-12-30). */
+const TWO_SHIPS: Record<string, string> = {
+  'HISAR v AKINCI': '01e6a32d@5400 ATTACK 67% 2★',
+  'AKINCI v KILAVUZ': '05dc9a90@4550 ATTACK 100% 3★',
+  'KILAVUZ v HISAR': 'd4e9b9e6@3583 ATTACK 100% 3★',
+  'AKINCI v HISAR': '734797a8@3671 ATTACK 100% 3★',
+  'KILAVUZ v AKINCI': 'f68f3c5b@4080 ATTACK 100% 3★',
+  'HISAR v KILAVUZ': '4373a76f@5245 ATTACK 100% 3★',
+};
+/** Every bit of the battle after every tick, and how it ended. */
+const pinOf = (build: () => BattleInput): string => {
+  const b = createBattle(build());
+  let h = 0x811c9dc5;
+  while (!b.finished) { stepBattle(b); h = Math.imul(h ^ Number.parseInt(hashBattle(b), 16), 0x01000193); }
+  const r = battleResult(b);
+  return `${(h >>> 0).toString(16).padStart(8, '0')}@${String(b.tick)} ${b.field.winner ?? '-'} ${String(r.percent)}% ${String(r.stars)}★`;
 };
 
 describe('siege2d golden battles', () => {
@@ -173,12 +208,8 @@ describe('siege2d golden battles', () => {
     expect(Object.keys(GOLDEN[BATTLE_ENGINE] ?? {}).sort()).toEqual(Object.keys(BATTLE_SCENARIOS).sort());
   });
   for (const [name, build] of Object.entries(BATTLE_SCENARIOS)) {
-    it(`${name} ends the same way every time, on engine ${BATTLE_ENGINE}`, () => {
-      const b = createBattle(build());
-      let h = 0x811c9dc5;
-      while (!b.finished) { stepBattle(b); h = Math.imul(h ^ Number.parseInt(hashBattle(b), 16), 0x01000193); }
-      const r = battleResult(b);
-      expect(`${(h >>> 0).toString(16).padStart(8, '0')}@${String(b.tick)} ${b.field.winner ?? '-'} ${String(r.percent)}% ${String(r.stars)}★`).toBe(GOLDEN[BATTLE_ENGINE]?.[name]);
-    });
+    it(`${name} ends the same way every time, on engine ${BATTLE_ENGINE}`, () => { expect(pinOf(build)).toBe(GOLDEN[BATTLE_ENGINE]?.[name]); });
   }
+  it.each(Object.entries(ONE_SHIP_SCENARIOS))('one Commander Ship, %s: its pin', (name, build) => { expect(pinOf(build)).toBe(ONE_SHIP[name]); });
+  it.each(Object.entries(TWO_SHIP_SCENARIOS))('two Commander Ships, %s: its pin', (name, build) => { expect(pinOf(build)).toBe(TWO_SHIPS[name]); });
 });

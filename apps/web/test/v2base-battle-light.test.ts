@@ -50,7 +50,7 @@ describe('what lights the deck', () => {
     expect([bomb.x, bomb.y]).toEqual([13, 14]);
     expect(bomb.delay).toBe(0);
     expect(one(moment({ kind: 'BLOW', by: 'BOMBER', flight: 0.6 })).delay).toBe(0.6);
-    expect(warm(one(moment({ kind: 'SHOT', by: 'MORTAR', from: undefined })))).toBe(true);
+    expect(warm(one(moment({ kind: 'BURST', by: 'MORTAR', from: undefined })))).toBe(true);
     expect(warm(one(moment({ kind: 'TRAP', by: 'PLASMA_MINE', x1: 10, y1: 10 })))).toBe(true);
   });
 

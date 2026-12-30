@@ -8,7 +8,7 @@ import { BattleBed } from './battleBed.js';
 import { battleCues } from './battleSound.js';
 import { PHONE_VOICE, type BattleVoice } from './clipSound.js';
 import { SlowMotion, lastKill } from './battleTime.js';
-import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
+import { advanceLive, drawnAt, takeFieldEvents, takeSiegeEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { TeamBases, type TeamBasesHandle } from './TeamBases.js';
@@ -31,7 +31,7 @@ import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { drawnMarks, marksAt, type Moment } from './replayMoment.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
-import { Headings, SiegeWatcher, buildingBars, wallBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { Headings, SiegeWatcher, buildingBars, siegeMoments, wallBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { FX_KIT, useKitMesh } from './useKitMesh.js';
 import { WRECK_S, pieceAt, wreckPieces, type WreckPiece } from './wreckPieces.js';
 
@@ -102,7 +102,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
   const shadows = useRef<ShadowHandle>(null);
   const numbers = useRef<NumbersHandle>(null);
   /** The Assassins that have fired in this battle, and those whose first round still flies (R8, `firstStrikes`). */
-  const strikes = useRef({ battle: null as object | null, seen: new Set<number>(), armed: new Set<number>() });
+  const strikes = useRef({ battle: null as object | null, field: { seen: new Set<number>(), armed: new Set<number>() }, siege: { seen: new Set<number>(), armed: new Set<number>() } });
   /** When each ship last struck or healed (the clock's seconds), for its drawn motion. */
   const lastAct = useMemo(() => new Map<number, number>(), []);
   const chunks = useRef<ChunksHandle>(null);
@@ -225,14 +225,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       phaseWas.current = battle.phase;
     }
     fresh.current = false;
-    if (strikes.current.battle !== battle) strikes.current = { battle, seen: new Set(), armed: new Set() };
-    const fieldNews = battle ? firstStrikes(strikes.current.seen, strikes.current.armed, fieldMoments(battle, takeFieldEvents(live))) : [];
+    if (strikes.current.battle !== battle) strikes.current = { battle, field: { seen: new Set(), armed: new Set() }, siege: { seen: new Set(), armed: new Set() } };
+    const { field, siege: base } = strikes.current;
+    const fieldNews = battle ? firstStrikes(field.seen, field.armed, fieldMoments(battle, takeFieldEvents(live))) : [];
+    const siegeNews = siege ? firstStrikes(base.seen, base.armed, siegeMoments(siege, takeSiegeEvents(live))) : [];
     // A capsule's throw and a Plasma bolt (Faz 5 step 5.8b), on the field and in the siege alike.
     const thrown = battle && steps > 0 ? capsules.observe(battleZones(live), units) : [];
     // The fleet flies into the siege from its field: only the line-up's ships land.
     const inSiege = siege && steps > 0 ? watcher.observe(siege).filter((m) => m.kind !== 'LAND') : [];
     const heroNews = battle && steps > 0 ? commanderFx.observe(battle) : [];
-    const moments = [...landingMoments(setDown.current, live), ...fieldNews, ...thrown, ...inSiege, ...heroNews];
+    const moments = [...landingMoments(setDown.current, live), ...fieldNews, ...siegeNews, ...thrown, ...inSiege, ...heroNews];
     // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
     drawnPos.clear();
     for (const u of units) drawnPos.set(u.idx, battle ? drawnAt(live, u) : { x: u.x, y: u.y });

@@ -5,7 +5,7 @@ import { deployMask } from '../../packages/rules/src/base2d/grid.js';
 import { createSiege, hashSiege, queueCapsuleDrops, queueDrops, stepSiege, validateCapsuleDrops, validateDrops } from '../../packages/rules/src/siege2d/index.js';
 import { SIEGE_SCENARIOS } from '../../packages/rules/test/fixtures/siegeScenarios.js';
 import { createBattle, hashBattle, stepBattle } from '../../packages/rules/src/siege2d/index.js';
-import { BATTLE_SCENARIOS } from '../../packages/rules/test/fixtures/battleScenarios.js';
+import { BATTLE_SCENARIOS, ONE_SHIP_SCENARIOS, TWO_SHIP_SCENARIOS } from '../../packages/rules/test/fixtures/battleScenarios.js';
 
 /**
  * EVERY TICK, EVERY BIT. Hashes the exact IEEE 754 bits of each ship's position, velocity,
@@ -49,11 +49,7 @@ function trace(): Record<string, string> {
     out[`siege ${name}`] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(state.tick)}`;
   }
   // v2 two-phase battles (R2 D1): the field, then the siege, every bit after every tick.
-  // And the same with a Commander Ship on both sides, each hull once a side, using its ability by itself (phase 14).
-  const { fieldAndSiege } = BATTLE_SCENARIOS;
-  const withShips = Object.fromEntries(([['HISAR', 'AKINCI'], ['AKINCI', 'KILAVUZ'], ['KILAVUZ', 'HISAR']] as const).map(([a, d]) => [`${a} v ${d}`, () =>
-    ({ ...fieldAndSiege(), attackerCommander: { hull: a, level: 5 }, defenderCommander: { hull: d, level: 5 }, autoCommanderFrom: 0 })]));
-  for (const [name, build] of Object.entries({ ...BATTLE_SCENARIOS, ...withShips })) {
+  for (const [name, build] of Object.entries({ ...BATTLE_SCENARIOS, ...ONE_SHIP_SCENARIOS, ...TWO_SHIP_SCENARIOS })) {
     const b = createBattle(build());
     let h = 0x811c9dc5;
     while (!b.finished) { stepBattle(b); h = Math.imul(h ^ Number.parseInt(hashBattle(b), 16), 0x01000193); }

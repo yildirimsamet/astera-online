@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
 import { levelsOf } from '../src/base2d/index.js';
 import { FIRST_STRIKE, PULSE, STEALTH_SECONDS, WELL, createSiege, deployShip, queueDrops, stepSiege, wallAt, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+import { untilHit } from './fixtures/landed.js';
 
 /**
  * v2 STEP 2.10 (plan §3.5 "Üs & Duvar Özel Rolü", on top of the CoC archetypes): the Swarm slips
@@ -86,15 +87,17 @@ describe('siege2d ship specials', () => {
     const a = s.units[0]!, gun = s.buildings[0]!;
     expect(a.stealth).toBe(STEALTH_SECONDS * 30);
     let t = 0, unseen = true;
-    while (gun.hp === gun.maxHp && t++ < 600) { unseen &&= a.hp === a.maxHp; stepSiege(s); }
+    while (!s.events.some((e) => e.kind === 'SHOT') && t++ < 600) { unseen &&= a.hp === a.maxHp; stepSiege(s); }
+    while (gun.hp === gun.maxHp && t++ < 600) stepSiege(s);
     expect(unseen).toBe(true);
     expect(gun.maxHp - gun.hp).toBeCloseTo(a.hitDamage * FIRST_STRIKE, 6);
+    stepSiege(s); // the guns see it from the tick after its blow has landed
     expect(a.stealth).toBe(0);
     run(s, 4 * 30);
     expect(a.hp).toBeLessThan(a.maxHp);
     const th = createSiege({ layout: [B('th', 'THORN', 20, 20, 1), B('st', 'ALLOY_STORAGE', 2, 30)], seed: 1 });
     deployShip(th, { ship: 'ASSASSIN', level: 1, x: 21.5, y: 27.5 });
-    stepSiege(th);
+    untilHit(th);
     expect(th.units[0]!.hp).toBeLessThan(th.units[0]!.maxHp);
   });
 
@@ -104,7 +107,7 @@ describe('siege2d ship specials', () => {
     let t = 0;
     while (s.buildings.every((b) => b.locked === 0) && t++ < 600) stepSiege(s);
     expect(s.buildings.map((b) => b.locked > 0)).toEqual([true, true, false]);
-    expect(Math.max(...s.buildings.map((b) => b.locked))).toBe(PULSE.ticks - 1); // the guns spent one tick of it
+    expect(Math.max(...s.buildings.map((b) => b.locked))).toBe(PULSE.ticks); // the pulse goes off as the round lands, after the guns' turn
     const shooter = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });
     shooter.buildings[0]!.locked = 60;
     deployShip(shooter, { ship: 'SHIELD', level: 1, x: 21.5, y: 27.5 });
@@ -127,6 +130,6 @@ describe('siege2d ship specials', () => {
     const v = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });
     deployShip(v, { ship: 'VORTEX', level: 1, x: 21.5, y: 27.5 });
     for (let i = 0; i < 300 && v.buildings[0]!.slowed === 0; i++) stepSiege(v);
-    expect(v.buildings[0]!.slowed).toBe(WELL.ticks - 1); // the gun spent one tick of it
+    expect(v.buildings[0]!.slowed).toBe(WELL.ticks); // the well opens as the round lands, after the gun's turn
   });
 });

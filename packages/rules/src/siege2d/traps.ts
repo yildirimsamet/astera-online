@@ -2,8 +2,8 @@ import { COC_TRAPS } from '../base2d/cocData.generated.js';
 import { SHIPS } from '../base2d/ships.js';
 import { raisedBy } from '../base2d/tech.js';
 import { safeSiegeStepBack } from './commanderBattle.js';
-import { hurtUnit, killUnit } from './defenses.js';
-import { armourDealt, levelMult } from './roles.js';
+import { hitHull, killUnit } from './defenses.js';
+import { levelMult } from './roles.js';
 import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
 import { bodiesOf } from './units.js';
 
@@ -25,6 +25,7 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
   const data = COC_TRAPS[t.type];
   const level = data.levels[t.level - 1]!;
   t.armed = false;
+  const from = { by: null, trap: t.id, x: t.cx, y: t.cy };
   if (level.ejectHousing) {
     let room = level.ejectHousing;
     const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
@@ -32,17 +33,17 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
     for (const u of near) {
       if (u.commander) {
         // Commander Ships are never permanently ejected by Pulse Spring: fixed damage + collision-safe push.
-        hurtUnit(u, armourDealt(raisedBy(220 * levelMult(t.level), state.boosts.trapDmg), u.armor), state.units, t.id);
+        hitHull(state, u, raisedBy(220 * levelMult(t.level), state.boosts.trapDmg), from);
         if (u.alive) safeSiegeStepBack(state, u, t.cx, t.cy, 1.5);
         continue;
       }
       if (bodyWeight(u) <= room) { room -= bodyWeight(u); killUnit(u); u.struckBy = t.id; }
     }
-    for (const u of near) if (u.alive && !u.commander) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units, t.id);
+    for (const u of near) if (u.alive && !u.commander) hitHull(state, u, raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), from);
     return;
   }
   const r = sq(data.combat.damageRadius / 100);
-  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, armourDealt(raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), u.armor), state.units, t.id);
+  for (const u of attackers) if (dSq(t, u) <= r) hitHull(state, u, raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg), from);
 }
 
 export function actTraps(state: SiegeState): void {

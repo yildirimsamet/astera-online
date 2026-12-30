@@ -184,8 +184,9 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const openOrders = useCallback((raidId: string) => { setOrdersFor(raidId); }, []);
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
   useEffect(() => { if (!open) setOrdersFor(null); }, [open]);
+  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null || visiting !== null || sharing !== null;
   const value = useMemo<BaseGame>(() => ({
-    raids, attack, abort, aborting, watch, fought, seeResult: (raidId) => showEnd((e) => e.id === raidId), putAway: () => { if (foughtId !== null) markSeen(foughtId); }, fight: setMock, watchMock, share, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
+    raids, attack, abort, aborting, watch, fought, seeResult: (raidId) => showEnd((e) => e.id === raidId), putAway: () => { if (foughtId !== null) markSeen(foughtId); }, fight: setMock, watchMock, share, onBase: open, covered, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     showWorld: (planetId) => { shower.current?.(planetId); },
@@ -195,9 +196,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     openInvites: () => { inviter.current?.(); },
     scout, visit: setVisiting,
-  }), [raids, attack, abort, aborting, watch, fought, foughtId, showEnd, markSeen, watchMock, share, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
+  }), [raids, attack, abort, aborting, watch, fought, foughtId, showEnd, markSeen, watchMock, share, open, covered, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted or visited base holds a GPU context of its own, as a battle does.
-  const covered = fighting !== null || mock !== null || watching !== null || scouting !== null || visiting !== null || sharing !== null;
   const hidden = open || covered;
   /** Which side of the battle watched again was the reader's, as their own logs tell it; null, neither (another's attack on the week's base). */
   const sideOf = ({ id, mock: apart }: { id: string; mock?: unknown }): Team | null => {

@@ -26,6 +26,7 @@ const FIGHTS: readonly MockFight[] = [{ kind: 'CHALLENGE', view, pick: {} }, { k
 function Galaxy() {
   const game = useBaseGame();
   return <div>
+    <p>{`covered ${String(game?.covered)}`}</p>
     {useContext(BaseScreenContext)}
     {FIGHTS.map((f) => <button key={f.kind} type="button" onClick={() => { game?.fight?.(f); }}>{`open ${f.kind}`}</button>)}
     <button type="button" onClick={() => { game?.watchMock?.('m7', 'LAST'); }}>watch mock</button>
@@ -46,7 +47,9 @@ describe('a battle with nothing at stake over the base', () => {
     press(`open ${kind}`);
     const battle = await screen.findByText(`mock ${kind}`);
     expect(galaxyCover()).toBe('whole');
+    expect(screen.getByText('covered true')).toBeInTheDocument();
     act(() => { battle.click(); });
+    expect(await screen.findByText('covered false')).toBeInTheDocument();
     expect(await screen.findByText('base, challenge ATTACK')).toBeInTheDocument();
     expect(screen.queryByText(`mock ${kind}`)).toBeNull();
   });

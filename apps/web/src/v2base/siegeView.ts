@@ -1,5 +1,5 @@
 import { applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
-import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
+import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeEvent, type SiegeMark, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -36,7 +36,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
 /**
  * SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; HEAL: a Repair ship mends; HIT: a
  * building (`id`) or a wall piece (`wall`, where it stands) loses health; TRAP: a trap goes off; FALL: a building falls; BREAK: a wall piece goes; LAND: a ship
- * is dropped; OUT: a garrison ship comes out; HURT, LOSS: a ship is hit, or lost. `by` is the type that acts, `from`
+ * is dropped; OUT: a garrison ship comes out; LOSS: a ship is lost; BURST: a mortar's shell goes off. `by` is the type that acts, `from`
  * and `to` the ships it is between (their drawn places are the crowd's). DROP: a capsule (`by`) is thrown from ship `from`
  * and lands at (x1, y1) after `flight` s; BOLT: one of a Plasma capsule's strikes (`CapsuleWatcher`).
  * The mid and end game (2026-12-24): HOOKED: a cable bites; REFLECT: a Mirror sends a shot back; SWEEP: a Colossus's
@@ -44,8 +44,8 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * PLATE: a plate takes a blow whole; SHARE: a Tether passes its part of a blow on; EVADE: a leap; AVENGE: a loaded blow.
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
-    | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE' | 'HERO_ACTIVE' | 'HERO_SHOCK';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
+    | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE' | 'BURST' | 'HERO_ACTIVE' | 'HERO_SHOCK';
   id?: string; by?: string; from?: number; to?: number;
   /** True when the acting or fallen unit is a Commander Ship (heroic detonation/VFX scale). */
   commander?: boolean;
@@ -92,25 +92,20 @@ export interface SiegeMoment {
   x0: number; y0: number; x1: number; y1: number;
 }
 
-/** A gun's bolt in the siege flies about this long, a mortar's shell `MORTAR_FALL` (siegeFx `shot`): a stopped one lights the barrier as it lands. */
-const GUARD_FLIGHT = 0.15;
-export const MORTAR_FALL = 0.34;
-
 /** A Shield's barrier left, 0–1: nothing while it is down (as on the field, K1b). */
 export const barrierLeft = (u: Pick<SiegeUnit, 'barrier' | 'barrierMax' | 'down'>): number =>
   (u.down > 0 || u.barrierMax <= 0 ? 0 : u.barrier / u.barrierMax);
 
-/** Compares each frame with the last: who just fired, landed, fell, broke or was lost. */
+/**
+ * Compares each frame with the last, for what the siege does not tell as it happens (`siegeMoments` draws the blows): who
+ * was mended, landed, fell, broke or was lost.
+ */
 export class SiegeWatcher {
-  private cooldown: number[] = [];
   private unitCooldown: number[] = [];
   private unitHp: number[] = [];
   private armed: boolean[] = [];
   private alive: boolean[] = [];
-  private hp: number[] = [];
   private walls: Uint8Array | null = null;
-  private wallHp: Float64Array | null = null;
-  private barrier: number[] = [];
   private down: number[] = [];
   private plates: number[] = [];
   private dash: number[] = [];
@@ -123,66 +118,30 @@ export class SiegeWatcher {
       const was = this.unitHp[u.idx];
       if (was === undefined) out.push({ kind: u.team === 'ATTACK' ? 'LAND' : 'OUT', ...at });
       else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at, foe: u.team === 'DEFENSE', ...(u.commander ? { commander: true } : {}) });
-      else if (u.alive && u.hp < was) out.push({ kind: 'HURT', ...at });
       this.unitHp[u.idx] = u.alive ? u.hp : 0;
-    }
-    // The shot each barrier stopped since the last look, by its ship.
-    const stops = new Map<number, SiegeMoment>();
-    for (const b of s.buildings) {
-      const target = s.units[b.targetIdx];
-      if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) {
-        const wall = b.stopped ? s.units[b.stopped.by] : undefined;
-        const end = wall && b.stopped ? (wall.dome > 0 ? { x1: b.stopped.x, y1: b.stopped.y } : { to: wall.idx, x1: wall.x, y1: wall.y }) : { to: target.idx, x1: target.x, y1: target.y };
-        const shot: SiegeMoment = { kind: 'SHOT', by: b.type, id: b.id, x0: b.cx, y0: b.cy, ...end, ...(wall ? { blocked: true } : {}) };
-        out.push(shot);
-        if (wall) stops.set(wall.idx, shot);
-      }
-      this.cooldown[b.idx] = b.cooldown;
     }
     for (const u of s.units) {
       const acted = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0);
       this.unitCooldown[u.idx] = u.cooldown;
-      if (!acted) continue;
-      if (u.healer) {
-        // What it put back, where it did, as on the field (battleView `fieldMoments`): one flow, the rest its splash.
-        const pace = mendFatigue((s.tick - (s.firstDropTick ?? s.tick)) / SIEGE.tickRate);
-        u.mends.forEach(({ to, amount }, i) => {
-          const o = s.units[to];
-          if (o) out.push({ kind: 'HEAL', by: u.ship, from: u.idx, to, x0: u.x, y0: u.y, x1: o.x, y1: o.y, amount: Math.round(amount), weight: amount / o.maxHp, pace, ...(i > 0 ? { splash: true } : {}) });
-        });
-        continue;
-      }
-      // Its beam is its blow, told below.
-      if (u.ship === 'COLOSSUS') continue;
-      const at = aimOf(s, u);
-      if (at) out.push({ kind: u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx, ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y });
+      if (!acted || !u.healer) continue;
+      // What it put back, where it did, as on the field (battleView `fieldMoments`): one flow, the rest its splash.
+      const pace = mendFatigue((s.tick - (s.firstDropTick ?? s.tick)) / SIEGE.tickRate);
+      u.mends.forEach(({ to, amount }, i) => {
+        const o = s.units[to];
+        if (o) out.push({ kind: 'HEAL', by: u.ship, from: u.idx, to, x0: u.x, y0: u.y, x1: o.x, y1: o.y, amount: Math.round(amount), weight: amount / o.maxHp, pace, ...(i > 0 ? { splash: true } : {}) });
+      });
     }
     out.push(...this.acts(s));
-    // A Shield's barrier, as on the field (Faz 5): a shot it stopped, its breaking, its coming back (K1/K1b).
-    const shots = out.filter((m) => m.kind === 'SHOT');
+    // A Shield's barrier, as on the field (Faz 5): its breaking, its coming back (K1/K1b).
     for (const u of s.units) {
       if (u.barrierMax <= 0) continue;
-      const wasBarrier = this.barrier[u.idx], wasDown = this.down[u.idx] ?? 0;
-      this.barrier[u.idx] = u.barrier;
+      const wasDown = this.down[u.idx];
       this.down[u.idx] = u.down;
-      if (!u.alive || wasBarrier === undefined) continue;
+      if (!u.alive || wasDown === undefined) continue;
       const front = { x1: u.x + Math.cos(u.face), y1: u.y + Math.sin(u.face) };
       const dome = u.dome > 0 ? { dome: u.dome } : {};
       if (wasDown === 0 && u.down > 0) out.push({ kind: 'SHATTER', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
       else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
-      else if (u.down === 0 && u.barrier < wasBarrier) {
-        // The shot it stopped; else (a burst's edge) the gun that fired nearest it this frame, or (none seen) its front.
-        const stop = stops.get(u.idx);
-        const gun = stop ?? shots.reduce<SiegeMoment | null>((a, m) => (!a || Math.hypot(m.x0 - u.x, m.y0 - u.y) < Math.hypot(a.x0 - u.x, a.y0 - u.y) ? m : a), null);
-        const from = gun ? { x0: gun.x0, y0: gun.y0 } : { x0: front.x1, y0: front.y1 };
-        const flight = gun?.by === 'MORTAR' ? MORTAR_FALL : GUARD_FLIGHT;
-        if (u.dome > 0) {
-          // A Guardian's dome stops it at its edge, on the way in from the gun (G3): drawn there (no `to`).
-          const d = Math.hypot(from.x0 - u.x, from.y0 - u.y) || 1;
-          const edge = stop ? { x1: stop.x1, y1: stop.y1 } : { x1: u.x + ((from.x0 - u.x) / d) * u.dome, y1: u.y + ((from.y0 - u.y) / d) * u.dome };
-          out.push({ kind: 'GUARD', by: u.ship, ...from, ...edge, flight, dome: u.dome });
-        } else out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight });
-      }
     }
     for (const t of s.traps) {
       if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', by: t.type, x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
@@ -190,19 +149,8 @@ export class SiegeWatcher {
     }
     for (const b of s.buildings) {
       const at = { id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy };
-      if (b.alive && b.hp < (this.hp[b.idx] ?? b.hp)) out.push({ kind: 'HIT', ...at });
-      this.hp[b.idx] = b.hp;
       if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', size: Math.max(b.w, b.h), ...at });
       this.alive[b.idx] = b.alive;
-    }
-    const wallHp = this.wallHp ??= Float64Array.from(s.walls);
-    for (let i = 0; i < wallHp.length; i++) {
-      const hp = s.walls[i]!;
-      if (hp > 0 && hp < wallHp[i]!) {
-        const x = (i % N) + 0.5, y = Math.floor(i / N) + 0.5;
-        out.push({ kind: 'HIT', wall: true, x0: x, y0: y, x1: x, y1: y });
-      }
-      wallHp[i] = hp;
     }
     const walls = this.walls ??= Uint8Array.from(s.walls, (hp) => (hp > 0 ? 1 : 0));
     for (let i = 0; i < walls.length; i++) {
@@ -217,23 +165,8 @@ export class SiegeWatcher {
   /** What the mid and end game ships and parts did since the last look (2026-12-24), as the field tells it. */
   private acts(s: SiegeState): SiegeMoment[] {
     const out: SiegeMoment[] = [];
-    const since = this.tick;
-    this.tick = s.tick;
-    const fresh = (e: { tick: number } | null): boolean => e !== null && since !== undefined && e.tick >= since;
     for (const u of s.units) {
       const me = { by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y, foe: u.team === 'DEFENSE' };
-      if (fresh(u.hop)) {
-        const a = s.buildings[u.hop!.from]!, b = s.buildings[u.hop!.to]!;
-        out.push({ kind: 'BOUNCE', by: u.ship, x0: a.cx, y0: a.cy, x1: b.cx, y1: b.cy, flight: GUARD_FLIGHT, foe: me.foe });
-      }
-      if (fresh(u.sentBack)) {
-        const gun = s.buildings[u.sentBack!.to]!;
-        out.push({ ...me, kind: 'REFLECT', x1: gun.cx, y1: gun.cy, flight: GUARD_FLIGHT });
-      }
-      if (fresh(u.swept)) {
-        const face = u.swept!.face, reach = u.range + SWEEP.past * SIEGE_REACH;
-        out.push({ ...me, kind: 'SWEEP', x1: u.x + Math.cos(face) * reach, y1: u.y + Math.sin(face) * reach, reach, arc: [face - SWEEP.arc / 2, face + SWEEP.arc / 2], flight: SWEEP.seconds });
-      }
       const plates = this.plates[u.idx], dash = this.dash[u.idx], grief = this.grief[u.idx];
       if (plates !== undefined && u.plates < plates) out.push({ ...me, kind: 'PLATE', to: u.idx });
       if (dash === 0 && u.dash > 0) out.push({ ...me, kind: 'EVADE' });
@@ -244,7 +177,85 @@ export class SiegeWatcher {
     }
     return out;
   }
-  private tick: number | undefined;
+}
+
+/** A blow this hard or harder on a building or a wall piece is a whole one (`weight` 1). Its share of the building's
+ *  health would read every blow light: half of them take under 3 % (measured over 7470, 2026-12-30). */
+const WHOLE_BLOW = 200;
+/** A round whose armour kept this much of it or more glances off, as on the field (rules' `queueHit`). */
+const GLANCES = 0.4;
+/** The ships whose every blow is a big moment (R4), by what they strike with. */
+export const BIG_BLOW: Partial<Record<ShipType, 'LANCE' | 'BOMB' | 'SWEEP'>> = { LANCER: 'LANCE', BOMBER: 'BOMB', COLOSSUS: 'SWEEP' };
+
+/** Where a mark stands, and the ship it is (`to`); a building is struck where ship `striker` strikes it, or in its middle. */
+function markAt(s: SiegeState, mark: SiegeMark, striker?: number): { to?: number; x1: number; y1: number } | null {
+  if (mark.kind === 'WALL') return { x1: (mark.idx % N) + 0.5, y1: Math.floor(mark.idx / N) + 0.5 };
+  if (mark.kind === 'UNIT') { const u = s.units[mark.idx]; return u ? { to: u.idx, x1: u.x, y1: u.y } : null; }
+  const b = s.buildings[mark.idx];
+  if (!b) return null;
+  return striker === undefined ? { x1: b.cx, y1: b.cy } : strikeSpot(b, striker);
+}
+
+/**
+ * The siege's events as moments (owner 2026-12-29: the siege strikes as the field does), the twin of battleView's
+ * `fieldMoments`: a shot draws its flight, and where it lands is its own moment, told as it lands — a HIT, a glancing
+ * DEFLECT, or the GUARD of the barrier that stopped it. A trap's or a capsule's blow is drawn by its own fire.
+ */
+export function siegeMoments(s: SiegeState, events: readonly SiegeEvent[]): SiegeMoment[] {
+  const out: SiegeMoment[] = [];
+  const seconds = (ticks: number): number => ticks / SIEGE.tickRate;
+  let wreck: SiegeUnit | undefined;
+  for (const e of events) {
+    if (e.kind === 'SHOT') {
+      const ship = e.by.kind === 'UNIT' ? s.units[e.by.idx] : undefined, gun = e.by.kind === 'BUILDING' ? s.buildings[e.by.idx] : undefined;
+      const wall = e.stop ? s.units[e.stop.by] : undefined;
+      // A dome stops it at its edge, where the rules say, and not on the Guardian under it: no `to`, as its GUARD.
+      const end = e.stop && wall ? (wall.dome > 0 ? { x1: e.stop.x, y1: e.stop.y } : { to: wall.idx, x1: wall.x, y1: wall.y }) : markAt(s, e.to, ship?.idx);
+      if (!end) continue;
+      const flies = { flight: seconds(e.flight), hurtApart: true, ...(wall ? { blocked: true } : {}) };
+      if (ship) out.push({ kind: ship.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: ship.ship, from: ship.idx, x0: ship.x, y0: ship.y, ...end, ...flies });
+      else if (gun) out.push({ kind: 'SHOT', by: gun.type, id: gun.id, x0: gun.cx, y0: gun.cy, ...end, ...flies });
+    } else if (e.kind === 'HIT') {
+      const torn = e.by === null && wreck?.x === e.x && wreck.y === e.y ? wreck : undefined;
+      const ship = torn ?? (e.by?.kind === 'UNIT' ? s.units[e.by.idx] : undefined), gun = e.by?.kind === 'BUILDING' ? s.buildings[e.by.idx] : undefined;
+      const at = markAt(s, e.to, torn ? undefined : ship?.idx);
+      if (!at) continue;
+      const b = e.to.kind === 'BUILDING' ? s.buildings[e.to.idx] : undefined, u = e.to.kind === 'UNIT' ? s.units[e.to.idx] : undefined;
+      const mark = { ...(b ? { id: b.id, size: Math.max(b.w, b.h) } : e.to.kind === 'WALL' ? { wall: true } : {}), x0: e.x, y0: e.y, ...at };
+      if (!ship && !gun) { if (!u) out.push({ kind: 'HIT', ...mark }); continue; }
+      const glances = u !== undefined && e.absorbed >= (e.amount + e.absorbed) * GLANCES && e.absorbed > 0.5;
+      const an = torn ? 'WRECK' : ship && e.to.kind !== 'WALL' ? BIG_BLOW[ship.ship] : undefined;
+      out.push({
+        kind: glances ? 'DEFLECT' : 'HIT', by: ship?.ship ?? gun!.type, ...(ship ? { from: ship.idx } : {}), ...mark,
+        amount: e.amount, weight: u ? e.amount / u.maxHp : Math.min(1, e.amount / WHOLE_BLOW), foe: ship ? ship.team === 'DEFENSE' : true,
+        ...(glances ? { share: e.amount / (e.amount + e.absorbed) } : {}), ...(an ? { an } : {}),
+      });
+    } else if (e.kind === 'BURST') {
+      // A Bomber's is drawn by the shot that made it, as on the field.
+      const gun = e.by.kind === 'BUILDING' ? s.buildings[e.by.idx] : undefined;
+      if (gun) out.push({ kind: 'BURST', by: gun.type, x0: e.x, y0: e.y, x1: e.x, y1: e.y, reach: e.radius, ...(e.stopped ? { blocked: true } : {}) });
+    } else if (e.kind === 'BLOCK') {
+      const w = s.units[e.by]!;
+      out.push({ kind: 'GUARD', by: w.ship, x0: e.from.x, y0: e.from.y, foe: w.team === 'DEFENSE', ...(w.dome > 0 ? { x1: e.x, y1: e.y, dome: w.dome } : { to: w.idx, x1: w.x, y1: w.y }) });
+    } else if (e.kind === 'RICOCHET') {
+      const a = s.buildings[e.from]!, b = s.buildings[e.to]!, u = s.units[e.by]!;
+      out.push({ kind: 'BOUNCE', by: u.ship, x0: a.cx, y0: a.cy, x1: b.cx, y1: b.cy, flight: seconds(e.flight), foe: u.team === 'DEFENSE' });
+    } else if (e.kind === 'TETHER') {
+      const a = s.units[e.from]!, b = s.units[e.to]!;
+      if (!out.some((m) => m.kind === 'SHARE' && m.from === a.idx && m.to === b.idx)) out.push({ kind: 'SHARE', by: a.ship, from: a.idx, to: b.idx, x0: a.x, y0: a.y, x1: b.x, y1: b.y, foe: a.team === 'DEFENSE' });
+    } else {
+      const u = s.units[e.by]!;
+      const me = { by: u.ship, from: u.idx, x0: u.x, y0: u.y }, foe = u.team === 'DEFENSE';
+      if (e.kind === 'SHRAPNEL') { wreck = u; out.push({ kind: 'SHRAPNEL', by: u.ship, x0: u.x, y0: u.y, x1: u.x, y1: u.y, reach: e.radius }); }
+      else if (e.kind === 'AIM') { const at = u.target && markAt(s, u.target, u.idx); if (at) out.push({ kind: 'AIM', ...me, ...at, aim: seconds(e.ticks), foe }); }
+      else if (e.kind === 'REFLECT') { const gun = s.buildings[e.to]!; out.push({ kind: 'REFLECT', ...me, x1: gun.cx, y1: gun.cy, flight: seconds(e.flight), foe }); }
+      else {
+        const reach = u.range + SWEEP.past * SIEGE_REACH;
+        out.push({ kind: 'SWEEP', ...me, x1: u.x + Math.cos(e.face) * reach, y1: u.y + Math.sin(e.face) * reach, reach, arc: [e.face - SWEEP.arc / 2, e.face + SWEEP.arc / 2], flight: seconds(e.ticks), foe });
+      }
+    }
+  }
+  return out;
 }
 
 /** Where on a building's body a ship strikes: each in its own place, spread by the golden angle. */

@@ -23,7 +23,9 @@ const VERTEX = /* glsl */`
   varying vec2 vUv;
   varying vec4 vColor;
   varying vec4 vKind;
+  varying vec3 vBeam; // of a mark stretched from end to end: how far along, how far off its middle (-1 to 1), its length in heights; else 0
   void main() {
+    vBeam = vec3(0.0);
     vUv = aFrame.xy + (position.xy + 0.5) * aFrame.zw;
     vColor = aColor;
     vKind = aKind;
@@ -41,7 +43,7 @@ const VERTEX = /* glsl */`
       vec2 way = (viewMatrix * vec4(aWay, 0.0)).xy;
       float len = length(way);
       vec2 dir = len > 1e-4 ? way / len : vec2(1.0, 0.0);
-      if (aShape.w > 2.5) size.x = len;
+      if (aShape.w > 2.5) { size.x = len; vBeam = vec3(position.x + 0.5, position.y * 2.0, len / max(size.y, 1e-3)); }
       p *= size;
       at.xy += dir * p.x + vec2(-dir.y, dir.x) * p.y;
     } else {
@@ -55,10 +57,16 @@ const FRAGMENT = /* glsl */`
   varying vec2 vUv;
   varying vec4 vColor;
   varying vec4 vKind;
+  varying vec3 vBeam;
   void main() {
     vec4 t = texture2D(uSheet, vUv);
     // A cooling fireball (fireOf): its dim edge eats away first, then the rest dims through the ramp to soot.
     float a = t.a * vColor.a * (vKind.w > 0.0 ? smoothstep(vKind.w, vKind.w + 0.12, t.r) : 1.0);
+    // A beam comes to a point at both ends; cut straight by its sheet, a wide one read as a box (owner 2026-12-29).
+    if (vBeam.z > 0.0) {
+      float end = clamp(1.0 - min(vBeam.x, 1.0 - vBeam.x) * vBeam.z / 0.6, 0.0, 1.0);
+      a *= 1.0 - smoothstep(0.75, 1.0, end * (1.0 + abs(vBeam.y)));
+    }
     float lum = t.r * vKind.z;
     vec3 fire = lum < 0.55 ? mix(vec3(0.05, 0.045, 0.045), vColor.rgb, lum / 0.55) : mix(vColor.rgb, vec3(1.0, 0.96, 0.86), (lum - 0.55) / 0.45);
     if (vKind.y > 1.5) {

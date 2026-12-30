@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useBaseGame } from '../../v2base/baseGame.js';
@@ -52,6 +53,11 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
   const { t } = useTranslation();
   const v2 = useBaseGame() !== null;
   const head = entries[0];
+  // With no line left the board shuts for good: kept open, it came back by itself with the next one, over a battle (owner 2026-12-29).
+  const orphan = open && !head;
+  const shut = useRef(onClose);
+  shut.current = onClose;
+  useEffect(() => { if (orphan) shut.current(); }, [orphan]);
   if (!head) return null;
   /** How many more the sheet holds: the plate promises what one tap shows. */
   const more = Math.max(entries.length, sheet.length) - 1;

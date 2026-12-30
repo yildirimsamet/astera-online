@@ -357,6 +357,29 @@ describe('the v2 shell', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
+  /** Owner 2026-12-29: over the line-up of a raid the timers board came up on its own, and a desk's keys turned pages behind it. */
+  it('under a battle the timers board is put away and the keys turn no page', async () => {
+    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const on = (covered: boolean) => (
+      <BaseGameContext.Provider value={{ ...game, covered }}>
+        <GameShell commander="Samet" panel={null} onPanel={onPanel} onFocusPlanet={vi.fn()} onFocusCraft={vi.fn()} galaxy={() => null} />
+      </BaseGameContext.Provider>
+    );
+    const { rerender } = render(on(false));
+    await userEvent.click(screen.getByRole('button', { name: 'now line' }));
+    expect(screen.getByRole('dialog', { name: 'timers' })).toBeInTheDocument();
+    rerender(on(true));
+    expect(screen.queryByRole('dialog', { name: 'timers' })).toBeNull();
+    fireEvent.keyDown(window, { key: '4' });
+    fireEvent.keyDown(window, { key: '2' });
+    expect(onPanel).not.toHaveBeenCalled();
+    expect(game.toGalaxy).not.toHaveBeenCalled();
+    rerender(on(false));
+    expect(screen.queryByRole('dialog', { name: 'timers' })).toBeNull();
+    fireEvent.keyDown(window, { key: '4' });
+    expect(onPanel.mock.calls[0]?.[0]).toBe('intel');
+  });
+
   /** Owner 2026-12-23: back after two hours, the return story stood over the call of a fleet whose orbit was running out. */
   it('holds the return story while a fleet of yours is over its target, and not for an enemy over yours', () => {
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',

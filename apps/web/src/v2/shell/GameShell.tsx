@@ -263,7 +263,11 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
   // The keys read the latest routing without re-subscribing on every render.
   const selectTab = useRef(onSelectTab);
   selectTab.current = onSelectTab;
+  /** Something is over the whole game (a battle): the board, drawn over everything, shuts and the keys wait (owner 2026-12-29). */
+  const covered = game?.covered === true;
+  useEffect(() => { if (covered) setNowOpen(false); }, [covered]);
   useEffect(() => {
+    if (covered) return;
     const onKey = (event: KeyboardEvent): void => {
       const shortcut = shortcutOf(event, document.querySelector('[data-sheet-panel]') !== null);
       if (shortcut === null) return;
@@ -275,7 +279,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
     };
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); };
-  }, []);
+  }, [covered]);
 
   const dock = (
     <HudDock active={active} onSelect={onSelectTab} bar={desk} onBase={game?.onBase === true} />

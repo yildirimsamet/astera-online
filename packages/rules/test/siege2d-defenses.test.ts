@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
 import { BUILDING_HP_TUNE, COC_BUILDINGS, GUN_HP_TUNE, levelsOf } from '../src/base2d/index.js';
 import { FIELD_ROLE, SIEGE, createSiege, deployShip, flowField, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+import { untilHit } from './fixtures/landed.js';
 
 /**
  * v2 STEP 2.5 (plan §10.5; CoC 18.350.7 weapons). A defense shoots the nearest attacking ship
@@ -46,7 +47,7 @@ describe('siege2d defenses', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });               // 8 tiles: in range
     deployShip(s, { ship: 'SHIELD', level: 1, x: 31.5, y: 21.5 });               // 10 tiles: out of range
     bare(s);
-    stepSiege(s);
+    untilHit(s);
     const blow = levelsOf('BASTION')[0]!.dps! * 0.8;
     expect(s.units[0]!.hp).toBeCloseTo(SHIELD_HP - blow, 9);
     expect(s.units[1]!.hp).toBe(SHIELD_HP);
@@ -74,7 +75,7 @@ describe('siege2d defenses', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });               // 8 tiles: the mark
     deployShip(s, { ship: 'SHIELD', level: 1, x: 22.5, y: 29.5 });               // 1 tile from the mark
     bare(s);
-    stepSiege(s);
+    untilHit(s);
     const shell = levelsOf('MORTAR')[0]!.dps! * 5;
     expect(s.units.map((u) => u.hp)).toEqual([SHIELD_HP, SHIELD_HP - shell, SHIELD_HP - shell]);
   });
@@ -92,6 +93,7 @@ describe('siege2d defenses', () => {
     bare(t);
     stepSiege(t);
     expect(t.buildings[0]!.revealed).toBe(true);
+    untilHit(t);
     expect(t.units[0]!.hp).toBeCloseTo(SHIELD_HP - levelsOf('ARC_PYLON')[0]!.dps! * 0.6, 9);
   });
 

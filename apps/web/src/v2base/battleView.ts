@@ -9,7 +9,7 @@ import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } fr
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
-import { barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
+import { BIG_BLOW, barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
  * THE MEYDAN ON SCREEN (meydan plan 2026-12-06). Before the battle the fleet hovers where it will line up on the
@@ -180,7 +180,7 @@ function arcOf(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'team'>, face: num
 
 /** A hit's big moment (R4), by what made it: a Lancer's pierce, a Bomber's burst, a Colossus's sweep, or a ship gone (its wreck's shrapnel). */
 const bigMoment = (by: FieldShip): { an?: 'LANCE' | 'BOMB' | 'WRECK' | 'SWEEP' } =>
-  (!by.alive ? { an: 'WRECK' } : by.ship === 'LANCER' ? { an: 'LANCE' } : by.ship === 'BOMBER' ? { an: 'BOMB' } : by.ship === 'COLOSSUS' ? { an: 'SWEEP' } : {});
+  (!by.alive ? { an: 'WRECK' } : BIG_BLOW[by.ship] ? { an: BIG_BLOW[by.ship] } : {});
 
 /**
  * An Assassin's first strike (savaş okunabilirliği R8): the rules strike it harder once, on its first release, and tell

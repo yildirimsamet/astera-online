@@ -191,10 +191,10 @@ describe('parts in the siege (minimal: stats and the death burst)', () => {
     deployShip(far, { ship: 'SWARM', level: 1, x: 5, y: 5, modules: [{ id: 'DEATH_SHRAPNEL', level: 3 }] });
     const v = far.units[0]!;
     v.x = fcc.x - DEATH_BLAST.siegeRadius - 0.1; v.y = fcc.cy;
-    hurtUnit(v, v.hp + 1);
+    hurtUnit(far, v, v.hp + 1);
     stepSiege(far);
     expect(fcc.hp).toBe(fcc.maxHp);
-    hurtUnit(u, u.hp + 1);
+    hurtUnit(s, u, u.hp + 1);
     stepSiege(s);
     const blast = deathBlastOf(u.maxHp, MODULES.DEATH_SHRAPNEL.effect.deathBlastPct![2], bodiesOf(u.ship));
     expect(before - cc.hp).toBeCloseTo(blast, 9);

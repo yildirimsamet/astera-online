@@ -10,10 +10,10 @@ import {
 import type { ShipType } from '../base2d/ships.js';
 import { MEYDAN, SIEGE_PACE, SIEGE_REACH, armourDealt, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
-import { damageBuilding } from './defenses.js';
+import { damageBuilding, type BlowFrom } from './defenses.js';
 import type { BattleState } from './battle.js';
 import type { FleetShip } from './drops.js';
-import { nearestSpot, placeRoom, strikeShip, type FieldPlace, type FieldShip, type FieldState } from './field.js';
+import { nearestSpot, placeRoom, quarryOf, strikeShip, type FieldPlace, type FieldShip, type FieldState } from './field.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 import { ownWay } from './ways.js';
 
@@ -286,7 +286,7 @@ export function stepFieldCommanders(state: FieldState): void {
 
     if (rt.hull === 'AKINCI') {
       if (rt.akinciHold > 0) { rt.akinciHold--; u.speed = 2.0; } else u.speed = rt.baseSpeed;
-      if (u.focus.length === 0 && state.tick % 10 === 0) {
+      if (u.focus.length === 0 && state.tick % 10 === 0 && !quarryOf(u, foes.filter((f) => fieldSees(state, u, f)))) {
         const taunter = foes.find((f) => f.taunts && dist(u.x, u.sy, f.x, f.sy) <= 5.5);
         const fragile = foes
           .filter((f) => fieldSees(state, u, f) && f.armor <= 3 && (f.move === 'KITE' || f.move === 'SUPPORT' || f.commander !== undefined))
@@ -413,7 +413,7 @@ export function handoffSiegeCommander(
     placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1,
     dropX: worldX, dropY: worldY, dropTick: siege.tick, deathBlast: 0,
     ricochetPct: 0, plates: 0, runUpPct: 0, run: 0, tetherPct: 0, evadeAt: 0, dash: 0,
-    avengePct: 0, grief: 0, mourned: false, hop: null, struckBy: null, sentBack: null, swept: null,
+    avengePct: 0, grief: 0, mourned: false, struckBy: null, incoming: 0, soaking: 0, aimed: false,
     target: null, order: -1, inWay: -1,
   };
   siege.units.push(unit);
@@ -435,6 +435,8 @@ export function handoffSiegeCommander(
 const guns = (siege: SiegeState): SiegeBuilding[] => siege.buildings.filter((b) => b.alive && b.revealed && b.isDefense);
 const nearestTo = (u: SiegeUnit) => (a: SiegeBuilding, c: SiegeBuilding): number => dist(u.x, u.y, a.cx, a.cy) - dist(u.x, u.y, c.cx, c.cy) || a.idx - c.idx;
 
+/** Its blows are its own to the picture (`SiegeEvent` HIT). */
+const strikes = (u: SiegeUnit): BlowFrom => ({ by: { kind: 'UNIT', idx: u.idx }, x: u.x, y: u.y });
 /** `fieldMarks` over the base: the building Akıncı strikes, the guns Hisar draws, the guns Kılavuz slows (its mark first). */
 function siegeMarks(siege: SiegeState, u: SiegeUnit, alone: boolean): SiegeBuilding[] | null {
   const apart = (b: SiegeBuilding): number => dist(u.x, u.y, b.cx, b.cy);
@@ -458,7 +460,7 @@ function castOverBase(siege: SiegeState, rt: SiegeCommanderRuntime, u: SiegeUnit
   rt.activesUsed++;
   if (rt.hull === 'AKINCI') {
     const mark = marks[0]!, { shots, blow } = COMMANDER_HULL_SPECS.AKINCI.salvo;
-    damageBuilding(siege, mark, shots * blow * power);
+    damageBuilding(siege, mark, shots * blow * power, strikes(u));
     safeSiegeStepBack(siege, u, mark.cx, mark.cy, 1.5);
     return;
   }
@@ -478,7 +480,7 @@ function castOverBase(siege: SiegeState, rt: SiegeCommanderRuntime, u: SiegeUnit
     b.slowed = Math.max(b.slowed, Math.round(siegeSlowS * SIEGE.tickRate));
     if (dist(mark.cx, mark.cy, b.cx, b.cy) > radius) continue;
     b.locked = Math.max(b.locked, Math.round(2.0 * SIEGE.tickRate));
-    damageBuilding(siege, b, siegeBlow * power);
+    damageBuilding(siege, b, siegeBlow * power, strikes(u));
   }
 }
 
@@ -551,7 +553,7 @@ export function stepSiegeCommander(siege: SiegeState): void {
       for (const b of siege.buildings) {
         if (b.alive && b.revealed && dist(u.x, u.y, b.cx, b.cy) <= 4.2) {
           if (b.isDefense) b.slowed = Math.max(b.slowed, 60);
-          damageBuilding(siege, b, COMMANDER_HULL_SPECS.HISAR.shock.siegeBlow * dmgM * abM);
+          damageBuilding(siege, b, COMMANDER_HULL_SPECS.HISAR.shock.siegeBlow * dmgM * abM, strikes(u));
         }
       }
     }
@@ -563,7 +565,7 @@ export function stepSiegeCommander(siege: SiegeState): void {
       gun.slowed = Math.max(gun.slowed, 45);
       // Ally-only vulnerability mark (never deals bonus solo damage when Kılavuz is alone!)
       const hasAllies = siege.units.some((o) => o.alive && o.team === u.team && o.idx !== u.idx && dist(o.x, o.y, gun.cx, gun.cy) <= 9.0);
-      if (hasAllies) damageBuilding(siege, gun, COMMANDER_HULL_SPECS.KILAVUZ.breaker.siegeScan * dmgM * abM);
+      if (hasAllies) damageBuilding(siege, gun, COMMANDER_HULL_SPECS.KILAVUZ.breaker.siegeScan * dmgM * abM, strikes(u));
     }
   }
 

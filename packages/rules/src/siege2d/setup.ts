@@ -49,11 +49,11 @@ export function createSiege(input: {
     const hidden = !isAsteraBuilding(item.type) && COC_BUILDINGS[item.type].combat?.hidden === true;
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, w, h,
-      cx: item.x + w / 2, cy: item.y + h / 2, hp, maxHp: hp, alive: true, isDefense: defense,
-      cooldown: 0, targetIdx: -1, stopped: null, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0, held: null,
+      cx: item.x + w / 2, cy: item.y + h / 2, hp, maxHp: hp, alive: true, incoming: 0, isDefense: defense,
+      cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0, held: null,
     });
   }
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, shieldFrom: null, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, wallIncoming: new Float64Array(SIEGE.size * SIEGE.size), rounds: [], events: [], gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, shieldFrom: null, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

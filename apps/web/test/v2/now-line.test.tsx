@@ -262,3 +262,17 @@ describe('the Now line', () => {
     expect(onFocus).toHaveBeenCalledWith({ kind: 'contact', id: 'mission-9' });
   });
 });
+
+/** Owner 2026-12-29: the board stood open with no line left, and came back by itself with the next one, over a battle. */
+describe('an open board whose line is gone', () => {
+  it('is told shut, once', () => {
+    const onClose = vi.fn();
+    const line = (entries: ReturnType<typeof nowEntries>) => <NowLine entries={entries} now={NOW} open onOpen={vi.fn()} onClose={onClose} />;
+    const some = nowEntries({ now: NOW, threads: [], runs: [], builds: [refinery], research: [], events: [], shieldUntil: null });
+    expect(some).toHaveLength(1);
+    const { rerender } = render(line(some));
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(line([]));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

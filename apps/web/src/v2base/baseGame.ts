@@ -67,6 +67,8 @@ export interface BaseGame {
   scout?: (target: ScoutTarget & { title: string }) => void;
   /** A clan mate's base as it stands now, over everything (owner 2026-12-26); test hosts may leave it out. */
   visit?: (target: VisitTarget) => void;
+  /** A battle, a replay, a scouted or a visited base is over everything: nothing under it opens or takes a key; test hosts may leave it out. */
+  covered?: boolean;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
   handsOn: boolean;
   /** Guided v2 onboarding is active: lock Galaxy, other dock tabs, and top-bar shortcuts until finished. */

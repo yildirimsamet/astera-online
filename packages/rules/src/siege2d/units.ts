@@ -1,15 +1,16 @@
 import { CAPSULES, capsuleHeal, type CapsuleType } from '../base2d/capsules.js';
 import { SHIPS, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
 import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
-import { actDefenses, burstOn, damageBuilding, hurtUnit, shootShip } from './defenses.js';
+import { actDefenses, damageBuilding, hurtUnit } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import type { WornModule } from '../base2d/modules.js';
-import { AVENGE, DEATH_BLAST, EVADE, RICOCHET, RUN_UP, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
+import { AVENGE, DEATH_BLAST, EVADE, RUN_UP, avenges, deathBlastOf, moduleEffects, partLift, withPart } from './modifiers.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, closedTiles, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { GUARD_SLACK, commandSiege, siegeCommands } from './mind/siegeCommander.js';
-import { CABLE, DOME, FIELD_ROLE, SWEEP, barrierClock, FIRST_STRIKE, PULSE, armourAt, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, facesFrom, levelMult, splashOf } from './roles.js';
+import { DOME, FIELD_ROLE, SWEEP, barrierClock, FIRST_STRIKE, armourAt, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, levelMult, splashOf } from './roles.js';
+import { damageWall, fireShip, fireSweep, landRounds, lasts, wallLasts } from './rounds.js';
 import { SIEGE } from './setup.js';
 import { claimPlace, dropPlace, edgeDistSq, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
@@ -107,15 +108,15 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
     const p = at?.[i] ?? { ...dropPlace(spot.x, spot.y, i, bodies), face: faceIn(drop.x, drop.y) };
     state.units.push({
       idx: state.units.length, team: 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: p.x, y: p.y,
-      hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true,
+      hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true, incoming: 0, soaking: 0,
       speed: r.speed * SIEGE_PACE, range, attackTicks, hitDamage, splash: splashOf(drop.ship),
       jumper: role.jumper === true, prefersDefense: prefersDefenseOf(drop.ship),
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: r.blow < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
       cooldown: 0, struck: false, armor: armourAt(drop.ship, drop.level), face: p.face, turnRate: r.turnRate,
-      barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, inWay: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, inWay: -1, ...ownWay(state, state.units.length, range), aim: 0, aimed: false, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
       ricochetPct: fx.ricochetPct, plates: fx.plates, runUpPct: fx.runUpPct, run: 0, tetherPct: fx.tetherPct, evadeAt: fx.evadeAt, dash: 0,
-      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null, struckBy: null, sentBack: null, swept: null,
+      avengePct: fx.avengePct, grief: 0, mourned: false, struckBy: null,
     });
   }
 }
@@ -165,7 +166,7 @@ const centreDistSq = (u: SiegeUnit, b: SiegeBuilding): number => (b.cx - u.x) * 
  */
 function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
   const pick = (defenseOnly: boolean): number => {
-    const order = state.buildings.filter((b) => b.alive && b.revealed && (!defenseOnly || b.isDefense))
+    const order = state.buildings.filter((b) => lasts(b) && b.revealed && (!defenseOnly || b.isDefense))
       .sort((a, b) => centreDistSq(u, a) - centreDistSq(u, b) || a.idx - b.idx);
     const near: SiegeBuilding[] = [];
     for (const b of order) {
@@ -187,40 +188,44 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
 
 /** Death Shrapnel: a unit that died last tick bursts once on the foes in reach; a raider's also on the buildings it touches. */
 function deathBurst(state: SiegeState, d: SiegeUnit): void {
-  const rSq = DEATH_BLAST.siegeRadius * DEATH_BLAST.siegeRadius;
-  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnit(o, armourDealt(d.deathBlast, o.armor * DEATH_BLAST.armorIgnore), state.units);
+  const rSq = DEATH_BLAST.siegeRadius * DEATH_BLAST.siegeRadius, from = { by: null, x: d.x, y: d.y };
+  state.events.push({ kind: 'SHRAPNEL', by: d.idx, radius: DEATH_BLAST.siegeRadius });
+  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnit(state, o, armourDealt(d.deathBlast, o.armor * DEATH_BLAST.armorIgnore), from);
   if (d.team === 'ATTACK') {
     for (const b of state.buildings) {
       const dx = Math.max(b.x - d.x, 0, d.x - (b.x + b.w)), dy = Math.max(b.y - d.y, 0, d.y - (b.y + b.h));
-      if (dx * dx + dy * dy <= rSq) damageBuilding(state, b, d.deathBlast);
+      if (dx * dx + dy * dy <= rSq) damageBuilding(state, b, d.deathBlast, from);
     }
   }
   d.deathBlast = 0;
 }
 
 /**
- * What a blow does after it lands at (mx, my), as on the field (roles.ts): an Assassin's first blow shows it; an EMP's
- * pulse locks the guns round its mark, a Vortex's well slows their reload.
+ * A blow has left, `flight` ticks from its mark: it spends a Run-up and an Avenger's load, and the ship aims anew. An
+ * Assassin is seen as it lands: shown as it left, every loaded gun got a shot it never had.
  */
-function blowAftermath(state: SiegeState, u: SiegeUnit, mx: number, my: number): void {
+function spend(u: SiegeUnit, flight: number): void {
+  u.cooldown = u.attackTicks;
+  u.aimed = false;
   u.struck = true;
-  u.stealth = 0;
+  u.stealth = Math.min(u.stealth, flight + 1);
   u.run = 0;
   if (avenges(u)) u.grief = 0;
-  if (!u.blowEffect) return;
-  const effect = u.blowEffect === 'EMP' ? PULSE : WELL;
-  for (const b of state.buildings) {
-    if (!b.alive || !b.isDefense || edgeDistSq(mx, my, b.x, b.y, b.w, b.h) > effect.radius * effect.radius) continue;
-    if (u.blowEffect === 'EMP') b.locked = Math.max(b.locked, effect.ticks);
-    else b.slowed = Math.max(b.slowed, effect.ticks);
-  }
 }
 
-function damageWall(state: SiegeState, tile: number, amount: number): void {
-  if (state.walls[tile]! <= 0) return;
-  state.walls[tile] = Math.max(0, state.walls[tile]! - amount);
-  if (state.walls[tile] === 0) invalidateFields(state);
+/** May it fire now? The last of its wait, its aiming time (roles.ts `aim`), is told as its aim; it fires no later for it. */
+function ready(state: SiegeState, u: SiegeUnit): boolean {
+  const left = Math.max(u.cooldown, u.aim);
+  if (left === 0) return true;
+  if (!u.aimed && left <= Math.round(FIELD_ROLE[u.ship].aim * SIEGE.tickRate)) {
+    u.aimed = true;
+    state.events.push({ kind: 'AIM', by: u.idx, ticks: left });
+  }
+  return false;
 }
+
+/** Its blow now: raised in a Rage zone, by a Run-up, an Avenger's load, an Assassin's first strike. */
+const blowOf = (state: SiegeState, u: SiegeUnit): number => u.hitDamage * dmgMultOf(state, u);
 
 const RAGE_SPEED = 1 + (CAPSULES.RAGE.speedPct ?? 20) / 100;
 const RAGE_DMG = 1 + (CAPSULES.RAGE.damagePct ?? 30) / 100;
@@ -276,7 +281,7 @@ function actZones(state: SiegeState): void {
   if (state.zones.length === 0) return;
   state.zones = state.zones.filter((z) => z.endTick > state.tick);
   for (const z of state.zones) {
-    const rSq = z.radius * z.radius;
+    const rSq = z.radius * z.radius, from = { by: null, x: z.x, y: z.y };
     if (z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') {
       const rate = capsuleHeal(z.capsule, state.boosts) / (100 * SIEGE.tickRate);
       for (const u of state.units) {
@@ -288,7 +293,7 @@ function actZones(state: SiegeState): void {
       const share = (CAPSULES.PLASMA.boltMaxHpPct ?? 0) / 100;
       const step = Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * SIEGE.tickRate);
       for (const b of state.buildings) {
-        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, b.maxHp * share);
+        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, b.maxHp * share, from);
       }
       z.boltsLeft--;
       z.nextBoltTick = state.tick + step;
@@ -303,14 +308,14 @@ function actZones(state: SiegeState): void {
         for (let wx = x0; wx <= x1; wx++) {
           const tile = wy * N + wx;
           if (state.walls[tile]! > 0 && (wx + 0.5 - z.x) * (wx + 0.5 - z.x) + (wy + 0.5 - z.y) * (wy + 0.5 - z.y) <= rSq) {
-            damageWall(state, tile, state.wallMaxHp[tile]! * wallShare);
+            damageWall(state, tile, state.wallMaxHp[tile]! * wallShare, from);
           }
         }
       }
       for (const b of state.buildings) {
         if (b.alive && b.hp > 1 && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) {
           const dmg = Math.min(b.hp - 1, b.maxHp * bldShare);
-          if (dmg > 0) damageBuilding(state, b, dmg);
+          if (dmg > 0) damageBuilding(state, b, dmg, from);
         }
       }
       z.boltsLeft = 0;
@@ -351,13 +356,8 @@ function wait(state: SiegeState, u: SiegeUnit): void {
 /** Land a blow on a ship already within reach (splashing its side). */
 function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   takePlace(state, u);
-  if (u.cooldown > 0 || u.aim > 0) return;
-  u.cooldown = u.attackTicks;
-  const mult = dmgMultOf(state, u);
-  blowAftermath(state, u, foe.x, foe.y);
-  const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
-  if (u.splash <= 0) { shootShip(state, foe, blow, u.x, u.y); return; }
-  burstOn(state, state.units.filter((o) => o.alive && o.team === foe.team), blow, u.x, u.y, foe.x, foe.y, u.splash * u.splash);
+  if (!ready(state, u)) return;
+  spend(u, fireShip(state, u, { kind: 'UNIT', idx: foe.idx }, blowOf(state, u), u.splash));
 }
 
 /** Fight a ship: strike from reach + body (splashing its side), else close in. */
@@ -392,19 +392,14 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
   if (u.hitDamage > 0) {
     let bestB: SiegeBuilding | undefined;
     for (const b of state.buildings) {
-      if (!b.alive || !b.revealed) continue;
+      if (!lasts(b) || !b.revealed) continue;
       const dSq = edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h);
       if (dSq <= u.range * u.range && (!bestB || dSq < edgeDistSq(u.x, u.y, bestB.x, bestB.y, bestB.w, bestB.h))) bestB = b;
     }
     if (bestB) {
       u.target = { kind: 'BUILDING', idx: bestB.idx };
       takePlace(state, u);
-      if (u.cooldown === 0 && u.aim === 0) {
-        const mult = dmgMultOf(state, u);
-        damageBuilding(state, bestB, mult === 1 ? u.hitDamage : u.hitDamage * mult);
-        u.cooldown = u.attackTicks;
-        blowAftermath(state, u, bestB.cx, bestB.cy);
-      }
+      if (ready(state, u)) spend(u, fireShip(state, u, u.target, blowOf(state, u)));
       return true;
     }
   }
@@ -540,7 +535,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   // Its commander's order comes first while that building stands (meydan plan §2, phase 2); a wall piece in its way
   // there it strikes until the piece falls. Put back on the building each tick, it never struck the wall and only shook
   // before it until others broke through (owner 2026-12-16).
-  if (u.order >= 0 && !state.buildings[u.order]!.alive) u.order = -1;
+  if (u.order >= 0 && !lasts(state.buildings[u.order]!)) u.order = -1;
   // A building it breaks through keeps it too, until that falls or the way to the ordered one opens (owner 2026-12-24).
   if (u.inWay >= 0 && (!state.buildings[u.inWay]!.alive || u.order < 0 || !closedIn(state, u, state.buildings[u.order]!))) u.inWay = -1;
   if (u.order >= 0 && u.target?.kind !== 'WALL' && (u.target?.kind !== 'BUILDING' || (u.target.idx !== u.order && u.target.idx !== u.inWay))) {
@@ -550,7 +545,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     u.placeY = Number.NaN;
   }
   const t = u.target;
-  if (!t || (t.kind === 'BUILDING' && !state.buildings[t.idx]!.alive) || (t.kind === 'WALL' && state.walls[t.idx]! <= 0)) {
+  if (!t || (t.kind === 'BUILDING' && !lasts(state.buildings[t.idx]!)) || (t.kind === 'WALL' && state.walls[t.idx]! <= 0)) {
     const idx = u.order >= 0 ? u.order : chooseBuilding(state, u);
     u.target = idx >= 0 ? { kind: 'BUILDING', idx } : null;
   }
@@ -565,14 +560,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     // All the way to its place: a place lies on the edge of reach, a body's room from the others'.
     if (placed(u) && Number.isFinite(u.placeX) && (u.placeX !== u.x || u.placeY !== u.y)) moveToward(state, u, u.placeX, u.placeY);
     else if (!placed(u) && !close(u.target.idx)) moveToward(state, u, wx + 0.5, wy + 0.5);
-    if (inReach(state, u, u.x, u.y)) {
-      if (u.cooldown === 0 && u.aim === 0) {
-        const mult = dmgMultOf(state, u);
-        damageWall(state, u.target.idx, mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult);
-        if (u.ship === 'COLOSSUS') sweepOn(state, u, null, wx + 0.5, wy + 0.5, u.hitDamage * SWEEP.buildings * mult);
-        u.cooldown = u.attackTicks;
-        blowAftermath(state, u, wx + 0.5, wy + 0.5);
-      }
+    if (wallLasts(state, u.target.idx) && inReach(state, u, u.x, u.y) && ready(state, u)) {
+      const blow = blowOf(state, u);
+      spend(u, u.ship === 'COLOSSUS' ? fireSweep(state, u, u.target, blow * u.wallMult, blow * SWEEP.buildings) : fireShip(state, u, u.target, blow * u.wallMult));
     }
     return;
   }
@@ -604,16 +594,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     }
     // In its place it walks the last of the way, and fires meanwhile if its target is still in reach.
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
-    if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
-      const mult = dmgMultOf(state, u);
-      const base = u.ship === 'COLOSSUS' ? u.hitDamage * SWEEP.buildings : u.hitDamage;
-      const blow = mult === 1 ? base : base * mult;
-      damageBuilding(state, b, blow);
-      if (u.ricochetPct > 0) hopOn(state, u, b, blow);
-      if (u.ship === 'COLOSSUS') sweepOn(state, u, b, b.cx, b.cy, blow);
-      if (u.ship === 'HOOK' && b.isDefense) b.held = { by: u.idx, until: state.tick + CABLE.holdSeconds * SIEGE.tickRate };
-      u.cooldown = u.attackTicks;
-      blowAftermath(state, u, b.cx, b.cy);
+    if (lasts(b) && inReach(state, u, u.x, u.y) && ready(state, u)) {
+      const blow = blowOf(state, u);
+      spend(u, u.ship === 'COLOSSUS' ? fireSweep(state, u, u.target, blow * SWEEP.buildings, blow * SWEEP.buildings) : fireShip(state, u, u.target, blow));
     }
     return;
   }
@@ -635,31 +618,6 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   u.wayY = aim.y;
   u.wayFor = b.idx;
   moveToward(state, u, aim.x, aim.y);
-}
-
-/** A Ricochet over the base: the blow carries on to the nearest seen building beside the one it struck. */
-function hopOn(state: SiegeState, u: SiegeUnit, from: SiegeBuilding, blow: number): void {
-  let next: SiegeBuilding | undefined, best = RICOCHET.siegeRadius * RICOCHET.siegeRadius;
-  for (const o of state.buildings) {
-    if (o === from || !o.alive || !o.revealed) continue;
-    const dx = Math.max(o.x - (from.x + from.w), from.x - (o.x + o.w), 0), dy = Math.max(o.y - (from.y + from.h), from.y - (o.y + o.h), 0);
-    const d = dx * dx + dy * dy;
-    if (d < best || (d === best && !next)) { next = o; best = d; }
-  }
-  if (!next) return;
-  damageBuilding(state, next, (blow * u.ricochetPct) / 100);
-  u.hop = { tick: state.tick, from: from.idx, to: next.idx };
-}
-
-/** A Colossus's beam over the base, swept round (x, y): every seen building a part of which is in its arc and reach, but `struck`. */
-function sweepOn(state: SiegeState, u: SiegeUnit, struck: SiegeBuilding | null, x: number, y: number, blow: number): void {
-  const face = detAtan2(y - u.y, x - u.x), reach = u.range + SWEEP.past * SIEGE_REACH;
-  const inArc = (px: number, py: number): boolean => facesFrom(face, px - u.x, py - u.y, detCos(SWEEP.arc / 2));
-  for (const b of state.buildings) {
-    if (b === struck || !b.alive || !b.revealed || edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h) > reach * reach) continue;
-    if (inArc(b.cx, b.cy) || [b.x, b.x + b.w].some((px) => [b.y, b.y + b.h].some((py) => inArc(px, py)))) damageBuilding(state, b, blow);
-  }
-  u.swept = { tick: state.tick, face };
 }
 
 /** An Evade over the base: straight back from where its nose points, never onto a building; its place there is given up. */
@@ -711,7 +669,7 @@ function inReach(state: SiegeState, u: SiegeUnit, x: number, y: number): boolean
  * 3. Due capsule drops land (`pendingCapsules`, only after `firstDropTick !== null`)
  * 4. Active capsule zones expire and apply per-tick / instant effects (`actZones`)
  * 5. Units act in drop order (querying live RAGE zones) and make room (`spreadOut`)
- * 6. Traps fire (`actTraps`), then defenses fire (`actDefenses`)
+ * 6. Traps fire (`actTraps`), defenses fire (`actDefenses`), then the rounds due land (`landRounds`)
  * 7. `tick++` and battle-end check
  */
 /** A hidden defence left alone shows itself (R2-F4): the fleet is never left waiting out the clock for a building it cannot see. */
@@ -763,6 +721,7 @@ function mendBarrier(w: SiegeUnit): void {
 
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
+  state.events = [];
   if (state.surrendered) { state.finished = true; return; }
   beginTick(state);
   unmaskLast(state);
@@ -804,10 +763,11 @@ export function stepSiege(state: SiegeState): void {
   }
   actTraps(state);
   actDefenses(state);
+  landRounds(state);
   state.tick++;
   const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
   const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
-    && state.pendingCapsules.length === 0 && !state.zones.some((z) => z.boltsLeft > 0)
+    && state.pendingCapsules.length === 0 && state.rounds.length === 0 && !state.zones.some((z) => z.boltsLeft > 0)
     && !state.units.some((u) => u.alive && u.team === 'ATTACK' && !u.healer);
   if (state.tick >= SIEGE.maxTicks || allDown || spent) state.finished = true;
 }

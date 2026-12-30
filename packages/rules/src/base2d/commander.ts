@@ -63,16 +63,17 @@ export function kmOfCommanderLevel(level: number): number {
   return l <= 3 ? COMMAND_PAD_SPEC.km : COMMAND_PAD_SPEC.km + Math.ceil((l - 3) / 2);
 }
 
-// ── Open-Ended Stat & Ability Curves (Pass 4 Calibrated; SB-03, SB-06, PE-01) ────────────────────────────
+// ── Open-Ended Stat & Ability Curves (SB-03, SB-06, PE-01) ───────────────────────────────────────────────
 
+/** Hull and damage grow with the fleet round it (measured in full fleets of KM4, 5 and 7, 2026-12-30). */
 export function commanderHpMult(level: number): number {
   const n = Math.max(0, Math.floor(level) - 1);
-  return 1 + Math.min(n, 4) * 0.08 + Math.max(0, n - 4) * 0.095;
+  return 1 + Math.min(n, 4) * 0.184 + Math.max(0, n - 4) * 0.2185;
 }
 
 export function commanderDmgMult(level: number): number {
   const n = Math.max(0, Math.floor(level) - 1);
-  return 1 + Math.min(n, 4) * 0.10 + Math.max(0, n - 4) * 0.11;
+  return 1 + Math.min(n, 4) * 0.20 + Math.max(0, n - 4) * 0.22;
 }
 
 /** +4%/level (= +8%/KM at 2 levels/KM), matching ship `levelMult` so flat-armor counters hold at KM15+. */
@@ -113,37 +114,41 @@ export interface BreakerSpec {
   readonly siegeBlow: number; readonly siegeSlowS: number;
 }
 
-/** Every number of a hull at level 1, its ability's too (phase 14C, 2026-12-29: `tools/commander-balance.ts` measures them). */
+/**
+ * Every number of a hull at level 1, its ability's too (2026-12-30: measured on the field in full fleets, `tools/commander-balance.ts`).
+ * `siegeBlow` and `siegeScan` are set to land at level 5 as before the steeper growth; the siege is still to be measured.
+ */
 export const COMMANDER_HULL_SPECS: {
   readonly AKINCI: CommanderHullSpec & { readonly salvo: SalvoSpec };
   readonly HISAR: CommanderHullSpec & { readonly shock: ShockSpec; readonly aegis: AegisSpec };
   readonly KILAVUZ: CommanderHullSpec & { readonly breaker: BreakerSpec };
 } = {
   AKINCI: {
-    hp: 759, blow: 23.1, every: 0.34, range: 8.8, near: 0, speed: 3.6,
+    hp: 1720, blow: 13, every: 0.34, range: 8.8, near: 0, speed: 5,
     armor: 2, passiveBarrier: 0, radius: 1.0, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
     salvo: { shots: 4, blow: 62, reach: 15, siegeReach: 10 },
   },
   HISAR: {
-    hp: 712, blow: 38, every: 1.35, range: 5.8, near: 0, speed: 2.0,
+    hp: 1350, blow: 19, every: 1.35, range: 10.5, near: 0, speed: 2.0,
     armor: 8, passiveBarrier: 0, radius: 1.25, initialCdS: 6, activeCdS: 24, aegisArcDeg: 160, plasmaShare: 0.5,
-    shock: { blow: 44, siegeBlow: 45 }, aegis: { wall: 420, reach: 8.5, siegeReach: 5.5 },
+    shock: { blow: 7, siegeBlow: 35 }, aegis: { wall: 300, reach: 8.5, siegeReach: 5.5 },
   },
   KILAVUZ: {
-    hp: 704, blow: 89.7, every: 1.75, range: 16.5, near: 8.5, speed: 2.35,
+    hp: 1550, blow: 51, every: 1.75, range: 16.5, near: 8.5, speed: 2.35,
     armor: 2, passiveBarrier: 0, radius: 1.05, initialCdS: 6, activeCdS: 24, plasmaShare: 0.5,
-    breaker: { scan: 38, siegeScan: 32, reach: 17.5, siegeReach: 7.5, radius: 3.8, siegeBlow: 65, siegeSlowS: 4 },
+    breaker: { scan: 38, siegeScan: 24.9, reach: 17.5, siegeReach: 7.5, radius: 3.8, siegeBlow: 50.6, siegeSlowS: 4 },
   },
 };
 
 /**
  * Ship against ship (owner 2026-12-29: rock, paper, scissors): what a hull (row) deals to another (column), times its
- * damage, in every hit between Commander Ships. Hisar beats Akıncı, Akıncı beats Kılavuz, Kılavuz beats Hisar.
+ * damage, in every hit between Commander Ships. Hisar beats Akıncı, Akıncı beats Kılavuz, Kılavuz beats Hisar. The edges
+ * are this steep because one ship among 30-70 has only seconds beside the other (measured in full fleets, 2026-12-30).
  */
 export const COMMANDER_EDGE: Readonly<Record<CommanderHull, Readonly<Record<CommanderHull, number>>>> = {
-  AKINCI: { AKINCI: 1, HISAR: 0.3, KILAVUZ: 3 },
-  HISAR: { AKINCI: 3, HISAR: 1, KILAVUZ: 0.3 },
-  KILAVUZ: { AKINCI: 0.3, HISAR: 3, KILAVUZ: 1 },
+  AKINCI: { AKINCI: 1, HISAR: 0.3, KILAVUZ: 14 },
+  HISAR: { AKINCI: 28, HISAR: 1, KILAVUZ: 0.3 },
+  KILAVUZ: { AKINCI: 0.3, HISAR: 3.5, KILAVUZ: 1 },
 };
 export const commanderEdge = (by: CommanderHull | undefined, to: CommanderHull | undefined): number => (by && to ? COMMANDER_EDGE[by][to] : 1);
 
