@@ -8,10 +8,12 @@ import { Glyph } from '../game-ui/index.js';
 import { countdown, useNow } from '../lib/time.js';
 import { raiseMother, useMotherShipLook } from '../v2base/motherShipLook.js';
 import { FormationHulls, FormationLightField, HullBatchLayer } from './Fleets.js';
+import { screenDisc, standInFront, stepAside } from './inFront.js';
 import { useModelScale } from './modelScale.js';
 import { MOTHER_SHIP_LENGTH } from './pirateArt.js';
 import { MOTHER_HULLS, PIRATE_HULL, centred, extentBelow, foeOf, pirateFormation, pirateYaw, type PirateFormation } from './pirateFormation.js';
 import { toWorld, type Vec3Tuple } from './scene.js';
+import { SkinAssetBoundary } from './SkinAssetBoundary.js';
 import { useTagEdge } from './tagEdge.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
@@ -72,20 +74,20 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
   }, [yaw, ...(foe ?? [null, null, null]), ...at]);
   // As it is found: only what changes while somebody looks is a turn.
   useLayoutEffect(() => { heading.current?.quaternion.copy(nose); }, []);
+  useLayoutEffect(() => () => { stepAside(fleet.id); }, [fleet.id]);
   const point = useMemo(() => new THREE.Vector3(), []);
   useVisualFrame(({ clock, camera, size }, delta) => {
     heading.current?.quaternion.rotateTowards(nose, Math.min(delta, 0.1) * TURN_RATE);
     if (body.current) body.current.position.y = Math.sin(clock.elapsedTime * 0.6 + yaw) * 0.03;
-    if (!tag.current || !ships.current || !(camera instanceof THREE.PerspectiveCamera)) return;
-    // The tag hangs under what is drawn, at every zoom (coordinator 2026-12-29: it lay on the escort from near).
+    if (!ships.current || !(camera instanceof THREE.PerspectiveCamera)) return;
     ships.current.updateWorldMatrix(true, false);
     const lens = size.height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const down = (world: THREE.Vector3): number => (-world.y / Math.max(0.1, -world.z)) * lens;
-    const middle = down(point.set(...at).applyMatrix4(camera.matrixWorldInverse));
-    const low = extentBelow(parts.map((part) => {
-      point.copy(part.at).applyMatrix4(ships.current!.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-      return { y: down(point), r: (part.r * scale * lens) / Math.max(0.1, -point.z) };
-    }), middle);
+    const drawn = parts.map((part) => screenDisc(point.copy(part.at).applyMatrix4(ships.current!.matrixWorld).applyMatrix4(camera.matrixWorldInverse), part.r * scale, lens, size));
+    standInFront(fleet.id, drawn);
+    if (!tag.current) return;
+    // The tag hangs under what is drawn, at every zoom (coordinator 2026-12-29: it lay on the escort from near).
+    const middle = screenDisc(point.set(...at).applyMatrix4(camera.matrixWorldInverse), 0, lens, size).y;
+    const low = extentBelow(drawn.map(({ y, radius }) => ({ y, r: radius })), middle);
     tag.current.style.translate = `0 ${String(Math.round(low + TAG_BELOW))}px`;
   });
   const pick = (event: ThreeEvent<PointerEvent>): void => {
@@ -105,12 +107,12 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
           <group ref={ships} position={[0, 0, centred(formed)]}>
             <FormationLightField markers={formed.markers} slots={formed.layout.slots} scale={PIRATE_HULL} aimDistance={aim} focused={focused} intensity={0.55} plume={0.5} showPips />
             <FormationHulls markers={formed.markers} slots={formed.layout.slots} scale={PIRATE_HULL} aimDistance={aim} focused={focused} onPointerUp={pick} hitboxKind="contact" />
-            <Suspense fallback={null}><Mother at={formed.mother} onPointerUp={pick} /></Suspense>
+            <SkinAssetBoundary fallback={null}><Suspense fallback={null}><Mother at={formed.mother} onPointerUp={pick} /></Suspense></SkinAssetBoundary>
           </group>
         </group>
       </group>
       {/* Selected, its card says all of this and the tag would only cover the ships. */}
-      {!focused && <Html center zIndexRange={[9, 9]} style={{ pointerEvents: 'none' }}>
+      {!focused && <Html center zIndexRange={[11, 11]} style={{ pointerEvents: 'none' }}>
         <button ref={tag} type="button" data-scene-tap="" data-pirate-fleet={fleet.id} className="pirate-tag"
           aria-label={left > 0 ? `${fleet.name} · ${t('base2.pirate.leaves', { time })}` : `${fleet.name} · ${time}`}
           onClick={(event) => { event.stopPropagation(); markHit(); onSelect(); }}>

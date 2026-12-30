@@ -324,8 +324,8 @@ export const planet = {
     onPlanetNote:
       "No se necesita ranura. Estos tienen niveles: súbelos tanto como te lo permita tu Núcleo de Mando.",
     slotsFree_one: "{{count}} ranura aún libre arriba",
-    slotsFree_other: "{{count}} espacios aún libres arriba\nLa órbita",
-    slotsNone: "está llena",
+    slotsFree_other: "{{count}} espacios aún libres arriba",
+    slotsNone: "La órbita está llena",
     slotsUsed: "{{used}}/{{total}}",
     slotsNext: "+1 en el núcleo L{{level}}",
     rackLabel: "Ranuras de órbita",

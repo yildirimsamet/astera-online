@@ -48,7 +48,7 @@ export const flightBar = {
  */
 export const counter = {
   /** The relation, as a heading over a hull's two lines. */
-  heading: '-Matchups',
+  heading: 'Matchups',
   strongVs: 'Stark gegen {{class}}',
   weakVs: 'Schwach gegenüber {{class}}',
   /** SUPPORT is outside the cycle in both directions and must not fake a rung. */

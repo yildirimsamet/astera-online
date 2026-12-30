@@ -30,7 +30,7 @@ export const intel = {
   },
   openOrbit: 'Orbit öffnen',
   coverage: {
-    label: '-Abdeckung',
+    label: 'Abdeckung',
     blind: 'Du kannst in keinen einzigen Planeten hineinsehen',
     partial_one: 'Du beobachtest {{seen}} von {{count}} Slot',
     partial_other: 'Du beobachtest {{seen}} von {{count}} Slots',
@@ -94,8 +94,8 @@ export const intel = {
     lostTitle: "Sonde über {{world}} abgeschossen",
     lostWhy: "{{owner}} · dort steht eine geladene Sondenbatterie",
     /* Two words beside the signal bars, which carry the accuracy themselves. */
-    homeTag: '-Flotte war zu Hause',
-    outTag: '-Flotte war außer Betrieb',
+    homeTag: 'Flotte war zu Hause',
+    outTag: 'Flotte war unterwegs',
   },
 
   radar: {
@@ -618,7 +618,7 @@ export const dossier = {
   },
   sourcePublic: 'Öffentlich',
   sourceTelescope: 'Teleskop',
-  sourceProbe: '-Sonde',
+  sourceProbe: 'Sonde',
   sourceBattle: 'Kampfbericht',
 
   confidencePrecise: 'präzise',

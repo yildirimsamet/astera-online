@@ -1190,16 +1190,16 @@ function Flight({
           focused={focused}
         />
 
-        {thread.admiral && <Suspense fallback={null}>
+        {thread.admiral && <SkinAssetBoundary fallback={null}><Suspense fallback={null}>
           <EscortShipModel
             escort={thread.admiral}
             at={markers ? escortSlot(formation, style.scale) : [0, 0, 0]}
             length={ESCORT_LENGTH * style.scale}
             onPointerUp={pickFleet}
           />
-        </Suspense>}
+        </Suspense></SkinAssetBoundary>}
 
-        {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
+        {rocketAt && !cloaked && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense></SkinAssetBoundary>}
         {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickFleet} hitboxKind="fleet" />}
         {markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => flightStatus(thread, fighting, engaging, now)} />}
 
@@ -2944,11 +2944,11 @@ function Foreign({
         {contact.kind === 'unknown' && <CraftHitTargets bounds={UNKNOWN_PICK_BOUNDS}
           onPointerUp={pickContact} hitboxKind="contact" />}
 
-        {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
+        {rocketAt && !cloaked && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense></SkinAssetBoundary>}
         {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickContact} hitboxKind="contact" />}
         {(contact.engagement ?? contact.orbiting) && markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => contactStatus(contact, now)} />}
 
-        {contact.kind === 'fleet' && contact.admiral && <Suspense fallback={null}>
+        {contact.kind === 'fleet' && contact.admiral && <SkinAssetBoundary fallback={null}><Suspense fallback={null}>
           <EscortShipModel
             escort={contact.admiral}
             own={false}
@@ -2956,7 +2956,7 @@ function Foreign({
             length={ESCORT_LENGTH * style.scale}
             onPointerUp={pickContact}
           />
-        </Suspense>}
+        </Suspense></SkinAssetBoundary>}
 
         <TrackingMark
           kind={contact.kind}

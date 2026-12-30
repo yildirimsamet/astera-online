@@ -265,7 +265,7 @@ export const errors = {
   CLAN_REQUEST_EXISTS: 'Zwischen dir und diesem Clan gibt es bereits eine offene Anfrage',
   CLAN_REQUEST_NOT_FOUND: 'Diese Clananfrage existiert nicht mehr',
   CLAN_REQUEST_NOT_YOURS: 'Du kannst diese Clananfrage nicht beantworten',
-  CLAN_TAG_TAKEN: 'Dieses Clan-Tag wird in dieser Galaxie bereits verwendet\nDer',
+  CLAN_TAG_TAKEN: 'Dieses Clan-Tag wird in dieser Galaxie bereits verwendet',
   CORE_CEILING: "Baue den Befehlskern aus, um die Stufengrenze dieser Anlage zu erhöhen.",
   CROSS_SEASON: 'Dieser Planet befindet sich in einer anderen Galaxie',
   EMPTY_FLEET: 'Sende mindestens ein Schiff',

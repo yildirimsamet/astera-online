@@ -535,6 +535,17 @@ describe('every added language keeps the locale contract', () => {
     expect(glued).toEqual([]);
   });
 
+  /*
+   * Seen on the clan screen in German: a heading that read "-Anwendungen". A translation pass had cut sentences at the
+   * variable and put the first half of one string at the end of the string before it.
+   */
+  it('holds no half of a sentence cut off from its beginning, in any locale', () => {
+    const cut = Object.entries(LOCALES).flatMap(([language, locale]) => [...flatten(locale)]
+      .filter(([key, text]) => /^([-–]\p{L}|[:,.;]\s*\S)/u.test(text) || (text.includes('\n') && !ENGLISH.get(key)?.includes('\n')))
+      .map(([key, text]) => `${language}.${key}: ${text}`));
+    expect(cut).toEqual([]);
+  });
+
   it('has no blank strings in any locale', () => {
     const blank = Object.entries(LOCALES).flatMap(([language, locale]) =>
       [...flatten(locale)]

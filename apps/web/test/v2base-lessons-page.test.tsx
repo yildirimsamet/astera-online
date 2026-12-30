@@ -15,7 +15,7 @@ const say = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({ v2Lessons: vi.fn(), v2ClaimLesson: vi.fn(), v2PassLesson: vi.fn(), v2Challenge: vi.fn(), v2Base: vi.fn(() => Promise.reject(new Error('not asked'))) }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => say, describe: () => 'refused' }));
-vi.mock('../src/game-ui/GemDelivery.js', () => ({ GemDelivery: ({ gems, title }: { gems: number; title: string }) => <p>{`${String(gems)} gems fly: ${title}`}</p> }));
+vi.mock('../src/game-ui/GemDelivery.js', () => ({ GemDelivery: ({ gems, cargo, title }: { gems: number; cargo?: { alloy: number; crystal: number }; title: string }) => <p>{`${String(gems)} gems, ${String(cargo?.alloy)} alloy, ${String(cargo?.crystal)} crystal fly: ${title}`}</p> }));
 const { ChallengeSheet } = await import('../src/v2base/ChallengeSheet.js');
 
 type State = LessonsView['lessons'][number]['state'];
@@ -123,7 +123,7 @@ describe('come for the reward', () => {
     api.v2ClaimLesson.mockResolvedValue({ granted: { alloy: 150, crystal: 90, gems: 2 }, lessons: list('claimed', 'open') });
     open(list('passed', 'open'), undefined, undefined, 'TWO_BATTERIES');
     api.v2Lessons.mockResolvedValue(list('claimed', 'open'));
-    expect(await screen.findByText(new RegExp(`^2 gems fly: .*${name(0)}`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`^2 gems, 150 alloy, 90 crystal fly: .*${name(0)}`))).toBeInTheDocument();
     expect(api.v2ClaimLesson).toHaveBeenCalledOnce();
     await waitFor(() => { expect(row(1)).toHaveAttribute('data-on'); });
   });
@@ -197,7 +197,7 @@ describe('the reward', () => {
     expect(api.v2ClaimLesson.mock.calls).toEqual([['TWO_BATTERIES']]);
     api.v2Lessons.mockResolvedValue(list('claimed', 'open'));
     answer({ granted: { alloy: 150, crystal: 90, gems: 2 }, lessons: list('claimed', 'open') });
-    expect(await screen.findByText(new RegExp(`^2 gems fly: .*${name(0)}`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`^2 gems, 150 alloy, 90 crystal fly: .*${name(0)}`))).toBeInTheDocument();
     await waitFor(() => { expect(screen.queryByRole('button', { name: t('rewards.claim') })).toBeNull(); });
   });
   it('taken on another phone it is only gone; any other refusal is said', async () => {

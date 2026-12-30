@@ -44,7 +44,7 @@ function Mark({ signal, now, focused, hint, onSelect }: { signal: BaseSignal; no
   return (
     <group position={at}>
       {look && <SignalThing look={look} id={signal.id} frame={frame} />}
-      <Html center zIndexRange={[9, 9]} style={{ pointerEvents: 'none' }}>
+      <Html center zIndexRange={[11, 11]} style={{ pointerEvents: 'none' }}>
         <div ref={frame} className="base-signal" data-base-signal={signal.id} data-kind={signal.kind} data-status={signal.status} data-on={focused || undefined}>
           <button type="button" data-scene-tap="" className="base-signal__hit" aria-label={amount ? `${name} · ${amount}` : name}
             onClick={(event) => { event.stopPropagation(); markHit(); onSelect(); }}>

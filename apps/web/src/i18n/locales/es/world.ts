@@ -359,8 +359,8 @@ export const focus = {
     settlementFuelExplain:
       "Los 2 Mensajeros queman {{amount}} Deuterio en su vuelo de ida en el paso 3. La distancia cambia esta cantidad.",
     settlementArrivalExplain:
-      "El vuelo fundacional dura {{duration}}. Debe llegar antes del cierre de la carrera pública; La primera llegada válida gana.\nLlega",
-    arrivesIn: "{{duration}}",
+      "El vuelo fundacional dura {{duration}}. Debe llegar antes del cierre de la carrera pública; La primera llegada válida gana.",
+    arrivesIn: "Llega en {{duration}}",
     deathStarRoute: "Qué hace una ataque",
     /** The clock a defender is racing, named for what runs out at the end of it. */
     recoveryBreach: "Recuperación · mundo oscuro",

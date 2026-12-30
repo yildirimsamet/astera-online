@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { inFront, screenDisc, standInFront, stepAside } from '../src/galaxy/inFront.js';
 import { planetNodes, type PlanetNode } from '../src/galaxy/scene.js';
 import { layoutPlanetLabels, planetLabelRank, planetLabelWidth } from '../src/galaxy/planetLabels.js';
 
@@ -179,5 +180,30 @@ describe('a nearer world hides the names behind it', () => {
     ];
     expect(sized([own, side], sizes).map((label) => label.id)).toEqual(['own']);
     expect(sized([front([0, 0, 10]), own, side], sizes).map((label) => label.id)).toEqual(['side']);
+  });
+
+  describe('behind a signal or a pirate fleet (owner 2026-10-08, coordinator 2026-12-30)', () => {
+    const named = () => layoutPlanetLabels({ nodes: [back()], camera: camera(), width: 350, height: 640, selectedId: null, rivals: [], now: 0, inFront: inFront() }).map((label) => label.id);
+    const [plain] = layout([back()]);
+    const at = { x: plain!.left + plain!.width / 2, y: plain!.top + plain!.height / 2, radius: 30 };
+    afterEach(() => { stepAside('signal'); });
+
+    it('a name that falls on it is hidden, and comes back when it is gone', () => {
+      standInFront('signal', [{ ...at, depth: 12 }]);
+      expect(named()).toEqual([]);
+      stepAside('signal');
+      expect(named()).toEqual(['back']);
+    });
+    it('a name beside it, or on a world nearer than it, stays', () => {
+      standInFront('signal', [{ ...at, y: at.y + 60, depth: 12 }]);
+      expect(named()).toEqual(['back']);
+      standInFront('signal', [{ ...at, depth: 40 }]);
+      expect(named()).toEqual(['back']);
+    });
+    it('is as large as it is drawn, and nothing while it is behind the camera', () => {
+      expect(screenDisc(new Vector3(1, 2, -10), 0.5, 700, { width: 350, height: 640 })).toEqual({ x: 245, y: 180, radius: 35, depth: 10 });
+      standInFront('signal', [screenDisc(new Vector3(0, 0, 5), 9, 700, { width: 350, height: 640 })]);
+      expect(named()).toEqual(['back']);
+    });
   });
 });

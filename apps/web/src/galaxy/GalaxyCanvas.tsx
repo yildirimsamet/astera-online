@@ -174,6 +174,7 @@ import { staleness } from '../lib/time.js';
 import { CommanderShipLabels, GalaxyV2Context } from './CommanderShipLabel.js';
 import { recordAgeMinutes } from '../lib/dossier.js';
 import { RankBadge } from './RankBadge.jsx';
+import { inFront } from './inFront.js';
 import { layoutPlanetLabels, planetLabelRank, PLANET_LABEL_MAX_WIDTH, PLANET_LABEL_DETAIL_MAX_WIDTH, type PlanetLabelSize } from './planetLabels.js';
 import { Flag } from '../v2/identity/Flag.js';
 import { useBaseGame } from '../v2base/baseGame.js';
@@ -1176,8 +1177,8 @@ export function GalaxyCanvas({
           onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
         {baseSignals && <BaseSignals {...baseSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
           onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
-        {pirateFleets && pirateFleets.length > 0 && <Suspense fallback={null}><PirateFleets fleets={pirateFleets} focusedId={focus?.kind === 'pirateFleet' ? focus.id : null} pending={pending} contacts={contacts}
-          onSelect={id => { onFocus({ kind: 'pirateFleet', id }); }} /></Suspense>}
+        {pirateFleets && pirateFleets.length > 0 && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><PirateFleets fleets={pirateFleets} focusedId={focus?.kind === 'pirateFleet' ? focus.id : null} pending={pending} contacts={contacts}
+          onSelect={id => { onFocus({ kind: 'pirateFleet', id }); }} /></Suspense></SkinAssetBoundary>}
         {furnaceOverload && (
           <Suspense fallback={null}>
             <FurnaceOverloadFx position={home} radius={nodes.find((n) => n.id === activePlanetId)?.radius ?? 0.6} active />
@@ -1279,10 +1280,10 @@ export function GalaxyCanvas({
         </Suspense>}
         {watched && watched.length > 0 && <Suspense fallback={null}><JumpWatch flights={watched} /></Suspense>}
         {flight && <Suspense fallback={null}><LiveJumpScene jump={flight.jump} world={flight.world} offset={toWorld(mainOffset ?? NO_OFFSET)} /></Suspense>}
-        {observedParkedShips(planets).map(park => <Suspense key={park.planetId} fallback={null}>
+        {observedParkedShips(planets).map(park => <SkinAssetBoundary key={park.planetId} fallback={null}><Suspense fallback={null}>
           <ParkedShipModel park={park} nodes={nodes} own={false} onSelect={() => { onFocus({ kind: 'planet', id: park.planetId }); }} />
-        </Suspense>)}
-        {parkedShip && onOpenShip && !flight && <Suspense fallback={null}><ParkedShipModel park={parkedShip} nodes={nodes} onSelect={onOpenShip} /></Suspense>}
+        </Suspense></SkinAssetBoundary>)}
+        {parkedShip && onOpenShip && !flight && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><ParkedShipModel park={parkedShip} nodes={nodes} onSelect={onOpenShip} /></Suspense></SkinAssetBoundary>}
         {homewardShip && onOpenShip && <Suspense fallback={null}><HomewardShipModel home={homewardShip} nodes={nodes} onSelect={onOpenShip} /></Suspense>}
         <Shields nodes={nodes} ownLevel={aegisLevel} ownId={selfId} />
         <OwnFleets
@@ -1630,7 +1631,7 @@ export function Labels({
     if (clock.current < 0.1) return;
     clock.current = 0;
 
-    const placements = layoutPlanetLabels({ nodes, camera, width: size.width, height: size.height, selectedId, rivals, now: serverNow(), sizes: sizes.current });
+    const placements = layoutPlanetLabels({ nodes, camera, width: size.width, height: size.height, selectedId, rivals, now: serverNow(), sizes: sizes.current, inFront: inFront() });
     // Camera distance may reorder priorities without changing membership. Keep
     // mounted labels stable so panning does not cause needless React updates.
     const nextIds = placements.map((placement) => placement.id).sort();

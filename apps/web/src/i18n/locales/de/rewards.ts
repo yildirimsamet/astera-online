@@ -146,7 +146,7 @@ export const rewards = {
     eyebrow: 'Community-Bonus',
     handle: '@JoinAstera',
     url: 'https://x.com/JoinAstera',
-    alloy: '-Legierung',
+    alloy: 'Legierung',
     crystal: 'Kristall',
     open: '@JoinAstera auf X öffnen',
     step1: 'Folge @JoinAstera – der Button unten öffnet es in einem neuen Tab.',

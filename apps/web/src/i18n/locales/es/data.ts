@@ -578,9 +578,9 @@ export const directives = {
   scannedTitle_one: 'Alguien te escaneó',
   scannedTitle_other: '{{count}} escanea en tu contra',
   scannedDetail: 'Están intentando conocer tus acciones y defensas. Un Velo reduce lo que su sonda puede revelar.',
-  scannedAction: 'Ver el registro\nLa flota de',
+  scannedAction: 'Ver el registro',
 
-  windowTitle: "{{name}} está ausente",
+  windowTitle: "La flota de {{name}} está ausente",
   windowDetailUnknownJustNow: 'Visto hace un momento. No sabes cuando vuelve.',
   windowDetailUnknown: 'Visto hace {{age}}. No sabes cuando vuelve.',
   windowDetailEta:

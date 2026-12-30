@@ -123,7 +123,7 @@ export const vocabulary = {
     SKIRMISHER: { name: 'Scharmützler', tag: 'Stark gegen Bollwerk; schwach gegen Lanze' },
     BULWARK: { name: 'Bollwerk', tag: 'Stark gegen Lanze; schwach gegen Scharmützler' },
     LANCE: { name: 'Lanze', tag: 'Stark gegen Scharmützler; schwach gegen Bollwerk' },
-    SUPPORT: { name: '-Unterstützung', tag: 'Unbewaffnet; abgedeckt, solange Kriegsschiffe leben' },
+    SUPPORT: { name: 'Unterstützung', tag: 'Unbewaffnet; abgedeckt, solange Kriegsschiffe leben' },
     PHYSICAL: { name: "Physisch", tag: "Kein Klassenbonus; Position und Reichweite entscheiden" },
   },
 
@@ -390,7 +390,7 @@ export const vocabulary = {
   },
 
   resource: {
-    alloy: '-Legierung',
+    alloy: 'Legierung',
     crystal: 'Kristall',
     deuterium: 'Deuterium',
   },

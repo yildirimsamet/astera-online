@@ -19,19 +19,28 @@ const HOLD_LEAD_MS = 2_000;
 /** A touchdown nobody saw (the base left, the scene stalled) lets the bar go after this long. */
 export const HAUL_HOLD_MAX_MS = 8_000;
 
-let held: Haul | null = null;
+type Loot = Haul['loot'];
+/** Each waits for its own: a reward let go never lets go of the rocket landing under it. */
+let holds: { readonly haul: Haul | null; readonly reward: Loot | null } = { haul: null, reward: null };
 let timer = 0;
 const listeners = new Set<() => void>();
-const set = (next: Haul | null) => {
-  window.clearTimeout(timer);
-  if (next) timer = window.setTimeout(releaseHaul, HAUL_HOLD_MAX_MS);
-  if (held === next) return;
-  held = next;
+const set = (next: Partial<typeof holds>) => {
+  holds = { ...holds, ...next };
   for (const tell of listeners) tell();
 };
-export const heldHaul = (): Haul | null => held;
-export function holdHaul(haul: Haul): void { set(haul); }
-export function releaseHaul(): void { set(null); }
+export const heldHaul = (): Haul | null => holds.haul;
+export function holdHaul(haul: Haul): void {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(releaseHaul, HAUL_HOLD_MAX_MS);
+  if (holds.haul !== haul) set({ haul });
+}
+export function releaseHaul(): void {
+  window.clearTimeout(timer);
+  if (holds.haul) set({ haul: null });
+}
+/** A reward's metal waits as long as its window is open: whoever opened it lets it go (`RewardGems`). */
+export function holdReward(reward: Loot): void { set({ reward }); }
+export function releaseReward(): void { if (holds.reward) set({ reward: null }); }
 const subscribe = (tell: () => void) => { listeners.add(tell); return () => { listeners.delete(tell); }; };
 
 /** What the rocket about to land brings into the stores: its raid's loot, as far as there is `room`; null when it is far, home or brings nothing. */
@@ -58,21 +67,17 @@ export function HaulWatch({ due }: { due: Haul | null }): null {
 /** How many pieces fly for `amount`: four for a little, eight when it would fill the store. */
 export const haulIcons = (amount: number, cap: number): number => 4 + Math.round(4 * (cap > 0 ? Math.min(1, amount / cap) : 1));
 
-const RESOURCES = Object.keys(STORE) as WorksResource[];
-type Figures = Record<WorksResource, number>;
-
-/** The bar's stores as they are to be shown: held while a haul lands, then rolling up to the truth. */
-export function useLandedStock<S extends Record<WorksResource, { value: number }>>(stock: S): S {
-  const haul = useSyncExternalStore(subscribe, heldHaul);
-  const values = useRef<Figures>({ alloy: 0, crystal: 0, deuterium: 0 });
-  values.current = { alloy: stock.alloy.value, crystal: stock.crystal.value, deuterium: stock.deuterium.value };
-  /** The figures the landing found, for the resources it brings; `seconds` into the roll once it is let go. */
-  const [landing, setLanding] = useState<{ from: Partial<Figures>; seconds: number } | null>(null);
+/** One store's figure as it is to be shown: what it was when it began to wait, then rolling up to `value` once let go. */
+function useLanded(value: number, waits: boolean): number {
+  const latest = useRef(value);
+  latest.current = value;
+  /** The figure the landing found; `seconds` into the roll once it is let go. */
+  const [landing, setLanding] = useState<{ from: number; seconds: number } | null>(null);
   const waited = useRef(false);
   useEffect(() => {
-    if (haul) {
+    if (waits) {
       waited.current = true;
-      setLanding({ from: Object.fromEntries(RESOURCES.filter((r) => haul.loot[STORE[r]] > 0).map((r) => [r, values.current[r]])), seconds: 0 });
+      setLanding({ from: latest.current, seconds: 0 });
       return undefined;
     }
     if (!waited.current) return undefined;
@@ -87,12 +92,17 @@ export function useLandedStock<S extends Record<WorksResource, { value: number }
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); };
-  }, [haul]);
-  if (landing === null) return stock;
-  const shown = (r: WorksResource) => {
-    const { value } = stock[r];
-    const from = landing.from[r];
-    return from === undefined || from >= value ? stock[r] : { ...stock[r], value: haul ? from : countUp(from, value, landing.seconds) };
-  };
-  return { ...stock, alloy: shown('alloy'), crystal: shown('crystal'), deuterium: shown('deuterium') };
+  }, [waits]);
+  if (landing === null || landing.from >= value) return value;
+  return waits ? landing.from : countUp(landing.from, value, landing.seconds);
+}
+
+/** The bar's stores as they are to be shown: held while a haul lands or a reward is collected, then rolling up to the truth. */
+export function useLandedStock<S extends Record<WorksResource, { value: number }>>(stock: S): S {
+  const { haul, reward } = useSyncExternalStore(subscribe, () => holds);
+  const waits = (r: WorksResource): boolean => (haul?.loot[STORE[r]] ?? 0) > 0 || (reward?.[STORE[r]] ?? 0) > 0;
+  const alloy = useLanded(stock.alloy.value, waits('alloy'));
+  const crystal = useLanded(stock.crystal.value, waits('crystal'));
+  const deuterium = useLanded(stock.deuterium.value, waits('deuterium'));
+  return { ...stock, alloy: { ...stock.alloy, value: alloy }, crystal: { ...stock.crystal, value: crystal }, deuterium: { ...stock.deuterium, value: deuterium } };
 }

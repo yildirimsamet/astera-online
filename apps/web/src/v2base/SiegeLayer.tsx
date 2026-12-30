@@ -2,6 +2,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import * as THREE from 'three';
 import { GRID, SHIP_TYPES, type CommanderHull } from '@astera/rules/base2d';
+import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { battleHaptic, landHaptic } from './battleHaptics.js';
 import { BATTLE_LIGHT, flashesOf, litSlots, type Lit } from './battleLight.js';
 import { BattleBed } from './battleBed.js';
@@ -461,7 +462,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       <group ref={group} />
       <FieldFrames live={live} side={live.battle?.side ?? live.side} stage={frameStage(live)} />
       <TauntRings ref={rings} />
-      <BattleMarks ref={marks} />
+      <SkinAssetBoundary fallback={null}><BattleMarks ref={marks} /></SkinAssetBoundary>
       <Exhaust ref={exhaust} />
       <GroundShadows ref={shadows} />
       <TeamBases ref={bases} />
@@ -471,8 +472,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       <AbilityReach live={live} />
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
-      <Suspense fallback={null}><Rocket live={live} wound={wound} speed={speed} spawn={(m) => fx.current?.spawn(m)} clanFlag={clanFlag} sound={voice.sound} /></Suspense>
-      {live.fieldOnly && <Suspense fallback={null}><MotherShip live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} sound={voice.sound} /></Suspense>}
+      <SkinAssetBoundary fallback={null}><Suspense fallback={null}><Rocket live={live} wound={wound} speed={speed} spawn={(m) => fx.current?.spawn(m)} clanFlag={clanFlag} sound={voice.sound} /></Suspense></SkinAssetBoundary>
+      {live.fieldOnly && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><MotherShip live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} sound={voice.sound} /></Suspense></SkinAssetBoundary>}
       <Chunks ref={chunks} pace={pace} />
       <Wrecks ref={wrecks} pace={pace} />
       <CapsuleZones live={live} />
