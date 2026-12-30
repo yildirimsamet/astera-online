@@ -443,9 +443,10 @@ function siegeMarks(siege: SiegeState, u: SiegeUnit, alone: boolean): SiegeBuild
   const apart = (b: SiegeBuilding): number => dist(u.x, u.y, b.cx, b.cy);
   if (u.commander === 'AKINCI') {
     const { siegeReach } = COMMANDER_HULL_SPECS.AKINCI.salvo;
-    const inReach = (list: SiegeBuilding[]): SiegeBuilding | undefined => list.filter((b) => apart(b) <= (alone ? 6.5 : siegeReach)).sort(nearestTo(u))[0];
+    const inReach = (list: SiegeBuilding[]): SiegeBuilding | undefined => list.filter((b) => apart(b) <= siegeReach).sort(nearestTo(u))[0];
     const mark = inReach(guns(siege)) ?? inReach(siege.buildings.filter((b) => b.alive && b.revealed));
-    return mark ? [mark] : null;
+    // Alone it waits until it is closer, but for the same mark: a replay casts at this tick as a tap.
+    return mark && (!alone || apart(mark) <= 6.5) ? [mark] : null;
   }
   if (u.commander === 'HISAR') {
     const near = guns(siege).filter((b) => b.locked <= 0 && apart(b) <= 7.5);

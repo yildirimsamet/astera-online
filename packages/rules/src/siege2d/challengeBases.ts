@@ -85,13 +85,13 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
   SWARM_NEST: () => ({
     ...grown(5, 3, (ready) => keep(ready, { HARPOON: 2, ALLOY_REFINERY: 2, CRYSTAL_EXTRACTOR: 2 })),
     held: [hangar(1, ['SWARM', 1, 3]), hangar(2, ['SWARM', 1, 3]), hangar(3, ['HUNTER', 1, 2])], formation: 'PINCER',
-    ships: [loan('BULWARK', 5), loan('SHIELD', 4), loan('BOMBER', 5, 1, 'POWER_CORE'), loan('COLOSSUS', 1), loan('VORTEX', 3, 2, 'POWER_CORE'), loan('REPAIR', 4)],
+    ships: [loan('BULWARK', 5), loan('SHIELD', 4), loan('BOMBER', 5, 3, 'POWER_CORE'), loan('COLOSSUS', 1), loan('VORTEX', 3, 2, 'POWER_CORE'), loan('REPAIR', 4)],
     capsules: { BLIGHT: 1, MEND: 1 },
   }),
   /** Armour, barriers and menders: what does not break the armour only scratches it. */
   IRON_WALL: () => ({
     ...grown(5, 4, (ready) => keep(ready, { BASTION: 2, HARPOON: 2, ALLOY_REFINERY: 2, CRYSTAL_EXTRACTOR: 2 })),
-    held: [hangar(1, ['BULWARK', 2, 2]), hangar(2, ['SHIELD', 2, 1], ['GUARDIAN', 1, 1]), hangar(3, ['REPAIR', 1, 2])], formation: 'FORTRESS',
+    held: [hangar(1, ['BULWARK', 2, 1]), hangar(2, ['SHIELD', 2, 1], ['GUARDIAN', 1, 1]), hangar(3, ['REPAIR', 1, 1])], formation: 'FORTRESS',
     ships: [loan('BULWARK', 4), loan('SNIPER', 2), loan('HOOK', 1), loan('LANCER', 4), loan('SHREDDER', 5, 3, 'POWER_CORE'), loan('REPAIR', 3)],
     capsules: { PLASMA: 2, MEND: 1 },
   }),
@@ -112,7 +112,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       ['plasma_mine-6', 9, 18], ['pulse_spring-4', 9, 21], ['emp_trap-2', 9, 25],
     ])),
     held: [hangar(1, ['HUNTER', 2, 2]), hangar(2, ['SNIPER', 2, 1], ['BOMBER', 2, 1])], formation: 'STANDARD',
-    ships: [loan('SWARM', 4), loan('BULWARK', 3), loan('MIRROR', 1), loan('SNIPER', 3), loan('SHREDDER', 4), loan('REPAIR', 3)],
+    ships: [loan('SWARM', 5), loan('BULWARK', 3), loan('MIRROR', 1), loan('SNIPER', 3), loan('SHREDDER', 4), loan('REPAIR', 3)],
     capsules: { MEND: 2, RAGE: 1 },
   }),
   /** A long way from one end to the other: the clock is the enemy. */
@@ -137,7 +137,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
   BACK_DOOR: () => ({
     ...grown(5, 9, (ready) => standAll(keep(ready, { BASTION: 2, HARPOON: 3, ALLOY_REFINERY: 4, CRYSTAL_EXTRACTOR: 4 }),
       [['bastion-1', 31, 14], ['harpoon-1', 31, 20], ['bastion-2', 31, 27], ['harpoon-2', 27, 17], ['harpoon-3', 27, 25], ['mortar-1', 26, 12], ['thorn-1', 35, 17]])),
-    held: [hangar(1, ['BULWARK', 3, 1]), hangar(2, ['SNIPER', 2, 2], ['BOMBER', 1, 1]), hangar(3, ['HUNTER', 2, 2])], formation: 'STANDARD',
+    held: [hangar(1, ['BULWARK', 3, 2]), hangar(2, ['SNIPER', 2, 2], ['BOMBER', 1, 1]), hangar(3, ['HUNTER', 2, 3])], formation: 'STANDARD',
     ships: [loan('SWARM', 5), loan('MIRROR', 1), loan('SNIPER', 1), loan('BOMBER', 4), loan('SHREDDER', 4, 2, 'POWER_CORE'), loan('REPAIR', 1)],
     capsules: { RAGE: 1, PLASMA: 1 },
   }),
@@ -145,8 +145,8 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
   SHELL_STORM: () => ({
     ...grown(7, 42, (ready) => standAll(keep(ready, { THORN: 0, ARC_PYLON: 0, MORTAR: 3, BASTION: 2, HARPOON: 1, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 }),
       [['mortar-1', 21, 16], ['mortar-2', 16, 25], ['mortar-3', 26, 25]])),
-    held: [hangar(1, ['BOMBER', 1, 2]), hangar(2, ['SHIELD', 1, 1]), hangar(3, ['SNIPER', 1, 1])], formation: 'STANDARD',
-    ships: [loan('SHIELD', 4), loan('GUARDIAN', 4), loan('BULWARK', 5), loan('HUNTER', 4), loan('ASSASSIN', 1, 2, 'POWER_CORE'), loan('COLOSSUS', 3)],
+    held: [hangar(1, ['BOMBER', 1, 1]), hangar(2, ['SHIELD', 1, 1]), hangar(3, ['SNIPER', 1, 1])], formation: 'STANDARD',
+    ships: [loan('SHIELD', 4), loan('GUARDIAN', 4), loan('BULWARK', 5), loan('HUNTER', 5), loan('ASSASSIN', 1, 2, 'POWER_CORE'), loan('COLOSSUS', 3)],
     capsules: { MEND: 1, SMOKE: 2 },
   }),
   /** No heavy ship on loan: speed and aim have to do what armour does elsewhere. */
@@ -159,7 +159,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
   /** Guardians at home: what is fired from outside a dome stays outside it. */
   UNDER_DOMES: () => ({
     ...grown(6, 28, (ready) => keep(ready, { THORN: 1, MORTAR: 0, BASTION: 1, HARPOON: 2, ALLOY_REFINERY: 3, CRYSTAL_EXTRACTOR: 3 })),
-    held: [hangar(1, ['GUARDIAN', 2, 1], ['SNIPER', 2, 1]), hangar(2, ['GUARDIAN', 2, 1]), hangar(3, ['LANCER', 1, 1])], formation: 'FORTRESS',
+    held: [hangar(1, ['GUARDIAN', 2, 1], ['SNIPER', 2, 1]), hangar(2, ['GUARDIAN', 2, 1])], formation: 'FORTRESS',
     ships: [loan('SWARM', 5, 2, 'POWER_CORE'), loan('BULWARK', 4), loan('HUNTER', 4), loan('HOOK', 2), loan('SHREDDER', 4, 2, 'POWER_CORE'), loan('REPAIR', 5)],
     capsules: { PLASMA: 1, MEND: 1, RAGE: 1 },
   }),
@@ -177,7 +177,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       ['mortar-1', 11, 21], ['thorn-1', 11, 16], ['bastion-1', 7, 18], ['harpoon-1', 7, 24], ['alloy_storage-1', 11, 26], ['crystal_storage-1', 7, 13],
       ['mortar-2', 31, 21], ['thorn-2', 31, 26], ['bastion-2', 35, 24], ['harpoon-2', 35, 18], ['alloy_storage-2', 31, 16], ['crystal_storage-2', 35, 29],
     ])),
-    held: [hangar(1, ['SWARM', 1, 1]), hangar(2, ['SHIELD', 2, 1]), hangar(3, ['HUNTER', 1, 1])], formation: 'PINCER',
+    held: [hangar(1, ['SWARM', 1, 1])], formation: 'PINCER',
     ships: [loan('SHIELD', 5), loan('COLOSSUS', 1), loan('HUNTER', 5), loan('BOMBER', 5, 2, 'POWER_CORE'), loan('VORTEX', 3, 2, 'POWER_CORE'), loan('LANCER', 4)],
     capsules: { RAGE: 2, MEND: 1 },
   }),

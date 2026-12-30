@@ -108,10 +108,18 @@ function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
     // it stands up to `GUARD_SLACK` off its post (units.ts): a ship counts as under its dome only that much inside it
     const under = (x: number, y: number, from: readonly SiegeUnit[] = covered): SiegeUnit[] =>
       from.filter((o) => !taken.has(o) && gapOf(o, x, y) <= g.dome - GUARD_SLACK);
-    const held = (x: number, y: number, from?: readonly SiegeUnit[]): number => under(x, y, from).reduce((sum, o) => sum + coverValue(o), 0);
+    const held = (x: number, y: number, from: readonly SiegeUnit[] = covered): number => {
+      let sum = 0;
+      for (const o of from) if (!taken.has(o) && gapOf(o, x, y) <= g.dome - GUARD_SLACK) sum += coverValue(o);
+      return sum;
+    };
     const score = (x: number, y: number, from?: readonly SiegeUnit[]): number => held(x, y, from) / (1 + gapOf(g, x, y) / g.speed / TRAVEL_SECONDS);
-    const clear = (x: number, y: number, hulls: readonly SiegeUnit[] = side): boolean =>
-      open(x, y) && hulls.every((v) => v === g || gapOf(v, x, y) >= roomOf(v.ship) + roomOf(g.ship));
+    const room = roomOf(g.ship);
+    const clear = (x: number, y: number, hulls: readonly SiegeUnit[] = side): boolean => {
+      if (!open(x, y)) return false;
+      for (const v of hulls) if (v !== g && gapOf(v, x, y) < roomOf(v.ship) + room) return false;
+      return true;
+    };
     const free = g.order < 0;
     const had = g.ward >= 0 ? state.units[g.ward] : undefined;
     let best: { by: SiegeUnit; dx: number; dy: number } | undefined, bestScore = 0;
@@ -121,7 +129,9 @@ function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
     };
     const posts = (o: SiegeUnit, hulls?: readonly SiegeUnit[]): (readonly [number, number])[] => {
       const reach = roomOf(o.ship) + roomOf(g.ship) + GUARD_GAP;
-      return POST_WAYS.map(([wx, wy]) => [wx * reach, wy * reach] as const).filter(([dx, dy]) => clear(o.x + dx, o.y + dy, hulls));
+      const out: (readonly [number, number])[] = [];
+      for (const [wx, wy] of POST_WAYS) if (clear(o.x + wx * reach, o.y + wy * reach, hulls)) out.push([wx * reach, wy * reach]);
+      return out;
     };
     // It keeps the ship it is set by: its post while that is open ground; once its ship has walked it into a building
     // or a wall, another post by the same ship, held as firmly (at a base the ships walk along the buildings). While its

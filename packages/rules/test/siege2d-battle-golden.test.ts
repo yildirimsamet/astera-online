@@ -166,32 +166,32 @@ const GOLDEN: Record<string, Record<string, string>> = {
     lateGame: '9829de66@5132 ATTACK 100% 3★',
   },
   // 2026-12-30: v5.3 — the siege's blows and shots fly and hurt as they land (rounds.ts); the hash holds the rounds in the
-  // air. homeHolds never reaches the base and keeps its pin.
+  // air. The field is v5.1's tick for tick: homeHolds never reaches the base and keeps its pin.
   'v5.3': {
-    fieldAndSiege: '9361e1ce@4358 ATTACK 100% 3★',
-    emptySky: '2ccaa5d7@5278 ATTACK 100% 3★',
-    homeHolds: 'e7acab42@419 DEFENSE 0% 0★',
-    lateGame: 'e286401a@5400 ATTACK 96% 2★',
+    fieldAndSiege: '40697ec5@4764 ATTACK 100% 3★',
+    emptySky: 'e04cadf6@5400 ATTACK 58% 1★',
+    homeHolds: '844f6b42@419 DEFENSE 0% 0★',
+    lateGame: '260c1a3e@5400 ATTACK 87% 2★',
   },
 };
 
-/** v5.2 with a Commander Ship on one side: taken before the hunt between two of them was written, which must not move them. */
+/** v5.3 with a Commander Ship on one side. */
 const ONE_SHIP: Record<string, string> = {
-  'AKINCI v -': 'f9a15a23@4230 ATTACK 100% 3★',
-  'HISAR v -': 'e6e97aaa@4542 ATTACK 100% 3★',
-  'KILAVUZ v -': '3cc269d7@4017 ATTACK 100% 3★',
-  '- v AKINCI': '6dd74ec0@5400 ATTACK 48% 0★',
-  '- v HISAR': '8494c1d6@5400 ATTACK 58% 1★',
-  '- v KILAVUZ': 'ba016abe@5400 ATTACK 93% 2★',
+  'AKINCI v -': 'fa4a7c6c@3765 ATTACK 100% 3★',
+  'HISAR v -': 'a4a32bdf@3865 ATTACK 100% 3★',
+  'KILAVUZ v -': '0368219d@3490 ATTACK 100% 3★',
+  '- v AKINCI': '0373305c@5200 ATTACK 100% 3★',
+  '- v HISAR': '118ad619@5400 ATTACK 48% 0★',
+  '- v KILAVUZ': 'e8c2917f@5400 ATTACK 51% 1★',
 };
-/** v5.2 with one on both sides, where one hunts the other (`quarryOf`, 2026-12-30). */
+/** v5.3 with one on both sides, where one hunts the other (`quarryOf`, 2026-12-30). */
 const TWO_SHIPS: Record<string, string> = {
-  'HISAR v AKINCI': '01e6a32d@5400 ATTACK 67% 2★',
-  'AKINCI v KILAVUZ': '05dc9a90@4550 ATTACK 100% 3★',
-  'KILAVUZ v HISAR': 'd4e9b9e6@3583 ATTACK 100% 3★',
-  'AKINCI v HISAR': '734797a8@3671 ATTACK 100% 3★',
-  'KILAVUZ v AKINCI': 'f68f3c5b@4080 ATTACK 100% 3★',
-  'HISAR v KILAVUZ': '4373a76f@5245 ATTACK 100% 3★',
+  'HISAR v AKINCI': '0b7580ec@3849 ATTACK 100% 3★',
+  'AKINCI v KILAVUZ': 'dbcdceef@3688 ATTACK 100% 3★',
+  'KILAVUZ v HISAR': '84ba430c@4434 ATTACK 100% 3★',
+  'AKINCI v HISAR': '87900420@5400 ATTACK 54% 1★',
+  'KILAVUZ v AKINCI': 'a8d82996@4227 ATTACK 100% 3★',
+  'HISAR v KILAVUZ': '69a36599@4349 ATTACK 100% 3★',
 };
 /** Every bit of the battle after every tick, and how it ended. */
 const pinOf = (build: () => BattleInput): string => {

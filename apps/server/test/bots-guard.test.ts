@@ -119,10 +119,10 @@ describe('paid guard development in an active season', () => {
     await giveUnits(f.db, seat.planetId, { DART: 60, PROSPECTOR: 2, COURIER: 2, THORN: 4, HARPOON: 2, BASTION: 2 });
     const goals = guardGoals(await view());
     expect(goals.find(g => g.kind === 'building' && g.id === 'HANGAR')?.target).toBe(3);
-    const before = await f.db.select().from(units).where(eq(units.planetId, seat.planetId));
+    const before = await f.db.select().from(units).where(eq(units.planetId, seat.planetId)).orderBy(units.hull);
     await grant(f.db, seat.planetId, 25_000, 12_000);
     await runBotTurn(f.db, f.clock, seat, silent);
-    expect(await f.db.select().from(units).where(eq(units.planetId, seat.planetId))).toEqual(before);
+    expect(await f.db.select().from(units).where(eq(units.planetId, seat.planetId)).orderBy(units.hull)).toEqual(before);
     const orders = await f.db.select().from(buildOrders).where(and(eq(buildOrders.planetId, seat.planetId), eq(buildOrders.subject, 'HANGAR')));
     expect(orders.length).toBeGreaterThan(0);
   });

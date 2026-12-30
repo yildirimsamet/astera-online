@@ -27,10 +27,10 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-25 (v4.5, owner: three drones, never stronger than before): a Swarm is three drones of 78 hull and a blow each 0.75 s.
   // 2026-12-24 (v5.0): the EMP's wider pulse and heavier shot, the wider well and the frailer Lancer move all four.
   // 2026-12-30 (v5.3, owner): blows and shots fly and hurt as they land: all four move.
-  km5Mixed: '88d6ce7a@5036 61% 2★',
-  specialsRaid: 'd851b3c0@1769 19% 0★',
-  capsulesRaid: 'eabadc8a@4829 61% 2★',
-  g9SynergyRaid: '96198558@4924 100% 3★',
+  km5Mixed: '055ace6e@4977 67% 2★',
+  specialsRaid: 'afd3e75a@2151 19% 0★',
+  capsulesRaid: '1a64f339@5400 48% 0★',
+  g9SynergyRaid: '5ccd9111@5400 90% 2★',
 };
 
 describe('siege2d golden sieges', () => {

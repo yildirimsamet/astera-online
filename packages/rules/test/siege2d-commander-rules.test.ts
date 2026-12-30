@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMANDER_EDGE, COMMANDER_HULLS, COMMANDER_HULL_SPECS, commanderEdge, type CommanderHull } from '../src/base2d/index.js';
+import { COMMANDER_EDGE, COMMANDER_HULLS, COMMANDER_HULL_SPECS, commanderEdge, templateBase, type CommanderHull } from '../src/base2d/index.js';
 import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS, MEYDAN, battleResult, commanderAbilityBlocked, commanderFits, commanderSpot, createBattle, formationPlaces, hashBattle,
   isHeroAbilityCommand, placeRoom, runBattle, sampleKm5Base, stepBattle, validateBattle, queueHeroAbility, type BattleCommand, type PlanCommand, type BattleState, type FleetShip, type Formation,
@@ -64,19 +64,21 @@ describe('the ability is never spent for nothing (B3)', () => {
   });
 
   it('Kılavuz over the base slows every gun it reaches', () => {
-    const s = start('KILAVUZ', []);
     let slowed = 0;
-    while (!s.finished) {
-      const cast = s.phase === 'SIEGE' && commanderAbilityBlocked(s) === null;
-      if (cast) queueHeroAbility(s, { tick: s.tick, hero: true });
-      const u = s.siege.units.find((x) => x.commander);
-      const reach = COMMANDER_HULL_SPECS.KILAVUZ.breaker.siegeReach;
-      const near = cast ? s.siege.buildings.filter((b) => b.alive && b.revealed && b.isDefense && Math.hypot(b.cx - u!.x, b.cy - u!.y) <= reach - 0.3) : [];
-      stepBattle(s);
-      if (!cast) continue;
-      for (const b of near) if (b.alive) { expect(b.slowed).toBeGreaterThan(60); slowed++; }
+    const { side, places } = plan();
+    for (const seed of [1, 2, 3, 4]) {
+      const s = createBattle({ ...input('KILAVUZ', []), layout: templateBase(5, seed), plan: { side, places } });
+      while (!s.finished) {
+        const cast = s.phase === 'SIEGE' && commanderAbilityBlocked(s) === null;
+        if (cast) queueHeroAbility(s, { tick: s.tick, hero: true });
+        const u = s.siege.units.find((x) => x.commander);
+        const reach = COMMANDER_HULL_SPECS.KILAVUZ.breaker.siegeReach;
+        const near = cast ? s.siege.buildings.filter((b) => b.alive && b.revealed && b.isDefense && Math.hypot(b.cx - u!.x, b.cy - u!.y) <= reach - 0.3) : [];
+        stepBattle(s);
+        for (const b of near) if (b.alive) { expect(b.slowed).toBeGreaterThan(60); slowed++; }
+      }
     }
-    expect(slowed).toBeGreaterThan(0);
+    expect(slowed).toBeGreaterThan(3);
   });
 });
 
@@ -258,4 +260,19 @@ describe('two Commander Ships find each other in a full fleet (2026-12-30)', () 
     const end = (): string => { const s = duel('KILAVUZ', 'HISAR', 45); fieldTo(s, () => false); return hashBattle(s); };
     expect(end()).toBe(end());
   });
+});
+
+describe('what the ship chose by itself plays again as taps (B4)', () => {
+  it.each(COMMANDER_HULLS)('%s: the same battle to the same end', (hull) => {
+    const fleet = of([['SHIELD', 4], ['SNIPER', 6], ['BOMBER', 2]]), { side, places } = plan(fleet);
+    // Bases where, alone, Akıncı stood by a building with a gun farther off, and a tap took the gun (2026-12-30).
+    for (const [km, seed] of [[5, 2], [5, 7], [5, 12], [6, 8], [6, 12], [7, 7], [7, 8]] as const) {
+      const ground = { ...input(hull, []), fleet, attackerCommander: { hull, level: 5 }, layout: templateBase(km, seed), seed };
+      const alone = createBattle({ ...ground, plan: { side, places }, autoCommanderFrom: 0 });
+      while (!alone.finished) stepBattle(alone);
+      const again = runBattle(ground, [plan(fleet), ...alone.soloCasts.map((tick) => ({ tick, hero: true as const }))], null);
+      const end = (b: BattleState) => { const r = battleResult(b); return [b.tick, r.percent, r.stars, r.ships.map((u) => u.hpLost)]; };
+      expect(end(again), `KM ${String(km)}, seed ${String(seed)}, casts ${alone.soloCasts.join(' ')}`).toEqual(end(alone));
+    }
+  }, 60_000);
 });

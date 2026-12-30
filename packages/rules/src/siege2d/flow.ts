@@ -32,30 +32,31 @@ class Heap {
   private d: number[] = [];
   private t: number[] = [];
   get size(): number { return this.t.length; }
-  private less(a: number, b: number): boolean { return this.d[a]! < this.d[b]! || (this.d[a] === this.d[b] && this.t[a]! < this.t[b]!); }
-  private swap(a: number, b: number): void {
-    [this.d[a], this.d[b]] = [this.d[b]!, this.d[a]!];
-    [this.t[a], this.t[b]] = [this.t[b]!, this.t[a]!];
-  }
   push(dist: number, tile: number): void {
-    this.d.push(dist); this.t.push(tile);
-    for (let i = this.t.length - 1; i > 0;) { const p = (i - 1) >> 1; if (!this.less(i, p)) break; this.swap(i, p); i = p; }
-  }
-  pop(): [number, number] {
-    const top: [number, number] = [this.d[0]!, this.t[0]!];
-    const lastD = this.d.pop()!; const lastT = this.t.pop()!;
-    if (this.t.length > 0) {
-      this.d[0] = lastD; this.t[0] = lastT;
-      for (let i = 0; ;) {
-        const l = 2 * i + 1, r = l + 1;
-        let m = i;
-        if (l < this.t.length && this.less(l, m)) m = l;
-        if (r < this.t.length && this.less(r, m)) m = r;
-        if (m === i) break;
-        this.swap(i, m); i = m;
-      }
+    const { d, t } = this;
+    let i = t.length;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (d[p]! < dist || (d[p] === dist && t[p]! <= tile)) break;
+      d[i] = d[p]!; t[i] = t[p]!; i = p;
     }
-    return top;
+    d[i] = dist; t[i] = tile;
+  }
+  /** The nearest of all, ties by tile: its distance and tile, before `pop` takes it out. */
+  get dist(): number { return this.d[0]!; }
+  get tile(): number { return this.t[0]!; }
+  pop(): void {
+    const { d, t } = this, dist = d.pop()!, tile = t.pop()!, n = t.length;
+    if (n === 0) return;
+    let i = 0;
+    for (;;) {
+      let m = 2 * i + 1;
+      if (m >= n) break;
+      if (m + 1 < n && (d[m + 1]! < d[m]! || (d[m + 1] === d[m] && t[m + 1]! < t[m]!))) m++;
+      if (dist < d[m]! || (dist === d[m] && tile <= t[m]!)) break;
+      d[i] = d[m]!; t[i] = t[m]!; i = m;
+    }
+    d[i] = dist; t[i] = tile;
   }
 }
 
@@ -63,24 +64,27 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean, throu
   const dist = new Float64Array(N * N).fill(Number.POSITIVE_INFINITY);
   const closed = closedTiles(state, targetIdx);
   const wall = (i: number): boolean => !ignoreWalls && state.walls[i]! > 0;
-  const enter = (i: number): number => closed[i] === 1 ? THROUGH : wall(i) ? wallCost(state.walls[i]!) : 1;
-  const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < N && y < N && closed[y * N + x] === 0;
   const heap = new Heap();
   const t = state.buildings[targetIdx]!;
   for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) { dist[y * N + x] = 0; heap.push(0, y * N + x); }
   while (heap.size > 0) {
-    const [d, i] = heap.pop();
+    const d = heap.dist, i = heap.tile;
+    heap.pop();
     if (d > dist[i]!) continue;
     const x = i % N, y = (i - x) / N;
-    for (const [dx, dy] of STEPS) {
-      const nx = x + dx, ny = y + dy;
-      if (!open(nx, ny) && !(through && dx * dy === 0 && nx >= 0 && ny >= 0 && nx < N && ny < N)) continue;
-      const n = ny * N + nx;
-      let step = enter(n);
-      if (dx !== 0 && dy !== 0) {
-        if (!open(x + dx, y) || !open(x, y + dy) || wall(y * N + x + dx) || wall((y + dy) * N + x) || wall(n)) continue;
-        step = DIAGONAL;
-      }
+    for (let k = 0; k < STEPS.length; k++) {
+      const dx = STEPS[k]![0], dy = STEPS[k]![1], nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const n = ny * N + nx, diagonal = dx !== 0 && dy !== 0;
+      // No step costs less than this one: the tile is as near already (CPU, EN-19: most looks end here).
+      if (d + (diagonal ? DIAGONAL : 1) >= dist[n]!) continue;
+      const shut = closed[n] === 1;
+      if (shut && (!through || diagonal)) continue;
+      let step = DIAGONAL;
+      if (diagonal) {
+        const side = y * N + nx, ahead = ny * N + x;
+        if (closed[side] === 1 || closed[ahead] === 1 || wall(side) || wall(ahead) || wall(n)) continue;
+      } else step = shut ? THROUGH : wall(n) ? wallCost(state.walls[n]!) : 1;
       if (d + step < dist[n]!) { dist[n] = d + step; heap.push(d + step, n); }
     }
   }

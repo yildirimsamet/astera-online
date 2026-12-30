@@ -96,9 +96,9 @@ finish the review's remaining regression gates before calling the release ready.
 
 ### Growth release: migrations 0291 to 0300 (Astera v2, 2026-12-29)
 
-One release carries ten migrations, battle engine v5.2 and two operator commands. Order:
+One release carries ten migrations, battle engine v5.3 and two operator commands. Order:
 
-1. Pick the moment by "A new battle engine" in section 11: the engine goes from v5.0 to v5.2.
+1. Pick the moment by "A new battle engine" in section 11: the engine goes from v5.0 to v5.3.
 2. Back up, then migrate with the new image while the old APIs serve. All ten are applied in one transaction. They add
    tables, columns and an enum value and widen two checks (`neutral_planet_state.tier`, `planets_controller_kind_check`);
    nothing is dropped or rewritten. The second check scans `planets`.
@@ -108,6 +108,12 @@ One release carries ten migrations, battle engine v5.2 and two operator commands
 4. Prove that every API and worker runs the new image.
 5. `pnpm season open-neutrals`, then the same with `--yes` (next section).
 6. `pnpm season open-pirates`, then the same with `--yes` ("Pirate fleets" below).
+
+Engine v5.3 changes the siege: ships and guns fire rounds that fly over the base and hurt when they land, as on the field,
+so a round can arrive after its gun is gone and a target falls later than it was shot at. The field phase of a battle without a
+Commander Ship is v5.1's, tick for tick. Sieges end differently from v5.0, so old replays keep only their summary. Seven
+weekly challenge bases were tuned again: SWARM_NEST, IRON_WALL, MINEFIELD, BACK_DOOR, SHELL_STORM, UNDER_DOMES and TWIN_FORTS.
+GUN_LINE, whose week ends on 2027-01-04 06:00 UTC, keeps its setup; SWARM_NEST is next and changes, so release as its week opens.
 
 Until step 5 a code rollback is safe on the new schema. After it, fix forward.
 
@@ -125,7 +131,7 @@ The player's side, rehearsed on 2026-12-29 with the production build of the live
   nobody refreshed, which has no switch: the push over the target is what tells its commander.
 - A page nobody refreshed still opens the base, galaxy, records, intel, clan and chat after steps 5 and 6. It shows KM 1 bases,
   does not show pirates, and must update before any battle. When its own fleet attacks alone it goes to the update screen.
-- Replays of v5.0 battles show only their summary, on both pages. The old page gets only the summary of v5.2 battles too.
+- Replays of v5.0 battles show only their summary, on both pages. The old page gets only the summary of v5.3 battles too.
 
 ### Abandoned bases of KM 1 (Astera v2, 2026-12-26)
 

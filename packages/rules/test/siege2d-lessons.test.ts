@@ -80,8 +80,8 @@ describe('the order and the pay', () => {
   });
 });
 
-/** The bounds hold for one engine: a new one is measured again (`node tools/heavy.mjs node_modules/.bin/tsx tools/lesson-difficulty.ts`), a lesson that fails is built anew. v5.2 fights a lesson as v5.1 did: no Commander Ship flies in one. */
-const MEASURED_ON = 'v5.2';
+/** The bounds hold for one engine: a new one is measured again (`node tools/heavy.mjs node_modules/.bin/tsx tools/lesson-difficulty.ts`), a lesson that fails is built anew. Measured on v5.3 on 2026-12-30: all pass. */
+const MEASURED_ON = 'v5.3';
 const RUNS = 100;
 /** The first three end within this for the learner. */
 const SHORT: readonly LessonId[] = LESSON_IDS.slice(0, 3);
