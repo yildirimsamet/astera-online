@@ -48,6 +48,12 @@ describe('the action tile', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('a corner key never grows with its word: a long one is set smaller (owner 2026-12-30)', () => {
+    render(<><ActionTile size="corner" art="/g.webp" label="CONSTRUIRE" onPress={() => undefined} /><ActionTile size="corner" art="/g.webp" label="İnşa et" onPress={() => undefined} /></>);
+    expect(screen.getByRole('button', { name: 'CONSTRUIRE' }).querySelector('.gk-act__name')).toHaveAttribute('data-long');
+    expect(screen.getByRole('button', { name: 'İnşa et' }).querySelector('.gk-act__name')).not.toHaveAttribute('data-long');
+  });
+
   it('supports the compact corner size for base HUD tiles, with its tone and news badge', () => {
     const onPress = vi.fn();
     render(<ActionTile size="corner" art="/g.webp" tone="self" label="Galaksi" news={3} onPress={onPress} />);

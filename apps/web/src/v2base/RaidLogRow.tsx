@@ -37,7 +37,7 @@ export function RaidLogRow({ entry: e, now, onWatch, onShowBase }: { entry: Raid
     <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}
       age={told}
       detail={detail}
-      {...(raider ? { tool: revengeMs > 0
+      {...(raider ? { foot: revengeMs > 0
         ? <GameButton tone="action" size="sm" glyph="attack" detail={countdown(revengeMs)} spoken={t('base2.revenge.takeSpoken', { name: e.opponent, time: countdown(revengeMs) })} onPress={() => { onShowBase?.(raider); }}>{t('base2.revenge.take')}</GameButton>
         : <GameButton size="sm" glyph="target" spoken={t('base2.log.toBaseSpoken', { name: e.opponent })} onPress={() => { onShowBase?.(raider); }}>{t('base2.log.toBase')}</GameButton> } : {})}
       open={{ label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } }}>

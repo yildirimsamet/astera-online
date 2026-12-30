@@ -88,7 +88,7 @@ describe('the row in the log', () => {
     const key = screen.getByRole('button', { name: t('base2.revenge.takeSpoken', { name: 'Kerem', time: countdown(LEFT) }) });
     expect(key).toHaveTextContent('Rövanş al');
     expect(key).toHaveClass('gk-btn--action');
-    expect(document.querySelector('.gk-news__tool')).toHaveTextContent(countdown(LEFT));
+    expect(document.querySelector('.gk-news__press')).toHaveTextContent(countdown(LEFT));
     expect(screen.queryByText(t('base2.log.toBase'))).toBeNull();
     fireEvent.click(key);
     expect(onShowBase).toHaveBeenCalledWith('p2');
@@ -99,7 +99,7 @@ describe('the row in the log', () => {
     expect(screen.queryByText('Rövanş al')).toBeNull();
     cleanup();
     row({ opponentPlanetId: null, revengeUntil: undefined });
-    expect(document.querySelector('.gk-news__tool')).toBeNull();
+    expect(document.querySelector('.gk-news__press')).toBeNull();
   });
   it('says so on a battle that was a revenge, on both sides', () => {
     for (const role of ['ATTACKER', 'DEFENDER'] as const) {

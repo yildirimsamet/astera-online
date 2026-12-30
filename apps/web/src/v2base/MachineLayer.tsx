@@ -39,7 +39,7 @@ const SOON_MS = 10_000;
 /** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
 const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export function MachineLayer({ machines, marks, boosted, raised, cleared, chosen, items, live, now, onCollect }: {
+export function MachineLayer({ machines, marks, boosted, raised, cleared, chosen, items, live, now, onCollect, onChoose }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
   /** The collectors a raid's boost speeds up: gears turn over them, beside any mark. */
@@ -54,6 +54,8 @@ export function MachineLayer({ machines, marks, boosted, raised, cleared, chosen
   live?: ReadonlyMap<string, Live> | undefined;
   now: number;
   onCollect: (id: string, from: DOMRect) => void;
+  /** The empty runway's sign: to the choice of a Commander Ship. */
+  onChoose: () => void;
 }) {
   const { t } = useTranslation();
   const at = new Map(items.map((i) => [i.id, i]));
@@ -82,7 +84,7 @@ export function MachineLayer({ machines, marks, boosted, raised, cleared, chosen
           <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item, live?.get(item.id)), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
               {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
-                : showMark && mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
+                : showMark && mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} onChoose={onChoose} />}
               {fast && <span className="v2-tag__boost" {...(showMark ? { 'data-beside': '' } : {})}><SiteTag kind="boost" text={t('base2.log.defence.boost', { boostPct: RAID_BOOST_PERCENT })} /></span>}
             </div>
           </Html>
@@ -120,7 +122,7 @@ function Won({ cleared }: { cleared: ClearedNow }) {
   );
 }
 
-function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect: (from: DOMRect) => void }) {
+function Mark({ mark, now, onCollect, onChoose }: { mark: SiteMark; now: number; onCollect: (from: DOMRect) => void; onChoose: () => void }) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -134,6 +136,7 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
             onPress={() => { if (box.current) onCollect(box.current.getBoundingClientRect()); }} />
         </div>
       );
+    case 'choose': return <SiteTag kind="choose" glyph="rocket" label={t('base2.commander.pick')} onPress={onChoose} />;
     case 'blocked': return <SiteTag kind="blocked" resource={NAMES[mark.resource]} text={t('base2.site.storageFull')} />;
     case 'full': return <SiteTag kind="alert" text={t('base2.site.full')} />;
     case 'idle': return <SiteTag kind="idle" glyph={mark.what === 'SHIPYARD' ? 'rocket' : 'flask'} text={t('base2.site.idle')} />;

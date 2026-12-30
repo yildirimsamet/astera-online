@@ -62,6 +62,9 @@ describe('v2 base and shop UX fixes (T-09, T-03, T-04, T-06)', () => {
     expect(roofMarkVisible(job, true)).toBe(false);
     expect(roofMarkVisible(job, false)).toBe(true);
     expect(roofMarkVisible(collect, true)).toBe(true);
+    // The empty runway's sign gives way to its name; the card's "Choose ship" key says the same (owner 2026-12-30).
+    expect(roofMarkVisible({ kind: 'choose' }, true)).toBe(false);
+    expect(roofMarkVisible({ kind: 'choose' }, false)).toBe(true);
     expect(roofMarkVisible(undefined, false)).toBe(false);
   });
 

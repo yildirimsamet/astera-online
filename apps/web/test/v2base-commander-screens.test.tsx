@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commanderPromotionCost, starterBase, xpForNextCommanderLevel, type BaseDoc, type CommanderState } from '@astera/rules/base2d';
 import { keys } from '../src/api/keys.js';
@@ -17,6 +17,7 @@ vi.mock('../src/v2base/CommanderFigure.js', () => ({ CommanderFigure: () => null
 
 const { BaseLaunchSheet } = await import('../src/v2base/BaseLaunchSheet.js');
 const { CommanderSheet } = await import('../src/v2base/CommanderSheet.js');
+const { CommanderWon } = await import('../src/v2base/CommanderWon.js');
 
 const RICH = { ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 };
 beforeEach(async () => { await i18n.changeLanguage('en'); });
@@ -45,6 +46,48 @@ describe('the ship\'s sheet', () => {
     const asked = screen.getByText(/cannot change it later/).closest<HTMLElement>('[role="dialog"], [role="alertdialog"]')!;
     fireEvent.click(within(asked).getByRole('button', { name: 'Yes, choose it' }));
     expect(onCommand).toHaveBeenCalledWith({ kind: 'SELECT_COMMANDER', hull: 'HISAR' });
+  });
+
+  it('the chosen ship lands on the stage, says its name and its ability, and one press leads to the runway (owner 2026-12-30)', () => {
+    vi.useFakeTimers();
+    try {
+      const onCommand = vi.fn(), onChosen = vi.fn();
+      const sheet = (doc: BaseDoc) => <CommanderSheet doc={doc} held={RICH} onCommand={onCommand} onClose={() => undefined} onChosen={onChosen} />;
+      const { rerender } = render(sheet(base()));
+      fireEvent.click(screen.getByRole('tab', { name: /Citadel/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Choose Citadel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Yes, choose it' }));
+      // Refused, or not answered yet: nothing is celebrated.
+      expect(screen.queryByRole('dialog', { name: 'Your Commander Ship' })).toBeNull();
+      rerender(sheet(base({ hull: 'HISAR', level: 1, xp: 0 })));
+      const moment = screen.getByRole('dialog', { name: 'Your Commander Ship' });
+      expect(moment.querySelector('[data-phase]')).toHaveAttribute('data-phase', 'coming');
+      for (const ms of [2_100, 300]) act(() => { vi.advanceTimersByTime(ms); });
+      expect(moment.querySelector('[data-phase]')).toHaveAttribute('data-phase', 'told');
+      expect(within(moment).getByText('Citadel')).toBeTruthy();
+      expect(within(moment).getByText(i18n.t('base2.commander.hulls.HISAR.ability.name'))).toBeTruthy();
+      expect(within(moment).getByText(i18n.t('base2.commander.hulls.HISAR.ability.text'))).toBeTruthy();
+      expect(within(moment).getAllByRole('button')).toHaveLength(1);
+      fireEvent.click(within(moment).getByRole('button', { name: 'Back to base' }));
+      expect(onChosen).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a press on the stage skips the landing; a sheet opened on a ship already chosen shows none', () => {
+    const own: CommanderState = { hull: 'AKINCI', level: 1, xp: 0 };
+    const { rerender } = render(<CommanderSheet doc={base(own)} held={RICH} onCommand={() => undefined} onClose={() => undefined} />);
+    expect(screen.queryByRole('dialog', { name: 'Your Commander Ship' })).toBeNull();
+    rerender(<CommanderWon hull="AKINCI" onDone={() => undefined} />);
+    const stage = screen.getByRole('dialog', { name: 'Your Commander Ship' }).querySelector('[data-phase]')!;
+    fireEvent.click(stage);
+    expect(stage).toHaveAttribute('data-phase', 'told');
+  });
+
+  it('says what the moment says in every language', async () => {
+    for (const language of LANGUAGES) {
+      await i18n.changeLanguage(language);
+      for (const key of ['pick', 'won.title', 'won.home']) expect(i18n.exists(`base2.commander.${key}`, { lng: language, fallbackLng: [] }), `${language} ${key}`).toBe(true);
+    }
   });
 
   it('another ship is only read once one is chosen', () => {

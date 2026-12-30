@@ -3968,6 +3968,11 @@ button.gk-trow:focus-visible {
 .gk-news__door::after {
   content: '›';
 }
+.gk-news__foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 2px var(--gk-s2); }
+.gk-news__foot > span { display: grid; gap: 2px; }
+.gk-news__foot > .gk-news__press { margin-left: auto; pointer-events: auto; }
+/* With its press under the words, the words keep the row to its end. */
+.gk-news:has(.gk-news__press) .gk-news__text { grid-column: 2 / -1; }
 .gk-news__tool {
   position: relative;
   z-index: 1;
@@ -4817,12 +4822,17 @@ button:active > .gk-sheet__grab {
 }
 .gk-dialog__ribbon {
   --cut: 14px;
+  /* Held by its foot: a title of two lines grows up and out of the window, never down over the words. As wide as its words
+     (left at 50% alone, half the window was all it could take). */
   position: absolute;
   left: 50%;
-  top: -14px;
+  bottom: calc(100% - 22px);
   transform: translateX(-50%);
+  width: max-content;
   min-width: 189px;
+  max-width: calc(100% + 8px);
   padding: 7px 25px 8px;
+  text-wrap: balance;
   text-align: center;
   font-size: var(--gk-t-title);
   text-transform: uppercase;
@@ -18309,7 +18319,7 @@ html[data-hud-stage="2"] [data-dock] {
   content: ''; position: absolute; inset: 1.5px 1.5px 2.5px; background: var(--gk-bubble);
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% 17px, calc(100% - 4px) 21px, calc(50% + 3px) 21px, 50% 100%, calc(50% - 3px) 21px, 4px 21px, 0 17px, 0 4px);
 }
-.gk-site__coin img { position: relative; width: 17px; height: 17px; object-fit: contain; }
+.gk-site__coin :is(img, .gk-glyph) { position: relative; width: 17px; height: 17px; object-fit: contain; }
 .gk-site--collect {
   position: relative; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; align-items: flex-end;
   border: 0; background: none; pointer-events: auto;
@@ -18610,6 +18620,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-act--corner .gk-act__face img { width: 28px; height: 28px; }
 .gk-act--corner .gk-act__face .gk-glyph { width: 22px; height: 22px; }
 .gk-act--corner .gk-act__name { font-size: var(--gk-t-floor); white-space: nowrap; line-height: 1; min-height: 11px; }
+.gk-act--corner .gk-act__name[data-long] { font-size: var(--gk-t-tag); font-stretch: 68%; letter-spacing: 0; }
 .gk-act--corner .gk-act__news { top: -4px; right: -4px; z-index: 2; }
 
 /* ── GainStat (v2): what a level adds, as a figure and on a bar ── */
@@ -20679,25 +20690,25 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 .gk-cship .gk-statbar__plus { color: var(--gk-good); }
 .gk-cship__away { margin-left: auto; padding: 2px 8px; background: var(--gk-plate-lo); color: var(--gk-warn); font: 700 11px/1.4 var(--gk-font-text); }
 .gk-cship__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+/* The picture over the name, so the longest name of any language keeps one line, and the chosen one's mark stands in the picture's corner. */
 .gk-cship__tab {
   position: relative;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  min-height: 46px;
-  padding: 3px 4px;
+  justify-items: center;
+  padding: 3px 2px 5px;
   border: 1px solid var(--gk-metal-edge);
   background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
   color: var(--gk-ink);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 120ms ease;
 }
 .gk-cship__tab:active { transform: translateY(1px); }
-.gk-cship__tab img { width: 38px; height: 38px; object-fit: contain; }
+.gk-cship__tab img { width: 46px; height: 32px; object-fit: contain; }
 .gk-cship__tab span { display: grid; min-width: 0; }
-.gk-cship__tab b { font: 700 13px/1.15 var(--gk-font-text); overflow-wrap: anywhere; }
+.gk-cship__tab b { font: 700 13px/1.15 var(--gk-font-text); white-space: nowrap; }
+html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-cship__tab small { color: var(--gk-ink-2); font: 500 11px/1.2 var(--gk-font-text); }
 .gk-cship__tab[aria-selected='true'] { border-color: var(--gk-self); background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 30%, var(--gk-metal-2)), var(--gk-metal-3)); box-shadow: inset 0 -3px 0 var(--gk-self); }
 .gk-cship__tab[data-dim] img { filter: grayscale(0.7) brightness(0.75); }
@@ -20717,6 +20728,10 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 .gk-cship__rival img { width: 44px; height: 40px; object-fit: contain; }
 .gk-cship__say { margin: 0; color: var(--gk-ink); font: 600 13px/1.35 var(--gk-font-text); text-align: center; }
 .gk-cship__closed { color: var(--gk-warn); }
+.gk-cwon { position: relative; overflow: hidden; cursor: pointer; }
+.gk-cwon .gk-rankup__dust { bottom: 6px; z-index: 2; animation-delay: 0ms; }
+.gk-cwon__told { grid-template-columns: minmax(0, 1fr); min-height: 0; text-align: start; }
+.gk-cwon__name { justify-self: center; font-size: var(--gk-t-head); line-height: 1.1; color: var(--gk-good); }
 .gk-cship__ask { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .gk-cship__ask img { width: 116px; height: 96px; object-fit: contain; }
 .gk-cship__ask p { margin: 0; }

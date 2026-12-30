@@ -995,6 +995,9 @@ export const base2 = {
     title: "Nave de Mando",
     padName: "Pista de Mando",
     door: "Nave",
+    /** The runway stands empty: its card's key and the sign over it. */
+    pick: "Elegir nave",
+    won: { title: "Tu Nave de Mando", home: "Volver a la base" },
     level: "Nivel {{level}}",
     xp: "{{now}} / {{need}} XP",
     xpHow: "Gana XP en cada incursión: más destrucción y estrellas, más XP. Si vuelve intacta, un 25 % extra.",
@@ -1003,7 +1006,7 @@ export const base2 = {
     noTarget: "SIN BLANCO",
     down: "CAÍDA",
     wait: "{{s}} s",
-    duel: { wins: { AKINCI: "Tu Akıncı la vence", HISAR: "Tu Hisar la vence", KILAVUZ: "Tu Kılavuz la vence" }, loses: { AKINCI: "Vence a tu Akıncı", HISAR: "Vence a tu Hisar", KILAVUZ: "Vence a tu Kılavuz" }, same: "Misma nave: sin ventaja" },
+    duel: { wins: { AKINCI: "Tu Incursor la vence", HISAR: "Tu Ciudadela la vence", KILAVUZ: "Tu Guía la vence" }, loses: { AKINCI: "Vence a tu Incursor", HISAR: "Vence a tu Ciudadela", KILAVUZ: "Vence a tu Guía" }, same: "Misma nave: sin ventaja" },
     away: "En incursión",
     every: "Cada {{s}} s",
     noPad: "La Nave de Mando descansa en su pista. Construye primero la Pista de Mando.",
@@ -1027,19 +1030,19 @@ export const base2 = {
     open: "Abrir la Nave de Mando",
     hulls: {
       AKINCI: {
-        name: "Akıncı",
+        name: "Incursor",
         kind: "Asalto",
         role: "Rodea el flanco y golpea la última fila enemiga.",
         ability: { name: "Salva Relámpago", text: "Lanza 4 misiles a un solo objetivo y luego retrocede." },
       },
       HISAR: {
-        name: "Hisar",
+        name: "Ciudadela",
         kind: "Escudo",
         role: "Aguanta el frente y sacude a quien se acerca.",
         ability: { name: "Muro Égida", text: "Abre un escudo delante y atrae el fuego de los enemigos cercanos." },
       },
       KILAVUZ: {
-        name: "Kılavuz",
+        name: "Guía",
         kind: "Disruptora",
         role: "Golpea de lejos y debilita escudos y blindaje pesado.",
         ability: { name: "Pulso Disruptor", text: "Rompe escudos y bloquea un momento naves pesadas y cañones." },

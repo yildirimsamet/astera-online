@@ -122,6 +122,8 @@ export interface SandboxBridge {
   onRequestAuth: () => void;
 }
 
+/** Tiles across the screen as the camera shows the ship just chosen on its runway. */
+const CHOSEN_ACROSS = 9;
 /** The army shelf a building opens from its card. */
 const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
@@ -743,7 +745,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const activeCommanderHull = settled.commander?.hull ?? null;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
     : card?.type === 'COMMAND_PAD'
-      ? { label: t('base2.commander.door'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
+      ? { label: t(activeCommanderHull ? 'base2.commander.door' : 'base2.commander.pick'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
       : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
@@ -843,7 +845,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
-        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} boosted={boostedIds(settled, machines, now)} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} boosted={boostedIds(settled, machines, now)} items={items} live={live} now={now} onCollect={collect} onChoose={() => { setSelection(null); setCommanderOpen(true); }} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain warm={warm} />
       {shown && <HaulWatch due={haulDue(home, logQuery.data ?? [], now, roomOf(data, now))} />}
@@ -932,7 +934,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           }} onClose={() => { setArmyTab(null); }} />
       )}
       {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
-      {commanderOpen && <CommanderSheet doc={settled} held={settled.econ.resources} onCommand={(cmd) => { if (send(cmd)) playSound(cmd.kind === 'SELECT_COMMANDER' ? 'claim' : 'build'); }}
+      {commanderOpen && <CommanderSheet doc={settled} held={settled.econ.resources} onCommand={(cmd) => { if (send(cmd) && cmd.kind !== 'SELECT_COMMANDER') playSound('build'); }}
+        onChosen={() => { setCommanderOpen(false); setSelection(null); if (commandPad) setFocus({ x: commandPad.wx, z: commandPad.wz, zoom: Math.min(window.innerWidth, window.innerHeight) / CHOSEN_ACROSS }); }}
         onPad={settled.econ.buildings.some((b) => b.type === 'COMMAND_PAD') ? undefined : () => { setCommanderOpen(false); choose('COMMAND_PAD'); }} onClose={() => { setCommanderOpen(false); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}

@@ -62,7 +62,7 @@ export function ActionTile({ glyph, art, label, spoken, cost, tone = 'steel', li
       {...(lit === undefined ? {} : { 'aria-pressed': lit })} onPointerDown={own.onPointerDown} onClick={own.onClick}>
       {cost !== undefined && <span className="gk-act__cost">{cost}</span>}
       <span className="gk-act__face" aria-hidden="true">{art === undefined ? <Glyph id={glyph} /> : <img src={art} alt="" draggable={false} />}</span>
-      <span className="gk-act__name">{label}</span>
+      <span className="gk-act__name" {...(size === 'corner' && label.length > 7 ? { 'data-long': '' } : {})}>{label}</span>
       {news > 0 && <span className="gk-act__news" aria-hidden="true"><Dot count={news} /></span>}
     </button>
   );

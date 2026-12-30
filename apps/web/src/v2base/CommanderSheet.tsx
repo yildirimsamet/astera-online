@@ -6,6 +6,7 @@ import { decimal, full, percent, stock } from '../lib/format.js';
 import { STAT_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { CommanderFigure } from './CommanderFigure.js';
+import { CommanderWon } from './CommanderWon.js';
 import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { beatenBy, beats, commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
 
@@ -20,17 +21,21 @@ const figure = (id: CommanderBar['id'], n: number): string =>
  * the shown one does and whom it beats; under them its figures and its XP. One key at the foot: choose it (once, for
  * good), or raise it. Without a runway the sheet only shows them; `onPad` leads to building one.
  */
-export function CommanderSheet({ doc, held, onCommand, onPad, onClose }: {
+export function CommanderSheet({ doc, held, onCommand, onPad, onChosen, onClose }: {
   doc: BaseDoc;
   held: Readonly<Record<StoredResource, number>>;
   onCommand: (cmd: BaseCommand) => void;
   onPad?: (() => void) | undefined;
+  /** The choice's moment is over: back to the runway, where the ship now stands. */
+  onChosen?: (() => void) | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const own = doc.commander ?? null;
   const [hull, setHull] = useState<CommanderHull>(own?.hull ?? 'AKINCI');
   const [asking, setAsking] = useState(false);
+  /** Chosen on this sheet: its moment plays once the base holds the ship, so a refused choice has none. */
+  const [chosen, setChosen] = useState<CommanderHull | null>(null);
   const state = sheetState(doc, held, hull);
   const level = own?.level ?? 1;
   const name = (h: CommanderHull) => t(`base2.commander.hulls.${h}.name`);
@@ -77,11 +82,12 @@ export function CommanderSheet({ doc, held, onCommand, onPad, onClose }: {
       {asking && (
         <Dialog ribbon={t('base2.commander.confirm.title')} onBack={() => { setAsking(false); }} actions={<>
           <GameButton tone="ghost" wide onPress={() => { setAsking(false); }}>{t('base2.commander.confirm.no')}</GameButton>
-          <GameButton tone="action" wide glyph="check" onPress={() => { setAsking(false); onCommand({ kind: 'SELECT_COMMANDER', hull }); }}>{t('base2.commander.confirm.yes')}</GameButton>
+          <GameButton tone="action" wide glyph="check" onPress={() => { setAsking(false); setChosen(hull); onCommand({ kind: 'SELECT_COMMANDER', hull }); }}>{t('base2.commander.confirm.yes')}</GameButton>
         </>}>
           <div className="gk-cship__ask"><img src={COMMANDER_PORTRAIT[hull]} alt="" draggable={false} /><p>{t('base2.commander.confirm.text', { name: name(hull) })}</p></div>
         </Dialog>
       )}
+      {chosen !== null && own?.hull === chosen && <CommanderWon hull={chosen} onDone={onChosen ?? onClose} />}
     </Sheet>
   );
 }

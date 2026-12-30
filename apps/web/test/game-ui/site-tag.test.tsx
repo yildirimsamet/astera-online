@@ -24,6 +24,17 @@ describe('SiteTag', () => {
     expect(under).toHaveBeenCalledTimes(1);
   });
 
+  it('a choice that waits wears the same pin with a mark in it, and one press opens it (owner 2026-12-30)', () => {
+    const onPress = vi.fn();
+    const { container } = render(<SiteTag kind="choose" glyph="rocket" label="Gemi seç" onPress={onPress} />);
+    const pin = screen.getByRole('button', { name: 'Gemi seç' });
+    expect(pin.hasAttribute('data-scene-tap')).toBe(true);
+    expect(pin).toHaveClass('gk-site--collect');
+    expect(container.querySelector('.gk-site__coin svg')).not.toBeNull();
+    fireEvent.click(pin);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('a bubble shows only the resource; a full one is marked and read aloud, never written (owner 2026-12-03)', () => {
     const { container } = render(<SiteTag kind="collect" resource="alloy" full label="Topla: 500 alaşım, Dolu" onPress={() => undefined} />);
     expect(container.textContent).toBe('');

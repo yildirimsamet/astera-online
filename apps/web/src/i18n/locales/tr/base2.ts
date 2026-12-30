@@ -995,6 +995,9 @@ export const base2 = {
     title: "Komutan Gemisi",
     padName: "Komuta Pisti",
     door: "Gemi",
+    /** The runway stands empty: its card's key and the sign over it. */
+    pick: "Gemi seç",
+    won: { title: "Komutan Gemin", home: "Üsse dön" },
     level: "Seviye {{level}}",
     xp: "{{now}} / {{need}} XP",
     xpHow: "Her baskında XP kazanır: çok yıkım ve yıldız, çok XP. Sağ dönerse %25 fazlasını alır.",

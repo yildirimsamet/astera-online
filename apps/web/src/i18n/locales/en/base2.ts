@@ -998,6 +998,9 @@ export const base2 = {
     title: "Commander Ship",
     padName: "Command Runway",
     door: "Ship",
+    /** The runway stands empty: its card's key and the sign over it. */
+    pick: "Choose ship",
+    won: { title: "Your Commander Ship", home: "Back to base" },
     level: "Level {{level}}",
     xp: "{{now}} / {{need}} XP",
     xpHow: "Every raid earns it XP: more destruction and stars, more XP. It gets 25% extra if it comes home intact.",

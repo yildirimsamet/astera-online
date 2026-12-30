@@ -731,6 +731,7 @@ export function SiteRow({ art, title, sub, count = 1, progress, time, price, act
 
 type SiteTagProps =
   | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; full?: boolean; onPress: () => void }
+  | { kind: 'choose'; glyph: GlyphId; label: string; onPress: () => void }
   | { kind: 'blocked'; resource: keyof typeof COST_ART; text: string }
   | { kind: 'alert'; text: string }
   | { kind: 'idle'; glyph: GlyphId; text: string }
@@ -749,7 +750,8 @@ const GEARS = [
 /**
  * OVER A BUILDING'S ROOF, in the world (owner 2026-12-03: as few words as possible; seen, never glaring):
  * what waits to be collected is a pin in the ground's own tone with only the resource in it (a press
- * brings it in; a full collector's pin is amber and larger); stock with nowhere to go is a faded
+ * brings it in; a full collector's pin is amber and larger); a choice that waits for the player is that same amber pin
+ * with a mark in it; stock with nowhere to go is a faded
  * pin; what was just won is its picture and its number, large; a full store is the one written tag, small on smoked glass; a yard with nothing to do is its
  * tool alone; a collector running faster is its two gears turning and a small green arrow; a job is its tool, its clock and a thin bar. Every wordless mark is read aloud. A press
  * stays here: the ground under it never hears it; what is no press lets the tap through.
@@ -763,6 +765,12 @@ export function SiteTag(props: SiteTagProps) {
           <img src={COST_ART[props.resource]} alt="" draggable={false} />
           <span className="gk-num gk-display gk-outlined">{props.amount}</span>
         </span>
+      );
+    case 'choose':
+      return (
+        <button type="button" className="gk-site gk-site--collect" data-scene-tap="" data-full="" aria-label={props.label} onClick={props.onPress}>
+          <span className="gk-site__coin"><Glyph id={props.glyph} /></span>
+        </button>
       );
     case 'alert': return <span className="gk-site gk-site--alert gk-label">{props.text}</span>;
     case 'idle': return <span className="gk-site gk-site--idle" role="img" aria-label={props.text}><Glyph id={props.glyph} /></span>;

@@ -995,6 +995,9 @@ export const base2 = {
     title: "Kommandoschiff",
     padName: "Kommandobahn",
     door: "Schiff",
+    /** The runway stands empty: its card's key and the sign over it. */
+    pick: "Schiff wählen",
+    won: { title: "Dein Kommandoschiff", home: "Zurück zur Basis" },
     level: "Stufe {{level}}",
     xp: "{{now}} / {{need}} EP",
     xpHow: "Jeder Angriff bringt EP: mehr Zerstörung und Sterne, mehr EP. Kehrt es heil zurück, gibt es 25 % extra.",
@@ -1003,7 +1006,7 @@ export const base2 = {
     noTarget: "KEIN ZIEL",
     down: "AUSFALL",
     wait: "{{s}} Sek.",
-    duel: { wins: { AKINCI: "Dein Akıncı schlägt es", HISAR: "Dein Hisar schlägt es", KILAVUZ: "Dein Kılavuz schlägt es" }, loses: { AKINCI: "Schlägt dein Akıncı", HISAR: "Schlägt dein Hisar", KILAVUZ: "Schlägt dein Kılavuz" }, same: "Gleiches Schiff: kein Vorteil" },
+    duel: { wins: { AKINCI: "Dein Raider schlägt es", HISAR: "Deine Zitadelle schlägt es", KILAVUZ: "Dein Lotse schlägt es" }, loses: { AKINCI: "Schlägt deinen Raider", HISAR: "Schlägt deine Zitadelle", KILAVUZ: "Schlägt deinen Lotsen" }, same: "Gleiches Schiff: kein Vorteil" },
     away: "Im Einsatz",
     every: "Alle {{s}} Sek.",
     noPad: "Das Kommandoschiff steht auf seiner Bahn. Baue zuerst die Kommandobahn.",
@@ -1027,19 +1030,19 @@ export const base2 = {
     open: "Kommandoschiff öffnen",
     hulls: {
       AKINCI: {
-        name: "Akıncı",
+        name: "Raider",
         kind: "Sturm",
         role: "Umfliegt die Flanke und trifft die hintere Reihe.",
         ability: { name: "Blitzsalve", text: "Feuert 4 Raketen auf ein Ziel und weicht dann zurück." },
       },
       HISAR: {
-        name: "Hisar",
+        name: "Zitadelle",
         kind: "Schild",
         role: "Hält die Front und erschüttert, was ihr zu nahe kommt.",
         ability: { name: "Aegis-Wand", text: "Öffnet vorn einen Schild und zieht das Feuer naher Gegner auf sich." },
       },
       KILAVUZ: {
-        name: "Kılavuz",
+        name: "Lotse",
         kind: "Störer",
         role: "Trifft aus der Ferne, schwächt Schilde und schwere Panzerung.",
         ability: { name: "Störimpuls", text: "Bricht Schilde und blockiert kurz schwere Schiffe und Geschütze." },

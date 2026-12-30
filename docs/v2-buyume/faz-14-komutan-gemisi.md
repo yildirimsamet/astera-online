@@ -144,6 +144,10 @@ Owner büyük olasılıkla pazartesiyi beklemeyecek. Motor adı hafta ortasında
   - Olay: gövdede üç patlama, sonra reaktör, sonra yanan parçalar yere iner ve orada kalır.
   - Asset: `BOOM`, `DEATH`, `COMET`, `SCORCH`, `TONGUE`, `SMOKE`. Elenenler: yalnız `BOOM`, yalnız `FLAME`.
   - Neden: savaşın bir savaş gemisi olmayan tek kaybı.
+- Geminin seçilmesi (`CommanderWon`, 2026-12-30)
+  - Olay: seçilen gemi hangarın karanlığından gelir, burnunu oyuncuya çevirir, kaidenin üstünde asılı kalır, sonra ağırlığını bırakır; iniş motorları tozu iki yana süpürür.
+  - Asset: geminin kendi 3D modeli, `stage-back.webp`, `plinth.webp`, klanın seviye anındaki toz `sck-smoke-8x8` (`.gk-rankup__dust`), sesler `rocketBurn`, `landHeavy`, `rankup`.
+  - Neden: listeden seçilen şey artık burada, ağır ve oyuncunun; toz iniş motorlarının işidir.
 - Üstün vuruş: yenen geminin mermisi sıyırmaz, zırhı deler; `STAR` (`t-star02`) vuranın renginde; düellonun doğru cevabı her vuruşta görülür.
 
 **Ne etkilenir.** `liveRaid`, `battleTouch`, `formationDrag`, `BattleHud`, iki baskın ekranı, tekrar oynatma (yer plandan gelir), `battleView`, `CommanderHulls`, `battleSound`, `siegeFx`.

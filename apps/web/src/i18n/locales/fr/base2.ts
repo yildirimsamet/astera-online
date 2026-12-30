@@ -995,6 +995,9 @@ export const base2 = {
     title: "Vaisseau Amiral",
     padName: "Piste de Commandement",
     door: "Vaisseau",
+    /** The runway stands empty: its card's key and the sign over it. */
+    pick: "Choisir un vaisseau",
+    won: { title: "Ton Vaisseau Amiral", home: "Retour à la base" },
     level: "Niveau {{level}}",
     xp: "{{now}} / {{need}} XP",
     xpHow: "Chaque raid lui rapporte de l'XP : plus de destruction et d'étoiles, plus d'XP. S'il rentre intact, 25 % de plus.",
@@ -1003,7 +1006,7 @@ export const base2 = {
     noTarget: "SANS CIBLE",
     down: "ABATTU",
     wait: "{{s}} s",
-    duel: { wins: { AKINCI: "Ton Akıncı le bat", HISAR: "Ton Hisar le bat", KILAVUZ: "Ton Kılavuz le bat" }, loses: { AKINCI: "Bat ton Akıncı", HISAR: "Bat ton Hisar", KILAVUZ: "Bat ton Kılavuz" }, same: "Même vaisseau : aucun avantage" },
+    duel: { wins: { AKINCI: "Ton Raider le bat", HISAR: "Ta Citadelle le bat", KILAVUZ: "Ton Éclaireur le bat" }, loses: { AKINCI: "Bat ton Raider", HISAR: "Bat ta Citadelle", KILAVUZ: "Bat ton Éclaireur" }, same: "Même vaisseau : aucun avantage" },
     away: "En raid",
     every: "Toutes les {{s}} s",
     noPad: "Le Vaisseau Amiral attend sur sa piste. Construis d'abord la Piste de Commandement.",
@@ -1027,19 +1030,19 @@ export const base2 = {
     open: "Ouvrir le Vaisseau Amiral",
     hulls: {
       AKINCI: {
-        name: "Akıncı",
+        name: "Raider",
         kind: "Assaut",
         role: "Contourne le flanc et frappe l'arrière ennemi.",
         ability: { name: "Salve Éclair", text: "Tire 4 missiles sur une cible, puis recule." },
       },
       HISAR: {
-        name: "Hisar",
+        name: "Citadelle",
         kind: "Bouclier",
         role: "Tient le front et secoue ce qui s'approche.",
         ability: { name: "Mur Égide", text: "Dresse un bouclier devant lui et attire le feu des ennemis proches." },
       },
       KILAVUZ: {
-        name: "Kılavuz",
+        name: "Éclaireur",
         kind: "Disrupteur",
         role: "Frappe de loin, affaiblit boucliers et blindage lourd.",
         ability: { name: "Impulsion Disruptive", text: "Brise les boucliers et bloque un instant vaisseaux lourds et canons." },

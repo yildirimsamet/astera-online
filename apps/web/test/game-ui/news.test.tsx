@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { NewsList, NewsRow, RoundButton } from '../../src/game-ui/index.js';
+import { GameButton, NewsList, NewsRow, RoundButton } from '../../src/game-ui/index.js';
 
 /**
  * THE NEWS (G1-e, 2026-11-14). What happened while the player was away, one row each: a coin
@@ -47,6 +47,22 @@ describe('a row of news', () => {
     render(<NewsRow glyph="attack" tone="hostile" open={{ label: 'İlgili raporu aç', onPress: onOpen }}>x</NewsRow>);
     press(screen.getByRole('button', { name: 'İlgili raporu aç' }));
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('a worded press stands at the foot, under all the words, so no figure runs beneath it (owner 2026-12-30)', () => {
+    const onOpen = vi.fn(), onAvenge = vi.fn();
+    const { container } = render(
+      <NewsRow glyph="shield" tone="hostile" age="2 dk önce" detail="26,3K" open={{ label: 'İzle', shown: true, onPress: onOpen }}
+        foot={<GameButton size="sm" onPress={onAvenge}>Rövanş al</GameButton>}>x</NewsRow>,
+    );
+    const foot = container.querySelector('.gk-news__foot');
+    expect(foot).toHaveTextContent('2 dk önce');
+    expect(foot).toHaveTextContent('İzle');
+    expect(foot).not.toHaveTextContent('26,3K');
+    expect(container.querySelector('.gk-news__tool')).toBeNull();
+    fireEvent.click(within(container.querySelector<HTMLElement>('.gk-news__foot')!).getByRole('button', { name: 'Rövanş al' }));
+    expect(onAvenge).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('carries a round press of its own above the row, which does not open the row', () => {

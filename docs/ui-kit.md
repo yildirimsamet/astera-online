@@ -124,7 +124,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | İş | Parça |
 | --- | --- |
 | Dışarıdaki şeylerin sayısı ve listesi | `Tally`, `DropPanel`, `DropGroup`, `PickRow` |
-| Haberler | `NewsList`, `NewsRow` |
+| Haberler | `NewsList`, `NewsRow` (yazılı düğme `foot` ile yazının altına, yuvarlak düğme `tool` ile satırın sonuna) |
 | Menü karoları | `TileGrid`, `MenuTile` |
 | Laboratuvar gibi resim duvarı | `PortraitTile`: aileye göre zemin (`ships`, `defence`, `economy`, dal renkleri), seviye sol üstte, fiyat altta (yetmezse kırmızı), kilitliyken gri resim ve üstünde açan şey, çalışırken süre bandı. Kilitliyken de basılınca bilgisini açar |
 | Gemi kartı (Ordu, Laboratuvar gemileri) | `ShipCard`: parlak resim yuvası (seviye, ×adet, `?` anahtarı, surların üstünden uçma rozeti), ad, rol satırı (`roleOf`, aile rengi), en çok üç rakam, tek alt satır (fiyat+hangar yeri, kilit, süre ya da not). Fiyat en çok üç kaynaktır (`prices`), her biri kendi eksiğinde kırmızı; hangar yeriyle birlikte 2×2 dizilir ve yer hep son hücrededir (owner, 2026-12-27). Durumlar `ready`/`short`/`full`/`locked`; kart tek düğme, `?` ayrı düğmedir. Yuvalı kartların yanındaki kilitli kart `lock` alır: üstte soluk fiyat, altta yuvaların satırında kilit; satır büyümez |

@@ -13,7 +13,9 @@ export type SiteMark =
   | { kind: 'blocked'; resource: StoredResource }
   | { kind: 'full'; resource: StoredResource }
   | { kind: 'job'; what: 'UPGRADE' | 'TRAIN' | 'RESEARCH' | 'CLEAR'; ship?: ShipType; endsAt: number; totalMs: number }
-  | { kind: 'idle'; what: 'SHIPYARD' | 'RESEARCH_LAB' };
+  | { kind: 'idle'; what: 'SHIPYARD' | 'RESEARCH_LAB' }
+  /** The runway stands and no Commander Ship is chosen for it (owner 2026-12-30). */
+  | { kind: 'choose' };
 export interface Marked { id: string; mark: SiteMark }
 
 /** Less than this much of a collector's room is not worth a mark. */
@@ -49,6 +51,7 @@ export function marksOf(doc: BaseDoc, machines: readonly Machine[], now: number)
     const mark = markOf(m);
     if (mark) out.push({ id: m.id, mark });
   }
+  if (!doc.commander) for (const b of doc.econ.buildings) if (b.type === 'COMMAND_PAD' && b.level > 0) out.push({ id: b.id, mark: { kind: 'choose' } });
   for (const o of doc.obstacles) {
     if (o.clearEndsAt !== undefined && o.clearEndsAt > now) out.push({ id: o.id, mark: { kind: 'job', what: 'CLEAR', endsAt: o.clearEndsAt, totalMs: CLEAR_MS } });
   }
@@ -59,6 +62,6 @@ export function marksOf(doc: BaseDoc, machines: readonly Machine[], now: number)
 export const boostedIds = (doc: BaseDoc, machines: readonly Machine[], now: number): ReadonlySet<string> =>
   new Set(doc.econ.boostUntil > now ? machines.filter((m) => m.state === 'RUNNING' && collectorResource(m.type)).map((m) => m.id) : []);
 
-/** T-06 (review 2026-12-11, UI-13/UI-15): hide a roof job tag while its building is selected (NameTagMark + bottom card show it). */
+/** T-06 (review 2026-12-11, UI-13/UI-15): hide a roof job tag while its building is selected (NameTagMark + bottom card show it), and the empty runway's sign, which its card's own key repeats. */
 export const roofMarkVisible = (mark: SiteMark | undefined, chosen: boolean): boolean =>
-  mark !== undefined && !(chosen && mark.kind === 'job');
+  mark !== undefined && !(chosen && (mark.kind === 'job' || mark.kind === 'choose'));

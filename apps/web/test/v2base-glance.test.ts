@@ -61,6 +61,14 @@ describe('v2 marks over the roofs', () => {
     const housed: BaseDoc = { ...start, army: Array.from({ length: 400 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 })) };
     expect(markOf(housed, yard)).toBeUndefined();
   });
+
+  it('a finished runway with no Commander Ship asks for one; one still rising, or one with its ship, does not (owner 2026-12-30)', () => {
+    const d = base();
+    const pad = (level: number, more = {}): BaseDoc => ({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'runway', type: 'COMMAND_PAD', level, ...more }] } });
+    expect(markOf(pad(1), 'runway')).toEqual({ kind: 'choose' });
+    expect(markOf(pad(0, { upgradeEndsAt: T0 + 30_000 }), 'runway')).toMatchObject({ kind: 'job' });
+    expect(markOf({ ...pad(1), commander: { hull: 'HISAR', level: 1, xp: 0 } }, 'runway')).toBeUndefined();
+  });
 });
 
 describe('v2 builders at a glance', () => {
