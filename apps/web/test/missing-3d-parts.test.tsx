@@ -45,7 +45,7 @@ vi.mock('../src/v2base/MotherShip.js', () => ({ MotherShip: part('mother-ship.gl
 vi.mock('../src/v2base/BattleMarks.js', () => ({ BattleMarks: part('marks') }));
 vi.mock('../src/v2base/Hulls.js', () => ({ Hulls: () => <i data-testid="hulls" /> }));
 for (const [file, name] of [['Exhaust', 'Exhaust'], ['GroundShadows', 'GroundShadows'], ['TeamBases', 'TeamBases'], ['BattleNumbers', 'BattleNumbers'], ['CommanderPlates', 'CommanderPlates'], ['CommanderHulls', 'CommanderHulls'],
-  ['SiegeFx', 'SiegeFx'], ['CapsuleZones', 'CapsuleZones'], ['FieldFrames', 'FieldFrames'], ['TauntRings', 'TauntRings']] as const) vi.doMock(`../src/v2base/${file}.js`, () => ({ [name]: () => null }));
+  ['SiegeFx', 'SiegeFx'], ['CapsuleZones', 'CapsuleZones'], ['FieldFrames', 'FieldFrames'], ['TauntRings', 'TauntRings'], ['AbilityReach', 'AbilityReach']] as const) vi.doMock(`../src/v2base/${file}.js`, () => ({ [name]: () => null }));
 vi.mock('../src/v2base/useKitMesh.js', () => ({ FX_KIT: '', useKitMesh: () => undefined, meshopt: () => undefined, isMesh: () => false }));
 const { PirateFleets } = await import('../src/galaxy/PirateFleets.js');
 const { default: EscortShip } = await import('../src/galaxy/EscortShip.js');

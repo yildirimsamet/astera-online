@@ -22,6 +22,8 @@ const THIRD_PERSON = new Set<string>([
   'base2.launch.LEAVES_FIRST',
   'base2.pirate.tooLate',
   'clan.aid.noRecipientHint',
+  // "Ihre Ausbauten …": the clan mates' upgrades, English "Their upgrades".
+  'clan.help.matesSettle',
   'clan.members.removeConfirmBody',
   'clan.members.transferConfirmBody',
   'clanSupport.bayHint',
