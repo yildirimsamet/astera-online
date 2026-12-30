@@ -7,7 +7,6 @@ import { lessonSetup, type LessonId } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import type { LessonsView } from '../api/v2Schemas.js';
 import { EmptyState, GameButton, GemPrize, Glyph, LevelStars, SkillOrb } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { V2_ART } from '../ui/assets.js';
 import { describe, useToast } from '../ui/Toast.js';
@@ -50,8 +49,7 @@ export function useLessonsPage(shown: boolean, onFight: (fight: MockFight) => vo
       </GameButton>
     ),
     gift: paid && (
-      <RewardGems gems={paid.reward.gems} title={t('base2.lessons.won', { name: t(`base2.lessons.items.${paid.id}.name`) })}
-        line={`+${full(paid.reward.alloy)} ${t('statusBar.alloyLabel')} · +${full(paid.reward.crystal)} ${t('statusBar.crystalLabel')}`} onDone={() => { setPaid(null); }} />
+      <RewardGems gems={paid.reward.gems} cargo={paid.reward} title={t('base2.lessons.won', { name: t(`base2.lessons.items.${paid.id}.name`) })} onDone={() => { setPaid(null); }} />
     ),
   };
 }

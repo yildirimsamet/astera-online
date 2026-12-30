@@ -875,12 +875,14 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-lesson__facts { display: grid; gap: var(--gk-s2); padding: var(--gk-s2) 0 var(--gk-s2) var(--gk-s2); border-top: 1px solid var(--gk-metal-edge); }
 .v2-lesson__facts > p { margin: 0; }
 .v2-lesson__facts > ul:empty { display: none; }
-.v2-lesson__pays { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gk-s1) var(--gk-s3); margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+/* What it is over what it pays: six figures twice and the gems stand in one row at 350 px. */
+.v2-lesson__pays { display: grid; gap: 2px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
 .v2-lesson__pays .gk-num { display: inline-flex; align-items: center; gap: 4px; color: var(--gk-ink); }
-.v2-lesson__pays > .gk-num > img { width: 18px; height: 18px; object-fit: contain; }
+.v2-lesson__sums { display: flex; align-items: center; gap: var(--gk-s3); }
+.v2-lesson__sums > .gk-num > img { width: 18px; height: 18px; object-fit: contain; }
 /* Under a chapter's victory, over its keys (B2). */
 .v2-lessonprize { display: grid; gap: var(--gk-s1); margin-bottom: var(--gk-s2); }
-.v2-lessonprize .v2-lesson__pays { justify-content: center; font-size: var(--gk-t-body); }
+.v2-lessonprize .v2-lesson__pays { justify-items: center; font-size: var(--gk-t-body); }
 .v2-lessonprize__open { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-self); }
 .v2-lessonprize__open .gk-glyph { width: 14px; height: 14px; flex: none; }
 /* Which chapter this is, under the line that says what to do (B3). */

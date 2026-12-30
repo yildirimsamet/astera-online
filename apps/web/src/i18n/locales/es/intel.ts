@@ -36,8 +36,8 @@ export const intel = {
     partial_other: 'Viendo {{seen}} de tus espacios {{count}}',
     full: 'Cada espacio que tienes está vigilando a alguien',
     blindHint: 'Un telescopio es la forma más barata de detener eso.',
-    idleHint_one: '{{count}} está inactiva. Elige un mundo en la galaxia y apúntalo.\nLas ranuras',
-    idleHint_other: '{{count}} están inactivas. Elige un mundo en la galaxia y apúntalo.',
+    idleHint_one: '{{count}} ranura está inactiva. Elige un mundo en la galaxia y apúntalo.',
+    idleHint_other: '{{count}} ranuras están inactivas. Elige un mundo en la galaxia y apúntalo.',
     scarcity_one:
       "{{neighbours}} mundos fuera y {{count}} ojo. Moverlo cuesta una espera: elige bien.",
     scarcity_other:
@@ -89,13 +89,13 @@ export const intel = {
     scaleNote: 'Cada barra parte de cero: la banda es su estimación, la línea turquesa es tu mundo.',
     estimateFact: "Las cifras de una sonda son rangos estimados.",
     estimateNote: 'Las cifras de una sonda son rangos estimados. El valor de la unidad armada excluye el escudo y los naves desarmados.',
-    caught: 'lo pillaron\nLa flota',
+    caught: 'lo pillaron',
     lostHeading: "Sondas derribadas",
     lostTitle: "Sonda derribada sobre {{world}}",
     lostWhy: "{{owner}} · allí hay una batería antisondas con carga",
     /* Two words beside the signal bars, which carry the accuracy themselves. */
-    homeTag: 'estaba en casa',
-    outTag: 'estaba fuera',
+    homeTag: 'La flota estaba en casa',
+    outTag: 'La flota estaba fuera',
   },
 
   radar: {
@@ -502,9 +502,9 @@ export const reports = {
     shieldTheirs: 'Su escudo absorbió el daño {{amount}} antes de que algo alcanzara el casco.',
     shieldYours: 'Tu escudo absorbió el daño {{amount}} antes de que algo alcanzara el casco.',
     cargoLimited:
-      'Tus reservas estaban llenas. Había más en ese mundo de lo que podías transportar: trae transportes Mensajero, Caminante, Atlas o Argosy.\nEl cañón terrestre',
-    salvaged_one: '{{count}} fue reconstruido a partir de sus propios restos después de la batalla.',
-    salvaged_other: '{{count}} Los cañones terrestres fueron reconstruidos a partir de sus propios restos después de la batalla.',
+      'Tus reservas estaban llenas. Había más en ese mundo de lo que podías transportar: trae transportes Mensajero, Caminante, Atlas o Argosy.',
+    salvaged_one: '{{count}} cañón terrestre fue reconstruido a partir de sus propios restos después de la batalla.',
+    salvaged_other: '{{count}} cañones terrestres fueron reconstruidos a partir de sus propios restos después de la batalla.',
     worksTheirs: 'Sus trabajos están fuera de línea para {{duration}}. Allí no se produce nada.',
     worksYours: 'Tus obras quedaron fuera de línea durante {{duration}}.',
     /** The defender's copy of what the raider's collectors lifted. D200. */

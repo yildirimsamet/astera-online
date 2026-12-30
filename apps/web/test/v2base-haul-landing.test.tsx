@@ -14,8 +14,10 @@ vi.mock('@react-three/fiber', () => ({ useFrame: (f: (s: unknown, d: number) => 
 vi.mock('../src/v2base/rocketLook.js', () => ({ hideRocket: () => undefined, poseRocket: () => undefined, useRocketLook: () => ({ group: {} }) }));
 vi.mock('../src/v2base/sceneReady.js', () => ({ AfterOpening: () => null }));
 vi.mock('../src/lib/sound.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), playSound: () => undefined }));
+vi.mock('../src/game-ui/GemDelivery.js', () => ({ GemDelivery: ({ onLand }: { onLand: () => void }) => <button type="button" onClick={onLand}>land</button> }));
+const { RewardGems } = await import('../src/v2base/RewardGems.js');
 const { PadRocket } = await import('../src/v2base/PadRocket.js');
-const { HAUL_HOLD_MAX_MS, haulDue, haulIcons, heldHaul, holdHaul, releaseHaul, useLandedStock } = await import('../src/v2base/haul.js');
+const { HAUL_HOLD_MAX_MS, haulDue, haulIcons, heldHaul, holdHaul, holdReward, releaseHaul, releaseReward, useLandedStock } = await import('../src/v2base/haul.js');
 
 const NOW = Date.UTC(2026, 11, 23, 12);
 const LOOT = { ALLOY: 12_000, CRYSTAL: 0, DEUTERIUM: 300 };
@@ -24,7 +26,7 @@ const entry = (homeAt: number, over: Partial<RaidLogEntry> = {}, loot = LOOT): R
   result: { stars: 2, percent: 60, loot, homeAt: new Date(homeAt).toISOString() }, resolvedAt: new Date(NOW - 60_000).toISOString(), ...over,
 });
 
-afterEach(() => { cleanup(); releaseHaul(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); releaseHaul(); releaseReward(); vi.useRealTimers(); });
 
 const ROOM = { ALLOY: 50_000, CRYSTAL: 50_000, DEUTERIUM: 50_000 };
 
@@ -88,6 +90,56 @@ describe('the bar waits for the haul', () => {
     act(() => { vi.advanceTimersByTime(1_500); });
     expect(heldHaul()).toBeNull();
     expect(screen.getByText('13000 500')).toBeInTheDocument();
+  });
+
+  describe('for a reward being collected', () => {
+    const gift = (over: { alloy?: number; crystal?: number } = {}) => <RewardGems gems={0} cargo={{ alloy: 2_000, crystal: 0, ...over }} title="Reward" onDone={() => undefined} />;
+    const settle = () => { act(() => { vi.advanceTimersByTime(1_500); }); };
+
+    it('as long as its window is open, and rolls up as the pieces land', () => {
+      const v = render(<><Bar alloy={1_000} crystal={500} />{gift()}</>);
+      v.rerender(<><Bar alloy={3_000} crystal={500} />{gift()}</>);
+      act(() => { vi.advanceTimersByTime(HAUL_HOLD_MAX_MS * 5); });
+      settle();
+      expect(screen.getByText('1000 500')).toBeInTheDocument();
+      act(() => { screen.getByRole('button', { name: 'land' }).click(); });
+      settle();
+      expect(screen.getByText('3000 500')).toBeInTheDocument();
+    });
+
+    it('lets go when the window closes or its page goes away', () => {
+      const v = render(<><Bar alloy={1_000} crystal={500} />{gift()}</>);
+      v.rerender(<><Bar alloy={3_000} crystal={500} />{null}</>);
+      settle();
+      expect(screen.getByText('3000 500')).toBeInTheDocument();
+    });
+
+    it('a rocket that lands meanwhile keeps its own haul waiting, and each lets go only its own', () => {
+      const v = render(<><Bar alloy={1_000} crystal={500} />{gift({ crystal: 100 })}</>);
+      act(() => { holdHaul({ id: 'r1', loot: LOOT }); });
+      v.rerender(<><Bar alloy={15_000} crystal={600} />{gift({ crystal: 100 })}</>);
+      act(() => { screen.getByRole('button', { name: 'land' }).click(); });
+      settle();
+      // The crystal was the reward's alone; the alloy waits for the rocket.
+      expect(screen.getByText('1000 600')).toBeInTheDocument();
+      expect(heldHaul()?.id).toBe('r1');
+      act(() => { releaseHaul(); });
+      settle();
+      expect(screen.getByText('15000 600')).toBeInTheDocument();
+    });
+
+    it('a rocket that is done leaves the open reward waiting', () => {
+      const v = render(<Bar alloy={1_000} crystal={500} />);
+      act(() => { holdReward({ ALLOY: 2_000, CRYSTAL: 0, DEUTERIUM: 0 }); holdHaul({ id: 'r1', loot: LOOT }); });
+      v.rerender(<Bar alloy={15_000} crystal={500} />);
+      act(() => { vi.advanceTimersByTime(HAUL_HOLD_MAX_MS); });
+      settle();
+      expect(heldHaul()).toBeNull();
+      expect(screen.getByText('1000 500')).toBeInTheDocument();
+      act(() => { releaseReward(); });
+      settle();
+      expect(screen.getByText('15000 500')).toBeInTheDocument();
+    });
   });
 });
 

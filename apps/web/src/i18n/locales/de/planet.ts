@@ -313,7 +313,7 @@ export const planet = {
 
   orbit: {
     contextLabel: "Orbit-Netzwerk",
-    networkBand: "-Verbindung",
+    networkBand: "Verbindung",
     networkNote:
       "Der Uplink benötigt einen Socket, um das Teleskop und das Radar freizuschalten.",
     intelBand: "Planeteninstrumente",
@@ -323,9 +323,9 @@ export const planet = {
     onPlanetBand: "Auf dem Planeten",
     onPlanetNote:
       "Kein Platz nötig. Diese haben Level – baue sie so weit aus, wie dein Kommandokern es erlaubt.",
-    slotsFree_one: "{{count}} Slot oben noch frei\nOben sind noch",
-    slotsFree_other: "{{count}} Slots frei\nDie",
-    slotsNone: "-Umlaufbahn ist voll",
+    slotsFree_one: "{{count}} Slot oben noch frei",
+    slotsFree_other: "{{count}} Slots oben noch frei",
+    slotsNone: "Umlaufbahn ist voll",
     slotsUsed: "{{used}}/{{total}}",
     slotsNext: "+1 am Kern L{{level}}",
     rackLabel: "Orbit-Slots",
@@ -424,7 +424,7 @@ export const planet = {
       "Lass eine Aegis mindestens {{share}} deines Überfallschadens absorbieren",
     warshipsBand: "Kriegsschiffe",
     warshipsNote: "Diese Rümpfe greifen an und verteidigen. Klassenzuordnungen bestimmen, welche Ziele sie kontern.",
-    supportBand: "-Unterstützung",
+    supportBand: "Unterstützung",
     supportNote:
       "Schlepper und Läufer transportieren Raubzüge oder transportieren Fracht, können aber nicht angreifen. Sie bleiben nur so lange geschützt, wie Kampfschiffe überleben.",
     miningBand: "Bergbau",

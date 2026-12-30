@@ -12,7 +12,7 @@ export const seasonRecap = {
     commander: 'Kommandant',
   },
   battles: 'Schlachten',
-  attacks: '-Angriffe',
+  attacks: 'Angriffe',
   defences: 'Verteidigungen',
   support_one: '{{count}} Wache für Clanmitglieder · {{held}} Angriffe abgewehrt',
   support_other: '{{count}} Wachen für Clanmitglieder · {{held}} Angriffe abgewehrt',

@@ -8,6 +8,7 @@ import { useApi } from '../api/context.js';
 import { useChallenge, usePending, useWelcome } from '../api/queries.js';
 import { keys } from '../api/keys.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
+import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { ActionRow, ActionTile, Banner, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
@@ -843,7 +844,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} playful={!guided} movable={!guided && chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
         {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
-        <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
+        <SkinAssetBoundary fallback={null}><Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense></SkinAssetBoundary>
         <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} hurt={settled.commanderHurt === true} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}

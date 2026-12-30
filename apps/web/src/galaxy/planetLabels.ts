@@ -3,6 +3,7 @@ import type { RivalMark } from '../api/schemas.js';
 import { rivalSlotOf, type PlanetNode } from './scene.js';
 import { commanderLabel } from '../lib/identity.js';
 import { planetMarkerLayout } from './planetMarkerLayout.js';
+import type { ScreenDisc } from './inFront.js';
 
 export const PLANET_LABEL_RANGE = 80;
 export const PLANET_LABEL_MAX_WIDTH = 270;
@@ -14,9 +15,6 @@ const anchor = new Vector3();
 const centre = new Vector3();
 const limb = new Vector3();
 
-/** A world as drawn: its screen disc, and how far in front of the camera it stands. */
-interface WorldDisc { x: number; y: number; radius: number; depth: number }
-
 const viewDepth = (node: PlanetNode, camera: Camera): number =>
   -centre.set(node.position[0], node.position[1], node.position[2]).applyMatrix4(camera.matrixWorldInverse).z;
 
@@ -26,8 +24,8 @@ const viewDepth = (node: PlanetNode, camera: Camera): number =>
  * is dropped instead. Every drawn world counts, an unidentified one included. A
  * name that clears the nearer limb stays, exactly like the 3D pin under it.
  */
-function nearerWorlds(nodes: readonly PlanetNode[], camera: Camera, width: number, height: number, farthest: number): WorldDisc[] {
-  const discs: WorldDisc[] = [];
+function nearerWorlds(nodes: readonly PlanetNode[], camera: Camera, width: number, height: number, farthest: number): ScreenDisc[] {
+  const discs: ScreenDisc[] = [];
   for (const node of nodes) {
     centre.set(node.position[0], node.position[1], node.position[2]).applyMatrix4(camera.matrixWorldInverse);
     const depth = -centre.z;
@@ -39,7 +37,7 @@ function nearerWorlds(nodes: readonly PlanetNode[], camera: Camera, width: numbe
   return discs;
 }
 
-const covers = (disc: WorldDisc, box: PlanetLabelPlacement): boolean => {
+const covers = (disc: ScreenDisc, box: PlanetLabelPlacement): boolean => {
   const dx = disc.x - Math.min(Math.max(disc.x, box.left), box.left + box.width);
   const dy = disc.y - Math.min(Math.max(disc.y, box.top), box.top + box.height);
   return dx * dx + dy * dy < disc.radius * disc.radius;
@@ -98,7 +96,7 @@ export function planetLabelRank(node: PlanetNode, selectedId: string | null, riv
  * pool of non-overlapping labels. No DOM reads or per-world React/Html frame work
  * for hundreds of worlds outside the current neighbourhood.
  */
-export function layoutPlanetLabels({ nodes, camera, width, height, selectedId, rivals, now, sizes }: {
+export function layoutPlanetLabels({ nodes, camera, width, height, selectedId, rivals, now, sizes, inFront = [] }: {
   nodes: readonly PlanetNode[];
   camera: Camera;
   width: number;
@@ -107,6 +105,8 @@ export function layoutPlanetLabels({ nodes, camera, width, height, selectedId, r
   rivals: readonly RivalMark[];
   now: number;
   sizes?: ReadonlyMap<string, PlanetLabelSize>;
+  /** What else is drawn among the worlds (`inFront.ts`). */
+  inFront?: readonly ScreenDisc[];
 }): PlanetLabelPlacement[] {
   if (width < 40 || height < 100) return [];
   const candidates: (PlanetLabelPlacement & { rank: number; range: number; depth: number })[] = [];
@@ -147,7 +147,7 @@ export function layoutPlanetLabels({ nodes, camera, width, height, selectedId, r
     });
   }
   candidates.sort((a, b) => a.rank - b.rank || a.range - b.range || a.id.localeCompare(b.id));
-  const discs = nearerWorlds(nodes, camera, width, height, candidates.reduce((far, candidate) => Math.max(far, candidate.depth), 0));
+  const discs = [...nearerWorlds(nodes, camera, width, height, candidates.reduce((far, candidate) => Math.max(far, candidate.depth), 0)), ...inFront.filter((disc) => disc.depth > 0)];
   const placed: PlanetLabelPlacement[] = [];
   for (const candidate of candidates) {
     // Before the collision test, so a hidden name reserves no space.

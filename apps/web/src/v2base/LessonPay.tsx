@@ -11,9 +11,11 @@ export function LessonPay({ reward }: { reward: Lesson['reward'] }) {
   return (
     <p className="v2-lesson__pays">
       <span>{t('base2.lessons.pays')}</span>
-      <span className="gk-num"><img src={RESOURCE_ART.alloy} alt={t('statusBar.alloyLabel')} draggable={false} />{full(reward.alloy)}</span>
-      <span className="gk-num"><img src={RESOURCE_ART.crystal} alt={t('statusBar.crystalLabel')} draggable={false} />{full(reward.crystal)}</span>
-      <GemPrize gems={reward.gems} />
+      <span className="v2-lesson__sums">
+        <span className="gk-num"><img src={RESOURCE_ART.alloy} alt={t('statusBar.alloyLabel')} draggable={false} />{full(reward.alloy)}</span>
+        <span className="gk-num"><img src={RESOURCE_ART.crystal} alt={t('statusBar.crystalLabel')} draggable={false} />{full(reward.crystal)}</span>
+        <GemPrize gems={reward.gems} />
+      </span>
     </p>
   );
 }
