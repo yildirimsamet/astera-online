@@ -1,5 +1,6 @@
 import { MEYDAN, fieldToWorld, type FieldEvent } from '@astera/rules/siege2d';
 import type { Focus } from './CameraRig.js';
+import { fleetMet } from './battleView.js';
 import { framed, tacticalPose } from './cameraView.js';
 import { takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { SHIP_H } from './siegeFx.js';
@@ -84,7 +85,7 @@ export function fieldCount(live: LiveRaid): FieldCount {
 
 /** The raid beat a fleet on the field: the battle a commander is offered to share. */
 export const wonField = (live: LiveRaid | null): boolean =>
-  (live?.battle?.siegeAt ?? -1) >= 0 && live!.battle!.field.ships.some((u) => u.team === 'DEFENSE');
+  live?.battle != null && live.battle.siegeAt >= 0 && fleetMet(live.battle);
 
 interface Box { x0: number; x1: number; y0: number; y1: number }
 const around = (a: Box, b: Box): Box => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });

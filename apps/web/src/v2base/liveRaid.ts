@@ -5,7 +5,7 @@ import {
 import { newTally, siegeBefore, tallyField, tallySiege, type FieldTally } from './fieldStory.js';
 import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
-  SCOUT_STEP_S, SIEGE, battleResult, bodiesOf, commanderFits, createBattle, createField, fieldToWorld, formationPlaces, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips,
+  SCOUT_STEP_S, SIEGE, battleResult, bodiesOf, commanderFits, createBattle, createField, fieldToWorld, formationPlaces, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips,
   isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand, landPlaces, nearestSpot, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked,
   queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders, type BaseSide, type BattleCommand, type AbilityBlock,
   type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation, type SiegeEvent,
@@ -242,14 +242,14 @@ export function placeAt(s: LiveRaid, x: number, y: number): number | null {
 }
 
 /**
- * A card dragged over the field (owner 2026-12-22): its next ship is carried to the very spot `placeAt` would give it, or
- * stays under the finger, not `ok`, where it cannot stand. Off the field the hand is empty.
+ * A card dragged over the field (owner 2026-12-22): its next ship stays under the finger as a placed one does (owner
+ * 2026-12-31: carried to the nearest free spot it stuck to the ships already placed), not `ok` where it cannot stand. Off
+ * the field the hand is empty.
  */
 export function holdOver(s: LiveRaid, ship: TrayCard, at: { x: number; y: number } | null): void {
   const k = nextOf(s, ship);
   if (!at || k === null || at.x < 0 || at.x > MEYDAN.width || at.y < 0 || at.y > MEYDAN.depth) { s.held = null; return; }
-  const spot = inDeployZone('ATTACK', at.x, at.y) ? freeSpot(s, k, at.x, at.y, 2 * roomAt(s, k) + 1) : null;
-  s.held = { ship, ...(spot ?? at), ok: spot !== null };
+  s.held = { ship, x: at.x, y: at.y, ok: fits(s, k, at.x, at.y) };
 }
 
 /** Put fleet ship `k` at field point (x, y): only inside the strip and clear of every other ship. */

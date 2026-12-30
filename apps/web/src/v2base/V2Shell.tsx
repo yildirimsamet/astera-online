@@ -894,7 +894,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           lessons={lessonsQuery.isLoading ? undefined : lessons ?? null} onLesson={(id) => { setChapter(id); setChallengePage('LESSONS'); }}
           visible={cardOpen} raided={raided} onLog={openLog} fleetOut={home.kind === 'AWAY' || home.kind === 'RETURNING'} rocketAlone={home.kind === 'RETURNING' && home.alone === true}
           onBuild={choose} onShelf={(type) => { onShopShelf(shelfOf(type)); }} onArmy={setArmyTab} onDrones={() => { setBuildersOpen(true); }} onSelect={go}
-          onWorld={(planetId) => { game?.showWorld?.(planetId); }} onRock={(asteroidId) => { game?.showRock?.(asteroidId); }} onGalaxy={() => { game?.toGalaxy(); }} />
+          onWorld={(planetId) => { game?.showWorld?.(planetId); }} onRock={(asteroidId) => { game?.showRock?.(asteroidId); }} onProbes={() => { game?.openProbes?.(); }} onGalaxy={() => { game?.toGalaxy(); }} />
       )}
       {shown && warm && guided && !(sandbox?.authOpen) && (
         <V2TutorialCoach

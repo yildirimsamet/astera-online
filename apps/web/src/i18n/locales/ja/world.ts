@@ -419,6 +419,7 @@ export const focus = {
     attackRaidLimit: "攻撃 {{count}}/{{count}} · {{duration}}",
     attackShort: "攻撃を計画する",
     probeShort: "プローブ",
+    probeLater: "次の目標になると解放",
     probeBatteryHint: "前回の報告：プローブ防衛砲台 弾{{ready}}/{{capacity}}",
     probeLostHint: "前回のプローブはここで撃墜（{{age}}）· 弾のあるプローブ防衛砲台があります",
     probeCoolingShort: "{{duration}} のプローブ",

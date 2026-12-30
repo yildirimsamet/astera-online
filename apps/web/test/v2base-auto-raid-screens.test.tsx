@@ -65,15 +65,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the switch', () => {
-  it.each([['the launch sheet', launch, {}], ['the orders of a waiting fleet', orders(), { autoAttack: true }]])('stands in %s, on until it is turned off, and changes at once', async (_, node, doc) => {
+  /** Owner 2026-12-31: on the launch sheet it tells the whole of it, from the flight to what happens if nobody comes. */
+  const told = (key: 'on' | 'off', flight: boolean) => t(`base2.auto.${flight ? (key === 'on' ? 'launchOn' : 'launchOff') : key}`, { minutes: 10, time: '@' });
+  /** The line, whatever time of flight stands in it. */
+  const says = (line: string) => new RegExp(`^${line.split('@').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`);
+  it.each([['the launch sheet', launch, {}, true], ['the orders of a waiting fleet', orders(), { autoAttack: true }, false]])('stands in %s, on until it is turned off, and changes at once', async (_, node, doc, flight) => {
     show(node, doc);
     expect(toggle()).toBeChecked();
-    expect(screen.getByText(t('base2.auto.on', { minutes: 10 }))).toBeInTheDocument();
+    expect(screen.getByText(says(told('on', flight)))).toBeInTheDocument();
     let answer = (): void => undefined;
     mockApi.v2Command.mockImplementation(() => new Promise((done) => { answer = () => { held = { ...held, version: 2, doc: { ...held.doc, autoAttack: false } }; done(held); }; }));
     await userEvent.click(toggle());
     expect(toggle(), 'before any answer').not.toBeChecked();
-    expect(screen.getByText(t('base2.auto.off', { minutes: 10 }))).toBeInTheDocument();
+    expect(screen.getByText(says(told('off', flight)))).toBeInTheDocument();
     await waitFor(() => { expect(mockApi.v2Command).toHaveBeenCalledWith({ kind: 'AUTO_ATTACK', on: false }); });
     answer();
     await waitFor(() => { expect(toggle()).not.toBeChecked(); });

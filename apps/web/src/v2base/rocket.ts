@@ -72,6 +72,11 @@ export function descentAt(t: number): { h: number; burn: boolean; legs: number; 
   };
 }
 
+/** The camera is over the base before it comes down (owner 2026-12-31: it had landed unseen). */
+export const LANDING_WAIT_S = 1;
+/** `t` seconds since the siege began: null while it is still on its way. */
+export const arrivalAt = (t: number): ReturnType<typeof descentAt> | null => (t < LANDING_WAIT_S ? null : descentAt(t - LANDING_WAIT_S));
+
 /** `t` seconds since the liftoff began. */
 export function liftoffAt(t: number): { h: number; burn: boolean; legs: number; gone: boolean } {
   const h = t < IGNITION_S ? 0 : 0.5 * 10 * (t - IGNITION_S) * (t - IGNITION_S);

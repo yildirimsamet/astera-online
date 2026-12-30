@@ -5,7 +5,7 @@ import { BASE_SIDES, MEYDAN, createSiege, sampleKm5Base, worldToField } from '@a
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, FLAME_TOP, HATCH_H, IGNITION_S, ROCKET_H, SCALE,
-  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, rocketSpotOf, setLegs, shadowAt, shadowRadius, ROCKET_FLAME, rocketFlame,
+  LANDING_WAIT_S, arrivalAt, descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, rocketSpotOf, setLegs, shadowAt, shadowRadius, ROCKET_FLAME, rocketFlame,
 } from '../src/v2base/rocket.js';
 import { LAND } from '../src/v2base/moonLand.js';
 import { ENGINE_FLAME_VARIANTS } from '../src/vfx/engineFlames.js';
@@ -67,6 +67,13 @@ describe('the descent', () => {
     for (let t = 0; t <= DESCENT_S + 1; t += 0.05) { const h = descentAt(t).h; expect(h).toBeLessThanOrEqual(last + 1e-12); last = h; }
   });
 
+  /** Owner 2026-12-31: it had landed before the camera was back over the base. */
+  it('waits a second after the field is won, out of sight, then comes down as it always did', () => {
+    expect(LANDING_WAIT_S).toBe(1);
+    expect(arrivalAt(0)).toBeNull();
+    expect(arrivalAt(LANDING_WAIT_S - 0.01)).toBeNull();
+    for (const t of [0, 1, DESCENT_S]) expect(arrivalAt(LANDING_WAIT_S + t)).toEqual(descentAt(t));
+  });
   it('burns for the last second and a bit, opens its legs before touchdown, lands at DESCENT_S', () => {
     expect(descentAt(0.5).burn).toBe(false);
     expect(descentAt(DESCENT_S - 0.3).burn).toBe(true);

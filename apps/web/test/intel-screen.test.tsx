@@ -599,6 +599,34 @@ describe('the report shelves', () => {
     expect(doors[1]).toBeDisabled();
   });
 
+  /** Owner 2026-12-31: the first report says what came home and what it opened; from the second on the commander knows. */
+  it('the first probe’s report says the base can now be looked at', async () => {
+    const base = { km: 3, loot: { ALLOY: 1, CRYSTAL: 1, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: { low: 2, high: 5 } }, scouted: true };
+    const seen = report(20, 20, { targetPlanetId: 'q1', targetName: 'World 1', missionId: 'm-raid', base: { ...base, fleet: { SWARM: 2 }, raid: true } });
+    const said = 'You can now look inside this base too';
+    show({ telescope: 1, watching: 0, worlds: 20, scout: vi.fn(), probes: [report(10, 20, { missionId: 'm-new', base }), seen] });
+    await shelf('Probe reports');
+    expect(screen.getAllByText(new RegExp(said))).toHaveLength(1);
+    expect(document.querySelectorAll('.gk-probe')[0]?.textContent).toContain(said);
+    cleanup();
+    show({ telescope: 1, watching: 0, worlds: 20, scout: vi.fn(), probes: [report(10, 20, { missionId: 'm-new', base }), report(10, 20, { targetPlanetId: 'q1', missionId: 'm-2', base })] });
+    await shelf('Probe reports');
+    expect(screen.queryByText(new RegExp(said))).not.toBeInTheDocument();
+  });
+
+  /** Found on the owner's own path, 2026-12-31: over a base the card counted the old game's stock and firepower, and said 0 of everything. */
+  it('a report over a base reads what the probe saw there, not the old game’s figures', async () => {
+    const base = { km: 1, loot: { ALLOY: 2500, CRYSTAL: 2400, DEUTERIUM: 40 }, guns: [{ type: 'BASTION' as const, level: 1, count: 1 }], fleet: { SWARM: { low: 1, high: 2 } }, scouted: true };
+    show({ telescope: 1, watching: 0, worlds: 20, scout: vi.fn(), probes: [report(10, 20, { missionId: 'm-new', base })] });
+    await shelf('Probe reports');
+    const card = document.querySelector('.gk-probe')?.textContent ?? '';
+    expect(card).toContain('2.5K');
+    expect(card).toContain('2.4K');
+    expect(card).toMatch(/Bastion/);
+    expect(card).toMatch(/Swarm.*1–2/);
+    expect(document.querySelector('[data-range-band]')).toBeNull();
+  });
+
   /** Owner 2026-12-26: a raid is a look too; its report says so and claims no probe's accuracy. */
   it('a raid’s look stands among the reports under its own name, and opens the base as it left it', async () => {
     const scout = vi.fn();
@@ -611,7 +639,8 @@ describe('the report shelves', () => {
     expect(card.textContent).not.toContain('accuracy');
     expect(card.querySelector('.gk-bars')).toBeNull();
     // Counted, not estimated: one figure, no range.
-    expect([...card.querySelectorAll('.gk-reading__value')].map((v) => v.textContent)).toEqual(['20', '20', '20']);
+    expect(card.querySelector('dl')?.textContent).toMatch(/×\d/);
+    expect(card.querySelector('dl')?.textContent).not.toMatch(/\d–\d/);
     await userEvent.click(screen.getByRole('button', { name: /View base/ }));
     expect(scout).toHaveBeenCalledWith({ planetId: 'q0', missionId: 'm-raid', title: 'Someone · World 0' });
   });

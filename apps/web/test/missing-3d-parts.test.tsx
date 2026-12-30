@@ -24,6 +24,7 @@ vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/api/queries.js', async () => ({ ...await vi.importActual<Record<string, unknown>>('../src/api/queries.js'), usePending: () => ({ data: { pending: [] } }) }));
 vi.mock('@react-three/drei', () => ({ useGLTF: Object.assign(() => ({}), { preload: () => undefined }), useTexture: () => null, Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@react-three/fiber', async (actual) => ({ ...await actual<object>(), useFrame: () => undefined, useThree: () => null, useLoader: () => [] }));
+vi.mock('../src/galaxy/tap.js', () => ({ wasTap: () => true, markHit: () => undefined }));
 vi.mock('../src/galaxy/visualFrame.js', () => ({ useVisualFrame: () => undefined }));
 vi.mock('../src/galaxy/Fleets.js', () => ({
   HullBatchLayer: ({ children }: { children: ReactNode }) => <>{children}</>, FormationLightField: () => null,
@@ -67,9 +68,9 @@ it('pirates without their mother ship keep their escort, their tag and the tap',
   missing.part = 'mother-ship.glb';
   const select = vi.fn();
   const fleet: PirateFleet = { id: 'w-1', name: 'Pirates', position: { x: 900, y: 0, z: 0 }, km: 3, ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }], formation: 'PINCER', leavesAt: new Date(Date.now() + 3_600_000) };
-  render(<PirateFleets fleets={[fleet]} focusedId={null} pending={[]} contacts={[]} onSelect={select} />);
+  const { container } = render(<PirateFleets fleets={[fleet]} focusedId={null} pending={[]} contacts={[]} onSelect={select} />);
   expect(screen.getByTestId('escort')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /^Pirates/ }));
+  fireEvent.pointerUp(container.querySelector('[name="pirate-tag"]')!);
   expect(select).toHaveBeenCalledWith('w-1');
 });
 

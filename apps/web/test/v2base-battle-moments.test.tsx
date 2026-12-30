@@ -74,45 +74,47 @@ describe('the last kill plays slowly (presentation only)', () => {
 });
 
 describe('the field won, then the siege', () => {
+  const field = { ships: [{ team: 'ATTACK' as const }, { team: 'DEFENSE' as const }] };
   const opening = () => {
     const shoot = vi.fn();
     const view = renderHook(() => useSiegeOpening(shoot));
     return { shoot, view };
   };
 
-  it('the camera stays on the field for the last blast and the word, then goes to the base, once', () => {
+  /** Owner 2026-12-31: the wait on the empty field hid the cargo rocket's landing. */
+  it('the camera leaves for the base at once, once, while the win is told; then the siege is named', () => {
     vi.useFakeTimers();
     const { shoot, view } = opening();
-    act(() => { view.result.current.observe({ phase: 'FIELD', tick: 900, siegeAt: -1 }); });
+    act(() => { view.result.current.observe({ phase: 'FIELD', tick: 900, siegeAt: -1, field }); });
     expect(view.result.current.word).toBeNull();
-    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1000, siegeAt: 1000 }); });
+    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1000, siegeAt: 1000, field }); });
     expect(view.result.current.word?.key).toBe('fieldWon');
     expect(playSound).toHaveBeenCalledWith('fieldWon', expect.anything());
     expect(haptic).toHaveBeenCalledWith('commit');
-    expect(shoot).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(FIELD_WON_MS + 1); });
     expect(shoot.mock.calls).toEqual([['SIEGE']]);
+    act(() => { vi.advanceTimersByTime(FIELD_WON_MS + 1); });
     expect(view.result.current.word?.key).toBe('siege');
-    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1100, siegeAt: 1000 }); vi.advanceTimersByTime(5000); });
+    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1100, siegeAt: 1000, field }); vi.advanceTimersByTime(5000); });
     expect(shoot).toHaveBeenCalledTimes(1);
   });
 
   it('come back to a siege under way, the camera goes there at once and nothing is celebrated again', () => {
     vi.useFakeTimers();
     const { shoot, view } = opening();
-    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1400, siegeAt: 1000 }); });
+    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1400, siegeAt: 1000, field }); });
     expect(shoot.mock.calls).toEqual([['SIEGE']]);
     expect(view.result.current.word?.key).toBe('siege');
     expect(playSound).not.toHaveBeenCalled();
   });
 
-  it('a screen left meanwhile moves no camera', () => {
+  /** Owner 2026-12-31: with nobody to meet it the camera went to the siege, back to the field and to the siege again. */
+  it('nobody stood on the field: the siege is named at once and no win is told', () => {
     vi.useFakeTimers();
     const { shoot, view } = opening();
-    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1000, siegeAt: 1000 }); });
-    view.unmount();
-    vi.advanceTimersByTime(FIELD_WON_MS * 2);
-    expect(shoot).not.toHaveBeenCalled();
+    act(() => { view.result.current.observe({ phase: 'SIEGE', tick: 1, siegeAt: 1, field: { ships: [{ team: 'ATTACK' }] } }); });
+    expect(shoot.mock.calls).toEqual([['SIEGE']]);
+    expect(view.result.current.word?.key).toBe('siege');
+    expect(playSound).not.toHaveBeenCalled();
   });
 });
 

@@ -121,6 +121,26 @@ describe('an attack on the week\'s base', () => {
   });
 });
 
+/** Owner 2026-12-31: with no home fleet the battle opens at the siege, its ships where they were lined up. */
+describe('the first word of a battle', () => {
+  const start = async (garrisons: typeof setup.held) => {
+    api.v2StartChallenge.mockResolvedValue({ ...battle, base: { ...battle.base, garrisons } });
+    fight({ kind: 'CHALLENGE', view, pick });
+    await lineUp();
+    fireEvent.click(screen.getByRole('button', { name: t('base2.live.attack') }));
+    await screen.findByRole('button', { name: t('base2.live.end') }, soon);
+    act(() => { scene.onFrame?.([]); });
+    return document.querySelector('.v2-battle__word')?.textContent;
+  };
+  it('is the field when a fleet waits there, the siege when none does', async () => {
+    expect(await start([{ buildingId: setup.layout.find((i) => i.kind === 'BUILDING')!.id, ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }] }])).toContain(t('base2.battle.field'));
+    cleanup();
+    scene.live = null;
+    expect(await start([])).toBe(t('base2.battle.siege'));
+    expect(live().battle!.siegeAt).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe('a friendly battle', () => {
   it('scouts on the clock and leaves without a word to the server', async () => {
     api.v2OpenFriendly.mockResolvedValue({ ...battle, kind: 'FRIENDLY', status: 'SCOUTING', opponent: 'Mira', base: { layout: setup.layout, loot: nothing, silenced: false } });

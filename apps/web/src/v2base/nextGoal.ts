@@ -1,7 +1,7 @@
 import { distance, missionFuel, probeCostFor, type Fleet, type Vec3 } from '@astera/rules';
 import {
-  applyCommand, ccBlockers, commandCenterLevel, idleBuilders, isDailyJob, levelsOf, limitAt, raidFuelCost, shipCanFight, shipPrice,
-  type BaseDoc, type BaseItemType, type DailyJobId, type StoredResource,
+  KM1_GUARDS, QUICK_RAIDS, SHIPS, applyCommand, ccBlockers, commandCenterLevel, idleBuilders, isDailyJob, km1Guard, levelsOf, limitAt, neutralSeed, raidFuelCost, repairQuote, shipCanFight, shipMaxHp, shipPrice,
+  type ArmyShip, type BaseDoc, type BaseItemType, type DailyJobId, type StoredResource,
 } from '@astera/rules/base2d';
 import type { LessonId } from '@astera/rules/siege2d';
 import type { AsteroidView, DailyQuests, RewardsView } from '../api/schemas.js';
@@ -50,6 +50,8 @@ export interface GoalFacts {
   daily: DailyQuests | null;
   /** The teaching battles; null where there are none to offer. */
   lessons: LessonsView | null;
+  /** A probe came home and nobody has read its report. */
+  report: boolean;
 }
 interface JobReward { alloy: number; crystal: number; deuterium: number }
 export type GoalTask =
@@ -62,6 +64,8 @@ export type GoalTask =
   | { kind: 'RAID'; planetId: string; quick: boolean; left: number; won: number }
   | { kind: 'MINE'; asteroidId: string }
   | { kind: 'PROBE'; planetId: string }
+  /** The report a probe brought home. */
+  | { kind: 'LOOK' }
   | { kind: 'CORE'; id: string; level: number }
   /** One of the day's jobs (owner 2026-12-26). `asteroidId`: the rock for a mining flight; a raid or a probe names no target. */
   | { kind: 'JOB'; id: DailyJobId; goal: number; progress: number; reward: JobReward; asteroidId: string | null }
@@ -72,8 +76,7 @@ export type GoalTask =
   | { kind: 'RUNNING'; id: string; type: BaseItemType; toLevel: number };
 export type GoalState =
   | { kind: 'READY' }
-  /** `raid`: where a fleet that is ready could fetch some, for the press; null when none can leave. */
-  | { kind: 'SHORT'; resource: StoredResource; have: number; need: number; raid: string | null }
+  | { kind: 'SHORT'; resource: StoredResource; have: number; need: number }
   | { kind: 'DRONES'; endsAt: number }
   | { kind: 'RUNNING'; endsAt: number; totalMs: number };
 export type Goal = GoalTask & { state: GoalState };
@@ -83,7 +86,7 @@ interface Step { task: GoalTask; price?: Price; drone?: boolean }
 
 /** From this Command Center on the commander needs no road: the day's jobs take its place. */
 export const GOALS_END_KM = 3;
-/** Three ships lost the first raid of the player test; five and six won it (2026-12-26). */
+/** Swarms a fleet must be worth: three ships lost the first raid of the player test; five and six won it (2026-12-26). */
 const FLEET_MIN = 5;
 const REWARDS = ['RAID:1', 'MINE:1', 'PROBE:1', 'CORE:2'] as const;
 /** Both stores stand before the first raid: a reward may go over a store's cap, the loot that comes home after it may not. */
@@ -116,17 +119,21 @@ function openBase(f: GoalFacts, worlds = f.worlds): (GoalWorld & { km: number })
   return open.sort((a, b) => a.km - b.km || a.away - b.away)[0] ?? null;
 }
 
-/** Where the fleet at home could raid now; null when it cannot leave: no pad, too few ships, out, upset or short of fuel. Fewer than five go when the hangar takes no more. */
+/** The abandoned bases whose guard the first quick raids have not met yet (owner 2026-12-31): a Swarm, then a Shield, then a Sniper. */
+function newGuard(f: GoalFacts): GoalWorld[] {
+  const guard = f.quickRaids > 0 ? KM1_GUARDS[QUICK_RAIDS.count - f.quickRaids] : undefined;
+  return f.worlds.filter((w) => w.neutralBase?.km === 1 && km1Guard(neutralSeed(w.id)) === guard);
+}
+
+/** Where the fleet at home could raid now; null when it cannot leave: no pad, too weak (`fleetNeed`), out, upset or short of fuel. */
 export function raidTarget(f: GoalFacts): (GoalWorld & { km: number }) | null {
+  const { home } = f;
   const ready = fit(f.doc);
-  if (!built(f.doc, 'LAUNCH_PAD') || ready.length === 0 || f.fleetOut || f.upset || !f.home) return null;
-  if (ready.length < FLEET_MIN && (shipsComing(f.doc) || fleetStep(f) !== null)) return null;
-  const target = openBase(f);
-  if (!target) return null;
+  if (!built(f.doc, 'LAUNCH_PAD') || ready.length === 0 || f.fleetOut || f.upset || !home || fleetNeed(f) !== null) return null;
   const fleet: Fleet = {};
   for (const { ship } of ready) fleet[ship] = (fleet[ship] ?? 0) + 1;
-  const fuel = raidFuelCost(missionFuel(fleet, distance(f.home, target.position), 2, 'HOSTILE', 1), f.doc.tree);
-  return fuel <= f.doc.econ.resources.DEUTERIUM ? target : null;
+  const fuelTo = (to: Vec3): number => raidFuelCost(missionFuel(fleet, distance(home, to), 2, 'HOSTILE', 1), f.doc.tree);
+  return [openBase(f, newGuard(f)), openBase(f)].find((target) => target !== null && fuelTo(target.position) <= f.doc.econ.resources.DEUTERIUM) ?? null;
 }
 
 /** The nearest rock a Prospector reaches before it leaves the disc. */
@@ -163,16 +170,37 @@ const purses = (f: GoalFacts): Step[] => dayJobs(f.daily, f.now).filter((job) =>
 /** Ships are in training, or on their way back from the Repair Yard. */
 const shipsComing = (doc: BaseDoc): boolean => doc.training.length > 0 || doc.repair !== null || (doc.rebuild ?? []).length > 0;
 
-function fleetStep(f: GoalFacts): Step | null {
-  const { doc, now } = f;
-  const ships = fit(doc).length;
-  if ((f.fleetOut && !f.rocketAlone) || shipsComing(doc) || ships >= FLEET_MIN) return null;
+/** Whether these ships are as strong as `FLEET_MIN` Swarms, the fifth at least in part: each counts by its room in the hangar and what is left of its hull. */
+const strong = (ships: readonly ArmyShip[]): boolean =>
+  ships.reduce((n, s) => n + SHIPS[s.ship].housing * (1 - Math.min(1, s.hpLost / shipMaxHp(s.ship, s.level))), 0) > (FLEET_MIN - 1) * SHIPS.SWARM.housing;
+
+/**
+ * What the ships at home need before a raid (owner 2026-12-31: a second raid was offered to a fleet that had just come home
+ * in pieces): the yard when mending makes them strong enough, else more ships. `WAIT`: it is under way. Null: they can go,
+ * strong enough or all the hangar holds.
+ */
+function fleetNeed({ doc, now, hasRoom }: GoalFacts): 'TRAIN' | 'REPAIR' | 'YARD' | 'WAIT' | null {
+  if (strong(fit(doc))) return null;
+  if (shipsComing(doc)) return 'WAIT';
   const train = applyCommand(doc, { kind: 'TRAIN', ship: 'SWARM', count: 1 }, now);
-  if (train.ok || train.code === 'NOT_ENOUGH') {
-    return { task: { kind: 'FLEET', tab: 'SHIPYARD', ships }, price: Object.fromEntries(Object.entries(shipPrice(doc, 'SWARM')).filter(([, n]) => n > 0)) };
+  const trains = train.ok || train.code === 'NOT_ENOUGH';
+  if (doc.army.some((s) => s.hpLost > 0) && (!trains || strong(doc.army.map((s) => ({ ...s, hpLost: 0 }))))) {
+    if (built(doc, 'REPAIR_YARD')) return 'REPAIR';
+    if (standing(doc, 'REPAIR_YARD') > 0) return 'WAIT';
+    if (hasRoom('REPAIR_YARD')) return 'YARD';
   }
-  // The hangar is full: hurt ships are mended; whole ones raid as they are (`raidTarget`).
-  return applyCommand(doc, { kind: 'REPAIR' }, now).ok ? { task: { kind: 'FLEET', tab: 'REPAIR', ships } } : null;
+  return trains ? 'TRAIN' : null;
+}
+const asked = (price: Record<StoredResource, number>): Price => Object.fromEntries(Object.entries(price).filter(([, n]) => n > 0));
+
+function fleetSteps(f: GoalFacts): Step[] {
+  const ships = fit(f.doc).length;
+  switch (f.fleetOut && !f.rocketAlone ? null : fleetNeed(f)) {
+    case 'TRAIN': return [{ task: { kind: 'FLEET', tab: 'SHIPYARD', ships }, price: asked(shipPrice(f.doc, 'SWARM')) }];
+    case 'REPAIR': return [{ task: { kind: 'FLEET', tab: 'REPAIR', ships }, price: asked(repairQuote(f.doc).cost) }];
+    case 'YARD': return buildStep(f, 'REPAIR_YARD');
+    default: return [];
+  }
 }
 
 /** One more of a building, where it fits. */
@@ -182,6 +210,15 @@ const buildStep = (f: GoalFacts, type: BaseItemType): Step[] =>
 /** The Command Runway, from the Command Center that opens it (KM 4): no other building brings a Commander Ship. */
 const runwayStep = (f: GoalFacts): Step[] =>
   standing(f.doc, 'COMMAND_PAD') === 0 && limitAt('COMMAND_PAD', commandCenterLevel(f.doc.econ)) > 0 ? buildStep(f, 'COMMAND_PAD') : [];
+
+/**
+ * THE PROBE IS MET IN ITS OWN GOAL (owner 2026-12-31): shut on every world's sheet until the road asks for one, after the
+ * first quick raids and the radar. Open to whoever sent one before, and to everyone once the road is behind them.
+ */
+export function probesOpen(doc: BaseDoc, rewards: RewardsView, quickRaids: number): boolean {
+  const km = commandCenterLevel(doc.econ);
+  return km >= GOALS_END_KM || progressOf(rewards, 'PROBE') > 0 || (km >= 2 && quickRaids === 0 && standing(doc, 'RADAR_STATION') > 0);
+}
 
 /** The road, in its order: every goal not met yet that a press could start. What is under way is left out. */
 function road(f: GoalFacts): Step[] {
@@ -201,9 +238,9 @@ function road(f: GoalFacts): Step[] {
     }
   }
   steps.push(...purses(f));
+  if (f.report) steps.push({ task: { kind: 'LOOK' } });
   BASICS.forEach(first);
-  const fleet = fleetStep(f);
-  if (fleet) steps.push(fleet);
+  steps.push(...fleetSteps(f));
   const won = progressOf(rewards, 'RAID');
   const target = raidTarget(f);
   const quick = f.quickRaids > 0 && target?.km === 1;
@@ -214,7 +251,7 @@ function road(f: GoalFacts): Step[] {
   // The one-minute flights still left (2026-12-27): around a new base the KM 1 bases stand among higher ones, and the card knows which.
   if (won > 0 && quick) raid();
   first('RADAR_STATION');
-  if (km >= 2 && progressOf(rewards, 'PROBE') === 0) {
+  if (progressOf(rewards, 'PROBE') === 0 && probesOpen(doc, rewards, f.quickRaids)) {
     const unseen = openBase(f, f.worlds.filter(({ id }) => !f.looked.has(id))) ?? openBase(f);
     const { alloy, crystal } = probeCostFor(f.rulesetVersion, km);
     if (unseen) steps.push({ task: { kind: 'PROBE', planetId: unseen.id }, price: { ALLOY: alloy, CRYSTAL: crystal } });
@@ -257,7 +294,7 @@ function ownGoal(f: GoalFacts): Goal | null {
     const lacks = parts.find(({ have, need }) => have < need);
     const job = drone && dronesBusy ? jobs[0] : undefined;
     if (!lacks && !job && !parts.some(({ resource }) => saved.has(resource))) return { ...task, state: { kind: 'READY' } };
-    if (lacks) blocked ??= { ...task, state: { kind: 'SHORT', ...lacks, raid: raidTarget(f)?.id ?? null } };
+    if (lacks) blocked ??= { ...task, state: { kind: 'SHORT', ...lacks } };
     else if (job) blocked ??= { ...task, state: { kind: 'DRONES', endsAt: job.endsAt } };
     for (const { resource } of parts) saved.add(resource);
   }
@@ -294,10 +331,11 @@ export function goalMet(goal: GoalTask, f: GoalFacts): boolean {
   switch (goal.kind) {
     case 'REWARD': return tierOf(rewards, goal.id)?.state === 'claimed';
     case 'BUILD': return standing(doc, goal.type) > goal.standing;
-    case 'FLEET': return shipsComing(doc) || fit(doc).length >= FLEET_MIN;
+    case 'FLEET': return shipsComing(doc) || strong(fit(doc));
     case 'RAID': return progressOf(rewards, 'RAID') > goal.won;
     case 'MINE': return f.mineOut || progressOf(rewards, 'MINE') > 0;
     case 'PROBE': return progressOf(rewards, 'PROBE') > 0;
+    case 'LOOK': return !f.report;
     case 'CORE': return doc.econ.buildings.some((b) => b.id === goal.id && (b.level >= goal.level || b.upgradeEndsAt !== undefined));
     case 'JOB': return stateOf(f, goal.id) === 'claimable' || stateOf(f, goal.id) === 'claimed';
     case 'PURSE': return stateOf(f, goal.id) === 'claimed';

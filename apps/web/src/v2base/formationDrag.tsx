@@ -105,12 +105,12 @@ export function useFormationCardDrag({
   const onBarredRef = useRef(onBarred);
   onBarredRef.current = onBarred;
 
-  const isOverFoot = (clientX: number, clientY: number): boolean => {
-    const foot = document.querySelector('.v2-battle__foot');
-    if (!foot) return false;
-    const r = foot.getBoundingClientRect();
-    return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
-  };
+  /** Over the cards or a key. The words over them lie on the field and take no finger (owner 2026-12-31). */
+  const isOverFoot = (clientX: number, clientY: number): boolean =>
+    [...document.querySelectorAll('.v2-battle__foot .gk-deckband, .v2-battle__row > button')].some((el) => {
+      const r = el.getBoundingClientRect();
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+    });
 
   const evaluateDrop = useCallback((clientX: number, clientY: number, pointerType: string) => {
     const live = getLiveRef.current();
@@ -191,17 +191,19 @@ export function useFormationCardDrag({
       if (live?.phase !== 'SCOUT' || live.step !== 'FORM' || unplacedOf(live, ship) <= 0) return;
 
       const res = evaluateDrop(e.clientX, e.clientY, pointerType);
-      if (res.valid && res.field) {
+      const at = res.field && { x: tenth(res.field.x), y: tenth(res.field.y) };
+      holdOver(live, ship, at);
+      const stands = live.held?.ok === true;
+      live.held = null;
+      if (at && stands) {
         live.chosenType = ship;
-        const placedIdx = placeAt(live, tenth(res.field.x), tenth(res.field.y));
-        if (placedIdx !== null) {
-          playSound('tick');
-          haptic('tap');
-          onRedrawRef.current();
-          return;
-        }
+        placeAt(live, at.x, at.y);
+        playSound('tick');
+        haptic('tap');
+        onRedrawRef.current();
+        return;
       }
-      // Dropped outside deploy zone or no free room: cancel gracefully with zero ships lost.
+      // Let go where it showed red, or off the field: it goes back to its card, none lost.
       if (res.field && !res.valid) onBarredRef.current();
       else playSound('tap');
       onRedrawRef.current();

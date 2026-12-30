@@ -293,12 +293,15 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
     setPhase('COMMITTING');
     door.commit(s, plan).then((on) => {
       live.current = on;
-      if (on === s) { openBattle(s); shoot('FIELD'); }
+      if (on === s) openBattle(s);
+      // Nobody to meet it (owner 2026-12-31): the battle is at the siege already, and `useSiegeOpening` opens it there.
+      const field = on.battle?.phase === 'FIELD';
       // A battle found already running (its start's answer was lost): the camera goes straight over it.
-      else setFocus(overField(on.side, MEYDAN.depth / 2));
+      if (on !== s) setFocus(overField(on.side, MEYDAN.depth / 2));
+      else if (field) shoot('FIELD');
       playSound('launch');
       setPhase('LIVE');
-      setStage({ id: nextWordId(), text: t('base2.battle.field') });
+      setStage(field ? { id: nextWordId(), text: t('base2.battle.field') } : null);
     }).catch((error: unknown) => {
       if (door.rejoin && refusalOf(error).code === 'NOT_SCOUTING') { outOfTime(); return; }
       commitRefused(s);
@@ -386,7 +389,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
 
   return (
     <div className="v2-base">
-      {!filmed && <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current, opening?.key === 'fieldWon')} reach={FIELD_REACH} landAt={landOf(live.current)} onWarm={warmed}>
+      {!filmed && <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH} landAt={landOf(live.current)} onWarm={warmed}>
         {s && (open || (over && !lifted)) && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />

@@ -411,7 +411,7 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 /* The breaking moment's line in the corner beside the clock; the replay's own keys over the way out, clear of the score. */
 .v2-replay__line { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); max-width: min(360px, 100% - 2 * var(--gk-gutter) - 156px); margin: 0; padding: 5px 10px; border-radius: var(--gk-r-lg); pointer-events: none; background: var(--gk-scrim); font-size: var(--gk-t-body); line-height: 1.3; color: var(--gk-ink); }
 .v2-replay__keys { position: absolute; z-index: 4; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--gk-hit) + var(--gk-s2)); left: var(--gk-gutter); display: flex; flex-wrap: wrap; gap: var(--gk-s2); max-width: calc(100% - 2 * var(--gk-gutter) - 100px); }
-.v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
+.v2-battle__word { position: absolute; z-index: 4; inset: 13% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
 .v2-battle__banner { position: absolute; z-index: 5; inset: 17% 0 auto; display: grid; pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
 /* No cards under the keys: they keep off the screen's last 12 px, where the phone's own gesture bar is (G-23). */

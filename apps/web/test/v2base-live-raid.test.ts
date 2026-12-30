@@ -8,7 +8,7 @@ import i18n from '../src/i18n/index.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
 import { OPENING_MS, openBattle, shipsAt,
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
-  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, roomOf, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
+  fleetTray, holdOver, moveChosen, moveShip, orderAt, placeAt, quitsEarly, roomOf, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
 /**
@@ -162,6 +162,15 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     expect(s.dragged, 'the time ran out with the ship in the hand').toBeNull();
     expect(moveChosen(s, 0, 34, 2)).toBe(false);
     expect(s.dragged).toBeNull();
+  });
+  /** Owner 2026-12-31: a card's ship stuck to the ships already placed; it is carried as a placed one is. */
+  it('a card dragged over a placed ship stays under the finger, in red there and free again past it', () => {
+    const s = lining();
+    placeAt(s, 22, FRONT + 3);
+    holdOver(s, 'SWARM', { x: 21.5, y: FRONT + 3 });
+    expect(s.held).toEqual({ ship: 'SWARM', x: 21.5, y: FRONT + 3, ok: false });
+    holdOver(s, 'SWARM', { x: 34, y: FRONT + 3 });
+    expect(s.held).toEqual({ ship: 'SWARM', x: 34, y: FRONT + 3, ok: true });
   });
   it('a ship dragged goes where it is put inside the strip, never onto another or out of it', () => {
     const s = lining();

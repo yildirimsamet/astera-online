@@ -418,6 +418,7 @@ export const focus = {
     attackRaidLimit: "Ataques {{count}}/{{count}} · {{duration}}",
     attackShort: "Planear ataque",
     probeShort: "Sonda",
+    probeLater: "Se abre como próximo objetivo",
     probeBatteryHint: "Último informe: batería antisondas {{ready}}/{{capacity}} cargas",
     probeLostHint: "Última sonda derribada aquí {{age}} · hay una batería antisondas con carga",
     probeCoolingShort: "Sonda en {{duration}}",

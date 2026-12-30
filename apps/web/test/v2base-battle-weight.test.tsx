@@ -234,6 +234,45 @@ describe('dragging a card', () => {
     again.unmount();
   });
 
+  /** Owner 2026-12-31: what shows red is put back, as a placed ship dragged there is. */
+  it('let go over a ship already placed, it goes back to its card', () => {
+    s.chosenType = 'SNIPER';
+    placeAt(s, 21, Y);
+    const { unmount } = start();
+    move('pointermove', 100, 400);
+    expect(s.held).toMatchObject({ x: 21, y: Y, ok: false });
+    move('pointerup', 100, 400);
+    expect(s.places.filter((p) => p !== null)).toHaveLength(1);
+    unmount();
+  });
+
+  /** Owner 2026-12-31: the line of words over the cards turned the ship red on good ground. */
+  it('the words over the cards do not cover the field; the cards and the keys do', () => {
+    const box = (name: string, top: number, bottom: number) => {
+      const el = document.createElement('div');
+      el.className = name;
+      el.getBoundingClientRect = () => ({ left: 0, right: 350, top, bottom, width: 350, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+      return el;
+    };
+    const foot = box('v2-battle__foot', 560, 760), keys = box('v2-battle__row', 610, 650);
+    const key = document.createElement('button');
+    key.getBoundingClientRect = () => ({ left: 250, right: 340, top: 610, bottom: 650, width: 90, height: 40, x: 250, y: 610, toJSON: () => ({}) });
+    keys.append(key);
+    foot.append(box('v2-battle__say', 560, 600), keys, box('gk-deckband', 660, 760));
+    document.body.append(foot);
+    const { unmount } = start();
+    move('pointermove', 100, 580);
+    expect(s.held, 'over the words').toMatchObject({ ok: true });
+    move('pointermove', 100, 630);
+    expect(s.held, 'beside a key').toMatchObject({ ok: true });
+    move('pointermove', 300, 630);
+    expect(s.held, 'over a key').toBeNull();
+    move('pointermove', 100, 700);
+    expect(s.held, 'over the cards').toBeNull();
+    unmount();
+    foot.remove();
+  });
+
   it('shows the ship over the field and the card\'s picture only off it', () => {
     const { result, unmount } = start();
     move('pointermove', 100, 400);

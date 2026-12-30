@@ -382,7 +382,7 @@ function SessionApp() {
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); setTapped(to); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost commander={session.me.displayName} warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet} onShowRock={(id) => { focusCraft({ kind: 'asteroid', id }); }} onInvites={() => { openPanel('rewards', 'friends'); }} tapped={tapped} onTapped={() => { setTapped(null); }}>{shell}</BaseGameHost>
+          <BaseGameHost commander={session.me.displayName} warm={galaxyDrawn} uncovered={uncovered} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy} onShowWorld={focusPlanet} onShowRock={(id) => { focusCraft({ kind: 'asteroid', id }); }} onInvites={() => { openPanel('rewards', 'friends'); }} onProbes={() => { openPanel('intel', 'probes'); }} tapped={tapped} onTapped={() => { setTapped(null); }}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

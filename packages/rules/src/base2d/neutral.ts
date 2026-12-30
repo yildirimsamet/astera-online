@@ -160,8 +160,15 @@ export function mixedFleet(km: number, seed: number, budget: number): ArmyShip[]
 }
 
 /**
+ * Who keeps a KM 1 base: one ship of these, always the same at one base (owner 2026-12-31: the first three raids all met a
+ * Swarm). Behind the base's guns each of them leaves the tutorial's fleet at least a star.
+ */
+export const KM1_GUARDS = ['SWARM', 'SHIELD', 'SNIPER'] as const;
+export const km1Guard = (seed: number): (typeof KM1_GUARDS)[number] => KM1_GUARDS[seed % KM1_GUARDS.length]!;
+
+/**
  * Garrison for a neutral base: a `mixedFleet` filling 35 % of the template's FLEET_HANGAR capacity,
- * split over the hangars the same way `defenders()` splits a home fleet. A KM 1 base is kept by one Swarm: it is a new
+ * split over the hangars the same way `defenders()` splits a home fleet. A KM 1 base is kept by one ship: it is a new
  * commander's first raid, and with two the guns of engine v5.1 sent some of the tutorial's fleets home without a star (2026-12-29).
  */
 export function neutralFleet(km: number, seed: number, existingLayout?: readonly LayoutItem[]): Held[] {
@@ -171,8 +178,7 @@ export function neutralFleet(km: number, seed: number, existingLayout?: readonly
     .map((b) => ({ id: b.id, type: b.type, level: b.level }));
   if (hangars.length === 0) return [];
 
-  const room = km === 1 ? SHIPS.SWARM.housing : Math.floor(armyCapacity(hangars) * GARRISON_FILL);
-  const fit = mixedFleet(km, seed, room);
+  const fit: ArmyShip[] = km === 1 ? [{ ship: km1Guard(seed), level: 1, hpLost: 0 }] : mixedFleet(km, seed, Math.floor(armyCapacity(hangars) * GARRISON_FILL));
   return hangars
     .map((h, i): Held => ({ buildingId: h.id, ships: fit.filter((_, k) => k % hangars.length === i) }))
     .filter((h) => h.ships.length > 0);

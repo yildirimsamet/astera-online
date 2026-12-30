@@ -421,6 +421,7 @@ export const focus = {
     attackRaidLimit: "Attacks {{count}}/{{count}} · {{duration}}",
     attackShort: "Plan attack",
     probeShort: "Probe",
+    probeLater: "Opens as your next goal",
     probeBatteryHint: "Last report: probe battery {{ready}}/{{capacity}} charges",
     probeLostHint: "Last probe shot down here {{age}} · a charged probe battery stands there",
     probeCoolingShort: "Probe in {{duration}}",

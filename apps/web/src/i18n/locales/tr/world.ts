@@ -394,6 +394,7 @@ export const focus = {
     attackRaidLimit: "Saldırı {{count}}/{{count}} · {{duration}}",
     attackShort: "Saldırı planla",
     probeShort: "Sonda",
+    probeLater: "Sırası gelince açılır",
     probeBatteryHint: "Son raporda sonda bataryası: {{ready}}/{{capacity}} şarj",
     probeLostHint: "Son sonda {{age}} burada düşürüldü · şarjlı sonda bataryası var",
     probeCoolingShort: "{{duration}} sonra",

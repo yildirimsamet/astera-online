@@ -312,6 +312,13 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
   batteryFact(report, age, facts);
 }
 
+/** The same readings as lines of the probe's own report (owner 2026-12-31). */
+export function baseReadings(report: ProbeReport & { base: NonNullable<ProbeReport['base']> }): Pick<Fact, 'key' | 'label' | 'value'>[] {
+  const facts: Fact[] = [];
+  baseFacts(report, report.base, 0, facts);
+  return facts;
+}
+
 /** The probe battery a probe read, exact: the same line over a base and over an old world. */
 function batteryFact(report: ProbeReport, age: number, facts: Fact[]): void {
   /*

@@ -179,8 +179,11 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     if (!anyPlaced(live)) return;
     start(live);
     openBattle(live);
-    setStage({ id: nextWordId(), text: t('base2.battle.field') });
-    shoot('FIELD');
+    // Nobody to meet it: the battle is at the siege already, and `useSiegeOpening` opens it there.
+    if (live.battle?.phase === 'FIELD') {
+      setStage({ id: nextWordId(), text: t('base2.battle.field') });
+      shoot('FIELD');
+    }
     playSound('launch');
     redraw();
   };
@@ -218,7 +221,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH} onWarm={warmed}>
         {!ended && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={live} speed={frozen ? 0 : 1} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />

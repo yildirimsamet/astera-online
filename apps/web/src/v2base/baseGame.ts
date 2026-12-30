@@ -66,6 +66,8 @@ export interface BaseGame {
   openArmy?: (tab: ArmyTab) => void;
   /** The rewards on their Friends tab; only where the game has that page. */
   openInvites?: () => void;
+  /** Intelligence, on the reports the probes brought home; test hosts may leave it out. */
+  openProbes?: () => void;
   /** The base as the commander's probe saw it, over everything (owner 2026-12-16); test hosts may leave it out. */
   scout?: (target: ScoutTarget & { title: string }) => void;
   /** A clan mate's base as it stands now, over everything (owner 2026-12-26); test hosts may leave it out. */

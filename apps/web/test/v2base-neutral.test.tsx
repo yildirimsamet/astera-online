@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/v2base/BaseScene.js', () => ({ BaseScene: () => null }));
+import { starterBase, type BaseBuilding } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import { keys } from '../src/api/keys.js';
@@ -145,6 +146,31 @@ describe('neutral ready base UI surfaces', () => {
       { queries },
     );
     expect(screen.getByText(i18n.t('dossier.page.flight', { time: duration(1) }))).toBeInTheDocument();
+  });
+
+  /** Owner 2026-12-31: a new commander met the probe before its own goal. */
+  it('keeps the probe shut, saying when it opens, and offers no look at the base, until the probe\'s goal', () => {
+    const sheet = (km: number, sites: BaseBuilding[], sent: number, open: boolean) => {
+      const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+      const doc = starterBase(NOW);
+      queries.setQueryData(keys.v2Base, { quickRaids: 0, doc: { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: km } : b)), ...sites] } } });
+      queries.setQueryData(keys.rewards, { claimable: 0, chains: [{ id: 'PROBE', metric: 'PROBE', progress: sent, tiers: [] }] });
+      const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(), scout: vi.fn() };
+      wrap(<PlanetFocus target={neutralTarget()} planet={planetView()} intel={undefined} reports={[]} rivalSlot={null} now={NOW}
+        open={open} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />, { queries, game });
+      const probe = document.querySelector<HTMLButtonElement>('button.gk-focus__half')!;
+      const look = screen.queryByRole('button', { name: new RegExp(i18n.t('base2.scout.open')) });
+      const state = { shut: probe.disabled, says: probe.textContent, look: look !== null };
+      cleanup();
+      return state;
+    };
+    const radar = [{ id: 'radar', type: 'RADAR_STATION' as const, level: 1 }];
+    for (const open of [false, true]) {
+      expect(sheet(1, [], 0, open)).toMatchObject({ shut: true, says: expect.stringContaining(i18n.t('focus.planet.probeLater')), look: false });
+      expect(sheet(2, radar, 0, open)).toMatchObject({ shut: false, look: true });
+      expect(sheet(1, [], 1, open)).toMatchObject({ shut: false, look: true });
+      expect(sheet(3, [], 0, open)).toMatchObject({ shut: false, look: true });
+    }
   });
 
   it('shows KM summary and unlocked Probe + Attack on a ready neutral planet card, and locks Attack with countdown while resting', () => {

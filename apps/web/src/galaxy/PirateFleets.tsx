@@ -1,30 +1,27 @@
-import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import type { Contact, PendingThread, PirateFleet } from '../api/schemas.js';
-import { Glyph } from '../game-ui/index.js';
 import { countdown, useNow } from '../lib/time.js';
 import { raiseMother, useMotherShipLook } from '../v2base/motherShipLook.js';
 import { FormationHulls, FormationLightField, HullBatchLayer } from './Fleets.js';
 import { screenDisc, standInFront, stepAside } from './inFront.js';
 import { useModelScale } from './modelScale.js';
 import { MOTHER_SHIP_LENGTH } from './pirateArt.js';
-import { MOTHER_HULLS, PIRATE_HULL, centred, extentBelow, foeOf, pirateFormation, pirateYaw, type PirateFormation } from './pirateFormation.js';
+import { MOTHER_HULLS, PIRATE_AIM, PIRATE_HULL, TAG_HEIGHT, centred, extentBelow, foeOf, pirateFormation, pirateYaw, tagLook, type PirateFormation } from './pirateFormation.js';
+import { PirateTag } from './PirateTag.js';
 import { toWorld, type Vec3Tuple } from './scene.js';
 import { SkinAssetBoundary } from './SkinAssetBoundary.js';
-import { useTagEdge } from './tagEdge.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
-import './pirateFleet.css';
 
 /** The hulls of a flight draw at this render order (`CargoRocket.tsx`); the battle's own 5 is moved up to stand among them. */
 const LIFT = 999 - 5;
 /** How fast they turn their noses to whoever comes (rad/s). */
 const TURN_RATE = 0.9;
-/** From the lowest ship to the middle of the tag (px): half the tag and a little air. */
-const TAG_BELOW = 32;
+/** Air between the lowest ship and the tag, in the tag's own height. */
+const TAG_AIR = 0;
 const MOTHER_HALF = (MOTHER_HULLS * PIRATE_HULL) / 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -60,11 +57,11 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
   const scale = useModelScale();
   const formed = useMemo(() => pirateFormation(fleet), [fleet]);
   const parts = useMemo(() => drawnParts(formed), [formed]);
-  const aim = useRef(0);
+  const aim = useRef(PIRATE_AIM);
   const heading = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const ships = useRef<THREE.Group>(null);
-  const tag = useRef<HTMLButtonElement>(null);
+  const tag = useRef<THREE.Sprite>(null);
   const at = toWorld(fleet.position);
   const yaw = pirateYaw(fleet.id);
   const nose = useMemo(() => {
@@ -86,9 +83,14 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
     standInFront(fleet.id, drawn);
     if (!tag.current) return;
     // The tag hangs under what is drawn, at every zoom (coordinator 2026-12-29: it lay on the escort from near).
-    const middle = screenDisc(point.set(...at).applyMatrix4(camera.matrixWorldInverse), 0, lens, size).y;
-    const low = extentBelow(drawn.map(({ y, radius }) => ({ y, r: radius })), middle);
-    tag.current.style.translate = `0 ${String(Math.round(low + TAG_BELOW))}px`;
+    const middle = screenDisc(point.set(...at).applyMatrix4(camera.matrixWorldInverse), 0, lens, size);
+    const low = extentBelow(drawn.map(({ y, radius }) => ({ y, r: radius })), middle.y);
+    const unit = Math.max(0.1, middle.depth) / lens;
+    const { px, alpha } = tagLook((TAG_HEIGHT * scale) / unit);
+    tag.current.visible = alpha > 0 && middle.depth > 0;
+    tag.current.material.opacity = alpha;
+    tag.current.scale.set(px * unit * (tag.current.material.userData.aspect as number), px * unit, 1);
+    tag.current.position.set(0, -(low + px * (0.5 + TAG_AIR)) * unit, 0).applyQuaternion(camera.quaternion);
   });
   const pick = (event: ThreeEvent<PointerEvent>): void => {
     if (!wasTap()) return;
@@ -98,8 +100,6 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
   };
   const left = fleet.leavesAt.getTime() - now;
   const time = left > 0 ? countdown(left) : t('base2.pirate.leavesAfter');
-  const words = useRef<HTMLSpanElement>(null);
-  useTagEdge(at, words);
   return (
     <group position={at} name="pirate-fleet">
       <group ref={heading} scale={scale}>
@@ -112,14 +112,7 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
         </group>
       </group>
       {/* Selected, its card says all of this and the tag would only cover the ships. */}
-      {!focused && <Html center zIndexRange={[11, 11]} style={{ pointerEvents: 'none' }}>
-        <button ref={tag} type="button" data-scene-tap="" data-pirate-fleet={fleet.id} className="pirate-tag"
-          aria-label={left > 0 ? `${fleet.name} · ${t('base2.pirate.leaves', { time })}` : `${fleet.name} · ${time}`}
-          onClick={(event) => { event.stopPropagation(); markHit(); onSelect(); }}>
-          <span className="pirate-tag__mark" aria-hidden="true"><Glyph id="pirate" /></span>
-          <span ref={words} className="pirate-tag__name" aria-hidden="true"><span>{fleet.name}</span><span className="gk-num">{time}</span></span>
-        </button>
-      </Html>}
+      {!focused && <PirateTag sprite={tag} name={fleet.name} time={time} onPointerUp={pick} />}
     </group>
   );
 }

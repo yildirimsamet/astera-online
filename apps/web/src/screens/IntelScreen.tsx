@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useGalaxy, useIntel, useMoonScans, useNotifications, usePlanet } from '../api/queries.js';
 import { useMoonT } from '../i18n/moon.js';
 import { isReportSignal } from '../lib/dock.js';
+import { baseReadings } from '../lib/dossier.js';
 import { probeAxis, yardstickOf, type Yardstick } from '../lib/probeScale.js';
 import type { IntelView } from '../api/schemas.js';
 import { rivalColour } from '../galaxy/PlanetField.js';
@@ -681,6 +682,8 @@ function ProbeShelf({ probes, losses, probeCost, now, yours, aboard, hunt, onOpe
 }) {
   const { t } = useTranslation();
   const price = probeCost ?? PROBE;
+  // What a raid saw is no probe's (owner 2026-12-26).
+  const sent = probes.filter((report) => report.base?.raid !== true);
   if (probes.length === 0 && losses.length === 0) {
     return (
       <Instrument
@@ -716,6 +719,7 @@ function ProbeShelf({ probes, losses, probeCost, now, yours, aboard, hunt, onOpe
         <ProbeReport
           key={`${report.targetPlanetId}-${String(report.at.getTime())}`}
           report={report}
+          first={sent.length === 1 && sent[0] === report}
           minutes={(now - report.at.getTime()) / 60_000}
           yours={yours}
           aboard={aboard}
@@ -754,8 +758,10 @@ function ProbeLoss({ loss, now, onOpenDossier }: { loss: Loss; now: number; onOp
  * their dossier — the three readings sit in a glass well against your own mark, and the
  * foot says whether they caught it and where to go next.
  */
-function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
+function ProbeReport({ report, first, minutes, yours, aboard, hunt, onOpenDossier }: {
   report: Probe;
+  /** The only one a probe ever brought: it says what it opened (owner 2026-12-31). */
+  first: boolean;
   minutes: number;
   yours: Yardstick | null;
   aboard: boolean;
@@ -768,7 +774,8 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
   const open = (): void => { playSound('tap'); haptic('tap'); onOpenDossier?.(report.targetPlanetId); };
   const head = useOwnPress(open);
   const door = useOwnPress(open);
-  const raid = report.base?.raid === true;
+  const { base } = report;
+  const raid = base?.raid === true;
   const accuracy = raid ? t('intel.probes.raid') : t(report.fleetHome ? 'intel.probes.accuracyHome' : 'intel.probes.accuracyOut', {
     percent: percent(report.accuracy),
   });
@@ -795,12 +802,18 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
       {onOpenDossier
         ? <button type="button" className="gk-probe__head" {...OWN_SOUND} onPointerDown={head.onPointerDown} onClick={head.onClick}>{face}</button>
         : <div className="gk-probe__head">{face}</div>}
-      <div className="gk-well gk-readings">
-        <RangeRow label={t('intel.probes.stock')} low={report.stock.low} high={report.stock.high} sharp={report.fleetHome} mine={yours?.stock ?? null} />
-        <RangeRow label={t('intel.probes.defence')} low={report.defence.low} high={report.defence.high} sharp={report.fleetHome} mine={yours?.defence ?? null} />
-        <RangeRow label={t('intel.probes.ships')} low={report.fleetSize.low} high={report.fleetSize.high} sharp={report.fleetHome} mine={yours?.ships ?? null} />
-        {report.repair && <RangeRow label={t('starter.reading.repairLabel')} low={report.repair.low} high={report.repair.high} sharp={report.fleetHome} mine={null} />}
-      </div>
+      {base ? (
+        <dl className="gk-well gk-readings">
+          {baseReadings({ ...report, base }).map((fact) => <div key={fact.key} className="gk-reading gk-reading--said"><dt className="gk-reading__label">{fact.label}</dt><dd>{fact.value}</dd></div>)}
+        </dl>
+      ) : (
+        <div className="gk-well gk-readings">
+          <RangeRow label={t('intel.probes.stock')} low={report.stock.low} high={report.stock.high} sharp={report.fleetHome} mine={yours?.stock ?? null} />
+          <RangeRow label={t('intel.probes.defence')} low={report.defence.low} high={report.defence.high} sharp={report.fleetHome} mine={yours?.defence ?? null} />
+          <RangeRow label={t('intel.probes.ships')} low={report.fleetSize.low} high={report.fleetSize.high} sharp={report.fleetHome} mine={yours?.ships ?? null} />
+          {report.repair && <RangeRow label={t('starter.reading.repairLabel')} low={report.repair.low} high={report.repair.high} sharp={report.fleetHome} mine={null} />}
+        </div>
+      )}
       {report.moon && <MoonProbeSection moon={report.moon} />}
       {outpost && <OutpostReading reading={report.classReading} carry={hunt.carry} stock={report.stock} crate={hunt.crate} own={hunt.own} />}
       {/* An outpost is decided here: the door goes straight to its attack (owner playtest 2026-11-08). */}
@@ -810,6 +823,7 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
           {t('starter.intel.attack')}
         </button>
       )}
+      {onScout && first && report.base?.scouted === true && <p className="gk-inote" data-tone="self"><Glyph id="zoom" />{t('base2.scout.first')}</p>}
       {onScout && report.base && (
         <ScoutDoor report={report} now={Date.now()} className="gk-btn--wide"
           onOpen={(target) => { onScout({ ...target, title: [report.targetUsername, report.targetName].filter((n, i, all) => all.indexOf(n) === i).join(' · ') }); }} />

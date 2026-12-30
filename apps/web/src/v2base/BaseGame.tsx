@@ -44,7 +44,7 @@ import { OwnSkins } from './shipSkin.js';
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
  * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onShowRock, onInvites, tapped = null, onTapped, commander, children }: {
+export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, onClose, onShowWorld, onShowRock, onInvites, onProbes, tapped = null, onTapped, commander, children }: {
   /** The base is on screen. */
   open: boolean;
   /** The galaxy is drawn: the base may be made ready behind it. */
@@ -57,6 +57,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   onClose: () => void;
   /** The rewards, on the friends' invites. */
   onInvites?: () => void;
+  /** Intelligence, on the probes' reports. */
+  onProbes?: () => void;
   /** A tapped push that opens a battle or the log (owner 2026-12-24), until `onTapped` says it was taken. */
   tapped?: PushDestination | null;
   onTapped?: () => void;
@@ -148,6 +150,8 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   closer.current = onClose;
   const inviter = useRef(onInvites);
   inviter.current = onInvites;
+  const prober = useRef(onProbes);
+  prober.current = onProbes;
   const shower = useRef(onShowWorld);
   shower.current = onShowWorld;
   const rockShower = useRef(onShowRock);
@@ -195,6 +199,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     openInvites: () => { inviter.current?.(); },
+    openProbes: () => { prober.current?.(); },
     scout, visit: setVisiting,
   }), [raids, attack, abort, aborting, watch, fought, foughtId, showEnd, markSeen, watchMock, share, open, covered, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted or visited base holds a GPU context of its own, as a battle does.

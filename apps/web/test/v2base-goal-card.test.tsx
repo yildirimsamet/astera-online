@@ -76,17 +76,21 @@ const rock = { id: 'rock-1', level: 1, ore: 500, oreRemaining: 500, crystalShare
 
 const showWorld = vi.fn<(id: string) => void>();
 const showRock = vi.fn<(id: string) => void>();
+const openProbes = vi.fn<() => void>();
 const toGalaxy = vi.fn<() => void>();
 const onShopShelf = vi.fn<(shelf: string | null) => void>();
 let doc: BaseDoc;
-const show = (given: BaseDoc, over: { raids?: BaseGame['raids']; looked?: string[]; quickRaids?: number } = {}) => {
+let shown: QueryClient;
+const show = (given: BaseDoc, over: { raids?: BaseGame['raids']; looked?: string[]; quickRaids?: number; notes?: object[] } = {}) => {
   doc = given;
   api.v2Base.mockImplementation(() => Promise.resolve({ planetId: 'p1', km: 1, version: 1, serverNow: Date.now(), trophies: 100, shieldUntil: null, guardUntil: null, empUntil: null, doc, quickRaids: over.quickRaids ?? 0 }));
   const game: BaseGame = { raids: over.raids ?? [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy, onBase: true, openStore: vi.fn(), openShop: vi.fn(),
-    showWorld, showRock, handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    showWorld, showRock, openProbes, handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // The shell reads the reports for the whole game; the base only looks at what is there.
   if (over.looked) client.setQueryData(keys.intel, { probeReports: over.looked.map((targetPlanetId) => ({ targetPlanetId })) });
+  if (over.notes) client.setQueryData(keys.notifications, { notifications: over.notes });
+  shown = client;
   return render(
     <QueryClientProvider client={client}><ToastProvider><BaseGameContext.Provider value={game}>
       <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} />
@@ -105,7 +109,7 @@ const building = (type: BaseItemType) => i18n.t('base2.goal.build', { name: i18n
 beforeEach(() => {
   localStorage.clear();
   pending.list = [];
-  for (const mock of [showWorld, showRock, toGalaxy, onShopShelf, api.claimReward, api.v2Command, api.claimDailyQuest]) mock.mockReset();
+  for (const mock of [showWorld, showRock, openProbes, toGalaxy, onShopShelf, api.claimReward, api.v2Command, api.claimDailyQuest]) mock.mockReset();
   api.v2RaidLog.mockResolvedValue([]); api.welcome.mockResolvedValue({ welcome: null }); api.comebackQuote.mockResolvedValue(null);
   api.rewards.mockResolvedValue(rewardsOf());
   // An API one release behind answers with no jobs at all.
@@ -187,6 +191,17 @@ describe('each goal is one press away', () => {
     expect(showWorld).toHaveBeenCalledWith('n2');
     expect(api.intel).not.toHaveBeenCalled();
   });
+  it('says the first probe is back and what it opened, leads to its report, and goes on once that was read', async () => {
+    api.rewards.mockResolvedValue(rewardsOf({ RAID: 'claimed', MINE: 'claimed', CORE: 'claimed', PROBE: 'claimed' }));
+    const note = { id: 'note-1', kind: 'probe_report', refId: 'm9', payload: {}, at: new Date(), seen: false };
+    show(baseOf([...KM1, 'RADAR_STATION'], { km: 2 }), { looked: ['n1'], notes: [note] });
+    const el = await cardOf(i18n.t('base2.goal.look.title'));
+    expect(el).toHaveTextContent(i18n.t('base2.goal.look.why'));
+    press(el);
+    expect(openProbes).toHaveBeenCalledOnce();
+    act(() => { shown.setQueryData(keys.notifications, { notifications: [{ ...note, seen: true }] }); });
+    await waitFor(() => { expect(card()).not.toHaveTextContent(i18n.t('base2.goal.look.title')); }, { timeout: 4_000 });
+  });
   it('says what the building does', async () => {
     show(baseOf([]));
     expect(await cardOf(building('ALLOY_REFINERY'))).toHaveTextContent(i18n.t('base2.goal.why.ALLOY_REFINERY'));
@@ -197,13 +212,15 @@ describe('each goal is one press away', () => {
     press(await cardOf(i18n.t('base2.goal.core.title')));
     expect(await screen.findByTestId('chosen')).toHaveTextContent(i18n.t('base2.items.COMMAND_CENTER'));
   });
-  it('short of a resource with a fleet ready, leads to a raid; the card only says what is short', async () => {
+  /** Owner 2026-12-31: "Komuta Merkezi'ni yükselt" flew to an abandoned base in the galaxy. */
+  it('short of a resource with a fleet ready, still opens what it names: the Command Center, never a raid', async () => {
     api.rewards.mockResolvedValue(rewardsOf({ RAID: 'claimed', MINE: 'claimed' }));
     show(baseOf(KM1, { alloy: 640 }));
     const shown = await cardOf(i18n.t('base2.goal.core.title'));
     expect(shown).toHaveTextContent(/640.*1,000/);
     press(shown);
-    expect(showWorld).toHaveBeenCalledWith('n1');
+    expect(await screen.findByTestId('chosen')).toHaveTextContent(i18n.t('base2.items.COMMAND_CENTER'));
+    expect(showWorld).not.toHaveBeenCalled();
   });
   it('short of a resource with no pad, shows the building on its shelf', async () => {
     const given = baseOf(BASICS, { alloy: 100 });

@@ -717,9 +717,9 @@ export function useReports() {
  * A hand-written `SOCIAL` grant publishes a private reward event for an online
  * commander; focus and stream reconnection also resync after any missed event.
  */
-export function useRewards() {
+export function useRewards(enabled = true) {
   const api = useApi();
-  return useQuery({ queryKey: keys.rewards, queryFn: api.rewards, ...READ });
+  return useQuery({ queryKey: keys.rewards, queryFn: api.rewards, enabled, ...READ });
 }
 
 /**

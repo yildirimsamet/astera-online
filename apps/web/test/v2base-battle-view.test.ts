@@ -514,8 +514,6 @@ describe('v2 battle view: the tactical camera', () => {
     const s = live('E');
     expect(raidPose(s)).toEqual(tacticalPose('E'));
     while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
-    // Not while the field won is still told: turning away under the last blast hid it (owner 2026-12-22).
-    expect(raidPose(s, true)).toEqual(tacticalPose('E'));
     expect(raidPose(s)).toEqual(ISO);
   });
 

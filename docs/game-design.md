@@ -1786,9 +1786,11 @@ but its rest. It gives no trophies and costs no shield.
 | 2 | 5 | 100,000 each | 300 | 12 h | everyone | 8 | 0.12 | 38 |
 | 3 | 7 | 180,000 each | 500 | 12 h | everyone | 3 | 0.05 | 16 |
 
-**Tier 0 is a new commander's first raid.** One Swarm keeps it; every other tier's ships fill 35 % of its hangars. With
-the tutorial's fleet (3 Swarms, 1 Bulwark, 1 Sniper) 64 battles took 2.72 stars on average in the standard line-up and
-2.63 set down by hand, never none (engine v5.1). It stands on the addresses v1 kept for its own commanders, close inside
+**Tier 0 is a new commander's first raid.** One ship keeps it, a Swarm, a Shield or a Sniper by the base's own seed (owner
+2026-12-31); every other tier's ships fill 35 % of its hangars. The goal card leads the first three raids to a Swarm, a
+Shield and a Sniper in turn, wherever such a base is open. With the tutorial's fleet (3 Swarms, 1 Bulwark, 1 Sniper) 32
+battles against each took 2.94, 2.88 and 2.31 stars on average in the standard line-up and 2.69, 2.63 and 2.69 set down
+by hand, never none (engine v5.3). It stands on the addresses v1 kept for its own commanders, close inside
 the players' shell, spread out by the same farthest-point order. Its stored name is "Neutral T1-101" and up. Tier 0
 never leaves the server, because every installed client reads tiers 1–3 only and would not open the galaxy: the wire
 says tier 1, and `neutralBase.km` carries the real Command Center. Who may attack is checked at launch only
@@ -1799,6 +1801,13 @@ full speed arrives in one minute and is home in one. A fleet that turned back un
 distance's. Over a player's base, or at another speed, the usual time holds: the defender's warning must not shrink to a
 minute. `raidMinutes` is the one rule for what the sheet shows and what the server flies; the base view carries the count
 (`quickRaids`, 3 to 0).
+
+**A raid is offered to a fleet that can win it, and the probe waits for its turn (owner 2026-12-31).** The goal card counts
+the fleet by the hangar room of its ships and what is left of their hulls: under five Swarms' worth it sends the commander to
+the Repair Yard (or to build one) when mending is enough, else to the Shipyard. Below Command Center 3 the probe key on every
+world's sheet is shut until the first three raids are fought and the Radar Station stands, when the card asks for the first
+probe; whoever has sent one before keeps it open. When the probe is home the card leads to its report, and the first report
+says that the base can now be looked at (`nextGoal.ts`: `fleetNeed`, `probesOpen`, `LOOK`).
 
 Measured over three galaxies of 81 commanders: the nearest tier 0 base is 1,780–1,792 units away in the median and
 2,400–2,440 for the worst tenth. A round trip of the tutorial's fleet burns 8 and 10 deuterium, 12 at the very worst.

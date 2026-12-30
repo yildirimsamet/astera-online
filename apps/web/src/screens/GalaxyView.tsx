@@ -59,7 +59,7 @@ import { freshestWreck, nearestPirate, probeTarget, type RewardGate } from '../l
 import { huntStage } from '../starter/hunt.js';
 import { ObjectiveLine } from '../starter/ObjectiveLine.js';
 import { OutpostOutcome, useOutpostOutcome } from '../starter/OutpostOutcome.js';
-import { followLaunch, ownCraft } from '../starter/followLaunch.js';
+import { useFollowLaunch } from '../starter/followLaunch.js';
 import { UnlockMoment } from '../starter/UnlockMoment.js';
 import { JUMP_ITEM, VesselScreen } from '../starter/VesselScreen.js';
 import { BaseSwitch, type BaseView } from '../v2/hud/BaseSwitch.js';
@@ -815,17 +815,8 @@ export function GalaxyView({
     [nearSignals, focusedSignalId, detail]);
   const [attacking, setAttacking] = useState(false);
   const [fleetLeft, setFleetLeft] = useState(false);
-  // STARTER ONLY (owner playtest 2026-11-06): a probe, fleet or Prospector leaving the ship takes the
-  // camera with it. Both reads must have answered first, or what was already out would look new.
-  const followed = useRef<Set<string> | null>(null);
-  const pendingThreads = pending.data?.pending;
-  const miningRuns = mining.statusData?.runs;
-  useEffect(() => {
-    if (!ship || pendingThreads === undefined || miningRuns === undefined) return;
-    const next = followLaunch(followed.current, ownCraft(pendingThreads, miningRuns));
-    followed.current = next.seen;
-    if (next.focus) { setFocus(next.focus); setDetail(false); }
-  }, [ship, pendingThreads, miningRuns]);
+  // A probe, fleet or Prospector that leaves takes the camera with it (owner 2026-11-06 for the starter ship, 2026-12-31 for bases).
+  useFollowLaunch(Boolean(ship) || baseGame, pending.data?.pending, mining.statusData?.runs, (craft) => { setFocus(craft); setDetail(false); });
   /**
    * Which pirate the commitment sheet is open against. D150.
    *
@@ -1103,7 +1094,7 @@ export function GalaxyView({
     [ship, asteroids, activeWorldPosition, minuteNow]);
   const awakenBay = useCallback((system: VesselSystem, module?: VesselModule) => { setAwaken((last) => ({ system, ...(module ? { module } : {}), key: (last?.key ?? 0) + 1 })); }, []);
   const welding = useMemo(() => (ship ? weldingBays(ship.queue, now) : []), [ship, now]);
-  const starterProbing = (pendingThreads ?? []).some(thread => thread.kind === 'probe');
+  const starterProbing = (pending.data?.pending ?? []).some(thread => thread.kind === 'probe');
   const starterProbed = useMemo(() => {
     const latest = (intel.data?.probeReports ?? []).reduce<{ targetPlanetId: string; targetName: string; at: Date } | null>((last, report) => (!last || report.at > last.at ? report : last), null);
     return ship && latest ? { id: latest.targetPlanetId, name: latest.targetName } : null;
@@ -2065,8 +2056,8 @@ export function GalaxyView({
                     }),
                   );
                   close();
-                  // Every launch from the ship is followed, not only the first (owner playtest 2026-11-06).
-                  if (ship) setFocus({ kind: 'run', id: r.runId });
+                  // Every launch is followed, not only the first (owner playtest 2026-11-06; bases 2026-12-31).
+                  if (ship || baseGame) setFocus({ kind: 'run', id: r.runId });
                 },
                 onError: (err) => {
                   say(describe(err), 'error');

@@ -78,5 +78,20 @@ export function sideView(line: Readonly<Vec3Tuple>, from: Readonly<Vec3Tuple>): 
 /** Each fleet looks its own way, the same for everybody, while nobody comes. */
 export const pirateYaw = (id: string): number => (Array.from(id).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7) * Math.PI) / 180;
 
+/** They stand and wait, aimed at nothing near: every nose looks the same way (owner 2026-12-31). */
+export const PIRATE_AIM = PIRATE_HULL * 10_000;
+
+/** Their tag's height in the scene, and on the screen (px) where it stops growing, where it still reads and where it is gone. */
+export const TAG_HEIGHT = PIRATE_HULL * 1.5;
+const TAG_PX = { most: 52, reads: 26, gone: 14 } as const;
+/**
+ * The tag belongs to the fleet and goes with it as the numbers on ships do (owner 2026-12-31): it shrinks with the ships as
+ * the camera goes away, and is gone before it is a speck. `projected`: its height on the screen at its size in the scene.
+ */
+export function tagLook(projected: number): { px: number; alpha: number } {
+  const k = Math.min(1, Math.max(0, (projected - TAG_PX.gone) / (TAG_PX.reads - TAG_PX.gone)));
+  return { px: Math.min(TAG_PX.most, projected), alpha: k * k * (3 - 2 * k) };
+}
+
 /** How far below `centre` (px, down the screen) the lowest of the drawn parts reaches. */
 export const extentBelow = (parts: readonly { y: number; r: number }[], centre: number): number => Math.max(0, ...parts.map((part) => part.y + part.r - centre));

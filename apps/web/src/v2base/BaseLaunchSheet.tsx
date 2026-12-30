@@ -149,7 +149,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
         {/* At full speed the fuel is in the footer and the time just below: the row speaks only of what another speed changes. */}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
           {...(flying && plan.pace !== 1 ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />
-        <AutoAttackSwitch />
+        <AutoAttackSwitch flight={plan.minutes} />
         {hold && (
           <p data-rocket-hold className="gk-rockethold">
             <Glyph id="crate" /><span className="gk-label">{t('base2.launch.hold')}</span>

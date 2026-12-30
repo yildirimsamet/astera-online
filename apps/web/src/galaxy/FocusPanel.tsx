@@ -62,7 +62,7 @@ import type {
   RivalSummary,
   PublicMonument,
 } from '../api/schemas.js';
-import { useGalaxy, useHonorTarget, useProbe, useSetRival, useTraffic, useWatch } from '../api/queries.js';
+import { useGalaxy, useHonorTarget, useProbe, useRewards, useSetRival, useTraffic, useWatch } from '../api/queries.js';
 import { useQuery } from '@tanstack/react-query';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -105,6 +105,7 @@ import {
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { useV2Base } from '../v2base/baseQuery.js';
+import { probesOpen } from '../v2base/nextGoal.js';
 import { ScoutDoor } from '../v2base/ScoutScreen.js';
 import { neutralBaseState, pairLimits, quitBans, raidStatus, revenges } from '../v2base/raidModel.js';
 import { rocketAlone } from '../lib/flights.js';
@@ -602,7 +603,10 @@ export function PlanetFocus({
   const game = useBaseGame();
   const api = useApi();
   const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: game !== null, staleTime: 60_000 });
-  const quickRaids = useV2Base(game !== null).data?.quickRaids;
+  const base = useV2Base(game !== null).data;
+  const quickRaids = base?.quickRaids;
+  const rewards = useRewards(game !== null).data;
+  const probeShut = base !== undefined && rewards !== undefined && !probesOpen(base.doc, rewards, quickRaids ?? 0);
   const traffic = useTraffic();
   const baseGame = game !== null;
   /** Your fleet waits over this very world: its card starts the battle, not another flight. */
@@ -913,7 +917,11 @@ export function PlanetFocus({
   const anonymous = unsurveyed && !target.clanmate;
 
   const probeControl = !target.clanmate && (
-    target.vacation ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self">{t('vacation.title')}</span> : <ProbeControl target={target} intel={intel} onLaunched={onLaunched} />
+    probeShut ? (
+      <GameButton glyph="lock" size="sm" className="gk-focus__half" named onPress={() => undefined} disabledReason={t('focus.planet.probeLater')}>
+        {t('focus.planet.probeShort')}
+      </GameButton>
+    ) : target.vacation ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self">{t('vacation.title')}</span> : <ProbeControl target={target} intel={intel} onLaunched={onLaunched} />
   );
   /*
     THE BASE AS THE PROBE SAW IT (owner 2026-12-16, CoC's scouting): on a base season, the newest probe's look at this
@@ -922,7 +930,7 @@ export function PlanetFocus({
   const scoutReport = intel?.probeReports
     .filter((r) => r.targetPlanetId === target.id)
     .reduce<ProbeReport | undefined>((newest, r) => (newest && newest.at >= r.at ? newest : r), undefined);
-  const scoutControl = game?.scout && !target.clanmate && !target.isSelf && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
+  const scoutControl = game?.scout && (scoutReport || !probeShut) && !target.clanmate && !target.isSelf && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
     <ScoutDoor report={scoutReport} now={now} className="gk-focus__wide"
       onOpen={(at) => { game.scout?.({ ...at, title: target.kind === 'NEUTRAL' || target.owner === target.name ? target.name : `${target.owner} · ${target.name}` }); }} />
   );

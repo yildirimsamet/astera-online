@@ -1,7 +1,7 @@
 import { CAPSULES, GRID, capsuleHeal, commanderEdge, type CapsuleType, type CommanderHull, type SiegeBoosts } from '@astera/rules/base2d';
 import {
   BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, RUN_UP, SIEGE, SIEGE_REACH, SWEEP, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue, placed,
-  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeZone,
+  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeTeam, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, NO_HUD, broughtIn, framed, framedWith, tacticalPose, type Clear, type Pose } from './cameraView.js';
 import { rocketSpotOf } from './rocket.js';
@@ -354,6 +354,9 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
   return out;
 }
 
+/** A fleet stood on the field against the attacker, whatever became of it. */
+export const fleetMet = (b: { field: { ships: readonly { team: SiegeTeam }[] } }): boolean => b.field.ships.some((u) => u.team === 'DEFENSE');
+
 /**
  * When the camera moves by itself in a fight (owner 2026-12-09 R5: "kendi kendine hareket ediyor … Yapmasın"): never on
  * the field, where the camera is the player's; once, when the field is over and the winners fly into the base
@@ -380,12 +383,11 @@ export function fieldFollow(b: BattleState, was: { x: number; y: number } | null
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
 /**
  * The camera's angle in a raid (savaş kalbi §10.3 A): square on to the field while the player works on it (a touched
- * field, the line-up, the fight there), isometric over the base otherwise (choosing a field, the siege). `won`: the
- * field's win is still being told (`useSiegeOpening`), so the camera has not left it.
+ * field, the line-up, the fight there), isometric over the base otherwise (choosing a field, the siege).
  */
-export function raidPose(live: LiveRaid | null, won = false): Pose {
+export function raidPose(live: LiveRaid | null): Pose {
   if (!live) return ISO;
-  if (live.battle) return live.battle.phase === 'FIELD' || won ? tacticalPose(live.battle.side) : ISO;
+  if (live.battle) return live.battle.phase === 'FIELD' ? tacticalPose(live.battle.side) : ISO;
   // The side is asked about looking at the base: its painted art reads only isometric (savaş kalbi §12 Z1).
   return live.step === 'FORM' ? tacticalPose(live.side) : ISO;
 }

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BANNER_MS, BattleBanner, nextWordId, starRate } from '../game-ui/index.js';
+import type { SiegeTeam } from '@astera/rules/siege2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import type { Shot } from './battleShot.js';
-import { cameraCue } from './battleView.js';
+import { cameraCue, fleetMet } from './battleView.js';
 
-/** From the kill that won the field to the camera leaving it: the last blast plays out, then the word is read. */
+/** The win is read before the siege is named. */
 export const FIELD_WON_MS = 1700;
 /** The word and its toll wait for the last blast, which plays slowly (`LAST_KILL`), to be seen first. */
 const AFTER_BLAST_S = 0.35;
@@ -15,21 +16,24 @@ const FRESH_TICKS = 60;
 
 export interface OpeningWord { id: number; key: 'fieldWon' | 'siege' }
 
+interface Watched { phase: 'FIELD' | 'SIEGE'; tick: number; siegeAt: number; field: { ships: readonly { team: SiegeTeam }[] } }
+
 /**
- * THE FIELD WON, THEN THE SIEGE (owner 2026-12-22, UI-08). It ended without a word and the camera left in the middle of
- * the last blast. Now the camera stays, the win is told and tolled, and only then the siege is named and the camera goes
- * to the base, once (owner 2026-12-09 R5: after that it is the player's).
+ * THE FIELD WON, THEN THE SIEGE (owner 2026-12-22, UI-08): the win is told and tolled, then the siege is named. The camera
+ * goes to the base at once, once (owner 2026-12-31: waiting on the empty field it missed the cargo rocket's landing; owner
+ * 2026-12-09 R5: after that it is the player's). Where no fleet stood on the field nothing was won: the siege is named at once.
  */
-export function useSiegeOpening(shoot: (shot: Shot) => void): { observe: (b: { phase: 'FIELD' | 'SIEGE'; tick: number; siegeAt: number }) => void; word: OpeningWord | null } {
+export function useSiegeOpening(shoot: (shot: Shot) => void): { observe: (b: Watched) => void; word: OpeningWord | null } {
   const [word, setWord] = useState<OpeningWord | null>(null);
   const opened = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => { window.clearTimeout(timer.current); }, []);
-  const observe = useCallback((b: { phase: 'FIELD' | 'SIEGE'; tick: number; siegeAt: number }) => {
+  const observe = useCallback((b: Watched) => {
     if (cameraCue(b, opened.current) !== 'SIEGE') return;
     opened.current = true;
-    const siege = () => { shoot('SIEGE'); setWord({ id: nextWordId(), key: 'siege' }); };
-    if (b.tick - b.siegeAt > FRESH_TICKS) { siege(); return; }
+    shoot('SIEGE');
+    const siege = () => { setWord({ id: nextWordId(), key: 'siege' }); };
+    if (!fleetMet(b) || b.tick - b.siegeAt > FRESH_TICKS) { siege(); return; }
     playSound('fieldWon', { delay: AFTER_BLAST_S });
     haptic('commit');
     setWord({ id: nextWordId(), key: 'fieldWon' });

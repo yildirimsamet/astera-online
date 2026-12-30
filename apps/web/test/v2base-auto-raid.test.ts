@@ -151,6 +151,11 @@ describe('the words', () => {
       await i18n.changeLanguage(language);
       const says = (['title', 'on', 'off', 'willAttack', 'willReturn', 'fighting', 'join', 'began', 'fought', 'result', 'mark'] as const).map((k) => i18n.t(`base2.auto.${k}`, { minutes: 10 }));
       for (const line of says) expect(line, language).not.toMatch(/base2\.|\{\{|akın/i);
+      for (const key of ['launchOn', 'launchOff'] as const) {
+        const line = i18n.t(`base2.auto.${key}`, { minutes: 10, time: '7 min' });
+        expect(line, language).toMatch(/7 min.*10/s);
+        expect(line, language).not.toMatch(/base2\.|\{\{|akın/i);
+      }
       expect(says[1]).toContain('10');
       expect(says[2]).toContain('10');
       // On one row with the title and the time at 350 px.

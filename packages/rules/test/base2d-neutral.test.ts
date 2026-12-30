@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  KM1_GUARDS, km1Guard,
   NEUTRAL_REST_MS,
   QUICK_RAIDS,
   SHIPS,
@@ -126,8 +127,12 @@ describe('neutral ready bases (PvE)', () => {
         .filter((i): i is Extract<(typeof layout)[number], { kind: 'BUILDING' }> => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR')
         .map((b) => ({ id: b.id, type: b.type, level: b.level }));
       const cap = armyCapacity(hangars);
-      // A KM 1 base is a new commander's first raid: one Swarm keeps it (2026-12-29).
-      const target = km === 1 ? SHIPS.SWARM.housing : Math.floor(cap * 0.35);
+      // A KM 1 base is a new commander's first raid: one ship keeps it (2026-12-29), and which one is its own (owner 2026-12-31).
+      if (km === 1) {
+        expect(neutralFleet(km, seed)).toEqual([{ buildingId: hangars[0]!.id, ships: [{ ship: km1Guard(seed), level: 1, hpLost: 0 }] }]);
+        continue;
+      }
+      const target = Math.floor(cap * 0.35);
 
       const garrisons = neutralFleet(km, seed);
       const ships = garrisons.flatMap((g) => g.ships);
@@ -146,9 +151,7 @@ describe('neutral ready bases (PvE)', () => {
 
       // KM 2 locks BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too. A Shield fits
       // KM 2's small garrison since ships take one room less (owner 2026-12-22), and leaves no room for a Swarm.
-      if (km === 1) {
-        expect(counts).toEqual({ SWARM: 1 });
-      } else if (km === 2) {
+      if (km === 2) {
         expect(counts.SHIELD ?? 0).toBe(1);
         expect(counts.BOMBER ?? 0).toBe(0);
         expect(counts.HUNTER ?? 0).toBe(0);
@@ -181,15 +184,11 @@ describe('neutral ready bases (PvE)', () => {
       expect(garrisons).toEqual(expected);
     }
 
-    // Where SHIELD and SNIPER are locked (KM 1), their shares fall back to SWARM.
     // from KM 7 half the bases hold Hooks where the others hold Lancers: two fleets that ask for two answers
     const guns = (km: number, seed: number): string => neutralFleet(km, seed).flatMap((g) => g.ships).filter((s) => s.ship === 'HOOK' || s.ship === 'LANCER').map((s) => s.ship).join();
     expect(guns(7, 12)).toMatch(/^LANCER(,LANCER)*$/);
     expect(guns(7, 13)).toMatch(/^HOOK(,HOOK)*$/);
     expect(guns(6, 13)).toMatch(/^LANCER(,LANCER)*$/);
-    const km1 = neutralFleet(1, 17).flatMap((g) => g.ships);
-    expect(km1.length).toBeGreaterThan(0);
-    expect(km1.every((s) => s.ship === 'SWARM')).toBe(true);
   });
 
   it('stocks each tier more than the one below it, spread over the Command Center and storages, with KM penalty (owner 2026-12-22)', () => {
@@ -262,7 +261,7 @@ describe('quick raids', () => {
 
 /**
  * The first raid of a new commander, fought with the fleet the tutorial leaves (docs/v2-buyume/faz-06-savunma.md, 2026-12-29):
- * one Swarm keeps a KM 1 base, as two of them behind the v5.1 guns sent some of these fleets home without a star.
+ * one ship keeps a KM 1 base, as two of them behind the v5.1 guns sent some of these fleets home without a star.
  */
 describe('the first raid', () => {
   const ships = (ship: ShipType, n: number) => Array.from({ length: n }, () => ({ ship, level: 1, hpLost: 0 }));
@@ -273,8 +272,12 @@ describe('the first raid', () => {
     'by hand': [{ x: 20.4, y: 43.9 }, { x: 24, y: 45.5 }, { x: 27.6, y: 43.9 }, { x: 24, y: 41.5 }, { x: 24, y: 53.5 }],
   };
 
-  it('meets one Swarm at a KM 1 base, whatever the base', () => {
-    for (const id of PLANET_IDS) expect(neutralFleet(1, neutralSeed(id)).flatMap((h) => h.ships)).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
+  /** Owner 2026-12-31: all three first raids met a Swarm. */
+  it('meets one ship at a KM 1 base, a Swarm, a Shield or a Sniper, each at some of them and the same one every time', () => {
+    expect(KM1_GUARDS).toEqual(['SWARM', 'SHIELD', 'SNIPER']);
+    const met = PLANET_IDS.map((id) => neutralFleet(1, neutralSeed(id)).flatMap((h) => h.ships));
+    for (const [i, ships] of met.entries()) expect(ships).toEqual([{ ship: km1Guard(neutralSeed(PLANET_IDS[i]!)), level: 1, hpLost: 0 }]);
+    expect(new Set(met.map(([s]) => s!.ship))).toEqual(new Set(KM1_GUARDS));
   });
 
   for (const [name, places] of Object.entries(LINE_UPS)) {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LESSON_IDS } from '@astera/rules/siege2d';
-import { COMMAND_PAD_SPEC, SHIPS, applyCommand, ccBlockers, limitAt, starterBase, type ArmyShip, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
+import { COMMAND_PAD_SPEC, SHIPS, applyCommand, ccBlockers, km1Guard, limitAt, neutralSeed, shipMaxHp, starterBase, type ArmyShip, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
 import type { AsteroidView, DailyQuests, RewardsView } from '../src/api/schemas.js';
-import { cardPlace, goalKey, goalMet, nearestRock, nextGoal, raidTarget, reasonOf, type GoalFacts, type GoalWorld } from '../src/v2base/nextGoal.js';
+import { cardPlace, goalKey, goalMet, nearestRock, nextGoal, probesOpen, raidTarget, reasonOf, type GoalFacts, type GoalWorld } from '../src/v2base/nextGoal.js';
 
 /** THE NEXT GOAL (owner 2026-12-26, v2 growth phase 2): one pure answer to "what now?", row by row. */
 const T0 = Date.UTC(2026, 11, 26, 12);
@@ -40,7 +40,7 @@ const rewards = (over: Chains = {}): RewardsView => ({
 const world = (id: string, x: number, km: number, over: Partial<GoalWorld> = {}): GoalWorld => ({ id, position: { x, y: 0, z: 0 }, neutralBase: { km, restUntil: null }, ...over });
 const facts = (doc: BaseDoc, over: Partial<GoalFacts> = {}): GoalFacts => ({
   doc, now: T0, rewards: rewards(), rulesetVersion: 40, home: { x: 0, y: 0, z: 0 }, fleetOut: false, rocketAlone: false, upset: false, quickRaids: 0,
-  worlds: [world('near', 20, 1), world('far', 60, 1)], underAttack: [], rock: 'rock1', mineOut: false, looked: new Set(), hasRoom: () => true, refused: new Set(), daily: null, lessons: null, ...over,
+  worlds: [world('near', 20, 1), world('far', 60, 1)], underAttack: [], rock: 'rock1', mineOut: false, looked: new Set(), hasRoom: () => true, refused: new Set(), daily: null, lessons: null, report: false, ...over,
 });
 const done = { RAID: { progress: 1 }, MINE: { progress: 1 }, PROBE: { progress: 1 } } as const;
 const without = (type: BaseItemType) => KM1.filter((t) => t !== type);
@@ -153,10 +153,46 @@ describe('mixed old commanders', () => {
     expect(applyCommand(doc, { kind: 'TRAIN', ship: 'SWARM', count: 1 }, T0)).toMatchObject({ ok: false, code: 'NO_ROOM' });
     expect(nextGoal(facts(doc))?.kind).toBe('RAID');
     expect(raidTarget(facts(doc))?.id).toBe('near');
-    // One of them hurt: the yard first.
-    const hurt = { ...base(KM1, { army: big }), army: big.map((s, i) => (i === 0 ? { ...s, hpLost: 1e9 } : s)) };
+    // Two of them hurt: the yard first.
+    const hurt = { ...base(KM1, { army: big }), army: big.map((s, i) => (i < 2 ? { ...s, hpLost: 1e9 } : s)) };
     expect(nextGoal(facts(hurt))).toMatchObject({ kind: 'FLEET', tab: 'REPAIR' });
     expect(raidTarget(facts(hurt))).toBeNull();
+  });
+});
+
+/** Owner 2026-12-31: the second raid was offered the moment the first came home, to a fleet of wounded ships. */
+describe('a fleet strong enough for a raid', () => {
+  const hp = shipMaxHp('SWARM', 1);
+  const TUTORIAL: ArmyShip[] = [...swarm(3), { ship: 'BULWARK', level: 1, hpLost: 0 }, { ship: 'SNIPER', level: 1, hpLost: 0 }];
+  const won = { rewards: rewards({ RAID: { progress: 1 }, MINE: { progress: 1 } }), quickRaids: 2 };
+  const without = [...RAIDING, 'MINING_DOCK'] as const;
+  it('is the tutorial\'s, and one with a scratch', () => {
+    expect(nextGoal(facts(base(RAIDING, { army: TUTORIAL })))?.kind).toBe('RAID');
+    expect(nextGoal(facts(base(RAIDING, { army: [...swarm(4), ...swarm(1, hp * 0.3)] })))?.kind).toBe('RAID');
+  });
+  it('is counted by what its ships still take, not by how many there are: five half dead go to the yard', () => {
+    const doc = base([...without, 'REPAIR_YARD'], { army: swarm(5, hp / 2) });
+    expect(nextGoal(facts(doc, won))).toMatchObject({ kind: 'FLEET', tab: 'REPAIR', state: { kind: 'READY' } });
+    expect(raidTarget(facts(doc, won))).toBeNull();
+    const poor = base([...without, 'REPAIR_YARD'], { army: swarm(5, hp / 2), resources: { ALLOY: 0, CRYSTAL: 0 } });
+    expect(nextGoal(facts(poor, { ...won, mineOut: true }))).toMatchObject({ kind: 'FLEET', tab: 'REPAIR', state: { kind: 'SHORT' } });
+  });
+  it('asks for a Repair Yard where none stands, and waits for one going up', () => {
+    const doc = base(without, { army: swarm(5, hp / 2) });
+    expect(nextGoal(facts(doc, won))).toMatchObject({ kind: 'BUILD', type: 'REPAIR_YARD' });
+    const rising = base([...without, { type: 'REPAIR_YARD', endsAt: T0 + 60_000 }], { army: swarm(5, hp / 2) });
+    expect(raidTarget(facts(rising, won))).toBeNull();
+    expect(nextGoal(facts(rising, won))).toMatchObject({ kind: 'BUILD', type: 'BASTION' });
+  });
+  it('trains when mending alone would not be enough, and where no yard fits', () => {
+    expect(nextGoal(facts(base([...without, 'REPAIR_YARD'], { army: swarm(2, hp / 2) }), won))).toMatchObject({ kind: 'FLEET', tab: 'SHIPYARD', ships: 2 });
+    expect(nextGoal(facts(base(without, { army: swarm(4, hp / 2) }), { ...won, hasRoom: () => false }))).toMatchObject({ kind: 'FLEET', tab: 'SHIPYARD' });
+  });
+  it('is met once the yard has them or enough stand whole', () => {
+    const goal = nextGoal(facts(base([...without, 'REPAIR_YARD'], { army: swarm(5, hp / 2) }), won))!;
+    expect(goalMet(goal, facts(base(without, { army: swarm(5, hp / 2) }), won))).toBe(false);
+    expect(goalMet(goal, facts(base(without, { army: swarm(5) }), won))).toBe(true);
+    expect(goalMet(goal, facts({ ...base(without, { army: [] }), repair: { endsAt: T0 + 1, ships: swarm(5, hp / 2) } }, won))).toBe(true);
   });
 });
 
@@ -174,7 +210,7 @@ describe('work in hand', () => {
     const out = { fleetOut: true, rocketAlone: true };
     it('asks for a new fleet at once', () => {
       expect(nextGoal(facts(base(RAIDING, { army: [] }), out))).toMatchObject({ kind: 'FLEET', tab: 'SHIPYARD', ships: 0, state: { kind: 'READY' } });
-      expect(nextGoal(facts(base(RAIDING, { army: [], resources: { ALLOY: 0, CRYSTAL: 0 } }), out)), 'short, and no raid to fetch it').toMatchObject({ kind: 'FLEET', state: { kind: 'SHORT', raid: null } });
+      expect(nextGoal(facts(base(RAIDING, { army: [], resources: { ALLOY: 0, CRYSTAL: 0 } }), out)), 'short').toMatchObject({ kind: 'FLEET', state: { kind: 'SHORT' } });
     });
     it('offers no raid before it is home, new ships or not', () => {
       const ready = base(RAIDING);
@@ -206,15 +242,15 @@ describe('work in hand', () => {
 });
 
 describe('what stands in the way', () => {
-  it('says what is short, and names the raid it can lead to', () => {
+  it('says what is short', () => {
     const doc = base(KM1, { resources: { ALLOY: 640 } });
-    expect(nextGoal(facts(doc, { rewards: rewards(done) }))).toMatchObject({ kind: 'CORE', state: { kind: 'SHORT', resource: 'ALLOY', have: 640, need: 1_000, raid: 'near' } });
+    expect(nextGoal(facts(doc, { rewards: rewards(done) }))).toMatchObject({ kind: 'CORE', state: { kind: 'SHORT', resource: 'ALLOY', have: 640, need: 1_000 } });
   });
-  it('names no raid without a launch pad or a fleet', () => {
+  it('goes past what is short to a goal paid with something else', () => {
     const doc = base(BASICS, { resources: { ALLOY: 100 } });
     expect(nextGoal(facts(doc))).toMatchObject({ kind: 'BUILD', type: 'ALLOY_STORAGE' });
     const poor = base(BASICS, { resources: { ALLOY: 100, CRYSTAL: 0 } });
-    expect(nextGoal(facts(poor))).toMatchObject({ type: 'LAUNCH_PAD', state: { kind: 'SHORT', resource: 'ALLOY', have: 100, need: 500, raid: null } });
+    expect(nextGoal(facts(poor))).toMatchObject({ type: 'LAUNCH_PAD', state: { kind: 'SHORT', resource: 'ALLOY', have: 100, need: 500 } });
   });
   it('never offers a later goal that would spend what an earlier one saves for', () => {
     // The dock costs 300 alloy and could be paid; the pad (500 alloy) comes first and is being saved for.
@@ -270,6 +306,57 @@ describe('the raid it leads to', () => {
     expect(nextGoal(facts(doc, { quickRaids: 2 }))).toMatchObject({ kind: 'RAID', planetId: 'near', quick: true });
     expect(nextGoal(facts(doc, { quickRaids: 0 }))).toMatchObject({ kind: 'RAID', quick: false });
     expect(nextGoal(facts(doc, { quickRaids: 2, worlds: [world('km2', 30, 2)] }))).toMatchObject({ kind: 'RAID', quick: false });
+  });
+});
+
+/** Owner 2026-12-31: all three met the same Swarm. */
+describe('the first three raids meet three different guards', () => {
+  const by = (guard: string, i = 0) => Array.from({ length: 60 }, (_, n) => `w${String(n)}`).filter((id) => km1Guard(neutralSeed(id)) === guard)[i]!;
+  const doc = base(RAIDING);
+  const worlds = [world(by('SNIPER'), 10, 1), world(by('SWARM'), 20, 1), world(by('SHIELD'), 30, 1), world(by('SWARM', 1), 5, 2)];
+  it.each([[3, 'SWARM'], [2, 'SHIELD'], [1, 'SNIPER']] as const)('with %i quick flights left the nearest kept by a %s', (quickRaids, guard) => {
+    expect(raidTarget(facts(doc, { worlds, quickRaids }))?.id).toBe(by(guard));
+  });
+  it('takes the nearest when no such base is open, or the fuel does not reach it, and after the three', () => {
+    expect(raidTarget(facts(doc, { worlds: worlds.slice(0, 2), quickRaids: 2 }))?.id).toBe(by('SNIPER'));
+    expect(raidTarget(facts(doc, { worlds, quickRaids: 0 }))?.id).toBe(by('SNIPER'));
+    const far = [world(by('SWARM'), 5, 1), world(by('SHIELD'), 5_000_000, 1)];
+    expect(raidTarget(facts(doc, { worlds: far, quickRaids: 2 }))?.id).toBe(by('SWARM'));
+  });
+});
+
+/** Owner 2026-12-31: the probe is met in its own goal, not before. */
+describe('when probes open', () => {
+  const radar = [...KM1, 'RADAR_STATION'] as const;
+  const at = (sites: readonly Site[], km: number, over: Partial<GoalFacts> = {}) => {
+    const f = facts(base(sites, { km }), { rewards: rewards({ RAID: { progress: 1 }, MINE: { progress: 1 }, CORE: { progress: 2 } }), ...over });
+    return { open: probesOpen(f.doc, f.rewards, f.quickRaids), offered: nextGoal(f)?.kind === 'PROBE' };
+  };
+  it('at KM 2 with the radar standing and the first three raids behind, as the goal does', () => {
+    expect(at(radar, 2)).toEqual({ open: true, offered: true });
+    expect(at(KM1, 2)).toEqual({ open: false, offered: false });
+    expect(at(radar, 2, { quickRaids: 1, worlds: [] })).toEqual({ open: false, offered: false });
+    expect(at(KM1, 1)).toEqual({ open: false, offered: false });
+  });
+  it('stay open for whoever sent one, and for everyone from KM 3 on', () => {
+    expect(at(KM1, 1, { rewards: rewards({ PROBE: { progress: 1 } }) }).open).toBe(true);
+    expect(at(KM1, 3).open).toBe(true);
+  });
+});
+
+/** Owner 2026-12-31: the probe came home and nobody said what it was for. */
+describe('the report a probe brought home', () => {
+  const doc = base([...KM1, 'RADAR_STATION'], { km: 2 });
+  const sent = { ...done, CORE: { progress: 2 } } as const;
+  it('is looked at before the road goes on, after a reward, and is met once it was read', () => {
+    const goal = nextGoal(facts(doc, { rewards: rewards(sent), report: true }));
+    expect(goal).toMatchObject({ kind: 'LOOK', state: { kind: 'READY' } });
+    expect(nextGoal(facts(doc, { rewards: rewards({ ...sent, PROBE: { progress: 1, state: 'claimable' } }), report: true }))?.kind).toBe('REWARD');
+    expect(goalMet(goal!, facts(doc, { report: true }))).toBe(false);
+    expect(goalMet(goal!, facts(doc))).toBe(true);
+  });
+  it('is no goal from KM 3 on', () => {
+    expect(nextGoal(facts(base([...KM1, 'RADAR_STATION'], { km: 3 }), { rewards: rewards(sent), report: true }))?.kind).not.toBe('LOOK');
   });
 });
 

@@ -5,7 +5,7 @@ import { DAILY_JOBS, isDailyJob, settleDoc, type BaseDoc, type BaseItemType } fr
 import type { LessonId } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { keys } from '../api/keys.js';
-import { useBaseSignals, useClaimDailyQuest, useClaimReward, useDailyQuests, useGalaxy, useMining, useRewards, useSeason, useTraffic } from '../api/queries.js';
+import { useBaseSignals, useClaimDailyQuest, useClaimReward, useDailyQuests, useGalaxy, useMining, useNotifications, useRewards, useSeason, useTraffic } from '../api/queries.js';
 import type { IntelView } from '../api/schemas.js';
 import type { LessonsView, RaidLogEntry } from '../api/v2Schemas.js';
 import { CostLine, GOAL_STAMP_HIT_MS, GOAL_STAMP_MS, GoalCard, POD_ART } from '../game-ui/index.js';
@@ -53,7 +53,7 @@ function useRoom(doc: BaseDoc, moment: number): (type: BaseItemType) => boolean 
  * draws its answer between Army and Build. It waits until everything is known, so it never shows a goal and takes it back.
  * An unread attack takes the same place first (`cardPlace`).
  */
-export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raided, fleetOut, rocketAlone, log, quickRaids, lessons, onLesson, onLog, onBuild, onShelf, onArmy, onDrones, onSelect, onWorld, onRock, onGalaxy }: {
+export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raided, fleetOut, rocketAlone, log, quickRaids, lessons, onLesson, onLog, onBuild, onShelf, onArmy, onDrones, onSelect, onWorld, onRock, onProbes, onGalaxy }: {
   /** Settled to `now`. */
   doc: BaseDoc;
   /** As the server sent it, with the moment its layout last changed. */
@@ -80,6 +80,8 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
   onSelect: (id: string) => void;
   onWorld: (planetId: string) => void;
   onRock: (asteroidId: string) => void;
+  /** The reports the probes brought home. */
+  onProbes: () => void;
   /** The galaxy with nothing chosen: the commander picks the target. */
   onGalaxy: () => void;
 }) {
@@ -92,6 +94,8 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
   const season = useSeason().data;
   const mining = useMining();
   const signals = useBaseSignals();
+  // Read, never asked for: the shell keeps the news fresh.
+  const news = useNotifications(false).data?.notifications;
   const claim = useClaimReward();
   const claimJob = useClaimDailyQuest();
   const hasRoom = useRoom(raw, moment);
@@ -118,6 +122,7 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
     // Read, never asked for: the shell keeps the reports fresh, and an observer here would fetch them on every opening.
     looked: new Set(client.getQueryData<IntelView>(keys.intel)?.probeReports.map((report) => report.targetPlanetId)),
     refused: new Set(refused && now < refused.until ? [refused.id] : []),
+    report: news?.some((note) => note.kind === 'probe_report' && !note.seen) ?? false,
   } : null;
 
   // What finished by its own clock on this phone is counted by the server alone: ask it once.
@@ -178,7 +183,6 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
   const press = (): void => {
     const { state } = drawn;
     if (state.kind === 'DRONES') { onDrones(); return; }
-    if (state.kind === 'SHORT' && state.raid !== null) { onWorld(state.raid); return; }
     switch (drawn.kind) {
       case 'REWARD': case 'PURSE': take(drawn.id); return;
       case 'JOB': if (drawn.asteroidId !== null) onRock(drawn.asteroidId); else onGalaxy(); return;
@@ -186,6 +190,7 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
       case 'FLEET': onArmy(drawn.tab); return;
       case 'RAID': case 'PROBE': onWorld(drawn.planetId); return;
       case 'MINE': onRock(drawn.asteroidId); return;
+      case 'LOOK': onProbes(); return;
       case 'LESSON': onLesson(drawn.id); return;
       case 'CORE': case 'RUNNING': onSelect(drawn.id);
     }
@@ -204,6 +209,7 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
         : { title: t('base2.goal.raid.title'), why: t(drawn.quick ? 'base2.goal.raid.quick' : 'base2.goal.raid.why'), art: planetArt(drawn.planetId) };
       case 'MINE': return { title: t('base2.goal.mine.title'), why: t('base2.goal.mine.why'), art: MINER_ART };
       case 'PROBE': return { title: t('base2.goal.probe.title'), why: t('base2.goal.probe.why'), art: PROBE_ART };
+      case 'LOOK': return { title: t('base2.goal.look.title'), why: t('base2.goal.look.why'), art: PROBE_ART };
       case 'CORE': return { title: t('base2.goal.core.title'), why: t('base2.goal.core.why'), art: itemArt('COMMAND_CENTER') };
       case 'LESSON': return { title: t('base2.goal.lesson.title', { nth: drawn.nth, name: t(`base2.lessons.items.${drawn.id}.name`) }), why: t('base2.goal.lesson.lent'), art: V2_ART.challenge };
       case 'RUNNING': return { title: t(`base2.items.${drawn.type}`), why: t(drawn.toLevel > 1 ? 'base2.site.building' : 'base2.builder.first'), art: itemArt(drawn.type) };

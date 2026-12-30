@@ -7115,6 +7115,17 @@ button.gk-probe__head:active {
   align-items: center;
   gap: var(--gk-s2);
 }
+/* a base's readings are words and names, not a band on a line */
+.gk-reading--said {
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  align-items: baseline;
+}
+.gk-reading--said dd {
+  margin: 0;
+  font-size: var(--gk-t-small);
+  font-weight: 600;
+  line-height: 1.35;
+}
 .gk-reading__label {
   font-size: var(--gk-t-floor);
   line-height: 1.25;
@@ -12454,6 +12465,10 @@ button.gk-rcard__door:active {
 }
 .gk-focus__pair .gk-btn {
   padding-inline: 9px;
+}
+/* why it is shut wraps, so the attack keeps the larger half */
+.gk-focus__half .gk-btn__detail {
+  max-width: 8rem;
 }
 .gk-focus__pair .gk-btn__cost {
   padding-left: 6px;

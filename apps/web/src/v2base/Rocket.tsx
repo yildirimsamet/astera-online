@@ -6,7 +6,7 @@ import { SIEGE, siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
 import type { BattleVoice } from './clipSound.js';
 import type { LiveRaid } from './liveRaid.js';
-import { HATCH_H, SCALE, descentAt, liftoffAt, liftoffDue, lootGrowth, rocketSpotOf } from './rocket.js';
+import { HATCH_H, SCALE, arrivalAt, liftoffAt, liftoffDue, lootGrowth, rocketSpotOf } from './rocket.js';
 import { useLootChunks } from './LootChunks.js';
 import { landingSpark } from './lootCargo.js';
 import { useLootNumbers } from './LootNumbers.js';
@@ -74,13 +74,12 @@ export function Rocket({ live, wound = false, speed = 1, spawn, clanFlag = null,
     if (st.started === null && siege.tick >= b.siegeAt) {
       const been = wound ? (siege.tick - b.siegeAt) / SIEGE.tickRate : 0;
       st.started = st.clock - been;
-      if (descentAt(been).landed) Object.assign(st, { burned: true, touched: true, landedAt: st.started });
+      if (arrivalAt(been)?.landed) Object.assign(st, { burned: true, touched: true, landedAt: st.started });
       st.spot = rocketSpotOf(b.side);
     }
-    if (st.started === null) { hideRocket(look); raise(st.spot, 0, camera); return; }
+    const down = st.started === null ? null : arrivalAt(st.clock - st.started);
+    if (!down) { hideRocket(look); raise(st.spot, 0, camera); return; }
 
-    const sinceDrop = st.clock - st.started;
-    const down = descentAt(sinceDrop);
     if (down.burn && !st.burned) { st.burned = true; sound('rocketBurn', { seconds: 2.4 }); }
     if (down.landed && !st.touched) {
       st.touched = true;
