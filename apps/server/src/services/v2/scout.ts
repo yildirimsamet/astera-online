@@ -1,5 +1,5 @@
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
-import { visitDoc, type LayoutItem } from '@astera/rules/base2d';
+import { visitDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db } from '../../db/client.js';
 import { players, probeReports, v2Bases, v2ProbeLayouts } from '../../db/schema.js';
@@ -7,8 +7,8 @@ import { GameError } from '../planet.js';
 import { baseView, readBase, type BaseView } from './base.js';
 import { clanMates } from './raidRules.js';
 
-/** A base as this commander last saw it: when, at which Command Center level, and where everything stood; `raid` when a raid of theirs saw it, not a probe. */
-export interface ScoutView { planetId: string; at: Date; km: number; raid?: true; layout: LayoutItem[] }
+/** A base as this commander last saw it: when, at which Command Center level, and where everything stood; `commander`, the Commander Ship on its pad; `raid` when a raid of theirs saw it, not a probe. */
+export interface ScoutView { planetId: string; at: Date; km: number; raid?: true; layout: LayoutItem[]; commander?: ProbeReport['commander'] }
 
 /**
  * THE SCOUT VIEW (owner 2026-12-16, CoC's scouting): the base at `planetId` as the newest probe this commander has
@@ -31,7 +31,7 @@ export async function readScout(db: Db, accountId: string, planetId: string, mis
     .limit(1);
   if (!found) throw new GameError('NO_SCOUT', 'No probe of yours has seen this base', 404);
   const base = found.silhouette?.base;
-  return { planetId, at: found.at, km: base?.km ?? 1, ...(base?.raid ? { raid: true } : {}), layout: found.layout };
+  return { planetId, at: found.at, km: base?.km ?? 1, ...(base?.raid ? { raid: true } : {}), layout: found.layout, ...(base?.commander ? { commander: base.commander } : {}) };
 }
 
 /**

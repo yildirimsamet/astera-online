@@ -1,6 +1,6 @@
 import { BASE_SIDES, MEYDAN, bodiesOf, bodyRadius, fieldToWorld, inDeployZone, worldToField, type BaseSide } from '@astera/rules/siege2d';
 import { flightHeight } from './shipLook.js';
-import { canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, orderAt, orderable, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+import { COMMANDER, canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, leadShip, nextOf, orderAt, orderable, placeAt, placeOf, roomAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06, owner 2026-12-07), in base tiles. Choosing the field, a tap on one
@@ -29,6 +29,9 @@ export type Sight = (height: number) => Tile;
 /** Room around a ship's body that still counts as a finger on it. */
 const FINGER = 0.9;
 
+/** A hull's own radius, by its fleet place. */
+const bodyAt = (s: LiveRaid, k: number): number => (k === COMMANDER ? roomAt(s, k) : bodyRadius(s.fleet[k]!.ship));
+
 /** Which side's field the point is on (none on the base or past the fields). */
 export function sideAt(x: number, y: number): BaseSide | null {
   for (const side of BASE_SIDES) {
@@ -40,6 +43,10 @@ export function sideAt(x: number, y: number): BaseSide | null {
 
 /** Lining up, the height fleet place `k`'s ship is drawn at (its lead body's number, as the line-up numbers it). */
 export function lineUpHeight(s: LiveRaid, k: number): number {
+  if (k === COMMANDER) {
+    const mine = leadShip(s, { x: 0, y: 0 });
+    return mine ? flightHeight(mine) : 0;
+  }
   let lead = 0;
   for (let j = 0; j < k; j++) lead += bodiesOf(s.fleet[j]!.ship);
   return flightHeight({ idx: lead, ship: s.fleet[k]!.ship });
@@ -50,11 +57,12 @@ export function gripShip(s: LiveRaid, sight: Sight): number | null {
   if (s.phase !== 'SCOUT' || s.step !== 'FORM') return null;
   let best: number | null = null;
   let bestGap = Infinity;
-  s.places.forEach((p, k) => {
+  [COMMANDER, ...s.places.keys()].forEach((k) => {
+    const p = placeOf(s, k);
     if (!p) return;
     const at = fieldToWorld(s.side, p.x, p.y);
     const hull = sight(lineUpHeight(s, k));
-    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
+    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyAt(s, k) - FINGER;
     if (gap <= 0 && gap < bestGap) { best = k; bestGap = gap; }
   });
   return best;
@@ -67,7 +75,7 @@ export const onChosenField = (s: LiveRaid, x: number, y: number): { x: number; y
 export function canStream(s: LiveRaid, x: number, y: number, sight: Sight = () => ({ x, y })): boolean {
   if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !s.chosenType || gripShip(s, sight) !== null) return false;
   const f = onChosenField(s, x, y);
-  return inDeployZone('ATTACK', f.x, f.y) && s.places.some((p, k) => !p && s.fleet[k]!.ship === s.chosenType);
+  return inDeployZone('ATTACK', f.x, f.y) && nextOf(s, s.chosenType) !== null;
 }
 
 /** One more ship of the card under a held finger (or the nearest free spot by it). */
@@ -82,9 +90,9 @@ function shipUnder(s: LiveRaid, sight: Sight): number | null {
   let best: number | null = null;
   let near = Infinity;
   for (const [idx, at] of shipsAt(b)) {
-    const ship = b.field.ships[idx]!.ship;
+    const { ship, commander, radius } = b.field.ships[idx]!;
     const hull = sight(flightHeight({ idx, ship }));
-    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(ship) - FINGER;
+    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - (commander ? radius : bodyRadius(ship)) - FINGER;
     if (gap <= 0 && gap < near) { best = idx; near = gap; }
   }
   return best;
@@ -137,10 +145,10 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
   let near = Infinity;
   for (const [idx, at] of shipsAt(b)) {
     const k = fleetIdxOf(s, idx);
-    if (k < 0) continue;
-    const ship = s.fleet[k]!.ship;
-    const hull = sight(flightHeight({ idx, ship }, b.siege.units[idx]));
-    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(ship) - FINGER;
+    if (k === null) continue;
+    const unit = b.siege.units[idx]!;
+    const hull = sight(flightHeight({ idx, ship: unit.ship }, unit));
+    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyAt(s, k) - FINGER;
     if (gap <= 0 && gap < near) { mine = k; near = gap; }
   }
   if (mine !== null) { tapShip(s, mine); return { did: 'CHOSEN' }; }

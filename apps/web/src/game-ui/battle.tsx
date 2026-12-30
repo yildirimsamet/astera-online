@@ -19,12 +19,14 @@ import { useHaulCount } from './haulCount.js';
  * count top right, the level bottom left in stars, a stripe under it in its colour. No name: the pick line says it. The chosen
  * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
  */
-export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, locked = false, onSelect, onDragStart, parts = [], dataId }: {
+export function TroopCard({ name, art, left, level, mark, levelLabel, accent, selected, pick = null, locked = false, onSelect, onDragStart, parts = [], dataId }: {
   name: string;
   art: string;
   left: number;
   level?: number;
   levelLabel?: string;
+  /** The level as a figure, where it runs too high for stars (the Commander Ship's). */
+  mark?: string;
   /** A capsule's own colour for the stripe and the chosen edge; a ship takes the side's. */
   accent?: string;
   selected: boolean;
@@ -54,6 +56,7 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
         <img className="gk-troop__art" src={art} alt="" draggable={false} />
         <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
         {level !== undefined && <span className="gk-troop__level" aria-hidden="true"><LevelStars level={level} /></span>}
+        {mark !== undefined && <span className="gk-troop__level gk-troop__mark gk-display gk-num" aria-hidden="true">{mark}</span>}
         {pick && <span className="gk-troop__pick" data-pick={pick} aria-hidden="true" />}
       </span>
     </button>

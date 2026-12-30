@@ -243,17 +243,20 @@ function nearest(far: number, near: number, at: (zoom: number) => View, good: (v
 export const framed = (points: readonly Vec[], pose: Pose, size: Size, clear: Clear, far: number, near: number): View =>
   nearest(far, near, (zoom) => centredOn(points, pose, size, clear, zoom), (view) => holds(view, size, clear, points));
 
+const inside = (v: number, lo: number, hi: number, by: number): number => Math.min(hi - by, Math.max(lo + by, v));
+/** The view moved no more than brings `point` into the clear part, `room` pixels in from its edges (`side` from the screen's sides). */
+export function broughtIn(view: View, size: Size, clear: Clear, point: Vec, room: number, side = room): View {
+  const p = screenOf(view, size, point);
+  return panned(view, size, p.x, p.y, inside(p.x, 0, size.width, side) - p.x, inside(p.y, clear.top, size.height - clear.bottom, room) - p.y);
+}
+
 /**
  * `look` in the middle of the clear part, moved no more than brings `other` and then `keep` into it, `room` pixels in from
  * its edges, `keep` a fifth of the screen in from the sides (the view stays there when `other` has long come in); as
  * near as holds both. Too far apart even at `far`, `keep` is the one in sight.
  */
 export function framedWith(look: Vec, other: Vec, keep: Vec, pose: Pose, size: Size, clear: Clear, room: number, far: number, near: number): View {
-  const inside = (v: number, lo: number, hi: number, by = room): number => Math.min(hi - by, Math.max(lo + by, v));
-  const brought = (view: View, point: Vec, side = room): View => {
-    const p = screenOf(view, size, point);
-    return panned(view, size, p.x, p.y, inside(p.x, 0, size.width, side) - p.x, inside(p.y, clear.top, size.height - clear.bottom) - p.y);
-  };
+  const brought = (view: View, point: Vec, side = room): View => broughtIn(view, size, clear, point, room, side);
   return nearest(far, near, (zoom) => brought(brought(centredOn([look], pose, size, clear, zoom), other), keep, size.width / 5), (view) => holds(view, size, clear, [other], room - 1));
 }
 

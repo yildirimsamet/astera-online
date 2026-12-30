@@ -76,6 +76,15 @@ describe('the scout view', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('names the Commander Ship it saw, its level and which of the two beats the other (phase 14 D2)', () => {
+    const look = { planetId: 'p1', at: AT.toISOString(), km: 4, layout: [{ id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 19, y: 19, level: 4 }] };
+    const { unmount } = render(host(scoutedBaseSchema.parse({ ...look, commander: { hull: 'HISAR', level: 4 } }), <ScoutScreen target={{ planetId: 'p1', missionId: 'm1' }} title="Sable" onClose={vi.fn()} />));
+    expect(document.querySelector('[data-foe-ship]')).toHaveTextContent(`${i18n.t('base2.commander.hulls.HISAR.name')}${i18n.t('base2.commander.level', { level: 4 })}`);
+    unmount();
+    render(host(scoutedBaseSchema.parse(look), <ScoutScreen target={{ planetId: 'p1', missionId: 'm1' }} title="Sable" onClose={vi.fn()} />));
+    expect(document.querySelector('[data-foe-ship]')).toBeNull();
+  });
+
   it('says a raid took the look, not a probe (owner 2026-12-26)', () => {
     const view = scoutedBaseSchema.parse({ planetId: 'p1', at: AT.toISOString(), km: 4, raid: true, layout: [{ id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 19, y: 19, level: 4 }] });
     render(host(view, <ScoutScreen target={{ planetId: 'p1', missionId: 'm1' }} title="Sable · Orrery-8" onClose={vi.fn()} />));

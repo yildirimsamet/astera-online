@@ -1002,6 +1002,8 @@ export const base2 = {
     ready: "LISTA",
     noTarget: "SIN BLANCO",
     down: "CAÍDA",
+    wait: "{{s}} s",
+    duel: { wins: { AKINCI: "Tu Akıncı la vence", HISAR: "Tu Hisar la vence", KILAVUZ: "Tu Kılavuz la vence" }, loses: { AKINCI: "Vence a tu Akıncı", HISAR: "Vence a tu Hisar", KILAVUZ: "Vence a tu Kılavuz" }, same: "Misma nave: sin ventaja" },
     away: "En incursión",
     every: "Cada {{s}} s",
     noPad: "La Nave de Mando descansa en su pista. Construye primero la Pista de Mando.",

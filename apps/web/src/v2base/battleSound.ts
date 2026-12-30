@@ -49,6 +49,8 @@ function soundOf(m: SiegeMoment): Said | null {
     // the plate aloud (owner 2026-12-22). A building rings.
     case 'HIT':
       if (m.first === true) return { cue: 'strike', gain: 1, rate: 1 };
+      // The Commander Ship that beats the other is heard at each blow (phase 14 D2), lower than a first strike: it comes often.
+      if (m.edge === true) return { cue: 'strike', gain: 0.6, rate: 0.82 };
       if (m.weight !== undefined && m.weight >= HIT_BANDS[1]) return { cue: 'hitHeavy', gain: 1, rate: 1 };
       return m.to === undefined ? { cue: 'hitMetal', gain: 0.6, rate: 1 } : null;
     case 'BURST': return { cue: 'blast', gain: 1, rate: 0.9 };
@@ -56,7 +58,7 @@ function soundOf(m: SiegeMoment): Said | null {
     case 'TRAP': return { cue: m.by === 'EMP_TRAP' ? 'zap' : 'blast', gain: 1, rate: 1 };
     // By its size, and mine lower and louder than theirs: the ear tells who is losing (owner 2026-12-22).
     case 'LOSS': return m.commander === true
-      ? { cue: 'boomBig', gain: 1, rate: m.foe === true ? 1.05 : 0.9 }
+      ? { cue: 'boomBig', gain: 1, rate: m.foe === true ? 1.12 : 1 }
       : { cue: LOSS_CUE[heft(m.by)], gain: m.foe === true ? 0.8 : 1, rate: m.foe === true ? 1.06 : m.foe === false ? 0.9 : 1 };
     case 'HERO_ACTIVE':
       if (m.by === 'HISAR') return { cue: 'capBreaker', gain: 0.95, rate: 0.88 };

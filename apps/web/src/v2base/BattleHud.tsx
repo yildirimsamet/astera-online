@@ -1,9 +1,9 @@
 import { useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CapsuleType, CommanderHull, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
+import { commanderEdge, type CapsuleType, type CommanderHull, type ModuleId, type ShipType, type StoredResource, type WornModule } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
-import { canFocus, focusLeft, focusWait, orderable, scoutTray, type HeroAbilityStatus, type LiveRaid } from './liveRaid.js';
+import { COMMANDER, COMMANDER_CARD, anyPlaced, canFocus, commanderCard, focusLeft, focusWait, orderable, scoutTray, type HeroAbilityStatus, type LiveRaid, type TrayCard } from './liveRaid.js';
 import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, HeroAbilityButton, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
 import { compact, full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -11,7 +11,7 @@ import { CAPSULE_ART } from './art.js';
 import { shieldLine, type ShieldCost } from './ownShield.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { useShipArt } from './shipSkin.js';
-import { COMMANDER_PORTRAIT } from './commanderRunway.js';
+import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { troopPick } from './troopPick.js';
 import './troopPick.css';
 
@@ -29,8 +29,10 @@ export interface BattleHudProps {
     base?: Readonly<Record<StoredResource, number>> | undefined } | null;
   /** The fleet's cards; `parts`, what the type wears (owner 2026-12-15), frozen when the fleet left. */
   tray: readonly { ship: ShipType; left: number; level: number; parts?: readonly WornModule[] }[];
-  selected: ShipType | null;
-  onSelect: (ship: ShipType) => void;
+  /** My Commander Ship's card, the first in the strip (phase 14 D2); null when none came. */
+  commander?: ReturnType<typeof commanderCard>;
+  selected: TrayCard | null;
+  onSelect: (card: TrayCard) => void;
   capsules?: readonly { capsule: CapsuleType; left: number }[];
   selectedCapsule?: CapsuleType | null;
   onSelectCapsule?: (capsule: CapsuleType) => void;
@@ -49,12 +51,14 @@ export interface BattleHudProps {
   plan?: PlanStep | null;
   /** A field touched, made sure of. */
   ask?: SideAsk | null;
+  /** The enemy's Commander Ship, while the base is scouted and the fleet lined up. */
+  foe?: FoeLine | null;
   /** The line over the cards (what the finger does now); replaces the chosen card's line. */
   pickText?: string | null;
   /** The ship cards are shut (liveRaid `cardsLocked`): greyed, no reticle; the capsule cards stay open. */
   locked?: boolean;
   /** Optional drag-to-deploy pointer handler during formation phase. */
-  onCardDragStart?: (ship: ShipType, event: PointerEvent<HTMLButtonElement>) => void;
+  onCardDragStart?: (card: TrayCard, event: PointerEvent<HTMLButtonElement>) => void;
   /** Suppresses synthetic click immediately after a card drag-and-drop finishes. */
   wasDragClick?: () => boolean;
 }
@@ -74,27 +78,50 @@ export interface PlanStep {
 /** "Attack from this field?" (owner 2026-12-07): a field touched is made sure of first. */
 export interface SideAsk { ribbon: string; note: string; yes: string; no: string; onYes: () => void; onNo: () => void }
 
+/** Who the enemy's Commander Ship is and which of the two beats the other: a fact of the hulls, no word on who wins the fight. */
+export interface FoeLine { name: string; level: string; edge: string | null; tone: 'good' | 'warn' | 'even' }
+export const foeLine = (s: LiveRaid, t: TFunction): FoeLine | null => duelLine(s.commander?.hull, s.defence?.commander, t);
+export function duelLine(mine: CommanderHull | undefined, foe: { hull: CommanderHull; level: number } | undefined, t: TFunction): FoeLine | null {
+  if (!foe) return null;
+  const tone = !mine ? 'even' : commanderEdge(mine, foe.hull) > 1 ? 'good' : commanderEdge(foe.hull, mine) > 1 ? 'warn' : 'even';
+  return {
+    name: t(`base2.commander.hulls.${foe.hull}.name`), level: t('base2.commander.level', { level: foe.level }), tone,
+    edge: !mine ? null : tone === 'even' ? t('base2.commander.duel.same') : t(`base2.commander.duel.${tone === 'good' ? 'wins' : 'loses'}.${mine}`),
+  };
+}
+
+export const FoeShip = ({ foe }: { foe: FoeLine }) => (
+  <p data-foe-ship className="v2-battle__foe" data-tone={foe.tone}>
+    <b className="gk-display">{foe.name}</b><span>{foe.level}</span>{foe.edge && <strong>{foe.edge}</strong>}
+  </p>
+);
+
+/** What fleet place `k` is called: the Commander Ship by its own name. */
+const nameOf = (s: LiveRaid, k: number, t: TFunction): string =>
+  k !== COMMANDER ? t(`base2.ships.${s.fleet[k]!.ship}`) : s.commander ? t(`base2.commander.hulls.${s.commander.hull}.name`) : '';
+
 /**
  * The scout's HUD (owner 2026-12-07): no buttons for the field, the ground is touched; a field touched is asked about;
  * lining up, the cards hold the ships still to place and "attack" lands the rest. One place for both raid screens.
  */
 export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null; shield?: ShieldCost | null; spends?: PlanStep['spends'] }): {
-  pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[];
+  pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[]; commander: ReturnType<typeof commanderCard>; foe: FoeLine | null;
 } {
   if (s.step === 'SIDE') {
     const side = t(`base2.battle.sides.${s.side}`);
     return {
-      pickText: t('base2.battle.pickSide'), plan: null, tray: [],
+      pickText: t('base2.battle.pickSide'), plan: null, tray: [], commander: null, foe: s.asking ? foeLine(s, t) : null,
       ask: s.asking ? { ribbon: t('base2.battle.askSide', { side }), note: t('base2.battle.askSideNote'), yes: t('base2.battle.fromSide'), no: t('base2.battle.notHere'), onYes: on.yes, onNo: on.no } : null,
     };
   }
   const tray = scoutTray(s);
-  const card = tray.find((c) => c.ship === s.chosenType);
-  const hasPlaced = s.places.some((p) => p !== null);
+  const lead = commanderCard(s);
+  const card = s.chosenType === COMMANDER_CARD ? lead && { name: nameOf(s, COMMANDER, t), left: lead.left }
+    : tray.filter((c) => c.ship === s.chosenType).map((c) => ({ name: t(`base2.ships.${c.ship}`), left: c.left }))[0];
   return {
-    pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left })
-      : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
-    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced, shield: on.shield ?? null, spends: on.spends ?? null }, ask: null, tray,
+    pickText: card ? t('base2.battle.placeHow', { name: card.name, left: card.left })
+      : t([...tray, ...lead ? [lead] : []].some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
+    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !anyPlaced(s), shield: on.shield ?? null, spends: on.spends ?? null }, ask: null, tray, commander: lead, foe: foeLine(s, t),
   };
 }
 
@@ -110,13 +137,13 @@ export function fieldPick(s: LiveRaid, t: TFunction): string | null {
   if (s.chosen.length === 0) return t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX });
   const going = orderable(s), first = going[0];
   return first === undefined ? t('base2.refuse.REPAIR_ORDER')
-    : t('base2.battle.focusChosen', { name: t(`base2.ships.${s.fleet[first]!.ship}`), count: going.length, left, max: FIELD_FOCUS_MAX });
+    : t('base2.battle.focusChosen', { name: nameOf(s, first, t), count: going.length, left, max: FIELD_FOCUS_MAX });
 }
 
 /** The line of a battle under way, one for every screen that shows one: on the field `fieldPick`, in the siege that a finger sends the chosen at a building. */
 export function battlePick(s: LiveRaid, t: TFunction): string | null {
   const first = s.chosen[0];
-  return fieldPick(s, t) ?? (first === undefined ? null : t('base2.battle.chosen', { name: t(`base2.ships.${s.fleet[first]!.ship}`), count: s.chosen.length }));
+  return fieldPick(s, t) ?? (first === undefined ? null : t('base2.battle.chosen', { name: nameOf(s, first, t), count: s.chosen.length }));
 }
 
 const RESOURCES = [
@@ -131,7 +158,7 @@ const HERO_ACCENT: Readonly<Record<CommanderHull, string>> = {
   KILAVUZ: '#c87dff',
 };
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, hero = null, onTriggerHero, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, commander = null, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, hero = null, onTriggerHero, word, hint, out, extra, force = null, plan = null, ask = null, foe = null, pickText, locked = false }: BattleHudProps) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -151,7 +178,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
   // sets how much of it can be taken (owner 2026-12-22).
   const row = !battleOn;
   // Choosing a field is all there is to do: said on a plate at the top (G-23). With cards or a question it stays over them.
-  const brief = !battleOn && !ask && !plan && tray.length === 0 ? pick : null;
+  const brief = !battleOn && !ask && !plan && tray.length === 0 && !commander ? pick : null;
   return (
     <>
       <div className="v2-battle__top" data-row={row || undefined}>
@@ -185,6 +212,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" onPress={ask.onYes}>{ask.yes}</GameButton>
           </div>
         )}
+        {foe && <FoeShip foe={foe} />}
         {plan?.shield && !ask && <p data-own-shield className="gk-inote v2-battle__shield" data-tone="warn"><Glyph id="shield" />{shieldLine(plan.shield, t)}</p>}
         {plan?.spends && !ask && <p data-spends className="gk-inote v2-battle__shield"><Glyph id="attack" />{t('base2.mock.spends', plan.spends)}</p>}
         <div className="v2-battle__row" hidden={ask !== null}>
@@ -208,14 +236,12 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
           <SkillBar label={t('base2.army.tabs.CAPSULES')}>
             {hero !== null && (
               <HeroAbilityButton
-                name={t(`base2.commander.hulls.${hero.hull}.name`)}
-                tag={!hero.alive ? t('base2.commander.down') : hero.blocked === 'NO_TARGET' ? t('base2.commander.noTarget') : t('base2.commander.ready')}
-                art={COMMANDER_PORTRAIT[hero.hull]}
+                name={t(`base2.commander.hulls.${hero.hull}.ability.name`)}
+                state={!hero.alive ? 'down' : hero.cdSeconds > 0 ? 'wait' : hero.ready ? 'ready' : 'noTarget'}
+                says={!hero.alive ? t('base2.commander.down') : hero.cdSeconds > 0 ? t('base2.commander.wait', { s: Math.ceil(hero.cdSeconds) }) : t(hero.ready ? 'base2.commander.ready' : 'base2.commander.noTarget')}
+                art={ABILITY_ART[hero.hull]}
                 accent={HERO_ACCENT[hero.hull]}
                 hpRatio={hero.hpRatio}
-                cdSeconds={hero.cdSeconds}
-                ready={hero.ready}
-                alive={hero.alive}
                 active={hero.activeSeconds > 0}
                 onTrigger={() => { onTriggerHero?.(); }}
               />
@@ -227,8 +253,15 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             ))}
           </SkillBar>
         )}
-        {tray.length > 0 && (
+        {(tray.length > 0 || commander) && (
           <DeployBand groups={[
+            commander && (
+              <TroopCard dataId={COMMANDER_CARD} name={t(`base2.commander.hulls.${commander.hull}.name`)} art={COMMANDER_PORTRAIT[commander.hull]} left={commander.left}
+                levelLabel={t('base2.commander.level', { level: commander.level })} mark={String(commander.level)} selected={!locked && selected === COMMANDER_CARD}
+                pick={troopPick(battleOn && !locked, commander.left, selected === COMMANDER_CARD)} locked={locked}
+                onSelect={() => { if (!wasDragClick?.()) onSelect(COMMANDER_CARD); }}
+                {...(onCardDragStart ? { onDragStart: (e) => { onCardDragStart(COMMANDER_CARD, e); } } : {})} />
+            ),
             tray.map((b) => (
               <TroopCard key={b.ship} dataId={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
                 levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked}

@@ -61,11 +61,6 @@ export function flashesOf(m: SiegeMoment, place: (idx: number) => Place | undefi
     // A capsule lights the deck where it lands (Faz 5 step 5.8b), in its own colour; a Plasma bolt as it strikes.
     case 'DROP': { const c = CAPSULE_LIGHT[m.by ?? '']; return c ? at(m.x1, m.y1, 0.6, 4, c, 1, 0.32, m.flight ?? 0) : []; }
     case 'BOLT': return at(m.x1, m.y1, 1.5, 4.5, CAPSULE_LIGHT.PLASMA!, 1.4, 0.26);
-    case 'HERO_ACTIVE': {
-      const c = m.by === 'HISAR' ? SHIELD : m.by === 'KILAVUZ' ? ([0.62, 0.38, 1] as const) : FIRE;
-      return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 7.5, c, 1.45, 0.38);
-    }
-    case 'HERO_SHOCK': return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 6.2, SHIELD, 1.25, 0.30);
     case 'BURST': return at(m.x1, m.y1, 0.8, 3.5, FIRE, 1, 0.3);
     default: return [];
   }

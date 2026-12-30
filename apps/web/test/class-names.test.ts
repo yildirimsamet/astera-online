@@ -16,7 +16,8 @@ describe('the three classes have one Turkish name each', () => {
   it('uses the class dictionary’s names and no others', () => {
     const dir = resolve(__dirname, '../src/i18n/locales/tr');
     for (const file of readdirSync(dir)) {
-      const text = readFileSync(join(dir, file), 'utf8');
+      // Hisar's ability (phase 14, 2026-12-30) is a wall, not the class.
+      const text = readFileSync(join(dir, file), 'utf8').replaceAll('Siper Duvarı', '');
       expect(text, file).not.toMatch(/Çevik|Siper/);
     }
   });

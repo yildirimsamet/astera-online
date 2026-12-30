@@ -1137,18 +1137,17 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'OUT': return [...dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': {
       // Where the rest of it comes down, and what lies under that place (the sunken road is below the deck).
-      const lossBulk = m.commander === true ? Math.max(bulk, 2.25) : bulk;
-      const dx = x0 + Math.cos(turn) * lossBulk * 0.8, dy = y0 + Math.sin(turn) * lossBulk * 0.8, floor = floorAt(dx - HALF, dy - HALF);
+      const dx = x0 + Math.cos(turn) * bulk * 0.8, dy = y0 + Math.sin(turn) * bulk * 0.8, floor = floorAt(dx - HALF, dy - HALF);
       return [
-        ...death([x0, y0, h0], lossBulk * 1.6),
-        ...shards([x0, y0, h0], '#ffd9a0', m.commander === true ? 12 : 7, lossBulk * 1.5, 0.03, turn),
+        ...death([x0, y0, h0], bulk * 1.6),
+        ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
         // What is left of it falls burning and digs in.
         mote('COMET', [x0, y0, h0], {
           to: [dx, dy, floor + 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
-          size: [lossBulk * 0.42, lossBulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
+          size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
         }),
-        ...dust([dx, dy, floor], lossBulk * 1.5, 0.46, '#7d7468'),
-        mote('SCORCH', [dx, dy, floor + 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [lossBulk * 1.3, lossBulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
+        ...dust([dx, dy, floor], bulk * 1.5, 0.46, '#7d7468'),
+        mote('SCORCH', [dx, dy, floor + 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
       ];
     }
     case 'HERO_ACTIVE':

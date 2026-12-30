@@ -1002,6 +1002,8 @@ export const base2 = {
     ready: "HAZIR",
     noTarget: "HEDEF YOK",
     down: "DÜŞTÜ",
+    wait: "{{s}} sn",
+    duel: { wins: { AKINCI: "Akıncı'n onu yener", HISAR: "Hisar'ın onu yener", KILAVUZ: "Kılavuz'un onu yener" }, loses: { AKINCI: "Senin Akıncı'nı yener", HISAR: "Senin Hisar'ını yener", KILAVUZ: "Senin Kılavuz'unu yener" }, same: "Aynı gemi: üstünlük yok" },
     away: "Seferde",
     every: "{{s}} sn'de bir",
     noPad: "Komutan Gemisi pistte durur. Önce Komuta Pisti'ni kur.",

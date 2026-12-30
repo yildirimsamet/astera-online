@@ -296,6 +296,12 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
     value: ships.length === 0 ? i18n.t('dossier.base.noFleet') : ships.join(' · '),
     note: i18n.t('dossier.base.fleetNote'),
   });
+  if (base.commander) {
+    facts.push({
+      key: 'commanderShip', label: i18n.t('base2.commander.title'), source, ageMinutes: age,
+      value: `${i18n.t(`base2.commander.hulls.${base.commander.hull}.name`)} · ${i18n.t('base2.commander.level', { level: base.commander.level })}`,
+    });
+  }
   if (base.traps !== undefined || base.gates !== undefined) {
     facts.push({
       key: 'trapsGates', label: i18n.t('dossier.base.trapsGatesLabel'), source, ageMinutes: age,

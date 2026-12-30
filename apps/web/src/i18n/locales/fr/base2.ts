@@ -1002,6 +1002,8 @@ export const base2 = {
     ready: "PRÊT",
     noTarget: "SANS CIBLE",
     down: "ABATTU",
+    wait: "{{s}} s",
+    duel: { wins: { AKINCI: "Ton Akıncı le bat", HISAR: "Ton Hisar le bat", KILAVUZ: "Ton Kılavuz le bat" }, loses: { AKINCI: "Bat ton Akıncı", HISAR: "Bat ton Hisar", KILAVUZ: "Bat ton Kılavuz" }, same: "Même vaisseau : aucun avantage" },
     away: "En raid",
     every: "Toutes les {{s}} s",
     noPad: "Le Vaisseau Amiral attend sur sa piste. Construis d'abord la Piste de Commandement.",

@@ -50,22 +50,22 @@ export function SkillBar({ label, children }: { label: string; children: ReactNo
 }
 
 /**
- * Commander Ship's manual active ability button (Faz 1.4 — UI-02, UI-12, AC-01).
- * Fixed-width slot on the left of SkillBar; NEVER unmounts on death (switches to disabled/down bezel so adjacent
- * capsules never shift under the thumb). Hard SVG HP ring + crisp cooldown timer only — zero outer radial glow.
+ * The Commander Ship's ability key: its icon in a ring that shows the ship's health, its name, and under it in words what
+ * it waits for. The width never changes, so the capsules beside it stay where the thumb knows them.
  */
-export function HeroAbilityButton({ name, tag, art, accent, hpRatio, cdSeconds, ready, alive, active, onTrigger }: {
+export function HeroAbilityButton({ name, state, says, art, accent, hpRatio, active, onTrigger }: {
   name: string;
-  tag: string;
-  art?: string;
+  state: 'ready' | 'wait' | 'noTarget' | 'down';
+  /** The state in words: "HAZIR", "24 sn", "HEDEF YOK", "DÜŞTÜ". */
+  says: string;
+  art: string;
   accent: string;
   hpRatio: number;
-  cdSeconds: number;
-  ready: boolean;
-  alive: boolean;
+  /** Its effect is running. */
   active: boolean;
   onTrigger: () => void;
 }) {
+  const ready = state === 'ready';
   const own = useOwnPress(() => {
     if (!ready) return;
     playSound('charge');
@@ -75,43 +75,21 @@ export function HeroAbilityButton({ name, tag, art, accent, hpRatio, cdSeconds, 
   const style: CssVars = { '--skill': accent };
   const r = 21;
   const circ = 2 * Math.PI * r;
-  const hpDash = circ * Math.max(0, Math.min(1, alive ? hpRatio : 0));
-  const cooling = alive && cdSeconds > 0;
-  const cdText = cooling ? `${String(Math.ceil(cdSeconds))}s` : null;
-  const spoken = !alive ? tag : cdText ?? tag;
-  const overlaySigil = !alive ? '×' : cdText ?? (!art ? '★' : null);
+  const hpDash = circ * Math.max(0, Math.min(1, state === 'down' ? 0 : hpRatio));
   return (
-    <button
-      type="button"
-      {...OWN_SOUND}
-      className="gk-skill gk-hero-skill"
-      style={style}
-      data-hero-ability-btn=""
-      data-alive={alive ? 'true' : 'false'}
-      data-ready={ready ? 'true' : 'false'}
-      data-active={active ? 'true' : 'false'}
-      data-spent={!alive || !ready ? 'true' : 'false'}
-      disabled={!ready}
-      aria-label={`${name}: ${spoken}`}
-      onPointerDown={own.onPointerDown}
-      onClick={own.onClick}
-    >
+    <button type="button" {...OWN_SOUND} className="gk-hero-skill" style={style} data-hero-ability-btn="" data-state={state} data-active={active || undefined}
+      disabled={!ready} aria-label={`${name}: ${says}`} onPointerDown={own.onPointerDown} onClick={own.onClick}>
       <span className="gk-skill__orb gk-hero-skill__orb" aria-hidden="true">
-        {art && <img className="gk-skill__art gk-hero-skill__art" src={art} alt="" draggable={false} />}
-        <svg className="gk-hero-skill__ring" viewBox="0 0 48 48" width="48" height="48">
-          <circle cx="24" cy="24" r={r} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3" />
-          <circle
-            cx="24" cy="24" r={r}
-            fill="none"
-            stroke={alive ? accent : '#64748b'}
-            strokeWidth="3"
-            strokeDasharray={`${hpDash.toFixed(1)} ${circ.toFixed(1)}`}
-            transform="rotate(-90 24 24)"
-          />
+        <img className="gk-skill__art" src={art} alt="" draggable={false} />
+        <svg className="gk-hero-skill__ring" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r={r} />
+          <circle cx="24" cy="24" r={r} data-hp strokeDasharray={`${hpDash.toFixed(1)} ${circ.toFixed(1)}`} transform="rotate(-90 24 24)" />
         </svg>
-        {overlaySigil !== null && <span className="gk-hero-skill__sigil gk-display gk-num">{overlaySigil}</span>}
       </span>
-      {!cooling && <span className="gk-skill__count gk-display gk-num" aria-hidden="true">{tag}</span>}
+      <span className="gk-hero-skill__words" aria-hidden="true">
+        <span className="gk-hero-skill__name">{name}</span>
+        <b className="gk-hero-skill__state gk-display gk-num">{says}</b>
+      </span>
     </button>
   );
 }

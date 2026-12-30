@@ -49,6 +49,8 @@ export interface SiegeMoment {
   id?: string; by?: string; from?: number; to?: number;
   /** True when the acting or fallen unit is a Commander Ship (heroic detonation/VFX scale). */
   commander?: boolean;
+  /** The blow of the Commander Ship that beats the one it struck (`commanderEdge`). */
+  edge?: boolean;
   /** A building's side in tiles. */
   size?: number;
   /** A heal: how much it mended each ship it reached, rounded. A round landing on a ship: how much it took. */

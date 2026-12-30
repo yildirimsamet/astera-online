@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 Image.MAX_IMAGE_PIXELS = None
 LIB = Path(sys.argv[1]).expanduser()
@@ -40,6 +40,8 @@ SHEETS = {
     'TONGUE': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteflames01-3x3.png', 3, 3, range(9), False, 128),
     # A repair field's plates and its collar (fx-lab `show=heal`, 2026-12-24: picked over `spiralwhite01` and `fire-flarering`, soft glows).
     'CELL': (T + 'unique-scifi-pack-v1/textures--t-hexagon-1x2.png', 1, 2, range(1), False, 72),
+    # A charge crawling over a hull (phase 14 D2, 2026-12-30): bold enough to be read on a phone, where `ARC` was a hair.
+    'CRAWL': (F + 'unique-magic-abilities-v2-urp/textures--spritesheets--t-lightningflipbook01-5x5.png', 5, 5, range(4, 20, 2), False, 72),
 }
 ONES = {
     'BOLT': 'trails/unique-projectiles-v1/textures--trails--laserbeam02.png',
@@ -71,6 +73,12 @@ ONES = {
 }
 
 
+ROCKET = 'models/space-props/space-combat-kit/universalvehiclecombat--demoassets--weapons--missile-weapons--missile--hudsprite-missileweapon.png'
+# How much of a cell's alpha is a haze laid over the whole frame: it ends at the frame's edge, so a small flame was seen as a
+# tan square on the ground (phase 14 D2, 2026-12-30).
+HAZE = {'TONGUE': 0.5}
+
+
 def mask(im: Image.Image, bright: bool) -> np.ndarray:
     a = np.asarray(im.convert('RGBA')).astype(np.float32)
     lum = a[..., :3].max(axis=2)
@@ -95,6 +103,51 @@ STREAKS = {'BOLT', 'LINE', 'PULSE', 'RAIL', 'PLASMA', 'COMET', 'TEAR', 'STREAK',
 LARGE = {'CRACK': 224, 'WAVE': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256, 'MUZZLE': 128}
 # Drawn standing up with the root at the bottom; a beam runs along u, so it is laid on its side, root to the left.
 SIDEWAYS = {'MUZZLE'}
+
+
+def plate(cracked: bool) -> Image.Image:
+    """One armour plate of Hisar's wall (phase 14 D2, 2026-12-30): the hexagon with a lit bevel, a dark face and a gap to its
+    neighbour, so plates side by side read as plates. A struck one is split along the crack decal and has lost pieces."""
+    px, big = 72, 288
+    hexagon = Image.open(LIB / SHEETS['CELL'][0]).convert('RGBA')
+    hexagon = hexagon.crop((0, 0, hexagon.width, hexagon.height // 2))
+    side = max(hexagon.size)
+    sq = Image.new('L', (side, side))
+    sq.paste(Image.fromarray(mask(hexagon, False)[..., 3]), ((side - hexagon.width) // 2, (side - hexagon.height) // 2))
+    shape = sq.resize((big, big), Image.LANCZOS).point(lambda v: 255 if v > 127 else 0)
+    outer, inner = shape.filter(ImageFilter.MinFilter(9)), shape.filter(ImageFilter.MinFilter(49))
+    yy = np.mgrid[0:big, 0:big][0].astype(np.float32) / big
+    on, face = np.asarray(outer) > 0, np.asarray(inner) > 0
+    light = np.where(face, 0.4 - 0.14 * yy, 0.9 - 0.3 * yy)
+    alpha = np.where(on, 1.0, 0.0)
+    if cracked:
+        lines = Image.open(LIB / (T + 'vfx-graph-stylized-smoke-v1/textures--decalcrack-02.png')).convert('RGBA')
+        w = lines.width
+        lines = lines.crop((w * 5 // 10, w * 3 // 10, w * 8 // 10, w * 6 // 10)).resize((big, big), Image.LANCZOS)
+        split = Image.fromarray(mask(lines, False)[..., 3]).filter(ImageFilter.GaussianBlur(2))
+        soft = np.asarray(split.filter(ImageFilter.GaussianBlur(22))).astype(np.float32)
+        alpha = np.where(np.asarray(split) > soft + 22, 0.0, alpha)
+        light = light * 0.8
+    out = np.zeros((big, big, 4), np.uint8)
+    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(light * 255, 0, 255)
+    out[..., 3] = alpha * 255
+    return Image.fromarray(out).resize((px, px), Image.LANCZOS)
+
+
+def shard() -> Image.Image:
+    """A piece torn off a hull: the long side of a plate with a jagged break, angular enough to be metal at 10 px."""
+    whole = plate(False).resize((288, 288), Image.LANCZOS)
+    piece = Image.new('L', whole.size)
+    ImageDraw.Draw(piece).polygon([(0, 0), (288, 0), (288, 96), (236, 70), (206, 122), (150, 78), (112, 132), (70, 84), (0, 118)], fill=255)
+    whole.putalpha(Image.fromarray(np.minimum(np.asarray(whole)[..., 3], np.asarray(piece))))
+    out = cut(whole, 40)
+    return out.resize((64, round(64 * out.height / out.width)), Image.LANCZOS)
+
+
+def rocket() -> Image.Image:
+    """A round of Akıncı's salvo, lying nose to the right: the pack's own top view of its missile."""
+    im = cut(Image.fromarray(mask(Image.open(LIB.parent / ROCKET), True)), 40)
+    return im.resize((96, round(96 * im.height / im.width)), Image.LANCZOS)
 
 
 def barrier() -> Image.Image:
@@ -129,7 +182,12 @@ def main() -> None:
         for k in keep:
             c = im.crop(((k % cols) * w, (k // cols) * h, (k % cols + 1) * w, (k // cols + 1) * h))
             c.thumbnail((px * 2, px * 2), Image.LANCZOS)
-            m = Image.fromarray(mask(c, bright))
+            a = mask(c, bright)
+            if name in HAZE:
+                a[..., 3] = np.clip((a[..., 3] / 255 - HAZE[name]) / (1 - HAZE[name]), 0, 1) * 255
+                if np.concatenate([a[0, :, 3], a[-1, :, 3], a[:, 0, 3], a[:, -1, 3]]).mean() > 6:
+                    raise SystemExit(f'{name}: the haze still reaches the edge of its cell')
+            m = Image.fromarray(a)
             if name == 'ELECTRIC':
                 cells.append((name, m.crop((0, m.height // 4, m.width, m.height * 3 // 4)).resize((px, px // 2), Image.LANCZOS)))
                 continue
@@ -151,6 +209,7 @@ def main() -> None:
         else:
             cells.append((name, m.resize((px, px), Image.LANCZOS)))
     cells.append(('BARRIER', barrier()))
+    cells += [('PLATE', plate(False)), ('SPLIT', plate(True)), ('SHARD', shard()), ('ROCKET', rocket())]
     # Tallest first, shelf by shelf; the frames of one art stay in their order.
     order = sorted(range(len(cells)), key=lambda i: (-cells[i][1].height, i))
     atlas = Image.new('RGBA', (SIDE, SIDE))

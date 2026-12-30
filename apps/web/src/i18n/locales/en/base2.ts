@@ -1005,6 +1005,8 @@ export const base2 = {
     ready: "READY",
     noTarget: "NO TARGET",
     down: "DOWN",
+    wait: "{{s}} s",
+    duel: { wins: { AKINCI: "Your Raider beats it", HISAR: "Your Citadel beats it", KILAVUZ: "Your Pathfinder beats it" }, loses: { AKINCI: "Beats your Raider", HISAR: "Beats your Citadel", KILAVUZ: "Beats your Pathfinder" }, same: "Same ship: no advantage" },
     away: "On a raid",
     every: "Every {{s}} s",
     noPad: "The Commander Ship stands on its runway. Build the Command Runway first.",

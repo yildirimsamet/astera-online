@@ -1,7 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n/index.js';
-import { BattleHud, type BattleHudProps } from '../src/v2base/BattleHud.js';
+import type { CommanderHull } from '@astera/rules/base2d';
+import { MEYDAN, sampleKm5Base, sampleShips } from '@astera/rules/siege2d';
+import { base2 as de } from '../src/i18n/locales/de/base2.js';
+import { base2 as en } from '../src/i18n/locales/en/base2.js';
+import { base2 as tr } from '../src/i18n/locales/tr/base2.js';
+import { BattleHud, battlePick, foeLine, scoutHud, type BattleHudProps } from '../src/v2base/BattleHud.js';
+import { ABILITY_ART } from '../src/v2base/commanderRunway.js';
+import { COMMANDER_CARD, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, placeAt, scoutSession } from '../src/v2base/liveRaid.js';
 import { Hush } from '../src/v2base/dropFeel.js';
 import { dropPoint } from '../src/v2base/baseView.js';
 import { fleetReport } from '../src/v2base/outcome.js';
@@ -26,14 +33,79 @@ describe('the battle screen', () => {
     expect(screen.getByText('2 dk 57 sn')).toBeInTheDocument();
   });
 
-  it('an ability with nothing to do is shut and says why, never "ready" (phase 14, B3)', () => {
+  /** Phase 14 D2: the key is the ability's own, by name and icon, and says each of its four states in words. */
+  it('the ability key says ready, how long it waits, no target, or that the ship is down', () => {
     const hero = { hull: 'KILAVUZ', level: 1, alive: true, hpRatio: 1, cdSeconds: 0, cdTotalSeconds: 24, ready: false, blocked: 'NO_TARGET', activesUsed: 0, activeSeconds: 0 } as const;
     const { rerender } = render(<BattleHud {...base} hero={hero} />);
-    const key = () => screen.getByRole('button', { name: new RegExp(i18n.t('base2.commander.hulls.KILAVUZ.name')) });
-    expect(key()).toHaveTextContent(i18n.t('base2.commander.noTarget'));
-    expect(key()).not.toHaveTextContent(i18n.t('base2.commander.ready'));
+    const name = i18n.t('base2.commander.hulls.KILAVUZ.ability.name');
+    const key = () => screen.getByRole('button', { name: new RegExp(name) });
+    const says = (word: string) => { expect(key()).toHaveTextContent(word); expect(key()).toHaveAccessibleName(`${name}: ${word}`); };
+    says(i18n.t('base2.commander.noTarget'));
+    expect(key()).toBeDisabled();
+    expect(key().querySelector('img')).toHaveAttribute('src', ABILITY_ART.KILAVUZ);
     rerender(<BattleHud {...base} hero={{ ...hero, ready: true, blocked: null }} />);
-    expect(key()).toHaveTextContent(i18n.t('base2.commander.ready'));
+    says(i18n.t('base2.commander.ready'));
+    expect(key()).toBeEnabled();
+    rerender(<BattleHud {...base} hero={{ ...hero, blocked: 'COOLDOWN', cdSeconds: 23.4 }} />);
+    says(i18n.t('base2.commander.wait', { s: 24 }));
+    expect(key()).toBeDisabled();
+    rerender(<BattleHud {...base} hero={{ ...hero, blocked: 'NO_SHIP', alive: false, hpRatio: 0 }} />);
+    says(i18n.t('base2.commander.down'));
+  });
+  it('the seconds are written as each language writes them', () => {
+    expect([tr, de, en].map((l) => l.commander.wait)).toEqual(['{{s}} sn', '{{s}} Sek.', '{{s}} s']);
+  });
+
+  it('the Commander Ship is the first card, with its own name and level', () => {
+    const onSelect = vi.fn();
+    render(<BattleHud {...base} commander={{ hull: 'HISAR', level: 4, left: 1 }} selected="COMMANDER" onSelect={onSelect} />);
+    const cards = document.querySelectorAll('[data-ship-card]');
+    expect(cards[0]).toHaveAttribute('data-ship-card', 'COMMANDER');
+    expect(cards[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(cards[0]).toHaveAccessibleName(new RegExp(`${i18n.t('base2.commander.hulls.HISAR.name')}.*4`));
+    fireEvent.click(cards[0]!);
+    expect(onSelect).toHaveBeenCalledWith('COMMANDER');
+  });
+
+  describe('the enemy\'s Commander Ship before the fight', () => {
+    const t = i18n.getFixedT('tr');
+    const session = (mine: CommanderHull | null, theirs: CommanderHull | null) => {
+      const s = scoutSession({ raidId: 'r', layout: sampleKm5Base(), fleet: sampleShips('SWARM', 1, 1), ...(mine ? { commander: { hull: mine, level: 2 } } : {}),
+        defence: { fleet: [], formation: 'STANDARD', ...(theirs ? { commander: { hull: theirs, level: 4 } } : {}) } });
+      chooseSide(s, 'S');
+      return s;
+    };
+    const on = { yes: () => undefined, no: () => undefined, attack: null };
+    it('is named with its level, and one line says which of the two beats the other', () => {
+      expect(foeLine(session('AKINCI', 'HISAR'), t)).toEqual({ name: 'Hisar', level: 'Seviye 4', edge: "Senin Akıncı'nı yener", tone: 'warn' });
+      expect(foeLine(session('HISAR', 'AKINCI'), t)).toMatchObject({ name: 'Akıncı', edge: "Hisar'ın onu yener", tone: 'good' });
+      expect(foeLine(session('KILAVUZ', 'AKINCI'), t)).toMatchObject({ edge: "Senin Kılavuz'unu yener" });
+      expect(foeLine(session('HISAR', 'HISAR'), t)).toMatchObject({ edge: 'Aynı gemi: üstünlük yok', tone: 'even' });
+      expect(foeLine(session(null, 'HISAR'), t)).toEqual({ name: 'Hisar', level: 'Seviye 4', edge: null, tone: 'even' });
+      expect(foeLine(session('HISAR', null), t)).toBeNull();
+    });
+    it('is said while a field is asked about and while lining up, never before a field is touched', () => {
+      const s = session('AKINCI', 'HISAR');
+      expect(scoutHud(s, t, on).foe).toMatchObject({ name: 'Hisar' });
+      confirmSide(s);
+      expect(scoutHud(s, t, on).foe).toMatchObject({ name: 'Hisar' });
+      cancelSide(s);
+      expect(scoutHud(session('AKINCI', null), t, on).foe).toBeNull();
+      render(<BattleHud {...base} score={null} foe={{ name: 'Hisar', level: 'Seviye 4', edge: "Senin Akıncı'nı yener", tone: 'warn' }} />);
+      expect(document.querySelector('[data-foe-ship]')).toHaveTextContent("HisarSeviye 4Senin Akıncı'nı yener");
+    });
+    it('the line over the cards names my ship in hand, placed or chosen', () => {
+      const s = session('AKINCI', null);
+      confirmSide(s);
+      expect(scoutHud(s, t, on).pickText).toContain('Akıncı');
+      expect(scoutHud(s, t, on).plan?.disabled).toBe(true);
+      placeAt(s, 20, MEYDAN.depth - 6);
+      expect(scoutHud(s, t, on).plan?.disabled).toBe(false);
+      commitPlan(s);
+      beginBattle(s, { seed: 5, layout: s.layout, garrisons: [{ buildingId: 'h', ships: sampleShips('SWARM', 1, 2) }], formation: 'STANDARD', attackerCommander: { hull: 'AKINCI', level: 2 } });
+      chooseType(s, COMMANDER_CARD);
+      expect(battlePick(s, t)).toContain('Akıncı');
+    });
   });
 
   it('shows who is winning under the clock, only once there is a battle', () => {

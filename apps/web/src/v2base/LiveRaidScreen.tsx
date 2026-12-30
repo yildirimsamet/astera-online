@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CapsuleType, ShipType } from '@astera/rules/base2d';
+import type { CapsuleType } from '@astera/rules/base2d';
 import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { useSkins } from '../api/queries.js';
@@ -24,8 +24,8 @@ import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { treeNow } from './hudModel.js';
 import {
-  cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, heroAbilityStatus, openBattle, quitsEarly, scoutLeft,
-  selectCapsule, takeOutbox, triggerHeroAbility, type LiveRaid,
+  anyPlaced, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commanderCard, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, heroAbilityStatus, openBattle, quitsEarly, scoutLeft,
+  selectCapsule, takeOutbox, triggerHeroAbility, type LiveRaid, type TrayCard,
 } from './liveRaid.js';
 import { ESCORT_LOOK_MS, landOf } from './motherShip.js';
 import { shieldCost } from './ownShield.js';
@@ -286,7 +286,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
 
   const attack = () => {
     const s = live.current;
-    if (!s?.places.some((p) => p !== null)) return;
+    if (!s || !anyPlaced(s)) return;
     const plan = commitPlan(s);
     if (!plan) return;
     setPhase('COMMITTING');
@@ -365,7 +365,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   const onBase = !battle && !s?.fieldOnly && hold && s?.offer ? s.offer : undefined;
   const fill = loot && most && !s?.fieldOnly ? (siege && battle && s?.loot ? cargoFill(loot, most) : onBase && hold ? cargoFill(loot, hold) : 0) : undefined;
   const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
-  const chooseCard = (ship: ShipType) => { if (s) { chooseType(s, ship); redraw(); } };
+  const chooseCard = (ship: TrayCard) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
   const fireHero = () => { if (s && triggerHeroAbility(s)) redraw(); };
   const retreat = () => {
@@ -389,7 +389,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
         <BattleDropProjector projectorRef={dropProjectorRef} />
       </BaseScene>}
       {s && open && (
-        <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
+        <BattleHud tray={scout?.tray ?? tray} commander={scout ? scout.commander : battle ? commanderCard(s) : null} foe={scout?.foe ?? null} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
           onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
           capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule}
           hero={battle ? heroAbilityStatus(s) : null} onTriggerHero={fireHero}

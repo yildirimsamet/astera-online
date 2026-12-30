@@ -42,6 +42,14 @@ describe('a probe over a base', () => {
     expect(facts.find((f) => f.key === 'homeFleet')?.value).toContain('12');
   });
 
+  it('names the Commander Ship seen on its pad, and has no line when none stood there (phase 14 D2)', () => {
+    const seen = report({ base: { km: 6, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, guns: [], fleet: {}, commander: { hull: 'HISAR', level: 4 } } });
+    const parsed = intelSchema.parse({ watching: [], radarLog: [], probeCooldowns: [], probeCost: { alloy: 1, crystal: 1, deuterium: 0 }, probeReports: [{ ...seen, at: new Date(NOW).toISOString() }] });
+    expect(parsed.probeReports[0]?.base?.commander).toEqual({ hull: 'HISAR', level: 4 });
+    expect(read(seen).facts.find((f) => f.key === 'commanderShip')?.value).toMatch(/Hisar.*4|Citadel.*4/);
+    expect(read(report()).facts.some((f) => f.key === 'commanderShip')).toBe(false);
+  });
+
   /** Owner 2026-12-16: the fleet is read as an estimate ("tahmini çalışmalı"), a band per ship type. */
   it('reads the fleet at home as a band per type; an older report’s exact count stays as it was', () => {
     const banded = report({ base: { km: 6, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: { low: 9, high: 15 }, SHIELD: { low: 2, high: 4 } }, scouted: true } });

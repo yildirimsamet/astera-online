@@ -16,7 +16,6 @@ import { SHIP_H } from './siegeFx.js';
 import {
   BARRED,
   COMMANDER_LOOK,
-  COMMANDER_OUTLINE,
   HULL_METAL,
   MARK_SIZE,
   OUTLINE_PX,
@@ -34,6 +33,8 @@ import { meshopt } from './useKitMesh.js';
 const HALF = GRID.size / 2;
 /** At most 2 Commanders per hull in one battle (attacker + defender). */
 const MAX_PER_HULL = 4;
+/** The border is wider than a warship's: at a phone's size it says whose the ship is. */
+const RIM = 2.2;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const MARK_ORDER = ORDER + 0.55;
 
@@ -53,36 +54,6 @@ const COMMANDER_BATTLE_FLAME: Readonly<Record<CommanderHull, {
 };
 
 const MAX_BATTLE_FLAMES = MAX_PER_HULL * 3 * 4;
-
-const HERO_RING_VERTEX = /* glsl */`
-  varying vec2 vP;
-  varying vec3 vInk;
-  void main() {
-    vP = position.xz;
-    #ifdef USE_INSTANCING_COLOR
-      vInk = instanceColor;
-    #else
-      vInk = vec3(1.0);
-    #endif
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-  }`;
-
-const HERO_RING_FRAGMENT = /* glsl */`
-  uniform float uTime;
-  varying vec2 vP;
-  varying vec3 vInk;
-  void main() {
-    float r = length(vP);
-    float a = atan(vP.y, vP.x) + uTime * 0.65;
-    float w = max(fwidth(r), 0.012);
-    // Crisp segmented 3-arc Hero command reticle + 4 outer tactical brackets (zero soft bloom/blur)
-    float outer = (1.0 - smoothstep(0.026 - w, 0.026 + w, abs(r - 0.45))) * step(0.16, mod(a / 2.0943951 + 8.0, 1.0));
-    float inner = (1.0 - smoothstep(0.014 - w, 0.014 + w, abs(r - 0.36))) * step(0.50, mod((-a * 1.3) / 1.0471975 + 12.0, 1.0));
-    float ticks = (1.0 - smoothstep(0.045 - w, 0.045 + w, abs(r - 0.48))) * step(0.94, abs(cos(a * 2.0)));
-    float mask = max(max(outer, inner * 0.7), ticks);
-    if (mask < 0.04) discard;
-    gl_FragColor = vec4(vInk * 1.15, mask * 0.92);
-  }`;
 
 const MARK_VERTEX = /* glsl */`
   uniform vec2 uScreen;
@@ -149,7 +120,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     const root = new THREE.Group();
     const owned: { dispose: () => void }[] = [];
     const screen = new THREE.Vector2(1, 1);
-    const px = { value: OUTLINE_PX * 1.45 };
+    const px = { value: OUTLINE_PX * RIM };
     const markPx = { value: new THREE.Vector2(MARK_SIZE.min * 2.1, MARK_SIZE.max * 1.85) };
 
     const rimMaterial = new THREE.ShaderMaterial({
@@ -163,16 +134,6 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     });
     const cloakTime = { value: 0 };
     const cloak = cloakMaterial(cloakTime);
-    const ringTime = { value: 0 };
-    const ringMaterial = new THREE.ShaderMaterial({
-      vertexShader: HERO_RING_VERTEX,
-      fragmentShader: HERO_RING_FRAGMENT,
-      uniforms: { uTime: ringTime },
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
     const markMaterial = new THREE.ShaderMaterial({
       vertexShader: MARK_VERTEX,
       fragmentShader: MARK_FRAGMENT,
@@ -184,16 +145,6 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     });
 
     const maxMarks = MAX_PER_HULL * commanders.length;
-    const ringGeometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, maxMarks);
-    rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    rings.setColorAt(0, new THREE.Color('#ffbe55'));
-    rings.count = 0;
-    rings.frustumCulled = false;
-    rings.renderOrder = 2;
-    rings.raycast = () => undefined;
-    root.add(rings);
-
     const markGeometry = new THREE.PlaneGeometry(1, 1);
     const reach = new THREE.InstancedBufferAttribute(new Float32Array(maxMarks).fill(1), 1).setUsage(THREE.DynamicDrawUsage);
     markGeometry.setAttribute('aReach', reach);
@@ -212,7 +163,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     flames.mesh.visible = false;
     root.add(flames.mesh);
 
-    owned.push(rimMaterial, ringMaterial, ringGeometry, markMaterial, cloak, marks.geometry, flames.mesh.geometry, flames.mesh.material);
+    owned.push(rimMaterial, markMaterial, cloak, marks.geometry, flames.mesh.geometry, flames.mesh.material);
 
     const sky = bakeLight(gl, bakeSky);
     owned.push(sky);
@@ -255,12 +206,12 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
       owned.push(geometry, skin);
     });
 
-    return { root, hulls, owned, screen, px, markPx, rings, ringTime, marks, reach, cloakTime, flames };
+    return { root, hulls, owned, screen, px, markPx, marks, reach, cloakTime, flames };
   }, [gltfs, gl, commanders, noise]);
 
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
-    built.px.value = OUTLINE_PX * 1.45 * dpr;
+    built.px.value = OUTLINE_PX * RIM * dpr;
     built.markPx.value.set(MARK_SIZE.min * 2.1 * dpr, MARK_SIZE.max * 1.85 * dpr);
   }, [built, size, dpr]);
 
@@ -273,7 +224,6 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     last: Number.NaN,
     matrix: new THREE.Matrix4(),
     mark: new THREE.Matrix4(),
-    ring: new THREE.Matrix4(),
     nozzle: new THREE.Matrix4(),
     nozzlePos: new THREE.Vector3(),
     nozzleRot: new THREE.Quaternion(),
@@ -282,20 +232,8 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     counts: new Map<CommanderHull, number>(),
     health: new Map<number, number>(),
     hitAt: new Map<number, number>(),
-    tone: { ATTACK: new THREE.Color('#ffd166'), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) },
-    ringTone: {
-      ATTACK: {
-        AKINCI: new THREE.Color('#ffbe55'),
-        HISAR: new THREE.Color('#56d8ff'),
-        KILAVUZ: new THREE.Color('#c084fc'),
-      },
-      DEFENSE: new THREE.Color('#ff6b81'),
-    },
-    outline: {
-      AKINCI: new THREE.Color(COMMANDER_OUTLINE.AKINCI),
-      HISAR: new THREE.Color(COMMANDER_OUTLINE.HISAR),
-      KILAVUZ: new THREE.Color(COMMANDER_OUTLINE.KILAVUZ),
-    },
+    // The side outranks the hull's own colours (owner 2026-12-29): blue is mine, red is theirs, on the border and the mark alike.
+    tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) },
   }), []);
 
   useImperativeHandle(ref, () => ({
@@ -303,10 +241,8 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
       built.cloakTime.value = seconds;
-      built.ringTime.value = seconds;
       state.counts.clear();
       let marked = 0;
-      let ringed = 0;
       let flameIdx = 0;
       const alive = new Set<number>();
 
@@ -346,15 +282,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
         slot.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         slot.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         slot.body.setColorAt(i, u.barred ? BARRED.hull : hullTint(u.team, flash, 1));
-        slot.rim.setColorAt(i, u.barred ? BARRED.rim : state.outline[hullId]);
-
-        if (!u.faded && ringed < built.rings.instanceMatrix.count) {
-          const ringRadius = span * 0.88;
-          state.ring.makeScale(ringRadius, 1, ringRadius).setPosition(u.x - HALF, Math.max(0.08, height - 0.55), u.y - HALF);
-          built.rings.setMatrixAt(ringed, state.ring);
-          built.rings.setColorAt(ringed, u.team === 'ATTACK' ? state.ringTone.ATTACK[hullId] : state.ringTone.DEFENSE);
-          ringed++;
-        }
+        slot.rim.setColorAt(i, u.barred ? BARRED.rim : state.tone[u.team]);
 
         if (!u.faded && marked < built.marks.instanceMatrix.count) {
           built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, height + span * 0.52, u.y - HALF));
@@ -394,11 +322,6 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
       built.flames.mesh.count = flameIdx;
       built.flames.mesh.visible = flameIdx > 0;
       if (flameIdx > 0) built.flames.update(seconds);
-
-      built.rings.count = ringed;
-      built.rings.visible = ringed > 0;
-      uploadFirst(built.rings.instanceMatrix, ringed);
-      if (built.rings.instanceColor) uploadFirst(built.rings.instanceColor, ringed);
 
       built.marks.count = marked;
       uploadFirst(built.reach, marked);

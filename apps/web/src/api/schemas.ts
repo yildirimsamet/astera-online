@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { vesselSchema, vesselStandingSchema } from './starterSchemas.js';
 import { tolerantList } from './tolerantList.js';
 import { SHIP_CLASSES } from '@astera/rules/arena/ui';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { COMMANDER_HULLS, SHIP_TYPES } from '@astera/rules/base2d';
 import { FORMATIONS } from '@astera/rules/siege2d';
 import { CHAT_LANGUAGES, COUNTRY_CODES, FAULT_KINDS, PLANET_SKIN_IDS, REACTION_EMOJIS, VESSEL_LOOKS } from '@astera/rules';
 import type {
@@ -2943,6 +2943,8 @@ export const intelSchema = z.object({
         fleet: z.record(z.string(), z.union([z.number().int().nonnegative(), band])),
         /** Its layout was kept: the scout view opens on it (owner 2026-12-16). */
         scouted: z.boolean().optional(),
+        /** The Commander Ship seen on its pad, defending the base. */
+        commander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
         /** A raid of this commander's took the look, not a probe (owner 2026-12-26): its fleet is counted, not a band. */
         raid: z.boolean().optional(),
         blurred: z.boolean().optional(),

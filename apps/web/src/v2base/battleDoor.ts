@@ -76,7 +76,7 @@ export function raidDoor(api: Api, raid: RaidView): BattleDoor {
         return { at: 'GONE', why: view.aborted === 'SHIELDED' ? 'shielded' : view.aborted === 'RESTING' ? 'resting' : 'expired' };
       }
       const { layout, loot, hold, silenced, fieldOnly, defence } = view.base;
-      return { at: 'LINE_UP', ranMs: back?.scoutMs ?? 0, skins: view.skins, live: scoutSession({ ...asked, layout, offer: loot, ...(hold ? { hold } : {}), silenced, ...(fieldOnly ? { fieldOnly } : {}), ...(defence ? { defence } : {}) }) };
+      return { at: 'LINE_UP', ranMs: back?.scoutMs ?? 0, skins: view.skins, live: scoutSession({ ...asked, layout, offer: loot, ...(hold ? { hold } : {}), silenced, ...(fieldOnly ? { fieldOnly } : {}), ...(raid.commander ? { commander: raid.commander } : {}), ...(defence ? { defence } : {}) }) };
     },
     commit: async (s, plan) => {
       const { seed, base } = await api.v2CommitRaid(raid.id, plan, BATTLE_ENGINE);

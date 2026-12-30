@@ -13,12 +13,6 @@ export const COMMANDER_LOOK: Readonly<Record<CommanderHull, number>> = {
   HISAR: 3.45,
   KILAVUZ: 3.15,
 };
-/** Signature crisp Hero rim-outline inks matching each Commander hull's tactical palette. */
-export const COMMANDER_OUTLINE: Readonly<Record<CommanderHull, string>> = {
-  AKINCI: '#ffbe55',
-  HISAR: '#56d8ff',
-  KILAVUZ: '#c084fc',
-};
 /** How wide a ship's hull is drawn, in tiles: the battle engine's own size table, so what is drawn is what takes room. */
 export const shipLook = (ship: ShipType): number => SHIP_SIZE[ship];
 /** Drawn width for any unit, respecting Commander Ships' larger flagship 3D hulls. */

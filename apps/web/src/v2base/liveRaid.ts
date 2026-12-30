@@ -1,13 +1,14 @@
 import {
-  CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
+  CAPSULE_TYPES, COMMANDER_HULL_SPECS, SHIP_TYPES, isEarlyQuit,
   type CapsuleCounts, type CapsuleType, type CommanderHull, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import { newTally, siegeBefore, tallyField, tallySiege, type FieldTally } from './fieldStory.js';
 import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand,
-  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked, queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders,
-  type BaseSide, type BattleCommand, type AbilityBlock, type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type SiegeEvent, type FieldPlace, type FleetShip, type Formation,
+  SCOUT_STEP_S, SIEGE, battleResult, bodiesOf, commanderFits, createBattle, createField, fieldToWorld, formationPlaces, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips,
+  isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand, landPlaces, nearestSpot, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked,
+  queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders, type BaseSide, type BattleCommand, type AbilityBlock,
+  type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation, type SiegeEvent,
   type FieldShip, type FocusCommand, type HeroAbilityCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
@@ -20,8 +21,13 @@ import {
  * Orders and capsules wait in the outbox for the next checkpoint.
  */
 export type LivePhase = 'SCOUT' | 'COMMITTING' | 'LIVE' | 'OVER';
+/** The Commander Ship's number beside the fleet's own 0…n, as the rules number it in an order (phase 14 D2). */
+export const COMMANDER = -1;
+/** Its card in the strip, beside the fleet's types. */
+export const COMMANDER_CARD = 'COMMANDER';
+export type TrayCard = ShipType | typeof COMMANDER_CARD;
 /** A ship carried over the field (field tiles); `ok`, it can be set down there. */
-export interface HeldShip { ship: ShipType; x: number; y: number; ok: boolean }
+export interface HeldShip { ship: TrayCard; x: number; y: number; ok: boolean }
 
 export interface LiveRaid {
   raidId: string;
@@ -41,6 +47,9 @@ export interface LiveRaid {
   formation: Formation;
   /** Where each fleet ship lines up on the field (field tiles, by its place in the fleet); null until placed by hand. */
   places: (FieldPlace | null)[];
+  /** The Commander Ship that came with the fleet, and where it was put by hand; null: none came, or not placed yet. */
+  commander: BattleCommander | null;
+  commanderPlace: FieldPlace | null;
   /** Lining up, the ship of the card being dragged, where letting go would set it down (`holdOver`); null, the hand is empty. */
   held: HeldShip | null;
   /**
@@ -58,7 +67,7 @@ export interface LiveRaid {
   /** The fleet places the next order goes to. */
   chosen: number[];
   /** The type card chosen (its ships are `chosen`; lining up, the type a tap places), or none. */
-  chosenType: ShipType | null;
+  chosenType: TrayCard | null;
   selectedCapsule: CapsuleType | null;
   /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
   offer: Record<StoredResource, number> | null;
@@ -75,7 +84,7 @@ export interface LiveRaid {
    */
   startedAt: number | null;
   /** The home fleet in its line-up, shown once a field is touched (owner 2026-12-08); null when the server sent none. */
-  defence: { fleet: FleetShip[]; formation: Formation } | null;
+  defence: { fleet: FleetShip[]; formation: Formation; commander?: BattleCommander } | null;
   /** Where each ship stood before the last step, in base tiles, so the picture can run a step behind and blend. */
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
@@ -107,12 +116,13 @@ export function scoutSession(input: {
   hold?: Record<StoredResource, number>;
   silenced?: boolean;
   fieldOnly?: boolean;
-  defence?: { fleet: FleetShip[]; formation: Formation };
+  commander?: BattleCommander;
+  defence?: NonNullable<LiveRaid['defence']>;
 }): LiveRaid {
   const fleet = input.fleet.map((f) => ({ ...f }));
   const s: LiveRaid = {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, fieldOnly: input.fieldOnly ?? false, layout: input.layout, fleet, capsules: { ...input.capsules },
-    side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null, dragged: null,
+    side: 'S', formation: 'STANDARD', places: fleet.map(() => null), commander: input.commander ?? null, commanderPlace: null, held: null, dragged: null,
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
     carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], siegeEvents: [], tally: newTally(), begun: null, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
@@ -161,14 +171,49 @@ export function chooseFormation(s: LiveRaid, formation: Formation): void {
 /** How much room a fleet ship takes on the field: a Swarm's drones stand round its place. */
 /** How much room a fleet ship takes on the field (the rules' line-up rule, R2 S3: the server holds a plan to it too). */
 export const roomOf = placeRoom;
-const fits = (s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean => placeFits(s.fleet, s.places, k, x, y, moving);
-const freeSpot = (s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null => ruleFreeSpot(s.fleet, s.places, k, x, y, reach);
+/** The room of fleet place `k`, the Commander Ship's included. */
+export const roomAt = (s: LiveRaid, k: number): number => (k !== COMMANDER ? roomOf(s.fleet[k]!.ship) : s.commander ? COMMANDER_HULL_SPECS[s.commander.hull].radius : 0);
+/** Where fleet place `k` stands in the line-up (`COMMANDER`: the Commander Ship); null until it is put down. */
+export const placeOf = (s: LiveRaid, k: number): FieldPlace | null => (k === COMMANDER ? s.commanderPlace : s.places[k] ?? null);
+/**
+ * The Commander Ship alone at a field point, as the rules build it, under the number the battle will give it: after both
+ * fleets, mine before theirs. Null: none came.
+ */
+export function leadShip(s: LiveRaid, at: FieldPlace): FieldShip | null {
+  if (!s.commander) return null;
+  const ship = createField({ seed: 0, attack: { fleet: [], places: [] }, defence: { fleet: [], formation: 'STANDARD' }, attackerCommander: s.commander, commanderPlace: at }).ships[0];
+  return ship ? { ...ship, idx: [...s.fleet, ...s.defence?.fleet ?? []].reduce((n, f) => n + bodiesOf(f.ship), 0) } : null;
+}
+function setPlace(s: LiveRaid, k: number, at: FieldPlace): void {
+  if (k === COMMANDER) s.commanderPlace = at;
+  else s.places[k] = at;
+}
+/** The server holds the plan to both rules: ships clear of each other, and the Commander Ship clear of every one of them. */
+function fits(s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean {
+  if (k === COMMANDER) return s.commander !== null && commanderFits(s.commander.hull, s.fleet, s.places.map((p, j) => (moving.includes(j) ? null : p)), x, y);
+  if (!placeFits(s.fleet, s.places, k, x, y, moving)) return false;
+  const lead = moving.includes(COMMANDER) ? null : s.commanderPlace;
+  return !lead || !s.commander || commanderFits(s.commander.hull, [s.fleet[k]!], [{ x, y }], lead.x, lead.y);
+}
+const freeSpot = (s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null => nearestSpot((px, py) => fits(s, k, px, py), x, y, reach);
 
 /** The first card whose type still has a ship to place: in hand when lining up starts. */
-const firstToPlace = (s: LiveRaid): ShipType | null => SHIP_TYPES.find((ship) => unplacedOf(s, ship) > 0) ?? null;
+const firstToPlace = (s: LiveRaid): TrayCard | null => ([COMMANDER_CARD, ...SHIP_TYPES] as const).find((card) => unplacedOf(s, card) > 0) ?? null;
 
 /** How many ships of a type still wait to be placed. */
-export const unplacedOf = (s: LiveRaid, ship: ShipType): number => s.fleet.filter((f, k) => f.ship === ship && s.places[k] === null).length;
+export const unplacedOf = (s: LiveRaid, card: TrayCard): number =>
+  card === COMMANDER_CARD ? (s.commander && !s.commanderPlace ? 1 : 0) : s.fleet.filter((f, k) => f.ship === card && s.places[k] === null).length;
+/** The fleet place of the card's next ship to put down; null: none is left. */
+export function nextOf(s: LiveRaid, card: TrayCard): number | null {
+  if (unplacedOf(s, card) === 0) return null;
+  return card === COMMANDER_CARD ? COMMANDER : s.fleet.findIndex((f, j) => f.ship === card && s.places[j] === null);
+}
+
+/** The Commander Ship's card, first in the strip: 1 while it waits to be placed, and in the fight while it flies. Null: none came. */
+export function commanderCard(s: LiveRaid): { hull: CommanderHull; level: number; left: number } | null {
+  if (!s.commander) return null;
+  return { hull: s.commander.hull, level: s.commander.level, left: s.battle ? (aliveFleet(s).has(COMMANDER) ? 1 : 0) : unplacedOf(s, COMMANDER_CARD) };
+}
 
 /** Lining up, the cards: every type of the fleet with the ships still to place. */
 export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: number; parts: readonly WornModule[] }[] {
@@ -183,11 +228,11 @@ export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: n
 export function placeAt(s: LiveRaid, x: number, y: number): number | null {
   const ship = s.chosenType;
   if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !ship) return null;
-  const k = s.fleet.findIndex((f, j) => f.ship === ship && s.places[j] === null);
-  if (k < 0) return null;
-  const spot = freeSpot(s, k, x, y, 2 * roomOf(ship) + 1);
+  const k = nextOf(s, ship);
+  if (k === null) return null;
+  const spot = freeSpot(s, k, x, y, 2 * roomAt(s, k) + 1);
   if (!spot) return null;
-  s.places[k] = spot;
+  setPlace(s, k, spot);
   if (unplacedOf(s, ship) === 0) s.chosenType = null;
   return k;
 }
@@ -196,17 +241,17 @@ export function placeAt(s: LiveRaid, x: number, y: number): number | null {
  * A card dragged over the field (owner 2026-12-22): its next ship is carried to the very spot `placeAt` would give it, or
  * stays under the finger, not `ok`, where it cannot stand. Off the field the hand is empty.
  */
-export function holdOver(s: LiveRaid, ship: ShipType, at: { x: number; y: number } | null): void {
-  const k = s.fleet.findIndex((f, j) => f.ship === ship && s.places[j] === null);
-  if (!at || k < 0 || at.x < 0 || at.x > MEYDAN.width || at.y < 0 || at.y > MEYDAN.depth) { s.held = null; return; }
-  const spot = inDeployZone('ATTACK', at.x, at.y) ? freeSpot(s, k, at.x, at.y, 2 * roomOf(ship) + 1) : null;
+export function holdOver(s: LiveRaid, ship: TrayCard, at: { x: number; y: number } | null): void {
+  const k = nextOf(s, ship);
+  if (!at || k === null || at.x < 0 || at.x > MEYDAN.width || at.y < 0 || at.y > MEYDAN.depth) { s.held = null; return; }
+  const spot = inDeployZone('ATTACK', at.x, at.y) ? freeSpot(s, k, at.x, at.y, 2 * roomAt(s, k) + 1) : null;
   s.held = { ship, ...(spot ?? at), ok: spot !== null };
 }
 
 /** Put fleet ship `k` at field point (x, y): only inside the strip and clear of every other ship. */
 export function moveShip(s: LiveRaid, k: number, x: number, y: number): boolean {
-  if (s.phase !== 'SCOUT' || !s.places[k] || !fits(s, k, x, y)) return false;
-  s.places[k] = { x, y };
+  if (s.phase !== 'SCOUT' || !placeOf(s, k) || !fits(s, k, x, y)) return false;
+  setPlace(s, k, { x, y });
   return true;
 }
 
@@ -215,14 +260,17 @@ export function moveShip(s: LiveRaid, k: number, x: number, y: number): boolean 
  * cannot stand none is moved, but all stay under the finger (`dragged`).
  */
 export function moveChosen(s: LiveRaid, k: number, x: number, y: number): boolean {
-  const at = s.places[k];
+  const at = placeOf(s, k);
   if (s.phase !== 'SCOUT' || !at) return false;
-  const group = s.chosen.includes(k) ? s.chosen.filter((j) => s.places[j]) : [k];
+  const group = s.chosen.includes(k) ? s.chosen.filter((j) => placeOf(s, j)) : [k];
   const dx = x - at.x, dy = y - at.y;
-  const to = group.map((j) => ({ k: j, x: Math.round((s.places[j]!.x + dx) * 100) / 100, y: Math.round((s.places[j]!.y + dy) * 100) / 100 }));
+  const to = group.flatMap((j) => {
+    const p = placeOf(s, j);
+    return p ? [{ k: j, x: Math.round((p.x + dx) * 100) / 100, y: Math.round((p.y + dy) * 100) / 100 }] : [];
+  });
   const ok = to.every((p) => fits(s, p.k, p.x, p.y, group));
   s.dragged = ok ? null : to;
-  if (ok) for (const p of to) s.places[p.k] = { x: p.x, y: p.y };
+  if (ok) for (const p of to) setPlace(s, p.k, { x: p.x, y: p.y });
   return ok;
 }
 
@@ -231,6 +279,13 @@ export function moveChosen(s: LiveRaid, k: number, x: number, y: number): boolea
  * lining up, still flying in the battle); tapped again on one of those, that one alone.
  */
 export function tapShip(s: LiveRaid, k: number): void {
+  if (k === COMMANDER) {
+    // One of a kind: there is no type to widen the choice to.
+    s.chosen = [COMMANDER];
+    if (s.phase !== 'SCOUT') s.chosenType = COMMANDER_CARD;
+    s.selectedCapsule = null;
+    return;
+  }
   const f = s.fleet[k];
   if (!f) return;
   const lining = s.phase === 'SCOUT';
@@ -254,15 +309,22 @@ function landAll(s: LiveRaid): FieldPlace[] {
   const standard = formationPlaces(s.fleet, 'STANDARD', 'ATTACK');
   const landed = landPlaces(s.fleet, s.places, standard) ?? standard;
   s.places = [...landed];
+  // The ships that landed on their own may have taken the Commander Ship's place: it steps aside, or the rules place it.
+  const lead = s.commanderPlace;
+  if (lead) s.commanderPlace = freeSpot(s, COMMANDER, lead.x, lead.y, MEYDAN.width);
   return landed;
 }
+
+/** Whether anything of mine stands on the field yet, a fleet ship or the Commander Ship: with nothing there is no attack to start. */
+export const anyPlaced = (s: LiveRaid): boolean => s.commanderPlace !== null || s.places.some((p) => p !== null);
 
 /** "Attack": the plan goes to the server (once); the battle waits for its answer. Ships not placed by hand land on
  * their standard places, or the nearest free spot to them, so a raid is never thrown away. */
 export function commitPlan(s: LiveRaid): PlanCommand | null {
   if (s.phase !== 'SCOUT') return null;
   s.dragged = null;
-  const plan: PlanCommand = { tick: 0, side: s.side, places: landAll(s) };
+  const places = landAll(s);
+  const plan: PlanCommand = { tick: 0, side: s.side, places, ...(s.commanderPlace ? { commanderPlace: s.commanderPlace } : {}) };
   s.commands = [plan];
   s.sent = 1;
   s.phase = 'COMMITTING';
@@ -285,6 +347,7 @@ export function beginBattle(s: LiveRaid, battle: BattleGiven): void {
   if (battle.hold) s.hold = battle.hold;
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
+  s.commander = battle.attackerCommander ?? null;
   const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: landAll(s) };
   s.battle = createBattle({
     layout: battle.layout, seed: battle.seed, fleet: s.fleet, plan, held: battle.garrisons, formation: battle.formation,
@@ -420,12 +483,12 @@ export function aliveFleet(s: LiveRaid): Set<number> {
   return out;
 }
 
-/** The fleet place a drawn ship belongs to (attackers only; −1 for a defender). */
-export function fleetIdxOf(s: LiveRaid, unitIdx: number): number {
+/** The fleet place a drawn ship belongs to (`COMMANDER`: the Commander Ship); null for a defender. */
+export function fleetIdxOf(s: LiveRaid, unitIdx: number): number | null {
   const b = s.battle;
-  if (!b) return -1;
+  if (!b) return null;
   const u = b.phase === 'SIEGE' ? b.siege.units[unitIdx] : b.field.ships[unitIdx];
-  if (u?.team !== 'ATTACK') return -1;
+  if (u?.team !== 'ATTACK') return null;
   return 'fleetIdx' in u ? u.fleetIdx : u.drop;
 }
 
@@ -459,7 +522,7 @@ export function canFocus(s: LiveRaid): boolean {
 function kinOf(b: BattleState, idx: number): FieldShip[] {
   const u = b.field.ships[idx];
   if (!u) return [];
-  return b.field.ships.filter((o) => o.alive && o.team === u.team && o.ship === u.ship && Math.hypot(o.x - u.x, o.y - u.y) <= FOCUS_KIN);
+  return b.field.ships.filter((o) => o.alive && o.team === u.team && o.ship === u.ship && o.commander === u.commander && Math.hypot(o.x - u.x, o.y - u.y) <= FOCUS_KIN);
 }
 
 /** A tap on my field ship `idx`: it and its kind beside it are chosen. */
@@ -473,7 +536,7 @@ export function chooseKin(s: LiveRaid, idx: number): void {
 /** The living of `ships` an order moves: every ship but a Repair ship, which strikes nothing (owner 2026-12-22). */
 export function orderable(s: LiveRaid, ships: readonly number[] = s.chosen): number[] {
   const alive = aliveFleet(s);
-  return ships.filter((k) => alive.has(k) && takesOrders(s.fleet[k]!.ship));
+  return ships.filter((k) => alive.has(k) && (k === COMMANDER || takesOrders(s.fleet[k]!.ship)));
 }
 
 /** The chosen ships go for foe `idx` and its kind beside it: refused when the field takes no order now. */
@@ -494,7 +557,7 @@ export function focusAt(s: LiveRaid, idx: number): FocusCommand | null {
  */
 export const cardsLocked = (s: LiveRaid): boolean => s.battle?.phase === 'FIELD' && !canFocus(s);
 
-export function chooseType(s: LiveRaid, ship: ShipType): void {
+export function chooseType(s: LiveRaid, ship: TrayCard): void {
   if (cardsLocked(s)) return;
   // Lining up, a card is the type the next tap places (one with ships left to place).
   if (s.phase === 'SCOUT') {
@@ -502,7 +565,7 @@ export function chooseType(s: LiveRaid, ship: ShipType): void {
     return;
   }
   const alive = aliveFleet(s);
-  s.chosen = s.fleet.flatMap((f, k) => (f.ship === ship && alive.has(k) ? [k] : []));
+  s.chosen = ship === COMMANDER_CARD ? (alive.has(COMMANDER) ? [COMMANDER] : []) : s.fleet.flatMap((f, k) => (f.ship === ship && alive.has(k) ? [k] : []));
   s.chosenType = ship;
   s.selectedCapsule = null;
 }

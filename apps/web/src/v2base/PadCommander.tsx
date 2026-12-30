@@ -6,8 +6,11 @@ import { GRID, type CommanderHull } from '@astera/rules/base2d';
 import { playSound } from '../lib/sound.js';
 import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
 import { REFLECTION, roomLight } from './BuildingModels.js';
-import { ORDER } from './Hulls.js';
+import { ORDER, OUTLINE_VERTEX } from './Hulls.js';
 import type { SceneItem } from './baseView.js';
+import { bakeHull } from './hullModel.js';
+import { OUTLINE_FRAGMENT } from './outlineShader.js';
+import { OUTLINE_PX, TEAM_MARK } from './shipLook.js';
 import {
   RUNWAY_DECK_Y,
   COMMANDER_LIGHT_MODEL,
@@ -51,6 +54,9 @@ interface Move {
   start: number;
 }
 
+/** Times a warship's border: parked it is drawn smaller than in the fight (`CommanderHulls`, 2.2). */
+const FOE_BORDER = 1.6;
+
 interface CommanderRig {
   group: THREE.Group;
   ship: THREE.Group;
@@ -66,7 +72,39 @@ interface CommanderRig {
   owned: { dispose: () => void }[];
 }
 
-function useCommanderRig(hull: CommanderHull): CommanderRig {
+/**
+ * The battle's red border round a rival's ship seen on its pad (phase 14 D2): grey on a dark deck, it was not found. The
+ * same inverted hull as in the fight, laid over the parked model's own `box`.
+ */
+function foeBorder(scene: THREE.Object3D, box: THREE.Box3): THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const { geometry } = bakeHull(scene, '-z');
+  const material = new THREE.ShaderMaterial({
+    vertexShader: OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT, side: THREE.BackSide, toneMapped: false,
+    // Over the pad and under the hull by the order they are drawn in: by depth the deck cuts it.
+    depthTest: false, depthWrite: false,
+    uniforms: { uScreen: { value: new THREE.Vector2(1, 1) }, uPx: { value: 1 }, uNearer: { value: 0 } },
+  });
+  const border = new THREE.InstancedMesh(geometry, material, 1);
+  geometry.computeBoundingBox();
+  const own = geometry.boundingBox!, length = own.max.z - own.min.z, scale = (box.max.z - box.min.z) / length;
+  // The baked hull looks down +Z, the model down -Z.
+  const middle = own.getCenter(new THREE.Vector3()).multiply(new THREE.Vector3(-1, 1, -1)).multiplyScalar(scale);
+  border.setMatrixAt(0, new THREE.Matrix4().compose(
+    box.getCenter(new THREE.Vector3()).sub(middle), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), new THREE.Vector3(scale, scale, scale),
+  ));
+  border.setColorAt(0, new THREE.Color(TEAM_MARK.DEFENSE));
+  border.onBeforeRender = (gl) => {
+    const dpr = gl.getPixelRatio();
+    gl.getDrawingBufferSize(material.uniforms.uScreen!.value as THREE.Vector2);
+    material.uniforms.uPx!.value = OUTLINE_PX * FOE_BORDER * dpr;
+  };
+  border.frustumCulled = false;
+  border.renderOrder = ORDER - 0.08;
+  border.raycast = () => undefined;
+  return border;
+}
+
+function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
   const gl = useThree((s) => s.gl);
   const gltf = useLoader(GLTFLoader, COMMANDER_LIGHT_MODEL[hull], meshopt);
   const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
@@ -95,6 +133,8 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     });
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
+    const border = foe ? foeBorder(gltf.scene, box) : null;
+    if (border) owned.push(border.geometry, border.material);
     const size = new THREE.Vector3();
     box.getSize(size);
     const deckLift = -box.min.y + GEAR_CLEARANCE;
@@ -118,6 +158,7 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     const ship = new THREE.Group();
     ship.rotation.order = 'YXZ';
     ship.add(model, flames.mesh);
+    if (border) ship.add(border);
     ship.visible = false;
 
     const shadowMaterial = new THREE.ShaderMaterial({
@@ -140,7 +181,7 @@ function useCommanderRig(hull: CommanderHull): CommanderRig {
     const group = new THREE.Group();
     group.add(ship, shadow);
     return { group, ship, flames, flameMatrices, flameScale, scorch, shadow, shadowMaterial, deckLift, shadowSpan, owned };
-  }, [gl, gltf, noise, hull]);
+  }, [gl, gltf, noise, hull, foe]);
 
   useLayoutEffect(() => () => {
     for (const o of built.owned) o.dispose();
@@ -191,8 +232,8 @@ function applyCommanderPose(
   }
 }
 
-function CommanderOnPad({ pad, hull, away, hurt }: { pad: SceneItem; hull: CommanderHull; away: boolean; hurt: boolean }) {
-  const rig = useCommanderRig(hull);
+function CommanderOnPad({ pad, hull, away, hurt, foe }: { pad: SceneItem; hull: CommanderHull; away: boolean; hurt: boolean; foe: boolean }) {
+  const rig = useCommanderRig(hull, foe);
   const fx = useRef<FxHandle>(null);
   const st = useRef<{ seenAway: boolean | null; clock: number; move: Move | null; touched: boolean; burned: boolean; hurt: boolean; smokeAt: number; landedAt: number }>({
     seenAway: null,
@@ -290,7 +331,7 @@ function CommanderOnPad({ pad, hull, away, hurt }: { pad: SceneItem; hull: Comma
  * and glides back down, touches down, decelerates, and pivots on the turntable when the fleet returns. One that fell in
  * its battle (`hurt`) comes down burnt and smoking (owner 2026-12-29).
  */
-export function PadCommander({ pad, hull, away, hurt }: { pad: SceneItem | null; hull: CommanderHull | null; away: boolean; hurt: boolean }) {
+export function PadCommander({ pad, hull, away, hurt, foe = false }: { pad: SceneItem | null; hull: CommanderHull | null; away: boolean; hurt: boolean; foe?: boolean }) {
   if (!pad || !hull) return null;
-  return <CommanderOnPad pad={pad} hull={hull} away={away} hurt={hurt} />;
+  return <CommanderOnPad pad={pad} hull={hull} away={away} hurt={hurt} foe={foe} />;
 }

@@ -2,19 +2,22 @@ import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
-import type { ShipType } from '@astera/rules/base2d';
+import type { CommanderHull } from '@astera/rules/base2d';
 import { bodiesOf, inDeployZone } from '@astera/rules/siege2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { onChosenField } from './battleTouch.js';
-import { chooseType, holdOver, placeAt, unplacedOf, type LiveRaid } from './liveRaid.js';
+import { COMMANDER_CARD, chooseType, holdOver, placeAt, unplacedOf, type LiveRaid, type TrayCard } from './liveRaid.js';
 import { useShipArt } from './shipSkin.js';
 import { FIELD } from './terrain.js';
 
 export type ScreenToTile = (clientX: number, clientY: number) => { x: number; y: number } | null;
 
 export interface FormationDragState {
-  ship: ShipType;
+  ship: TrayCard;
+  /** Which Commander Ship its card carries. */
+  hull?: CommanderHull;
   x: number;
   y: number;
   valid: boolean;
@@ -79,14 +82,14 @@ export function useFormationCardDrag({
   onRedraw: () => void;
 }): {
   drag: FormationDragState | null;
-  onCardPointerDown: (ship: ShipType, event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onCardPointerDown: (ship: TrayCard, event: ReactPointerEvent<HTMLButtonElement>) => void;
   wasDragClick: () => boolean;
 } {
   const [drag, setDrag] = useState<FormationDragState | null>(null);
   const activeRef = useRef<{
     pointerId: number;
     pointerType: string;
-    ship: ShipType;
+    ship: TrayCard;
     startX: number;
     startY: number;
     started: boolean;
@@ -160,7 +163,7 @@ export function useFormationCardDrag({
       }
       const res = evaluateDrop(e.clientX, e.clientY, a.pointerType);
       holdOver(live, a.ship, res.field && { x: tenth(res.field.x), y: tenth(res.field.y) });
-      setDrag({ ship: a.ship, x: res.x, y: res.y, valid: res.valid, held: live.held !== null });
+      setDrag({ ship: a.ship, x: res.x, y: res.y, valid: res.valid, held: live.held !== null, ...(live.commander ? { hull: live.commander.hull } : {}) });
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -216,7 +219,7 @@ export function useFormationCardDrag({
     };
   }, [cancel, evaluateDrop]);
 
-  const onCardPointerDown = useCallback((ship: ShipType, event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onCardPointerDown = useCallback((ship: TrayCard, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!enabled || !event.isPrimary || event.button !== 0) return;
     const live = getLiveRef.current();
     if (live?.phase !== 'SCOUT' || live.step !== 'FORM' || unplacedOf(live, ship) <= 0) return;
@@ -254,8 +257,8 @@ const UPRIGHT_DEG = 32;
 export function FormationDragGhost({ drag }: { drag: FormationDragState | null }) {
   const shipArt = useShipArt();
   if (!drag || drag.held) return null;
-  const art = shipArt(drag.ship);
-  const count = bodiesOf(drag.ship);
+  const art = drag.ship === COMMANDER_CARD ? drag.hull && COMMANDER_PORTRAIT[drag.hull] : shipArt(drag.ship);
+  const count = drag.ship === COMMANDER_CARD ? 1 : bodiesOf(drag.ship);
 
   return createPortal(
     <div

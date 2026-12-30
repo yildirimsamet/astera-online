@@ -114,3 +114,38 @@ Owner büyük olasılıkla pazartesiyi beklemeyecek. Motor adı hafta ortasında
 **Ne kaçabilir.** XP tavanı ve KM tavanı aynı anda; XP tamam ama kaynak eksik (ve tersi); seferdeyken açılan ekran; pist yokken ya da yapımdayken seçim; eski API'de `hurt` ve sonuç alanlarının olmaması; galakside filosuz gemi (yalnız roket + gemi); Almanca uzun yetenek adları; masaüstünde geniş sahne.
 
 **Kural dosyasından bekleyen.** `COMMANDER_EDGE` bu ağaçta yok: "Yener" satırı o gelene kadar `commanderView.ts` içindeki tek sabitten okunur, birleştirmede kurala bağlanır.
+
+## 14D uygulama planı, D2 (agent A, 2026-12-30)
+
+**Ne, nasıl.**
+- Diziliş: `LiveRaid.commander` (gemi, seviye) ve `commanderPlace`. Şeritte ilk kart gemidir; öteki kartlar gibi dokunarak ya da sürükleyerek konur, tutulup taşınır, grupla birlikte gider. Filo gemileri geminin, gemi filonun üstüne konamaz (`commanderFits` iki yönde). Elle konmazsa kuralın kendi yeri (`commanderSpot`); otomatik dizilen filo onun yerini kaparsa en yakın boş yere kayar, plan hiç geri çevrilmez.
+- Emirler: geminin numarası kuralın `-1`'i (`COMMANDER`). Kartından ya da üstüne dokunarak seçilir, odak emri (sahada) ve bina emri (kuşatmada) alır. Türdeş arama `commander` alanına da bakar: gemi, vekil türündeki savaş gemileriyle bir tutulmaz.
+- Düşman gemisi: baskın keşfi sunucudan zaten geliyor (`defence.commander`); ekran kullanmıyordu. Taraf sorulunca ve dizilişte yerinde uçar, üstünde adı ve seviyesi durur, şeridin üstünde tek satır üstünlük yazar.
+- Takım rengi: gövdenin çevresindeki çizgi ve küçük takım işareti yalnız iki renk (`TEAM_MARK`: mavi benim, kırmızı düşman); gövde rengi boyada kalır. Dönen halka kalkar.
+- Kamera: savaşın açılış karesi ve kuşatma karesi kendi gemini zorunlu nokta sayar. Kareler yalnız sahne değişince bir kez verilir; oyuncu kaydırdıktan sonra dokunulmaz.
+- Yetenek düğmesi: kitin `HeroAbilityButton`'ı, yeteneğin ikonu (`ABILITY_ART`) ve adı. Dört hâl çeviriden gelir: hazır, "24 sn", hedef yok, düştü.
+- Üstün vuruş: `commanderEdge > 1` olan isabet kendi işaretini, sayısını ve sesini alır (`edge`).
+- Yetenekler ve düşüş: `commanderBattleFx.ts` yeniden yazılır; paylaşılan savaş dosyalarında yalnız gemi satırları değişir.
+
+**VFX briefleri** (üçer aday `?view=fx-lab&show=hero` içinde yan yana denendi; hücreler `tools/v2-siege-fx.py` ile sayfaya girer).
+- Yıldırım Salvosu (Akıncı)
+  - Olay: kanat altlarından dört roket art arda çıkar, her biri kendi dumanında gider ve hedefte art arda patlar.
+  - Asset: `ROCKET` (space-combat-kit `hudsprite-missileweapon`), alevi `TEAR`, izi `SMOKE`, isabeti `BOOM`. Elenenler: `missileicon` (ok gibi), `fireball` (zincir gibi).
+  - Neden: oyuncu roketleri sayar, çıkışı ve vuruşu görür.
+- Siper Duvarı (Hisar)
+  - Olay: gövdeden zırh levhaları çıkar, burnun önünde petek gibi kilitlenir; vurulan levha çatlar, sonra kopar; süre bitince kalanlar dağılır.
+  - Asset: `PLATE` ve `SPLIT` (unique-scifi-pack-v1 `t-hexagon`, kenarı ışıklı; çatlağı `decalcrack-02`). Elenenler: `hexapenta` (çevresi hale), düz `t-hexagon` (birbirine karışıyor).
+  - Neden: düğmedeki ikonun kendisi; ne kadar dayanacağı levhalardan okunur (her levha iki pay taşır, kalkanla birlikte eksilir).
+- Bozucu Darbe (Kılavuz)
+  - Olay: yük hedefe koşar, gövdenin bir yanından öbürüne yürür, yanındakilere sıçrar; zırh levhaları kopup düşer.
+  - Asset: `ELECTRIC` (`electricline01`), `CRAWL` (unique-magic-abilities-v2 `t-lightningflipbook01`), `SHARD` (levhadan kopan parça). Elenenler: `electric-2x2` (bulut gibi), kendi `emp-arc` çizimimiz (telefonda kıl gibi).
+  - Neden: hangi geminin zırhının açıldığı tek bakışta görülür.
+- Geminin düşüşü
+  - Olay: gövdede üç patlama, sonra reaktör, sonra yanan parçalar yere iner ve orada kalır.
+  - Asset: `BOOM`, `DEATH`, `COMET`, `SCORCH`, `TONGUE`, `SMOKE`. Elenenler: yalnız `BOOM`, yalnız `FLAME`.
+  - Neden: savaşın bir savaş gemisi olmayan tek kaybı.
+- Üstün vuruş: yenen geminin mermisi sıyırmaz, zırhı deler; `STAR` (`t-star02`) vuranın renginde; düellonun doğru cevabı her vuruşta görülür.
+
+**Ne etkilenir.** `liveRaid`, `battleTouch`, `formationDrag`, `BattleHud`, iki baskın ekranı, tekrar oynatma (yer plandan gelir), `battleView`, `CommanderHulls`, `battleSound`, `siegeFx`.
+
+**Ne kaçabilir.** Gemisiz baskın (bir şey değişmez), yalnız gemiyle gelen filo, sürüsünü koyduktan sonra gemiyi sürüyle aynı yere koymak, geminin düştüğü sırada seçili olması, kuşatmada vurulamayan gemi, savunan geminin emir listesinde -1 olması, antrenman ve arkadaş savaşı (gemi yok), eski tekrarlar, dar ekranda Almanca yetenek adı.

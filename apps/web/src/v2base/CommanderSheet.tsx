@@ -7,7 +7,7 @@ import { STAT_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { CommanderFigure } from './CommanderFigure.js';
 import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
-import { BEATS, beatenBy, commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
+import { beatenBy, beats, commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
 
 const RESOURCE_WORD = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const satisfies Record<StoredResource, string>;
 
@@ -64,7 +64,7 @@ export function CommanderSheet({ doc, held, onCommand, onPad, onClose }: {
           </div>
         </div>
         <div className="gk-cship__edge">
-          <Rival tone="good" word={t('base2.commander.beats')} hull={BEATS[hull]} name={name(BEATS[hull])} />
+          <Rival tone="good" word={t('base2.commander.beats')} hull={beats(hull)} name={name(beats(hull))} />
           <Rival tone="bad" word={t('base2.commander.losesTo')} hull={beatenBy(hull)} name={name(beatenBy(hull))} />
         </div>
         <p className="gk-sub m-0">{t('base2.commander.edgeNote')}</p>

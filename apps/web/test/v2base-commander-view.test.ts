@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COMMANDER_HULLS, commanderPromotionCost, commanderStatsAt, maxCommanderLevel, starterBase, xpForNextCommanderLevel, type BaseDoc, type CommanderState } from '@astera/rules/base2d';
-import { BEATS, beatenBy, commanderBars, commanderEnd, sheetState } from '../src/v2base/commanderView.js';
+import { beatenBy, beats, commanderBars, commanderEnd, sheetState } from '../src/v2base/commanderView.js';
 
 const T0 = 1_800_000_000_000;
 const RICH = { ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 };
@@ -15,10 +15,10 @@ function base(km: number, pad: number | null, commander?: CommanderState, over: 
 
 describe('who beats whom (owner 2026-12-29: Hisar > Akıncı > Kılavuz > Hisar)', () => {
   it('is a ring: every ship beats one and loses to the other', () => {
-    expect(BEATS).toEqual({ HISAR: 'AKINCI', AKINCI: 'KILAVUZ', KILAVUZ: 'HISAR' });
+    expect(COMMANDER_HULLS.map((h) => [h, beats(h)]).sort()).toEqual([['AKINCI', 'KILAVUZ'], ['HISAR', 'AKINCI'], ['KILAVUZ', 'HISAR']]);
     for (const hull of COMMANDER_HULLS) {
-      expect(beatenBy(BEATS[hull])).toBe(hull);
-      expect(new Set([hull, BEATS[hull], beatenBy(hull)]).size).toBe(3);
+      expect(beatenBy(beats(hull))).toBe(hull);
+      expect(new Set([hull, beats(hull), beatenBy(hull)]).size).toBe(3);
     }
   });
 });

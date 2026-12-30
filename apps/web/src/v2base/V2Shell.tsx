@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseDoc, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import type { LessonId } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { useChallenge, usePending, useWelcome } from '../api/queries.js';
@@ -780,8 +780,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
-  /** The server's own word on how the ship flies home; the rules' document type does not carry it yet. */
-  const flownHome: BaseDoc & { commanderHurt?: boolean } = data.doc;
   const commandPad = standing.find((i) => i.type === 'COMMAND_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
   /** The rocket is down: what it carried flies from the pad to the bar, which then counts it in. */
@@ -840,7 +838,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
         {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
         <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
-        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} hurt={flownHome.commanderHurt === true} /></Suspense>
+        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} hurt={settled.commanderHurt === true} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}

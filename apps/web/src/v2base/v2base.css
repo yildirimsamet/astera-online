@@ -431,6 +431,15 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 .v2-battle__row > .gk-btn--compact.gk-btn--ghost::before { content: none; }
 /* What the battle costs the own shield, on its own line over the keys: read before the press. */
 .v2-battle__shield { justify-self: center; max-width: calc(100% - 2 * var(--gk-gutter)); margin: 0; padding: 4px 9px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
+/* A Commander Ship's name and level under it before the fight. */
+.v2-cplate { display: flex; align-items: baseline; gap: 5px; padding: 1px 6px; border-left: 3px solid; font-size: var(--gk-t-floor); line-height: 1.4; white-space: nowrap; color: var(--gk-ink); background: var(--gk-scrim); transform: translateY(30px); }
+.v2-cplate[hidden] { display: none; }
+/* The enemy's Commander Ship: who it is, and which of the two beats the other. */
+.v2-battle__foe { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; justify-self: center; gap: 0 7px; max-width: calc(100% - 2 * var(--gk-gutter)); margin: 0; padding: 4px 10px; border-left: 3px solid var(--gk-hostile); font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); background: var(--gk-scrim); }
+.v2-battle__foe b { color: var(--gk-ink); }
+.v2-battle__foe strong { font-weight: 600; }
+.v2-battle__foe[data-tone='good'] strong { color: var(--gk-good); }
+.v2-battle__foe[data-tone='warn'] strong { color: var(--gk-warn); }
 .v2-base__close { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); }
 .v2-live__tray {
   position: absolute;
@@ -635,6 +644,7 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
   gap: var(--gk-s1) var(--gk-s2);
   padding: var(--gk-s1) var(--gk-s2);
 }
+.v2-scout__foe { position: absolute; z-index: 4; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s4)); left: 0; right: 0; display: grid; pointer-events: none; }
 .v2-scout__words { flex: 1; display: grid; min-width: 0; }
 .v2-scout__title {
   font-family: var(--gk-font-display);

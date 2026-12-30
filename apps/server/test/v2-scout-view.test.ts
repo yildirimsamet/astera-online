@@ -17,7 +17,7 @@ afterAll(async () => { await (await testDb()).close(); });
 const ARMY: ArmyShip[] = Array.from({ length: 4 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 }));
 const MIN = 60_000;
 const item = z.object({ id: z.string(), kind: z.string(), type: z.string(), x: z.number(), y: z.number(), level: z.number() }).passthrough();
-const scoutSchema = z.object({ planetId: z.string(), at: z.string(), km: z.number(), layout: z.array(item) }).strict();
+const scoutSchema = z.object({ planetId: z.string(), at: z.string(), km: z.number(), layout: z.array(item), commander: z.object({ hull: z.string(), level: z.number() }).strict().optional() }).strict();
 const band = z.object({ low: z.number(), high: z.number() });
 
 /** The defender's base: a Bastion 2, a wall, a mine and a hidden Arc Pylon next to the starter base. */
@@ -87,6 +87,19 @@ describe('v2 scout view: the base as the probe saw it', () => {
     const second = await probe();
     expect(scoutSchema.parse((await scout(atk)).json()).layout.find((i) => i.id === 'bs')).toMatchObject({ x: 4, y: 4, level: 5 });
     expect(scoutSchema.parse((await scout(atk, `?mission=${second}`)).json()).layout.find((i) => i.id === 'bs')).toMatchObject({ level: 5 });
+  });
+
+  it('the Commander Ship on its pad is seen with its level, and only while it is home (phase 14 D2)', async () => {
+    const pad = (doc: BaseDoc): BaseDoc => ({ ...fortified(doc),
+      econ: { ...fortified(doc).econ, buildings: [...fortified(doc).econ.buildings, { id: 'cpad', type: 'COMMAND_PAD', level: 1 }] },
+      placed: { ...fortified(doc).placed, cpad: { x: 4, y: 30 } }, commander: { hull: 'HISAR', level: 4, xp: 12 } });
+    await probe();
+    expect(scoutSchema.parse((await scout(atk)).json())).not.toHaveProperty('commander');
+    await t.setHome(def, { doc: pad });
+    t.later(10 * MIN);
+    await probe();
+    // Its XP is its owner's own business.
+    expect(scoutSchema.parse((await scout(atk)).json()).commander).toEqual({ hull: 'HISAR', level: 4 });
   });
 
   it('an older probe opens its own moment', async () => {

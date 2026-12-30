@@ -12,10 +12,9 @@ import {
 } from '../src/v2base/commanderRunway.js';
 import { beginBattle, heroAbilityStatus, scoutSession, triggerHeroAbility } from '../src/v2base/liveRaid.js';
 import { battleSprites } from '../src/v2base/battleView.js';
-import { CommanderFxWatcher, commanderAuraMotes, heroActiveMotes, heroShockMotes } from '../src/v2base/commanderBattleFx.js';
+import { CommanderFxWatcher, heroActiveMotes, heroShockMotes } from '../src/v2base/commanderBattleFx.js';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { battleHaptic } from '../src/v2base/battleHaptics.js';
-import { flashesOf } from '../src/v2base/battleLight.js';
 import { jetsOf } from '../src/v2base/exhaust.js';
 import { COMMANDER_LOOK, unitLook } from '../src/v2base/shipLook.js';
 import { shakeOf } from '../src/v2base/siegeFx.js';
@@ -193,13 +192,9 @@ describe('LiveRaid Hero Ability Controls (Faz 1.4)', () => {
 
       const motes = heroActiveMotes(active!, [active!.x0, active!.y0, 2.3], [active!.x1, active!.y1, 2.3], 0.5);
       expect(motes.length).toBeGreaterThan(3);
-      expect(flashesOf(active!, () => undefined).length).toBe(1);
       expect(shakeOf(active!)).toBeGreaterThan(0.3);
       expect(battleCues([active!], () => 0).length).toBe(1);
       expect(battleHaptic([active!], 1)).toBe('tap');
-
-      const auras = commanderAuraMotes(battleSprites(s), s.battle, 1.0);
-      if (hull === 'HISAR') expect(auras.length).toBeGreaterThan(0);
     }
 
     const shock = { kind: 'HERO_SHOCK' as const, by: 'HISAR', commander: true, reach: 6.2, x0: 10, y0: 10, x1: 10, y1: 10 };

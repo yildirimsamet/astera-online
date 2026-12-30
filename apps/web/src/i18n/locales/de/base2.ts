@@ -1002,6 +1002,8 @@ export const base2 = {
     ready: "BEREIT",
     noTarget: "KEIN ZIEL",
     down: "AUSFALL",
+    wait: "{{s}} Sek.",
+    duel: { wins: { AKINCI: "Dein Akıncı schlägt es", HISAR: "Dein Hisar schlägt es", KILAVUZ: "Dein Kılavuz schlägt es" }, loses: { AKINCI: "Schlägt dein Akıncı", HISAR: "Schlägt dein Hisar", KILAVUZ: "Schlägt dein Kılavuz" }, same: "Gleiches Schiff: kein Vorteil" },
     away: "Im Einsatz",
     every: "Alle {{s}} Sek.",
     noPad: "Das Kommandoschiff steht auf seiner Bahn. Baue zuerst die Kommandobahn.",

@@ -1,6 +1,7 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
+import { commanderFallMotes, edgeMotes, heroActiveMotes, heroShockMotes } from '../../v2base/commanderBattleFx.js';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
 import { LINK_ART, SHIP_H, TEAR_ART, WELL_S, cableMotes, chargeMotes, mendMotes, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
@@ -125,7 +126,21 @@ const sweepAt = (x: number, foe: boolean): Mote[] => motesOf({ kind: 'SWEEP', by
 const BEAMS: Mote['art'][] = ['RAIL', 'PLASMA', 'BOLT'];
 const params = new URLSearchParams(window.location.search);
 const show = params.get('show');
-const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.at }))
+/** `?show=hero&of=AKINCI|HISAR|KILAVUZ|SHOCK|FALL|EDGE` (phase 14 D2): what a Commander Ship does, the first column as the battle draws it, beside the arts it was picked over. */
+const HERO_OF = params.get('of') ?? 'AKINCI';
+const heroAt = (x: number): SiegeMoment => ({ kind: 'HERO_ACTIVE', by: HERO_OF, from: 0, x0: x, y0: HALF + 3.4, x1: x, y1: HALF - 3, reach: 3.4, foe: false,
+  through: [{ x, y: HALF - 3, delay: 0 }, ...(HERO_OF === 'KILAVUZ' ? [{ x: x + 1.7, y: HALF - 1.6, delay: 0.04 }] : [])] });
+const HERO_FROM = (x: number): [number, number, number] => [x, HALF + 3.4, SHIP_H], HERO_TO = (x: number): [number, number, number] => [x, HALF - 3, SHIP_H];
+const heroMotes = (x: number): Mote[] => HERO_OF === 'SHOCK' ? heroShockMotes(heroAt(x), [x, HALF, SHIP_H], 0.4)
+  : HERO_OF === 'FALL' ? commanderFallMotes(heroAt(x), [x, HALF, SHIP_H], 0.4, 0)
+  : HERO_OF === 'EDGE' ? edgeMotes(heroAt(x), HERO_FROM(x), [x, HALF, SHIP_H]) : heroActiveMotes(heroAt(x), HERO_FROM(x), HERO_TO(x), 0.4)
+    // Hisar's plates stay where they locked for a second, as the battle holds them.
+    .flatMap((m) => (m.art === 'PLATE' && HERO_OF === 'HISAR' ? [m, { ...m, from: m.to, delay: m.delay + m.life, life: 1, size: [m.size[1], m.size[1]] as const }] : [m]));
+const HERO_SWAPS: Readonly<Record<string, readonly [Mote['art'], ...Mote['art'][]]>> = {
+  AKINCI: ['ROCKET', 'COMET', 'BLADE'], HISAR: ['PLATE', 'HEX', 'CELL'], KILAVUZ: ['CRAWL', 'ARC', 'SPARK'], SHOCK: ['CRACK', 'SCORCH', 'PETALS'], FALL: ['DEATH', 'BOOM', 'FLAME'], EDGE: ['STAR', 'SLASH', 'PETALS'],
+};
+const HEROES = (HERO_SWAPS[HERO_OF] ?? []).map((art, _, all) => ({ label: art, spawn: (x: number): Mote[] => heroMotes(x).map((m) => (m.art === all[0] ? { ...m, art } : m)) }));
+const SHOW = show === 'hero' ? HEROES : show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.at }))
   : show === 'well' ? WELLS.map((art) => ({ label: art, spawn: (): Mote[] => [] }))
   : show === 'state' ? STATES.map((label) => ({ label, spawn: (x: number): Mote[] => (label === 'first strike'
     ? motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined) : []) }))

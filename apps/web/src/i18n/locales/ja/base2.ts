@@ -1002,6 +1002,8 @@ export const base2 = {
     ready: "準備完了",
     noTarget: "目標なし",
     down: "撃墜",
+    wait: "{{s}}秒",
+    duel: { wins: { AKINCI: "あなたのアキンジが有利", HISAR: "あなたのヒサルが有利", KILAVUZ: "あなたのクラヴズが有利" }, loses: { AKINCI: "あなたのアキンジに強い", HISAR: "あなたのヒサルに強い", KILAVUZ: "あなたのクラヴズに強い" }, same: "同じ艦：有利なし" },
     away: "出撃中",
     every: "{{s}}秒ごと",
     noPad: "司令艦は滑走路に待機する。まず司令滑走路を建てよう。",
