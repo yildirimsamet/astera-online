@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, type CommanderHull } from '@astera/rules/base2d';
+import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { playSound } from '../lib/sound.js';
 import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
 import { REFLECTION, roomLight } from './BuildingModels.js';
@@ -54,8 +55,15 @@ interface Move {
   start: number;
 }
 
-/** Times a warship's border: parked it is drawn smaller than in the fight (`CommanderHulls`, 2.2). */
-const FOE_BORDER = 1.6;
+/** Times a warship's border: parked it is drawn smaller than in the fight (`CommanderHulls`). */
+const PARKED_BORDER = 1.35;
+/**
+ * My ship's border on my pad (design audit A2): its own paint far lighter, as every warship is bordered in a tone of its
+ * own; in the paint's own tone the border and the wings ran into one blot. As the shader writes it, so sRGB.
+ */
+const PAINT: Readonly<Record<CommanderHull, string>> = { AKINCI: '#ffb48a', HISAR: '#b4d8f5', KILAVUZ: '#d2b6ff' };
+const borderOf = (hull: CommanderHull, foe: boolean): THREE.Color =>
+  foe ? new THREE.Color(TEAM_MARK.DEFENSE) : new THREE.Color().setStyle(PAINT[hull], THREE.LinearSRGBColorSpace);
 
 interface CommanderRig {
   group: THREE.Group;
@@ -73,10 +81,10 @@ interface CommanderRig {
 }
 
 /**
- * The battle's red border round a rival's ship seen on its pad (phase 14 D2): grey on a dark deck, it was not found. The
- * same inverted hull as in the fight, laid over the parked model's own `box`.
+ * The border round a ship on its pad (phase 14 D2, design audit A2): without one it was not found. Red round a rival's, as
+ * in the fight; the ship's own paint round mine. The same inverted hull as in the fight, laid over the parked model's `box`.
  */
-function foeBorder(scene: THREE.Object3D, box: THREE.Box3): THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+function parkedBorder(scene: THREE.Object3D, box: THREE.Box3, colour: THREE.Color): THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const { geometry } = bakeHull(scene, '-z');
   const material = new THREE.ShaderMaterial({
     vertexShader: OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT, side: THREE.BackSide, toneMapped: false,
@@ -92,11 +100,11 @@ function foeBorder(scene: THREE.Object3D, box: THREE.Box3): THREE.InstancedMesh<
   border.setMatrixAt(0, new THREE.Matrix4().compose(
     box.getCenter(new THREE.Vector3()).sub(middle), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), new THREE.Vector3(scale, scale, scale),
   ));
-  border.setColorAt(0, new THREE.Color(TEAM_MARK.DEFENSE));
+  border.setColorAt(0, colour);
   border.onBeforeRender = (gl) => {
     const dpr = gl.getPixelRatio();
     gl.getDrawingBufferSize(material.uniforms.uScreen!.value as THREE.Vector2);
-    material.uniforms.uPx!.value = OUTLINE_PX * FOE_BORDER * dpr;
+    material.uniforms.uPx!.value = OUTLINE_PX * PARKED_BORDER * dpr;
   };
   border.frustumCulled = false;
   border.renderOrder = ORDER - 0.08;
@@ -133,12 +141,12 @@ function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
     });
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
-    const border = foe ? foeBorder(gltf.scene, box) : null;
-    if (border) owned.push(border.geometry, border.material);
+    const border = parkedBorder(gltf.scene, box, borderOf(hull, foe));
+    owned.push(border.geometry, border.material);
     const size = new THREE.Vector3();
     box.getSize(size);
     const deckLift = -box.min.y + GEAR_CLEARANCE;
-    const shadowSpan = Math.max(size.x, size.z) * 1.05;
+    const shadowSpan = Math.max(size.x, size.z) * 0.8;
     const tailY = (box.min.y + box.max.y) * 0.48;
     const tailZ = box.max.z + 0.02;
 
@@ -157,8 +165,7 @@ function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
 
     const ship = new THREE.Group();
     ship.rotation.order = 'YXZ';
-    ship.add(model, flames.mesh);
-    if (border) ship.add(border);
+    ship.add(model, flames.mesh, border);
     ship.visible = false;
 
     const shadowMaterial = new THREE.ShaderMaterial({
@@ -329,9 +336,9 @@ function CommanderOnPad({ pad, hull, away, hurt, foe }: { pad: SceneItem; hull: 
  * THE COMMANDER SHIP ON ITS 6×3 RUNWAY PAD (owner 2026-12-28):
  * stands parked on `COMMAND_PAD` while home, rolls down the runway and climbs out on raid departure,
  * and glides back down, touches down, decelerates, and pivots on the turntable when the fleet returns. One that fell in
- * its battle (`hurt`) comes down burnt and smoking (owner 2026-12-29).
+ * its battle (`hurt`) comes down burnt and smoking (owner 2026-12-29). If its model does not come, the pad stands empty.
  */
 export function PadCommander({ pad, hull, away, hurt, foe = false }: { pad: SceneItem | null; hull: CommanderHull | null; away: boolean; hurt: boolean; foe?: boolean }) {
   if (!pad || !hull) return null;
-  return <CommanderOnPad pad={pad} hull={hull} away={away} hurt={hurt} foe={foe} />;
+  return <SkinAssetBoundary key={hull} fallback={null}><CommanderOnPad pad={pad} hull={hull} away={away} hurt={hurt} foe={foe} /></SkinAssetBoundary>;
 }

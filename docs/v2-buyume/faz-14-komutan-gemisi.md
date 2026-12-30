@@ -148,8 +148,33 @@ Owner büyük olasılıkla pazartesiyi beklemeyecek. Motor adı hafta ortasında
   - Olay: seçilen gemi hangarın karanlığından gelir, burnunu oyuncuya çevirir, kaidenin üstünde asılı kalır, sonra ağırlığını bırakır; iniş motorları tozu iki yana süpürür.
   - Asset: geminin kendi 3D modeli, `stage-back.webp`, `plinth.webp`, klanın seviye anındaki toz `sck-smoke-8x8` (`.gk-rankup__dust`), sesler `rocketBurn`, `landHeavy`, `rankup`.
   - Neden: listeden seçilen şey artık burada, ağır ve oyuncunun; toz iniş motorlarının işidir.
+- Geminin seviye alması (`CommanderRise`, tasarım denetimi A1, 2026-12-30)
+  - Olay: eski rütbe plakası geminin önünde, kaidede durur; yenisi, daha ağır, düşer ve onu yerinden atar. Metalden kıvılcım, kaideden toz çıkar, üstündeki gemi sarsılıp oturur; ardından değerler eskiden yeniye sayar.
+  - Asset: kitin seviye plakası (`LevelBadge`), klanın seviye anının düşüşü (`.gk-rankup__*`), toz `sck-smoke-8x8`, kıvılcım `impact-spark-3x3`, sesler `landHeavy`, `rankup`.
+  - Neden: seviye bir rütbedir ve eskisi bir daha dönmez; sayılar ondan sonra akar, çünkü onları o vuruş artırdı.
+- Yeteneğin menzili (`AbilityReach`, tasarım denetimi A7, 2026-12-30)
+  - Olay: hiçbir şey ateşlenmez; geminin nişangâhı menzilini yere ince kesik çizgiyle çizer, iki saniye sonra kaldırır. Büyümez, atmaz, parlamaz.
+  - Asset: yok; meydanın kendi kesik sınır çizgisi, geminin çevresinde.
+  - Neden: düşman çizginin dışında durur; düğmenin neden kapalı olduğu ve ne kadar yaklaşmak gerektiği aynı anda görülür.
+- Gemi konabilen alan (`FieldFrames`, tasarım denetimi A8, 2026-12-30)
+  - Olay: güvertenin ışıkları iniş alanını işaretler. Kart eldeyken zemin mavi boyanır, artı işaretleri ve kesintisiz kenarı belirir; yanlış yere dokununca kenar bir kez aydınlanır. Büyümez, atmaz.
+  - Asset: yok; meydanın kendi kenar çizgisi ve zemin işaretleri.
+  - Neden: yönergedeki "mavi alan" ekrandaki tek mavi alandır; taralı yasak bant ondan sönük durur.
 - Üstün vuruş: yenen geminin mermisi sıyırmaz, zırhı deler; `STAR` (`t-star02`) vuranın renginde; düellonun doğru cevabı her vuruşta görülür.
 
 **Ne etkilenir.** `liveRaid`, `battleTouch`, `formationDrag`, `BattleHud`, iki baskın ekranı, tekrar oynatma (yer plandan gelir), `battleView`, `CommanderHulls`, `battleSound`, `siegeFx`.
 
 **Ne kaçabilir.** Gemisiz baskın (bir şey değişmez), yalnız gemiyle gelen filo, sürüsünü koyduktan sonra gemiyi sürüyle aynı yere koymak, geminin düştüğü sırada seçili olması, kuşatmada vurulamayan gemi, savunan geminin emir listesinde -1 olması, antrenman ve arkadaş savaşı (gemi yok), eski tekrarlar, dar ekranda Almanca yetenek adı.
+
+## Tasarım denetimi A1–A7 (agent A, 2026-12-30)
+
+- **A3, kimlik boyası.** Renk ışıkta değil malzemede: Akıncı'nın kanadı ve burnu kızıl-turuncu (şeritleri kemik beyazı), Hisar'ın zırhı ve pruvası çelik mavisi, Kılavuz'un çatalı ve kanadı mor. Boya levhanın kendi çizgisini ve aşınmasını taşır, boyalı yerin metalliği düşer. Hangi levhanın boyanacağı doku atlasından değil, levhanın gemideki yerinden bulunur (`tools/v2-commander-paint.py`).
+- **A2, pist.** Gemi pistin en küçük şeyiydi: şimdi yaklaşık bir buçuk katı, kanatları kenar kirişlerinin üstünden geçer (`DECK_ROOM`), kendi boyasının açık tonunda ince konturu var; pistin iki beyaz şeridi grafit.
+- **A4, savaş konturu.** 2,2 yerine 1,25 kat (DPR 2'de 1,75 piksel). Tarafı kontur, üstündeki yıldız ve motor yönü birlikte söyler.
+- **A5, A6.** Yönerge ve rakip geminin satırı tek plakada, düğmelerin üstünde. Saat, ganimet başlığının satırına geçti; miktarlar altında bütün genişliği kullanır.
+- **A7.** `HeroAbilityStatus.far`: menzilde hiçbir şey yok ("MENZİL DIŞI") ile menzildekine işlemiyor ("HEDEF YOK") ayrıdır. `ABILITY_REACH` motorun menzilinin oyuncuya söylenen kopyasıdır, eşitliği `v2base-commander-runway.test.ts` tutar. Savaş kuralı değişmedi.
+- **A8, dizilişte yanlış yere dokunmak.** Yönerge "şerit" derken ekrandaki tek belirgin şerit yasak banttı. Şimdi "mavi alana dokun ya da basılı tut" der. Kart eldeyken konamayan yere dokunmak (ya da kartı oraya bırakmak) seçimi yine bırakır (owner 2026-12-18), ama `NOT_HERE` cümlesi nedenini ve doğru yeri söyler, alanın kenarı bir kez aydınlanır, telefon hafifçe titrer. Baskın, haftalık meydan okuma, dost savaşı, bölümler ve antrenman aynı `useBattleTouch` ve `FieldFrames` yolunu kullanır.
+
+## Model dosyası inmezse (agent A, 2026-12-30)
+
+Önce: tek bir `commander_*.glb` inmeyince hata oyunun en üst sınırına çıkıyor, bütün ekran "Oyun arayüzü çalışmayı durdurdu" oluyordu. Şimdi her yer kendi `SkinAssetBoundary`sini taşır, yalnız gemi eksik kalır: gemi ekranında, seçme ve seviye anında portresi durur ve an tamamlanır; pist boş durur; savaşta her geminin dosyası ayrı yüklenir, biri inmezse öbürü çizilir. Test: `v2base-commander-model-failure.test.tsx`.

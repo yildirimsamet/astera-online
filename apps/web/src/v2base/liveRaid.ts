@@ -95,6 +95,10 @@ export interface LiveRaid {
   tally: FieldTally;
   /** What the battle was begun with, to make it again from its start (`replayAgain`); null before it. */
   begun: BattleGiven | null;
+  /** The tick the player asked how far the ability reaches (`showReach`): its ring is drawn from it on. */
+  reachAt?: number;
+  /** How many times a ship was put where none may stand: my strip shows its edge once for each (`FieldFrames`). */
+  stripAsked?: number;
 }
 
 /** The server's answer to the commit. */
@@ -381,7 +385,29 @@ export interface HeroAbilityStatus {
   ready: boolean;
   /** Why it cannot be used now: no ship, on its way back, or nothing it would do anything to. */
   blocked: AbilityBlock | null;
+  /** NO_TARGET because nothing at all is within its reach; false: something is, but the ability does nothing to it. */
+  far: boolean;
   activesUsed: number;
+}
+
+/**
+ * How far each ability reaches, tiles, on the field and over the base (design audit A7). Told here to the player only: the
+ * engine keeps its own (`commanderAbilityBlocked`), and `v2base-commander-runway.test.ts` holds the two together.
+ */
+export const ABILITY_REACH: Readonly<Record<CommanderHull, { field: number; siege: number }>> = {
+  AKINCI: { field: COMMANDER_HULL_SPECS.AKINCI.salvo.reach, siege: COMMANDER_HULL_SPECS.AKINCI.salvo.siegeReach },
+  HISAR: { field: COMMANDER_HULL_SPECS.HISAR.aegis.reach, siege: 7.5 },
+  KILAVUZ: { field: COMMANDER_HULL_SPECS.KILAVUZ.breaker.reach, siege: COMMANDER_HULL_SPECS.KILAVUZ.breaker.siegeReach },
+};
+
+/** Whether anything the ability is for stands within its reach. A hidden ship does not count: the key must not give it away. */
+function anyInReach(b: BattleState, hull: CommanderHull, idx: number): boolean {
+  if (b.phase === 'SIEGE') {
+    const u = b.siege.units[idx];
+    return u !== undefined && b.siege.buildings.some((x) => x.alive && x.revealed && (hull === 'AKINCI' || x.isDefense) && Math.hypot(x.cx - u.x, x.cy - u.y) <= ABILITY_REACH[hull].siege);
+  }
+  const u = b.field.ships[idx];
+  return u !== undefined && b.field.ships.some((f) => f.alive && f.stealth === 0 && f.team !== u.team && Math.hypot(f.x - u.x, f.sy - u.sy) <= ABILITY_REACH[hull].field);
 }
 
 /** Live HUD status of the attacking Commander Ship's active ability (fixed slot; stays visible on death with `alive: false`). */
@@ -414,8 +440,14 @@ export function heroAbilityStatus(s: LiveRaid): HeroAbilityStatus | null {
     activeSeconds: activeLeft / MEYDAN.tickRate,
     ready,
     blocked,
+    far: blocked === 'NO_TARGET' && !anyInReach(b, fieldRt.hull, siegeRt ? siegeRt.unitIdx : fieldRt.shipIdx),
     activesUsed,
   };
+}
+
+/** A press on the shut key: the ability's reach is drawn round the ship for a while. No order, nothing is stored or sent. */
+export function showReach(s: LiveRaid): void {
+  if (s.battle) s.reachAt = s.battle.tick;
 }
 
 /** Fires the Commander Ship's manual active ability at the current battle tick and queues `HeroAbilityCommand` for checkpoints. */

@@ -158,7 +158,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
 
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const getLive = useCallback(() => (over ? null : live), [over, live]);
-  const { hands, word } = useBattleTouch(getLive, () => {
+  const { hands, word, barred } = useBattleTouch(getLive, () => {
     if (fieldLesson === 'ACTIVE' && ordered(live)) setFieldLesson('DONE');
     if (siegeLesson === 'ACTIVE' && threw(live)) setSiegeLesson('DONE');
     redraw();
@@ -168,6 +168,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     enabled: !over && live.phase === 'SCOUT' && live.step === 'FORM',
     projectorRef: dropProjectorRef,
     onRedraw: redraw,
+    onBarred: barred,
   });
 
   const attack = () => {

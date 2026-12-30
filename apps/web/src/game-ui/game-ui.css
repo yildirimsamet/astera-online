@@ -18741,16 +18741,12 @@ html[data-hud-stage="2"] [data-dock] {
 /* What the finger would drop, over the band at the left: a quiet tag, never louder than the keys under it (owner 2026-12-29). */
 .gk-pickline {
   margin: 0;
-  padding-inline: var(--gk-gutter);
-  font-size: var(--gk-t-tag);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--gk-ink-3);
-  -webkit-text-stroke: 2px var(--gk-outline);
-  paint-order: stroke fill;
+  font-size: var(--gk-t-small);
+  line-height: 1.3;
+  text-wrap: balance;
+  word-break: keep-all; /* Japanese breaks at its punctuation, not inside a word */
+  overflow-wrap: anywhere;
+  color: var(--gk-ink);
 }
 
 /*
@@ -18919,7 +18915,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-cargo[data-full] .gk-cargo__hull { filter: brightness(0.42) saturate(0.3) drop-shadow(0 0 1px var(--gk-gold)) drop-shadow(0 0 1px var(--gk-gold)); }
 
 .gk-floatword { display: grid; justify-items: center; min-height: 24px; pointer-events: none; }
-.gk-floatword > span { padding: 0 8px; font-size: var(--gk-t-title); line-height: 1.15; text-align: center; color: var(--gk-hostile-hi); -webkit-text-stroke: 4px var(--gk-outline); paint-order: stroke fill; animation: gk-floatword 1800ms var(--gk-ease) both; }
+.gk-floatword > span { padding: 0 8px; font-size: var(--gk-t-title); line-height: 1.15; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; color: var(--gk-hostile-hi); -webkit-text-stroke: 4px var(--gk-outline); paint-order: stroke fill; animation: gk-floatword 1800ms var(--gk-ease) both; }
 .gk-warbanner-slot { display: grid; justify-items: center; pointer-events: none; }
 .gk-warbanner { display: grid; justify-items: center; }
 .gk-warbanner__seat { display: block; width: 92px; height: 92px; margin-bottom: -10px; }
@@ -19440,6 +19436,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-unitstage__over { top: 12px; left: 14px; right: 14px; }
 /* a ship's live model stands over the plinth across the whole stage; the plinth's face is its floor */
 .gk-unitstage__figure { position: absolute; inset: 0 0 6px; z-index: 1; }
+/* the model did not come: its picture stands there */
+.gk-unitstage__still { position: absolute; bottom: 20px; left: 50%; height: 78%; object-fit: contain; transform: translateX(-50%); filter: drop-shadow(0 3px 2px color-mix(in srgb, var(--gk-outline) 70%, transparent)); }
 
 .gk-skin .gk-level {
   min-width: 34px;
@@ -20711,7 +20709,7 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-cship__tab small { color: var(--gk-ink-2); font: 500 11px/1.2 var(--gk-font-text); }
 .gk-cship__tab[aria-selected='true'] { border-color: var(--gk-self); background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 30%, var(--gk-metal-2)), var(--gk-metal-3)); box-shadow: inset 0 -3px 0 var(--gk-self); }
-.gk-cship__tab[data-dim] img { filter: grayscale(0.7) brightness(0.75); }
+.gk-cship__tab[data-dim] img { filter: grayscale(0.25) brightness(0.72); }
 .gk-cship__tab .gk-glyph { position: absolute; top: 3px; right: 3px; width: 13px; height: 13px; color: var(--gk-good); }
 .gk-cship__role { margin: 0; color: var(--gk-ink); font: 600 13px/1.3 var(--gk-font-text); }
 .gk-cship__ability { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--gk-metal-edge); background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3)); }
@@ -20732,6 +20730,21 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-cwon .gk-rankup__dust { bottom: 6px; z-index: 2; animation-delay: 0ms; }
 .gk-cwon__told { grid-template-columns: minmax(0, 1fr); min-height: 0; text-align: start; }
 .gk-cwon__name { justify-self: center; font-size: var(--gk-t-head); line-height: 1.1; color: var(--gk-good); }
+/* A level gained on the ship's sheet (`CommanderRise`): the rank plates before the ship, in the clan's new level's own fall. */
+.gk-crise { position: relative; overflow: hidden; }
+.gk-crise[data-rise] { cursor: pointer; }
+.gk-crise__plates { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.gk-crise__plates .gk-rankup__old, .gk-crise__plates .gk-rankup__new { bottom: 16px; }
+.gk-crise__plates .gk-rankup__old { animation: gk-crise-stand 200ms ease-out, gk-rankup-off 420ms cubic-bezier(0.2, 0.6, 0.6, 1) 620ms both; }
+.gk-crise__plates .gk-level { min-width: 66px; height: 70px; font-size: var(--gk-t-hero); filter: drop-shadow(0 3px 2px var(--gk-deck-ink)); }
+.gk-crise__plates .gk-rankup__dust { bottom: 0; }
+.gk-crise__plates .gk-rankup__spark { bottom: -46px; }
+.gk-crise[data-rise='home'] .gk-crise__plates { transform: translate(-37%, -44%) scale(0.4); opacity: 0; transition: transform 300ms cubic-bezier(0.5, 0, 0.8, 0.4), opacity 60ms linear 260ms; }
+.gk-crise[data-rise='home'] .gk-unitstage .gk-level { animation: gk-crise-land 200ms var(--gk-pop) 280ms both; }
+@keyframes gk-crise-stand { from { transform: translateY(14px) scale(0.6); opacity: 0; } }
+@keyframes gk-crise-land { from { transform: scale(1.7); opacity: 0; } }
+.gk-cship__bars { display: grid; gap: 4px; }
+.gk-cship__bars[data-rolling] .gk-statbar__value { color: var(--gk-good); }
 .gk-cship__ask { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .gk-cship__ask img { width: 116px; height: 96px; object-fit: contain; }
 .gk-cship__ask p { margin: 0; }

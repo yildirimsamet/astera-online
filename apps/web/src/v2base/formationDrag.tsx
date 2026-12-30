@@ -75,11 +75,14 @@ export function useFormationCardDrag({
   enabled,
   projectorRef,
   onRedraw,
+  onBarred,
 }: {
   getLive: () => LiveRaid | null;
   enabled: boolean;
   projectorRef: RefObject<ScreenToTile | null>;
   onRedraw: () => void;
+  /** The card's ship was let go over the ground where none may stand. */
+  onBarred: () => void;
 }): {
   drag: FormationDragState | null;
   onCardPointerDown: (ship: TrayCard, event: ReactPointerEvent<HTMLButtonElement>) => void;
@@ -99,6 +102,8 @@ export function useFormationCardDrag({
   getLiveRef.current = getLive;
   const onRedrawRef = useRef(onRedraw);
   onRedrawRef.current = onRedraw;
+  const onBarredRef = useRef(onBarred);
+  onBarredRef.current = onBarred;
 
   const isOverFoot = (clientX: number, clientY: number): boolean => {
     const foot = document.querySelector('.v2-battle__foot');
@@ -197,7 +202,8 @@ export function useFormationCardDrag({
         }
       }
       // Dropped outside deploy zone or no free room: cancel gracefully with zero ships lost.
-      playSound('tap');
+      if (res.field && !res.valid) onBarredRef.current();
+      else playSound('tap');
       onRedrawRef.current();
     };
 
