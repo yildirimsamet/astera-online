@@ -49,7 +49,7 @@ import {
   consumeResumePractice, knownFlags, readFlags, unsyncedMarks, tutorialBuildTarget, tutorialBuildingId, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
   type TutorialFlags, type TutorialStep,
 } from './tutorial.js';
-import { OpenChatContext, useBaseGame, type ChallengePage } from './baseGame.js';
+import { OpenChatContext, useBaseGame, type ChallengeAsk, type ChallengePage } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shelfOf, shopNews, type ShopTab } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
@@ -153,8 +153,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   logAsk?: boolean;
   onLogAsk?: (open: boolean) => void;
   /** The weekly challenge asked open, on this page: a battle or a replay chosen there has ended (C3). */
-  challengeAsk?: ChallengePage | null;
-  onChallengeAsk?: (page: ChallengePage | null) => void;
+  challengeAsk?: ChallengeAsk | null;
+  onChallengeAsk?: (page: ChallengeAsk | null) => void;
   /** A building asked for from outside the base: the line that tells of a mate's help (owner 2026-12-29). */
   buildingAsk?: string | null;
   onBuildingAsk?: (id: string | null) => void;
@@ -246,10 +246,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const [challengePage, setChallengePage] = useState<ChallengePage | null>(null);
   /** The chapter the goal card asked for; the star key asks for none. */
   const [chapter, setChapter] = useState<LessonId | null>(null);
+  /** The chapter whose reward the commander comes for, straight from its battle. */
+  const [taking, setTaking] = useState<LessonId | null>(null);
   useEffect(() => {
     if (challengeAsk === null || !shown) return;
+    const take = typeof challengeAsk === 'object' ? challengeAsk.take : null;
     setChapter(null);
-    setChallengePage(challengeAsk);
+    setTaking(take);
+    setChallengePage(typeof challengeAsk === 'object' ? 'LESSONS' : challengeAsk);
     onChallengeAsk?.(null);
   }, [challengeAsk, shown, onChallengeAsk]);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
@@ -915,8 +919,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onWatchMock={(id) => { setLogOpen(false); game?.watchMock?.(id); }}
         onShowBase={(planetId) => { setLogOpen(false); game?.showWorld?.(planetId); }} onClose={() => { setLogOpen(false); }} />}
-      {challengePage && <ChallengeSheet now={now} page={challengePage} lesson={chapter} onPage={setChallengePage} onFight={(battle) => { setChallengePage(null); game?.fight?.(battle); }}
-        onWatch={(id, back) => { setChallengePage(null); game?.watchMock?.(id, back); }} onClose={() => { setChallengePage(null); }} />}
+      {challengePage && <ChallengeSheet now={now} page={challengePage} lesson={chapter} take={warm ? taking : null} onPage={setChallengePage} onFight={(battle) => { setChallengePage(null); game?.fight?.(battle); }}
+        onWatch={(id, back) => { setChallengePage(null); game?.watchMock?.(id, back); }} onClose={() => { setTaking(null); setChallengePage(null); }} />}
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have}

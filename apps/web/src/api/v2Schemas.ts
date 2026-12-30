@@ -92,17 +92,19 @@ export const baseViewSchema = z.object({
 });
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
 
+/** `cutMs`: what one touch takes off it. An older server does not say. */
+const helpRow = z.object({ name: z.string(), building: z.string(), level: z.number().int().positive(), endsAt: z.number(), cutMs: z.number().optional() });
 /** The clan's upgrades this commander can still help with (v2 growth phase 12), the one that ends first in front. */
 export const clanHelpSchema = z.object({
   /** Touches left today, of how many, and when there are new ones. */
   left: z.number().int().nonnegative(), max: z.number().int().positive(), resetsAt: z.number(),
   /** A new member helps and is helped from then on; null once they do. */
   opensAt: z.number().nullable(),
-  rows: z.array(z.object({ name: z.string(), building: z.string(), level: z.number().int().positive(), endsAt: z.number() })),
+  rows: z.array(helpRow),
 });
 export type ClanHelpView = z.infer<typeof clanHelpSchema>;
-/** `helped`: how many buildings the press shortened. */
-export const clanHelpAnswerSchema = clanHelpSchema.extend({ helped: z.number().int().nonnegative() });
+/** `helped`: how many buildings the press shortened; `touched`: those, as they stood before it, each with what it did lose. */
+export const clanHelpAnswerSchema = clanHelpSchema.extend({ helped: z.number().int().nonnegative(), touched: z.array(helpRow).optional() });
 
 const clanStepReward = z.object({ alloy: z.number(), crystal: z.number(), gems: z.number() });
 /** The clan's week (v2 growth phase 13). */

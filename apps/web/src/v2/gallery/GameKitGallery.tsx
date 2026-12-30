@@ -12,7 +12,7 @@ import type { HonorBenefitTier, HullClass } from '@astera/rules';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
+  ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, LevelStars, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
   GemDelivery, GOAL_STAMP_MS, GoalCard, POD_ART, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
@@ -402,6 +402,11 @@ function ContextParts() {
         tools={<RoundButton small glyph="eye" label="Bak" onPress={noop} />}
         dismissLabel="Kapat" onDismiss={noop}
       />
+      <ContextCard tone="self" inline glyph="attack" art={TARGET_ART} eyebrow="Filon kendisi saldırdı" title="Thistle-263"
+        actions={<GameButton tone="action" size="sm" heavy onPress={noop}>Sonuca bak</GameButton>} dismissLabel="Kapat" onDismiss={noop}
+      >
+        <span className="gk-ccard__outcome" data-won="true"><LevelStars level={2} max={3} /><b className="gk-num">%64</b></span>
+      </ContextCard>
       <ContextCard tone="self" glyph="asteroid" eyebrow="Galaksi olayı" title="Asteroid yağmuru" timer={{ remaining: 1_800, total: 5_400 }} dismissLabel="Kapat" onDismiss={noop}>
         Oluşma ×2 · 30 dk 00 sn kaldı
       </ContextCard>

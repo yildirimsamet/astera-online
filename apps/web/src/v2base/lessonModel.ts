@@ -1,5 +1,5 @@
 import { BASE_SIDES, BATTLE_ENGINE, LESSON_IDS, isPlanCommand, lessonSetup, type BattleCommand, type LessonId, type PlanCommand } from '@astera/rules/siege2d';
-import { CAPSULE_TYPES, type ShipType } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, type BaseBuildingType, type ShipType } from '@astera/rules/base2d';
 import { z } from 'zod';
 import { ApiError, type Api } from '../api/client.js';
 import type { LessonsView } from '../api/v2Schemas.js';
@@ -15,6 +15,16 @@ export function lentFleet(id: LessonId): { ship: ShipType; level: number; count:
   for (const { ship, level } of lessonSetup(id).fleet) kinds.set(ship, { ship, level, count: (kinds.get(ship)?.count ?? 0) + 1 });
   return [...kinds.values()];
 }
+
+/** Who waits there, from the back to the front (design audit 2026-12-30): the guns or the ships that make that battle what it is. */
+export const LESSON_FACE: Readonly<Record<LessonId, readonly (BaseBuildingType | ShipType)[]>> = {
+  TWO_BATTERIES: ['HARPOON', 'BASTION'],
+  HAIL: ['SWARM', 'SWARM', 'SWARM'],
+  MENDERS: ['REPAIR', 'BULWARK'],
+  LONE_TOWER: ['HARPOON'],
+  CAULDRON: ['HARPOON', 'HARPOON', 'HARPOON', 'HARPOON'],
+  STRONGHOLD: ['MORTAR', 'BASTION', 'COMMAND_CENTER'],
+};
 
 /** The lesson the page stands on: a reward to take, the next one to win, else the first to play again. */
 export const lessonAt = ({ lessons }: LessonsView): LessonId =>
@@ -69,6 +79,25 @@ function writeWon(won: Won): void {
 const others = (planetId: string, id: LessonId): Won => readWon().filter((w) => w.planetId !== planetId || w.id !== id);
 export const keepWon = (planetId: string, id: LessonId, fight: WonFight): void => { writeWon([...others(planetId, id), { planetId, id, fight }]); };
 export const waitingWon = (planetId: string | undefined): LessonId[] => readWon().filter((w) => w.planetId === planetId).map((w) => w.id);
+
+/**
+ * How well each lesson went from a base, best of all tries. The server keeps that it was won, not how well: the stars are this
+ * phone's own memory, and a lesson won on another one shows only that it is won.
+ */
+const STARS_KEY = 'astera.v2.lessonStars';
+const starsSchema = z.record(z.string(), z.record(z.enum(LESSON_IDS), z.number().int().min(1).max(3)));
+type Stars = Partial<Record<LessonId, number>>;
+function readStars(): Record<string, Stars> {
+  try {
+    const kept = starsSchema.safeParse(JSON.parse(localStorage.getItem(STARS_KEY) ?? '{}'));
+    return kept.success ? kept.data : {};
+  } catch { return {}; }
+}
+export const bestStars = (planetId: string | undefined): Stars => (planetId === undefined ? {} : readStars()[planetId] ?? {});
+export function keepStars(planetId: string, id: LessonId, stars: number): void {
+  if (stars <= (bestStars(planetId)[id] ?? 0)) return;
+  try { localStorage.setItem(STARS_KEY, JSON.stringify({ ...readStars(), [planetId]: { ...bestStars(planetId), [id]: stars } })); } catch { /* A blocked store only means a row without its stars. */ }
+}
 
 /** The server never judged it: the line, its own trouble, a full minute's worth of passes, a page to be updated, a sign-in to renew. */
 const unheard = (error: unknown): boolean => !(error instanceof ApiError) || error.status >= 500 || error.status === 0 || [401, 426, 429].includes(error.status) || error.code === 'UNREACHABLE';

@@ -22,7 +22,7 @@ const CARRIED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, offer, onAgain, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, offer, prize, onAgain, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
   mock?: boolean;
@@ -44,6 +44,8 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   homeMs?: number | undefined;
   /** Over the way home: the comeback bonus ad of a won raid. */
   offer?: ReactNode;
+  /** What this win paid, still to be taken: told over the keys, and taking it is the key the player most likely wants. */
+  prize?: { told: ReactNode; label: string; onTake: () => void } | undefined;
   /** Fights the same battle again: the key a lost one leads with, the second one after a win. */
   onAgain?: (() => void) | undefined;
   /** The Commander Ship that flew with the fleet (owner 2026-12-29). */
@@ -81,7 +83,8 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   const taken = outcome.loot.some((l) => l.amount > 0);
   const back = { label: t(mock ? 'base2.mock.back' : 'base2.live.home'), glyph: 'home' as const, onPress: onDone };
   const again = onAgain && { label: t('base2.mock.again'), glyph: 'refresh' as const, onPress: onAgain };
-  const [main, second] = again && !outcome.win ? [again, back] : [back, again];
+  const claim = prize && outcome.win ? { label: prize.label, glyph: 'crate' as const, onPress: prize.onTake } : null;
+  const [main, second] = again && !outcome.win ? [again, back] : [claim ?? back, again];
   return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? (outcome.fieldOnly ? 'base2.pirate.won' : 'base2.live.victory') : 'base2.live.defeat')}
       {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
@@ -99,7 +102,7 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: told } } : {})}
-      offer={<>{offer}{second && <GameButton tone="steel" glyph={second.glyph} wide onPress={second.onPress}>{second.label}</GameButton>}</>} action={main} />
+      offer={<>{offer}{claim && prize?.told}{second && <GameButton tone="steel" glyph={second.glyph} wide onPress={second.onPress}>{second.label}</GameButton>}</>} action={main} />
     {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
   </>);
 }

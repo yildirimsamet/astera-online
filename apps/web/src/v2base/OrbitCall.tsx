@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RaidLogEntry, RaidView } from '../api/v2Schemas.js';
-import { ContextCard, ContextStrip, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
+import { MOTHER_SHIP_ART } from '../galaxy/pirateArt.js';
+import { ContextCard, ContextStrip, GameButton, Glyph, LevelStars, RoundButton, StatusChip } from '../game-ui/index.js';
+import { percent as percentText } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
+import { planetArt } from '../ui/assets.js';
 import { fightsAlone, knownAutoRaids } from './autoRaid.js';
 import { attackWon } from './outcome.js';
 import { myRaids, raidDisplayTitle, raidStatus } from './raidModel.js';
@@ -65,12 +68,17 @@ export function OrbitPill({ raid, now, onPress }: { raid: RaidView; now: number;
 /** The fleet fought on its own and its commander has not seen how it went: one card, in the same place, until they open it or put it away. */
 export function FoughtCall({ entry, onOpen, onClose }: { entry: RaidLogEntry; onOpen: () => void; onClose: () => void }) {
   const { t } = useTranslation();
+  const won = attackWon(entry.result), pirate = entry.pirate === true;
+  const stars = entry.result?.stars ?? 0, percent = entry.result?.percent ?? 0;
   return (
-    <ContextCard tone="self" inline glyph="attack" eyebrow={t('base2.auto.fought')} title={entry.opponent}
+    <ContextCard tone="self" inline glyph="attack" art={pirate ? MOTHER_SHIP_ART : planetArt(entry.planetId)} eyebrow={t('base2.auto.fought')} title={entry.opponent}
       dismissLabel={t('slot.dismiss')} onDismiss={onClose}
       actions={<GameButton tone="action" size="sm" heavy onPress={onOpen}>{t('base2.auto.result')}</GameButton>}
     >
-      {entry.pirate === true ? t(attackWon(entry.result) ? 'base2.pirate.logWon' : 'base2.pirate.logLost') : t('base2.raid.stars', { stars: entry.result?.stars ?? 0, percent: entry.result?.percent ?? 0 })}
+      <span className="gk-ccard__outcome" data-won={won}>
+        {pirate ? <><Glyph id={won ? 'check' : 'close'} />{t(won ? 'base2.pirate.logWon' : 'base2.pirate.logLost')}</>
+          : <><LevelStars level={stars} max={3} /><b className="gk-num" aria-hidden="true">{percentText(percent / 100)}</b><span className="sr-only">{t('base2.raid.stars', { stars, percent })}</span></>}
+      </span>
     </ContextCard>
   );
 }

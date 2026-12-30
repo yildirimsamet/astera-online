@@ -15917,6 +15917,7 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk-seat {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 2px;
   min-width: 0;
   padding: var(--gk-s2) 2px;
@@ -15943,6 +15944,9 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk-seat__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-ink); }
 .gk-seat__state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
 .gk-seat__state[data-tone='self'] { color: var(--gk-self); }
+/* Settling in: what it is over how long it still takes. */
+.gk-seat__state[data-settling] { display: grid; justify-items: center; line-height: 1.2; color: var(--gk-info); }
+.gk-seat__state[data-settling] b { color: var(--gk-ink); }
 .gk-benefits { display: grid; gap: var(--gk-s2); }
 .gk-benefits__small { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gk-s1); }
 .gk-benefits__small > :last-child { grid-column: 1 / -1; }
@@ -16051,7 +16055,12 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk-crewlist__name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .gk-crewlist__chip { min-height: 20px; padding: 0 5px; }
 .gk-crewlist__chip[data-tone='self'] { color: var(--gk-self); }
-.gk-crewlist__acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--gk-s1); }
+.gk-crewlist__acts { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gk-s1); }
+/* What a leader seldom does: quiet words beside the one full key (design audit 2026-12-30, B7). */
+.gk-crewlist__lead { display: inline-flex; }
+.gk-crewlist__lead .gk-btn--ghost { position: relative; isolation: isolate; padding-inline: 9px; font-size: var(--gk-t-small); letter-spacing: 0; }
+/* The plate is smaller than what the thumb hits. */
+.gk-crewlist__lead .gk-btn--ghost::before { position: absolute; z-index: -1; inset: 8px 2px; content: ''; border: 1px solid var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: var(--gk-metal-shadow); }
 .gk-clan__request, .gk-clan__danger, .gk-clan__confirm { display: grid; gap: var(--gk-s2); padding: var(--gk-s2) var(--gk-s3); }
 .gk-clan__confirm { border-color: color-mix(in srgb, var(--gk-hostile) 45%, var(--gk-glass-edge)); }
 .gk-clan__confirm > .gk-btn:last-child { justify-self: start; }
@@ -17021,6 +17030,9 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk-gemdrop__told > p { margin: 0; }
 .gk-gemdrop__sum { display: flex; align-items: center; gap: 6px; font-size: var(--gk-t-hero); line-height: 1.1; color: var(--gk-good); }
 .gk-gemdrop__sum[data-shut] { opacity: 0; }
+.gk-gemdrop__sums { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px var(--gk-s4); }
+.gk-gemdrop__sums > p { margin: 0; }
+.gk-gemdrop__sums[data-many] .gk-gemdrop__sum { font-size: var(--gk-t-head); }
 .gk-gemdrop__sum img { width: 28px; height: 28px; object-fit: contain; }
 .gk-gemdrop__line { font-size: var(--gk-t-body); line-height: 1.35; color: var(--gk-ink-2); }
 .gk-gemdrop__canvas { position: fixed; inset: 0 0 auto; z-index: 71; width: 100%; height: var(--app-h, 100dvh); pointer-events: none; }
@@ -20597,10 +20609,17 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 .gk-help__note { display: grid; gap: 2px; margin: 0; padding: var(--gk-s2) var(--gk-s3); font-size: var(--gk-t-body); }
 .gk-help__note .gk-help__name { white-space: normal; }
 .gk-help [role='status']:empty { display: none; }
-/* Handed over: the plate slides off to the mate's side, then its room closes. One row 80 ms after the other (`TURN_MS`). */
-.gk-help__row[data-going] { animation: gk-help-close 120ms ease-out calc(var(--turn) * 80ms + 140ms) both; }
-.gk-help__row[data-going] .gk-help__plate { animation: gk-help-go 160ms ease-out calc(var(--turn) * 80ms) both; }
-@keyframes gk-help-go { to { transform: translateX(60%); opacity: 0; } }
+/* Helped (`RowTime`): the seal comes down on the row under its time, sparks leave the steel; then the plate slides off and its room closes. */
+.gk-help__clock { position: relative; flex: none; }
+.gk-help__row[data-going] .gk-help__time { display: block; color: var(--gk-good); transform: translateY(-10px); transition: transform 120ms var(--gk-ease); }
+.gk-help__row[data-going] .gk-help__plate { overflow: visible; }
+/* Over the words, not beside them: they must not break anew under a blow. */
+.gk-help__cut { position: absolute; transform-origin: 100% 50%; top: calc(50% - 1px); right: 0; padding: 1px 6px; border: 1px solid var(--gk-metal-shadow); border-radius: var(--gk-r-sm); font-size: var(--gk-t-body); line-height: 1.2; white-space: nowrap; color: var(--gk-metal-shadow); background: var(--gk-good); transform: rotate(-4deg); animation: gk-help-seal 150ms cubic-bezier(0.6, 0, 0.9, 0.4) both; }
+.gk-help__cut::after { position: absolute; inset: 50% auto auto 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; content: ''; opacity: 0; pointer-events: none; background: url('/assets/vfx/library/impact-spark-3x3.webp') 0 0 / 300% 300%; animation: gk-sheet3-x 78ms steps(3, jump-none) 140ms 3, gk-sheet3-y 234ms steps(3, jump-none) 140ms, gk-sheet-on 234ms 140ms steps(1); }
+@keyframes gk-help-seal { from { transform: scale(2.6) rotate(-20deg); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(-4deg); opacity: 1; } }
+.gk-help__row[data-going] { animation: gk-help-close 120ms ease-out calc(var(--leave) + 160ms) forwards; }
+.gk-help__row[data-going] .gk-help__plate { animation: gk-help-go 160ms ease-in var(--leave) forwards; }
+@keyframes gk-help-go { from, to { overflow: hidden; } to { transform: translateX(60%); opacity: 0; } }
 @keyframes gk-help-close { from { grid-template-rows: 1fr; padding-bottom: 6px; } to { grid-template-rows: 0fr; padding-bottom: 0; } }
 
 /* ── The clan's week (v2 growth phase 13): one bar of four quarters over its four pods, what fills it, who did what ── */
@@ -20733,3 +20752,36 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 .gk-result__heroxp { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 3px; }
 .gk-result__heroxp > b { color: var(--gk-good); font: 700 13px/1 var(--gk-font-text); }
 .gk-result__heroready { display: flex; align-items: center; gap: 4px; margin-top: 3px; color: var(--gk-gold); font: 700 12px/1.3 var(--gk-font-text); }
+
+/* ── The Commander Ship on the launch sheet (`CommanderGoes`, design audit 2026-12-30): one ship, over the fleet's cards, and one switch ── */
+.gk-cgoes { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 0 10px; padding: 6px; }
+.gk-cgoes__berth { position: relative; display: grid; place-items: center; height: 104px; overflow: hidden; border: 1px solid var(--gk-metal-edge); background: url('/assets/v2base/kit/stage-back.webp') center 40% / cover no-repeat; }
+.gk-cgoes__berth img { width: 116px; height: 96px; object-fit: contain; filter: grayscale(0.7) brightness(0.6) drop-shadow(0 6px 5px var(--gk-outline)); transform: translateY(5px) scale(0.9); transition: transform 320ms var(--gk-pop), filter 200ms ease-out; }
+/* Taken along, it comes forward in its berth and its paint is lit. */
+.gk-cgoes[data-on] .gk-cgoes__berth { border-color: var(--gk-self); }
+.gk-cgoes[data-on] .gk-cgoes__berth img { filter: drop-shadow(0 8px 6px var(--gk-outline)); transform: none; }
+.gk-cgoes__words { display: grid; align-content: center; gap: 3px; min-width: 0; }
+.gk-cgoes__words p { margin: 0; }
+.gk-cgoes__name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gk-cgoes__name b { min-width: 0; font-size: var(--gk-t-head); line-height: 1.1; }
+.gk-cgoes__name span { flex: none; padding: 1px 7px; border: 1px solid var(--gk-metal-edge); background: var(--gk-metal-3); font: 700 var(--gk-t-small) / 1.35 var(--gk-font-text); }
+.gk-cgoes__ability { display: flex; align-items: center; gap: 6px; font: 700 var(--gk-t-small) / 1.2 var(--gk-font-text); }
+.gk-cgoes__ability img { flex: none; width: 30px; height: 30px; object-fit: contain; }
+.gk-cgoes__stats { display: flex; gap: 12px; font: 700 var(--gk-t-small) / 1.2 var(--gk-font-text); }
+.gk-cgoes__stats span { display: inline-flex; align-items: center; gap: 3px; }
+.gk-cgoes__stats .gk-glyph { width: 12px; height: 12px; }
+.gk-cgoes__stats span:first-child .gk-glyph { color: var(--gk-warn); }
+.gk-cgoes__stats span:last-child .gk-glyph { color: var(--gk-hostile); }
+.gk-cgoes__stats small { color: var(--gk-ink-2); font: inherit; font-weight: 500; }
+.gk-cgoes > .gk-toggle { grid-column: 1 / -1; margin-top: 6px; border-top: 1px solid var(--gk-metal-edge); }
+
+/* ── The context card with a picture of what it is about (design audit 2026-12-30: the fleet that attacked on its own) ── */
+.gk-ccard[data-art] { grid-template-columns: 62px minmax(0, 1fr) auto; grid-template-areas: "art head head" "art title actions" "art body body"; column-gap: 9px; padding: 6px 5px 7px 8px; }
+.gk-ccard__art { grid-area: art; display: grid; place-items: center; align-self: center; width: 62px; height: 62px; overflow: hidden; border: 1px solid var(--gk-metal-edge); background: linear-gradient(180deg, var(--gk-metal-3), var(--gk-void)); }
+.gk-ccard__art img { width: 56px; height: 56px; object-fit: contain; filter: drop-shadow(0 4px 3px var(--gk-outline)); }
+.gk-ccard[data-art] .gk-ccard__head { grid-template-columns: minmax(0, 1fr); }
+.gk-ccard[data-art] .gk-ccard__actions { align-self: center; }
+.gk-ccard__outcome { display: inline-flex; align-items: center; gap: 5px; color: var(--gk-good); font: 700 var(--gk-t-small) / 1.3 var(--gk-font-text); }
+.gk-ccard__outcome[data-won='false'] { color: var(--gk-warn); }
+.gk-ccard__outcome .gk-glyph { width: 14px; height: 14px; }
+.gk-ccard__outcome .gk-stars__star { width: 17px; height: 17px; }

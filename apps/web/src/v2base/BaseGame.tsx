@@ -20,7 +20,7 @@ import type { StoredResource } from '@astera/rules/base2d';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import { setBaseSeason } from '../i18n/names.js';
-import { BaseGameContext, BaseScreenContext, type BaseGame, type ChallengePage, type MockFight } from './baseGame.js';
+import { BaseGameContext, BaseScreenContext, type BaseGame, type ChallengeAsk, type ChallengePage, type MockFight } from './baseGame.js';
 import type { PushDestination } from '../platform/push.js';
 import { AutoRaidEnd } from './AutoRaidEnd.js';
 import { fightsAlone, knownAutoRaids, markAutoRaid, unseenAlone } from './autoRaid.js';
@@ -87,7 +87,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   const [watching, setWatching] = useState<{ id: string; from?: ReplayFrom | undefined; mock?: { back: ChallengePage | null } } | null>(null);
   /** A battle with nothing at stake (C3); one over the week's base ends on the challenge screen, asked open again. */
   const [mock, setMock] = useState<MockFight | null>(null);
-  const [challengeAsk, setChallengeAsk] = useState<ChallengePage | null>(null);
+  const [challengeAsk, setChallengeAsk] = useState<ChallengeAsk | null>(null);
   // An orbit ends on its own second: ask again then, for the raids and for what the fleet's going home changes.
   const now = serverNow();
   const next = nextRefresh(raids, now);
@@ -239,7 +239,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
         {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
         {visiting !== null && <VisitScreen target={visiting} onClose={() => { setVisiting(null); }} />}
         {watching !== null && <ReplayScreen raidId={watching.id} mock={watching.mock !== undefined} from={watching.from ?? 'START'} viewer={sideOf(watching)} onClose={() => { setWatching(null); setChallengeAsk(watching.mock?.back ?? null); }} />}
-        {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={() => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk(mock.kind === 'LESSON' ? 'LESSONS' : 'ATTACK'); }} />}
+        {mock && <MockBattle fight={mock} onRefused={onRefused} onDone={(take) => { setMock(null); if (mock.kind !== 'FRIENDLY') setChallengeAsk(take ? { take } : mock.kind === 'LESSON' ? 'LESSONS' : 'ATTACK'); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closeFight(fighting); }} onHome={() => { closeFight(fighting); value.openBase(); }} />}
         {sharing && <ShareStudio battle={sharing.battle} commander={commander} onClose={() => { setSharing(null); }} />}
       </Suspense>

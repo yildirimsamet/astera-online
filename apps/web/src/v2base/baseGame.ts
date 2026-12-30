@@ -24,6 +24,9 @@ export type MockFight =
 /** Where the challenge screen opens: the teaching battles, the week's attack side, or this or last week's list. */
 export type ChallengePage = 'LESSONS' | 'ATTACK' | 'THIS' | 'LAST';
 
+/** What the challenge screen is asked to open on: a page, or a chapter just won, its reward taken at once. */
+export type ChallengeAsk = ChallengePage | { take: LessonId };
+
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
 export interface BaseGame {
   raids: readonly RaidView[];

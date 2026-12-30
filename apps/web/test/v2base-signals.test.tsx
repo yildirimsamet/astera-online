@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SHIPS, starterBase, type BaseDoc } from '@astera/rules/base2d';
@@ -11,6 +12,7 @@ import { analyticsCommand } from '../src/api/analyticsCommands.js';
 import type { MiningRun, NotificationView, PendingThread } from '../src/api/schemas.js';
 import { baseSignalsSchema, type BaseSignal } from '../src/api/v2Schemas.js';
 import { BaseSignals } from '../src/galaxy/BaseSignals.js';
+import { toWorld } from '../src/galaxy/scene.js';
 import { SignalFocus } from '../src/galaxy/SignalFocus.js';
 import { BaseSignalChip } from '../src/screens/BaseSignalHud.js';
 import i18n from '../src/i18n/index.js';
@@ -28,6 +30,14 @@ const api = vi.hoisted(() => ({ baseSignals: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: () => null }));
 vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+/** The thing itself needs a WebGL canvas; what it is asked to be is the marker's to say. */
+vi.mock('../src/galaxy/SignalThing.js', () => ({ SignalThing: ({ look }: { look: string }) => <i data-thing={look} /> }));
+/** The frame loop belongs to the canvas: here a test runs it. */
+const frames = vi.hoisted(() => new Set<(state: unknown) => void>());
+vi.mock('../src/galaxy/visualFrame.js', async () => {
+  const { useEffect } = await import('react');
+  return { useVisualFrame: (run: (state: unknown) => void) => { useEffect(() => { frames.add(run); return () => { frames.delete(run); }; }); } };
+});
 const { useBaseSignals } = await import('../src/api/queries.js');
 
 const NOW = Date.now();
@@ -37,7 +47,7 @@ const signal = (over: Partial<BaseSignal> = {}): BaseSignal => ({ id: 's-1', at:
 const FUEL: Partial<BaseSignal> = { kind: 'FUEL', amount: { deuterium: 28 } };
 
 beforeEach(async () => { localStorage.clear(); await i18n.changeLanguage('tr'); });
-afterEach(async () => { cleanup(); vi.clearAllMocks(); await i18n.changeLanguage('en'); });
+afterEach(async () => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); await i18n.changeLanguage('en'); });
 
 describe('the server’s answer', () => {
   it('reads what each radar level leaves in it', () => {
@@ -100,6 +110,40 @@ describe('the marker', () => {
     expect(text()).toContain(`Terk edilmiş gemi · ${i18n.t('base2.ships.SWARM')}`);
   });
 
+  /** Design audit 2026-12-30 (B8): it was a flat icon, and a bare time beside it. */
+  it('is a thing in the galaxy as far as the radar knows it: an unknown one is the same whatever it holds, an empty echo is nothing', () => {
+    const thing = () => document.querySelector('[data-thing]')?.getAttribute('data-thing') ?? null;
+    for (const [kind, look] of [[undefined, 'ECHO'], ['CARGO', 'CARGO'], ['FUEL', 'FUEL'], ['WRECK', 'WRECK'], ['EMPTY', null]] as const) {
+      marker(signal(kind ? { kind } : {}));
+      expect([kind, thing()]).toEqual([kind, look]);
+      expect(document.querySelector('.base-signal__mark') !== null).toBe(look === null);
+      cleanup();
+    }
+  });
+  it('says what its time is: when it is gone, or when the Prospector is there', () => {
+    marker(signal());
+    expect(text()).toContain('1 sa 40 dk sonra kaybolur');
+    cleanup();
+    marker(signal({ status: 'outbound', departAt: at(-4.5), arriveAt: at(3.5) }));
+    expect(text()).toMatch(/Kazıcı 3 dk \d+ sn sonra orada/);
+  });
+
+  it('its tag is whole or not there: gone while the thing is off the screen', () => {
+    marker(signal());
+    const camera = new THREE.PerspectiveCamera(50, 350 / 812, 0.1, 1000);
+    const look = (x: number) => {
+      camera.position.set(toWorld({ x: 400, y: 0, z: 0 })[0] + x, 0, 10);
+      camera.updateMatrixWorld();
+      for (const run of frames) run({ camera, size: { width: 350, height: 812 } });
+      return document.querySelector<HTMLElement>('.base-signal__name')!.style;
+    };
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(140);
+    expect([look(0).visibility, look(0).transform]).toEqual(['', '']);
+    expect(look(1.5).transform).toMatch(/^translateX\(\d+px\)$/);
+    expect(look(8).visibility).toBe('hidden');
+    expect([look(0).visibility, look(0).transform]).toEqual(['', '']);
+  });
+
   it('an echo known to be empty gets no line that asks to go and look', () => {
     marker(signal({ kind: 'EMPTY' }), { hint: true });
     expect(document.querySelector('.base-signal__hint')).toBeNull();
@@ -159,6 +203,19 @@ describe('the card', () => {
     expect(document.querySelector('[data-signal-room]')?.textContent).toBe('Depondaki boş yer: 4K alaşım, 3K kristal ve 80 Döteryum. Sığmayan kaybolur.');
     fireEvent.click(screen.getByRole('button', { name: /Kazıcıyı gönder/ }));
     expect(onSend).toHaveBeenCalledOnce();
+  });
+
+  it('has a picture of what is known, and says what its time is', () => {
+    const art = () => document.querySelector('.gk-focus__toggle img')?.getAttribute('src') ?? null;
+    for (const [kind, file] of [[undefined, 'echo'], ['CARGO', 'cargo'], ['FUEL', 'fuel'], ['WRECK', 'wreck']] as const) {
+      card(signal(kind ? { kind } : {}), { open: false });
+      expect(art()).toBe(`/assets/v2base/signals/${file}.webp`);
+      expect(existsSync(join(process.cwd(), 'public', art()!))).toBe(true);
+      expect(words()).toContain('1 sa 40 dk sonra kaybolur');
+      cleanup();
+    }
+    card(signal({ kind: 'EMPTY' }), { open: false });
+    expect(art()).toBeNull();
   });
 
   it('radar 2 and 3: the kind, and that radar 4 shows the amount', () => {

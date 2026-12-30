@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { SHIPS, SIGNAL, type StoredResource } from '@astera/rules/base2d';
 import type { BaseSignal } from '../api/v2Schemas.js';
 import { CostLine, GameButton, GameHold, Glyph } from '../game-ui/index.js';
-import { SIGNAL_GLYPH, radarShowsMore, signalName } from '../lib/baseSignal.js';
+import { SIGNAL_ART, SIGNAL_GLYPH, radarShowsMore, signalLook, signalName } from '../lib/baseSignal.js';
 import { haulAtBase } from '../lib/collect.js';
 import { compact } from '../lib/format.js';
 import { countdown, duration } from '../lib/time.js';
@@ -41,6 +41,7 @@ export function SignalFocus({ signal, now, miner, backAt, launchBlock = null, ba
   const { t, i18n } = useTranslation();
   const shipArt = useShipArt();
   const { kind, amount } = signal;
+  const look = signalLook(signal);
   const flying = signal.status === 'outbound';
   const left = signal.expiresAt.getTime() - now;
   const arrives = signal.arriveAt ? t('base2.signal.arrives', { time: countdown(signal.arriveAt.getTime() - now) }) : '';
@@ -83,11 +84,11 @@ export function SignalFocus({ signal, now, miner, backAt, launchBlock = null, ba
   );
 
   return (
-    <Shell glyph={kind ? SIGNAL_GLYPH[kind] : 'help'} tone="self" eyebrow={t('base2.signal.eyebrow')} title={signalName(t, signal)}
+    <Shell {...(look ? { art: <img src={SIGNAL_ART[look]} alt="" draggable={false} className="base-signal-art" /> } : {})} glyph={kind ? SIGNAL_GLYPH[kind] : 'help'} tone="self" eyebrow={t('base2.signal.eyebrow')} title={signalName(t, signal)}
       open={open} onToggle={onToggle} onClose={onClose}
       // Open, the same facts stand below with their names.
       summary={!open && <span>{holds !== null && <><span className="gk-tone-self">{holds}</span>{' · '}</>}
-        {flying ? arrives : <>{countdown(left)}{' · '}{t('base2.signal.flightShort', { time: duration(signal.minutes) })}</>}</span>}
+        {flying ? arrives : <>{t('base2.signal.fades', { time: countdown(left) })}{' · '}{t('base2.signal.flightShort', { time: duration(signal.minutes) })}</>}</span>}
       peek={key} actions={key}>
       <div className="gk-mine">
         {(!flying || holds !== null) && <div className="gk-well gk-figures gk-figures--well gk-figures--two">

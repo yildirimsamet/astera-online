@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
 import {
-  QUICK_RAIDS, REVENGE_MS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, commandPadBuilt, commanderStatsAt, researchLevel, settleDoc, type CapsuleCounts,
+  QUICK_RAIDS, REVENGE_MS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, commandPadBuilt, researchLevel, settleDoc, type CapsuleCounts,
 } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -24,7 +24,7 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { AutoAttackSwitch } from './AutoAttackSwitch.js';
 import { CapsulePicks, capsulesGoing } from './CapsulePicks.js';
-import { COMMANDER_PORTRAIT } from './commanderRunway.js';
+import { CommanderGoes } from './CommanderGoes.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { shieldCost, shieldLine } from './ownShield.js';
@@ -84,7 +84,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);
   const total = fleetCount(sending);
   // It flies with a fleet, never alone (owner 2026-12-29).
-  const commanderOpen = !commanderAway && total > 0, commanderGoes = commander !== null && commanderOpen && withCommander;
+  const commanderGoes = commander !== null && !commanderAway && total > 0 && withCommander;
   const stays = types.reduce((n, s) => n + (ready[s] ?? 0), 0) - total;
   const flying = plan.minutes > 0;
   // A neutral base costs no shield; a shield over before the fleet arrives has nothing to lose.
@@ -122,22 +122,11 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, leaves
         </div>
       )}>
       <div className="gk gk-launch">
+        {commander && types.length > 0 && (
+          <CommanderGoes commander={commander} goes={commanderGoes} closed={commanderAway ? 'launchAway' : total > 0 ? null : 'launchAlone'} onChange={setWithCommander} />
+        )}
         {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD')} title={t('base2.raid.noShips')} body="" /> : (
           <div className="gk-unitgrid">
-            {commander && (() => {
-              const figures = commanderStatsAt(commander.hull, commander.level);
-              return (
-                <UnitCard data-commander-card="" name={t(`base2.commander.hulls.${commander.hull}.name`)} art={COMMANDER_PORTRAIT[commander.hull]} home={commanderAway ? 0 : 1} max={commanderOpen ? 1 : 0} chosen={commanderGoes ? 1 : 0}
-                  onChange={(n) => { setWithCommander(n > 0); }}
-                  badge={t('base2.commander.level', { level: commander.level })}
-                  extra={commanderOpen ? t('base2.commander.launchFree') : <span className="gk-cship__closed">{t(commanderAway ? 'base2.commander.launchAway' : 'base2.commander.launchAlone')}</span>}
-                  stats={[
-                    { id: 'attack', glyph: 'attack', label: t('base2.commander.stats.dps'), short: t('base2.launch.card.dps'), value: compact(Math.round(figures.dps)) },
-                    { id: 'hull', glyph: 'heart', label: t('base2.commander.stats.hp'), short: t('base2.launch.card.hp'), value: compact(Math.round(figures.hp)) },
-                    { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), short: t('base2.launch.card.fuel'), value: '0' },
-                  ]} />
-              );
-            })()}
             {types.map((s) => {
               // What it hits (or mends) and how much it holds, at its researched level with research and parts (owner 2026-12-18, 12-24), then speed and fuel.
               const figures = settled ? shipStats(s, researchLevel(settled, s), shipLiftOf(settled, s)) : shipStats(s, 1);

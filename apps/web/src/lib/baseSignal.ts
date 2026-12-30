@@ -8,6 +8,14 @@ import { compact } from './format.js';
 /** SIGNALS NEAR THE BASE (owner 2026-12-26): what the radar has told of one, in words. What it has not told is not here to say. */
 export const SIGNAL_GLYPH: Record<SignalKind, GlyphId> = { CARGO: 'crate', FUEL: 'fuel', WRECK: 'damaged', EMPTY: 'target' };
 
+/** What stands in the galaxy for it: what the radar has made of it, or its echo while it has not. An echo known to be empty is nothing. */
+export type SignalLook = 'ECHO' | Exclude<SignalKind, 'EMPTY'>;
+export const signalLook = ({ kind }: Pick<BaseSignal, 'kind'>): SignalLook | null => (kind === 'EMPTY' ? null : kind ?? 'ECHO');
+/** Its picture on the card. */
+export const SIGNAL_ART: Record<SignalLook, string> = {
+  ECHO: '/assets/v2base/signals/echo.webp', CARGO: '/assets/v2base/signals/cargo.webp', FUEL: '/assets/v2base/signals/fuel.webp', WRECK: '/assets/v2base/signals/wreck.webp',
+};
+
 export const signalName = (t: TFunction, signal: Pick<BaseSignal, 'kind'>): string =>
   (signal.kind ? t(`base2.signal.kind.${signal.kind}`) : t('unknownSignal.title'));
 

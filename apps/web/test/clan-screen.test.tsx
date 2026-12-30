@@ -449,6 +449,23 @@ describe('clan command surface', () => {
     expect(old).toEqual([]);
   });
 
+  /** Design audit 2026-12-30 (B6): "11 h 59 …" stood there cut and unnamed. */
+  it('a seat still settling in says so, with the hours left', () => {
+    show({ ...member, members: member.members.map((entry) => entry.playerId === 'player-ada' ? { ...entry, mature: false, matureAt: new Date(Date.now() + 11.5 * 3_600_000) } : entry) });
+    const seat = screen.getByRole('listitem', { name: i18n.t('clan.seats.memberLabel', { slot: 2, name: 'Ada' }) });
+    expect(seat).toHaveTextContent(i18n.t('clan.seats.settling'));
+    expect(seat).toHaveTextContent('11h');
+  });
+
+  /** B7: three keys of one weight stood on every mate. What a leader seldom does is quiet beside the battle. */
+  it('on a mate the friendly battle is the one full key; what a leader does stands quiet beside it', async () => {
+    show(member, true, undefined, null, baseViewSchema.parse({ km: 5, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'planet-me', version: 1, serverNow: now.getTime(), doc: starterBase(now.getTime()) }));
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Members' }));
+    const quiet = [screen.getByRole('button', { name: 'Remove Ada' }), screen.getByRole('button', { name: 'Transfer leadership to Ada' })];
+    for (const key of quiet) expect(key.className).toContain('gk-btn--ghost');
+    expect(screen.getByRole('button', { name: `${i18n.t('base2.friendly.title')}: Ada` }).className).not.toContain('gk-btn--ghost');
+  });
+
   it('names the treasury that disbanding burns and sends explicit acknowledgement', async () => {
     const { api, client } = show({ ...member, clan: { ...member.clan, mature: true, matureAt: now } });
     client.setQueryData(keys.clanWar, {

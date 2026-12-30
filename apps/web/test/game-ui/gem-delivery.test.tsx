@@ -7,6 +7,8 @@ vi.mock('../../src/lib/sound.js', async (actual) => ({ ...await actual<Record<st
 const { DROP_MS, FLY_LAST_MS, OPEN_MS, PAD, SETTLED_MS, gemAt, gemsFor, podAt, pour, takenFrom } = await import('../../src/game-ui/gemDelivery.js');
 const { GemDelivery } = await import('../../src/game-ui/GemDelivery.js');
 
+const { RESOURCE_ART, V2_ART } = await import('../../src/ui/assets.js');
+
 /**
  * PAID GEMS ARE DELIVERED (owner 2026-12-23: "En önemli anlardan birisi"; UI-07 three beats, UI-08 certainty first): a cargo pod
  * drops onto the pad, its lid blows open, the gems pour out and fall, and a press sends them to the counter.
@@ -126,6 +128,30 @@ describe('the delivery on screen', () => {
     await run(600);
     expect(drew.some((src) => src.includes('pod-closed'))).toBe(true);
     expect(heard).toContain('landHeavy');
+  });
+
+  /** B4 (design audit 2026-12-30): a reward without gems opens from the same pod, its metal pours and flies to its own counters. */
+  it('brings metal as well: each kind says its sum, pours in its own picture and flies to its own counter', async () => {
+    const drew: string[] = [];
+    const pen = new Proxy({}, { get: (_, key) => (key === 'drawImage' ? (img: HTMLImageElement) => { drew.push(img.src); } : () => undefined), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as CanvasRenderingContext2D);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(320);
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    const asked = new Set<string>(), done = vi.fn(), land = vi.fn();
+    render(<GemDelivery gems={0} cargo={{ alloy: 40_000, crystal: 30_000 }} title="Klan haftası" unit="Elmas" action="Topla"
+      counter={(kind) => { asked.add(kind); return undefined; }} onCollect={() => undefined} onLand={land} onDone={done} />);
+    expect(screen.getByLabelText('+40.000 Alaşım')).toBeInTheDocument();
+    expect(screen.getByLabelText('+30.000 Kristal')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Elmas/)).toBeNull();
+    await run(4_000);
+    expect(drew.some((src) => src.endsWith(RESOURCE_ART.alloy))).toBe(true);
+    expect(drew.some((src) => src.endsWith(RESOURCE_ART.crystal))).toBe(true);
+    expect(drew.some((src) => src.endsWith(V2_ART.gem))).toBe(false);
+    press();
+    await run(FLY_LAST_MS + 200);
+    expect([...asked].sort()).toEqual(['alloy', 'crystal']);
+    expect(land).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledTimes(1);
   });
 
   it('left before it ends, it stops: nothing sounds or reports after', async () => {

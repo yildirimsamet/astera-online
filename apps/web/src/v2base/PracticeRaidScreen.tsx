@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
@@ -39,12 +39,16 @@ const threw = (s: LiveRaid): boolean => s.commands.some((c) => 'capsule' in c);
  *  2. Mid-field freeze: select Sniper card -> focus-target Enemy Sniper
  *  3. Mid-siege freeze: select a Capsule -> drop onto the attacking army
  */
-export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, onAgain, onFought, onDone, clanFlag = null }: {
+export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, brief = null, prize, onAgain, onFought, onDone, clanFlag = null }: {
   session?: () => LiveRaid;
   /** "Attack": begins the battle on the phone (the first battle outpost by default). */
   start?: (s: LiveRaid) => void;
   /** The first battle's stops and pointers; off where a commander practises what they already know. */
   lessons?: boolean;
+  /** What battle this is, said while the side is chosen. */
+  brief?: ReactNode;
+  /** What winning it pays, still to be taken (`RaidEnd`). */
+  prize?: { told: ReactNode; label: string; onTake: () => void } | undefined;
   /** "Try again" at the end, with the battle just fought (its fleet and line-up). */
   onAgain?: (fought: LiveRaid) => void;
   /** The battle has ended: once, with the tick it was ended by hand at. */
@@ -234,13 +238,14 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
           out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endTick.current = endBattle(live).endTick; setOver(true); }, ...(onAgain ? { note: t('base2.mock.endNote') } : {}) }
             : { label: t(onAgain ? 'base2.mock.back' : 'base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
+      {live.phase === 'SCOUT' && live.step === 'SIDE' && brief}
       <FormationDragGhost drag={formationDrag.drag} />
       {!ended && <BattleBanners opening={opening} score={score} />}
       {warm && <PracticeBattleCoach phase={formationDrag.drag ? null : lessonPhase} projectedRef={projectedRef} />}
       <ArrivalCurtain warm={warm} />
       {ended && (
         <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false} mock={onAgain !== undefined}
-          onAgain={onAgain && (() => { onAgain(live); })}
+          prize={prize} onAgain={onAgain && (() => { onAgain(live); })}
           fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
       )}
     </div>
