@@ -1,13 +1,14 @@
 import {
   CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
-  type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
+  type CapsuleCounts, type CapsuleType, type CommanderHull, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
-import { newTally, tallyField, type FieldTally } from './fieldStory.js';
+import { newTally, siegeBefore, tallyField, tallySiege, type FieldTally } from './fieldStory.js';
 import {
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
-  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle, takesCapsule, takesOrders,
-  type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
-  type FieldShip, type FocusCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
+  HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand,
+  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked, queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders,
+  type BaseSide, type BattleCommand, type AbilityBlock, type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
+  type FieldShip, type FocusCommand, type HeroAbilityCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
 /**
@@ -31,6 +32,8 @@ export interface LiveRaid {
   formFrom: number;
   /** A field was touched while choosing: "attack from here?" waits for yes or no. */
   asking: boolean;
+  /** No base behind the field, a pirate fleet's battle (owner 2026-12-26): no side to choose, and the field's end is the battle's. */
+  fieldOnly: boolean;
   layout: SiegeLayoutItem[];
   fleet: FleetShip[];
   capsules: CapsuleCounts;
@@ -77,8 +80,17 @@ export interface LiveRaid {
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
   fieldEvents: FieldEvent[];
-  /** The report card's tally of the field (`fieldStory`), every step, drawn or not. */
+  /** The report card's tally of the battle (`fieldStory`), every step, drawn or not. */
   tally: FieldTally;
+  /** What the battle was begun with, to make it again from its start (`replayAgain`); null before it. */
+  begun: BattleGiven | null;
+}
+
+/** The server's answer to the commit. */
+export interface BattleGiven {
+  seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; formation: Formation;
+  loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; fieldOnly?: boolean; boosts?: SiegeBoosts; startedAt?: number;
+  attackerCommander?: BattleCommander; defenderCommander?: BattleCommander;
 }
 
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
@@ -92,15 +104,18 @@ export function scoutSession(input: {
   offer?: Record<StoredResource, number>;
   hold?: Record<StoredResource, number>;
   silenced?: boolean;
+  fieldOnly?: boolean;
   defence?: { fleet: FleetShip[]; formation: Formation };
 }): LiveRaid {
   const fleet = input.fleet.map((f) => ({ ...f }));
-  return {
-    raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
+  const s: LiveRaid = {
+    raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, fieldOnly: input.fieldOnly ?? false, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null, dragged: null,
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
-    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), begun: null, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
+  if (s.fieldOnly) confirmSide(s);
+  return s;
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -260,11 +275,10 @@ export function commitRefused(s: LiveRaid): void {
 }
 
 /** The server's answer to the commit: the whole base, the home fleet, its formation and the seed; the battle starts. */
-export function beginBattle(s: LiveRaid, battle: {
-  seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; formation: Formation;
-  loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; boosts?: SiegeBoosts; startedAt?: number;
-}): void {
+export function beginBattle(s: LiveRaid, battle: BattleGiven): void {
+  s.begun = battle;
   s.silenced = battle.silenced ?? false;
+  s.fieldOnly = battle.fieldOnly ?? false;
   s.startedAt = battle.startedAt ?? null;
   if (battle.hold) s.hold = battle.hold;
   s.loot = battle.loot ?? null;
@@ -272,18 +286,82 @@ export function beginBattle(s: LiveRaid, battle: {
   const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: landAll(s) };
   s.battle = createBattle({
     layout: battle.layout, seed: battle.seed, fleet: s.fleet, plan, held: battle.garrisons, formation: battle.formation,
-    silenced: s.silenced, ...(battle.boosts ? { boosts: battle.boosts } : {}),
+    silenced: s.silenced, ...(s.fieldOnly ? { fieldOnly: true } : {}), ...(battle.boosts ? { boosts: battle.boosts } : {}),
+    ...(battle.attackerCommander ? { attackerCommander: battle.attackerCommander } : {}),
+    ...(battle.defenderCommander ? { defenderCommander: battle.defenderCommander } : {}),
   });
   s.siege = s.battle.siege;
   if (s.commands.length === 0) { s.commands = [plan]; s.sent = 1; }
   for (const c of s.commands) if (!isPlanCommand(c)) {
     if (isCapsuleCommand(c)) queueBattleCapsules(s.battle, [c]);
+    else if (isHeroAbilityCommand(c)) queueHeroAbility(s.battle, c);
     else if (isFocusCommand(c)) focusShips(s.battle, c);
     else orderShips(s.battle, c);
   }
+  // The mother ship stands behind the line-up its escort began in (`motherSpot`), however the battle was opened.
+  if (s.fieldOnly) Object.assign(s, { side: plan.side, defence: { fleet: battle.garrisons.flatMap((g) => g.ships), formation: battle.formation } });
   // The ships chosen while lining up stay chosen (a group picked there is sent at a building); the card in hand goes.
   s.chosenType = null;
   s.phase = 'LIVE';
+}
+
+export interface HeroAbilityStatus {
+  hull: CommanderHull;
+  level: number;
+  alive: boolean;
+  hpRatio: number;
+  cdSeconds: number;
+  cdTotalSeconds: number;
+  activeSeconds: number;
+  ready: boolean;
+  /** Why it cannot be used now: no ship, on its way back, or nothing it would do anything to. */
+  blocked: AbilityBlock | null;
+  activesUsed: number;
+}
+
+/** Live HUD status of the attacking Commander Ship's active ability (fixed slot; stays visible on death with `alive: false`). */
+export function heroAbilityStatus(s: LiveRaid): HeroAbilityStatus | null {
+  const b = s.battle;
+  if (!b) return null;
+  const inSiege = b.phase === 'SIEGE';
+  const siegeRt = inSiege ? b.siege.commanderRuntime : undefined;
+  const fieldRt = b.field.commanderRuntime?.ATTACK;
+  if (!fieldRt) return null;
+  const unit = siegeRt ? b.siege.units[siegeRt.unitIdx] : b.field.ships[fieldRt.shipIdx];
+  const alive = Boolean(unit?.alive);
+  const hpRatio = alive && unit && unit.maxHp > 0 ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 0;
+  const activeCd = siegeRt ? siegeRt.activeCd : fieldRt.activeCd;
+  const activeLeft = siegeRt ? siegeRt.activeLeft : fieldRt.activeLeft;
+  const activesUsed = siegeRt ? siegeRt.activesUsed : fieldRt.activesUsed;
+  const last = s.commands.findLast(isHeroAbilityCommand);
+  const cdSeconds = activeCd / MEYDAN.tickRate;
+  const cdTotalSeconds = (activesUsed === 0 ? HERO_ABILITY_INITIAL_TICKS : HERO_ABILITY_CD_TICKS) / MEYDAN.tickRate;
+  // The engine's own rule: an open button always works, and a shut one says why. A tap given and not played yet shuts it too.
+  const blocked = last && last.tick >= b.tick ? 'COOLDOWN' : commanderAbilityBlocked(b);
+  const ready = s.phase === 'LIVE' && blocked === null;
+  return {
+    hull: fieldRt.hull,
+    level: fieldRt.level,
+    alive,
+    hpRatio,
+    cdSeconds,
+    cdTotalSeconds,
+    activeSeconds: activeLeft / MEYDAN.tickRate,
+    ready,
+    blocked,
+    activesUsed,
+  };
+}
+
+/** Fires the Commander Ship's manual active ability at the current battle tick and queues `HeroAbilityCommand` for checkpoints. */
+export function triggerHeroAbility(s: LiveRaid): HeroAbilityCommand | null {
+  const b = s.battle;
+  const st = heroAbilityStatus(s);
+  if (!b || !st?.ready) return null;
+  const cmd: HeroAbilityCommand = { tick: b.tick, hero: true };
+  s.commands.push(cmd);
+  queueHeroAbility(b, cmd);
+  return cmd;
 }
 
 /** The opening's hold: the ships stand where they were set while the camera comes over them and the screen changes. */
@@ -306,7 +384,9 @@ export function openBattle(s: LiveRaid): void {
 function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
   s.before = shipsAt(b);
   const onField = b.phase === 'FIELD';
+  const siege = onField ? null : siegeBefore(b.siege);
   stepBattle(b);
+  if (siege) tallySiege(s.tally, b.tick, siege, b.siege);
   if (onField && b.field.events.length > 0) {
     tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
     if (!quiet) s.fieldEvents.push(...b.field.events);

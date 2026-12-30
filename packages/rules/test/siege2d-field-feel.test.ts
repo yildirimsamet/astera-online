@@ -5,6 +5,7 @@ import {
   FIELD_ROLE, FORMATIONS, MEYDAN, MIN_REACH, createField, fieldOutcome, formationPlaces, stepField,
   type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
+import { homeLine } from './homeLine.js';
 
 /**
  * THE FIELD READS (owner 2026-12-07: "kim ne yapıyor görebiliyorum, anlayabiliyorum"). Notebook §9.1 K1–K4: the field has
@@ -15,7 +16,7 @@ const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 3): FleetShip[
   Object.entries(comp).flatMap(([ship, n]) => Array.from({ length: n }, () => ({ ship: ship as ShipType, level, hpLost: 0 })));
 const MIXED = fleetOf({ SHIELD: 3, SWARM: 3, SNIPER: 6, BOMBER: 3, HUNTER: 3, REPAIR: 1, LANCER: 2, ASSASSIN: 2 });
 const field = (attack: readonly FleetShip[], defence: readonly FleetShip[], seed = 1, a: Formation = 'STANDARD', d: Formation = 'STANDARD'): FieldState =>
-  createField({ seed, attack: { fleet: attack, places: formationPlaces(attack, a, 'ATTACK') }, defence: { fleet: defence, formation: d } });
+  createField({ seed, attack: { fleet: attack, places: homeLine(attack, a) }, defence: { fleet: defence, formation: d } });
 const seconds = (s: FieldState): number => s.tick / MEYDAN.tickRate;
 const gap = (a: FieldShip, b: FieldShip): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) - a.radius - b.radius;
 const CLOSE: readonly ShipType[] = ['SWARM', 'SHIELD', 'GUARDIAN', 'HUNTER', 'ASSASSIN'];

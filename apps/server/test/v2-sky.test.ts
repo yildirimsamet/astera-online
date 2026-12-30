@@ -70,15 +70,15 @@ describe('v2 a fleet over a base, in the galaxy', () => {
     expect((await contacts()).some((c) => c.engagement)).toBe(false);
   });
 
-  it('a battle under way is fought over the target for everyone, as long as it lasts', async () => {
+  it('a battle under way is fought over the target for everyone, as long as one led by hand may last', async () => {
     t.clock.set(arriveAt);
     await t.tick();
     const from = new Date(arriveAt.getTime() + 60_000);
-    const to = new Date(from.getTime() + 180_000);
-    await t.db.update(v2Raids).set({ status: 'ACTIVE', committedAt: from, ttlAt: to, lastHeartbeatAt: from });
+    // An automatic battle ends sooner: the galaxy is not told, its defender would read it (owner 2026-12-26).
+    await t.db.update(v2Raids).set({ status: 'ACTIVE', committedAt: from, ttlAt: new Date(from.getTime() + 90_000), lastHeartbeatAt: null, auto: true });
     t.clock.set(new Date(from.getTime() + 5000));
     const [fight] = (await contacts()).filter((c) => c.engagement);
-    expect(fight?.engagement).toMatchObject({ arriveAt: from, endsAt: to });
+    expect(fight?.engagement).toMatchObject({ arriveAt: from, endsAt: new Date(from.getTime() + 225_000) });
     await t.db.update(v2Raids).set({ status: 'SCOUTING', committedAt: null });
     expect((await contacts()).some((c) => c.engagement)).toBe(false);
   });

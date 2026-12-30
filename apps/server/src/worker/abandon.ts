@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { resolveUnknownSignalSpawn } from '../services/unknownSignal.js';
+import { hasBaseSignals, resolveSignalSpawn } from '../services/v2/signal.js';
 import { deuteriumOf, fleetCount, fleetEntries } from '@astera/rules';
 import type { Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
@@ -284,7 +285,8 @@ export async function abandon(db: Db, event: EventRow, clock: Clock): Promise<bo
   if (!event.refId) return false;
   switch (event.kind) {
     case 'unknown_signal_spawn':
-      await db.transaction(tx => resolveUnknownSignalSpawn(tx, event.refId!, event.resolveAt, clock, true));
+      await db.transaction(async tx => await hasBaseSignals(tx, event.seasonId)
+        ? resolveSignalSpawn(tx, event.refId!, event.resolveAt, clock, true) : resolveUnknownSignalSpawn(tx, event.refId!, event.resolveAt, clock, true));
       return true;
     case 'mission_arrival':
       return abandonMission(db, event.refId, clock.now());

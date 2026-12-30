@@ -45,7 +45,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / Commit your fleet', title: 'Every launch is a decision.', paragraphs: ['Each ship type has its own job: one draws fire, one strikes from afar, one repairs the others. The slowest ship you pick sets the pace.', 'First you meet the defending fleet in open space, then you break into the base. You place your ships and give them targets. A cargo rocket brings the loot home.'], link: 'Battle and stars' },
       { label: '04 / Find your people', title: 'Fight for trophies. Stand with a clan.', paragraphs: ['Trophies decide your place in the ranking. A rival with more trophies is worth more.', 'A clan has its own chat, and its members cannot attack each other.'], link: 'Trophies and clans' },
     ],
-    shipsTitle: 'A purpose for every hull.', shipsIntro: 'Three of the thirteen ship types. Choose the job before you choose the ship.',
+    shipsTitle: 'A purpose for every hull.', shipsIntro: 'Three of the sixteen ship types. Choose the job before you choose the ship.',
     shipNames: ['Swarm', 'Sniper', 'Shield'], ships: ['Cheap and many. It flies ahead and draws the fire.', 'Hits from afar but is fragile. It wants a tough ship in front.', 'Very tough. It covers the ships behind it.'],
     startTitle: 'Your first orders.', steps: [
       { title: 'Try the game', body: 'Start on a practice base. Build, train ships and fight a battle before you create an account.' },
@@ -73,7 +73,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / Filonu gönder', title: 'Her kalkış bir karardır.', paragraphs: ['Her gemi türünün kendi görevi vardır: biri ateşi üstüne çeker, biri uzaktan vurur, biri diğerlerini onarır. Seçtiğin en yavaş gemi filonun hızını belirler.', 'Önce savunan filoyla meydanda karşılaşırsın, sonra üsse girersin. Gemilerini sen dizer, hedeflerini sen gösterirsin. Ganimeti kargo roketi eve getirir.'], link: 'Savaş ve yıldızlar' },
       { label: '04 / Ekibini bul', title: 'Kupa için savaş. Klanınla yan yana dur.', paragraphs: ['Sıralamadaki yerini kupa belirler. Kupası senden yüksek olan rakip daha çok kupa verir.', 'Klanın kendi sohbeti vardır ve aynı klandaki oyuncular birbirine saldıramaz.'], link: 'Kupa ve klan' },
     ],
-    shipsTitle: 'Her geminin bir görevi var.', shipsIntro: 'On üç gemi türünden üçü. Önce görevi, sonra gemiyi seç.',
+    shipsTitle: 'Her geminin bir görevi var.', shipsIntro: 'On altı gemi türünden üçü. Önce görevi, sonra gemiyi seç.',
     shipNames: ['Sürü', 'Nişancı', 'Kalkan'], ships: ['Ucuz ve kalabalık. Önde uçar ve ateşi üstüne çeker.', 'Uzaktan vurur ama dayanıksızdır. Önünde dayanıklı bir gemi ister.', 'Çok dayanıklıdır. Arkasındaki gemileri korur.'],
     startTitle: 'İlk emirlerin.', steps: [
       { title: 'Oyunu dene', body: 'Bir eğitim üssünde başla. Hesap açmadan önce yapı kur, gemi üret ve bir savaş yap.' },
@@ -99,7 +99,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / Engager votre flotte', title: 'Chaque départ est une décision.', paragraphs: ['Chaque type de vaisseau a son rôle : l’un attire les tirs, un autre frappe de loin, un autre répare. Le vaisseau choisi le plus lent fixe la vitesse.', 'Vous affrontez d’abord la flotte de défense dans l’espace, puis vous entrez dans la base. Vous placez vos vaisseaux et leur donnez des cibles. Une fusée cargo rapporte le butin.'], link: 'Bataille et étoiles' },
       { label: '04 / Trouver vos alliés', title: 'Combattez pour les trophées. Avancez avec un clan.', paragraphs: ['Les trophées décident de votre place au classement. Un rival qui en a plus que vous en rapporte plus.', 'Un clan a sa propre discussion, et ses membres ne peuvent pas s’attaquer entre eux.'], link: 'Trophées et clans' },
     ],
-    shipsTitle: 'Un rôle pour chaque coque.', shipsIntro: 'Trois des treize types de vaisseaux. Choisissez le rôle avant le vaisseau.', shipNames: ['Essaim', 'Tireur', 'Bouclier'], ships: ['Peu cher et nombreux. Il vole devant et attire les tirs.', 'Frappe de loin mais reste fragile. Il lui faut un vaisseau résistant devant.', 'Très résistant. Il couvre les vaisseaux derrière lui.'],
+    shipsTitle: 'Un rôle pour chaque coque.', shipsIntro: 'Trois des seize types de vaisseaux. Choisissez le rôle avant le vaisseau.', shipNames: ['Essaim', 'Tireur', 'Bouclier'], ships: ['Peu cher et nombreux. Il vole devant et attire les tirs.', 'Frappe de loin mais reste fragile. Il lui faut un vaisseau résistant devant.', 'Très résistant. Il couvre les vaisseaux derrière lui.'],
     startTitle: 'Vos premiers ordres.', steps: [
       { title: 'Essayer le jeu', body: 'Commencez sur une base d’entraînement. Construisez, produisez des vaisseaux et livrez une bataille avant de créer un compte.' },
       { title: 'Créer votre commandant', body: 'Choisissez le nom de votre commandant après l’entraînement. Vous jouez déjà ? Connectez-vous pour retrouver votre base.' },
@@ -123,7 +123,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / Die Flotte entsenden', title: 'Jeder Start ist eine Entscheidung.', paragraphs: ['Jeder Schiffstyp hat seine Aufgabe: Einer zieht das Feuer auf sich, einer trifft aus der Ferne, einer repariert die anderen. Das langsamste gewählte Schiff bestimmt das Tempo.', 'Zuerst triffst du im freien Raum auf die verteidigende Flotte, dann dringst du in die Basis ein. Du stellst deine Schiffe auf und gibst ihnen Ziele. Eine Frachtrakete bringt die Beute nach Hause.'], link: 'Schlacht und Sterne' },
       { label: '04 / Verbündete finden', title: 'Kämpfe um Trophäen. Steh zu deinem Clan.', paragraphs: ['Trophäen bestimmen deinen Platz in der Rangliste. Ein Rivale mit mehr Trophäen bringt mehr.', 'Ein Clan hat seinen eigenen Chat, und seine Mitglieder können sich nicht angreifen.'], link: 'Trophäen und Clans' },
     ],
-    shipsTitle: 'Für jeden Rumpf eine Aufgabe.', shipsIntro: 'Drei der dreizehn Schiffstypen. Wähle zuerst die Aufgabe, dann das Schiff.', shipNames: ['Schwarm', 'Scharfschütze', 'Schild'], ships: ['Billig und zahlreich. Er fliegt voraus und zieht das Feuer auf sich.', 'Trifft aus der Ferne, hält aber wenig aus. Er braucht ein robustes Schiff davor.', 'Sehr robust. Er deckt die Schiffe dahinter.'],
+    shipsTitle: 'Für jeden Rumpf eine Aufgabe.', shipsIntro: 'Drei der sechzehn Schiffstypen. Wähle zuerst die Aufgabe, dann das Schiff.', shipNames: ['Schwarm', 'Scharfschütze', 'Schild'], ships: ['Billig und zahlreich. Er fliegt voraus und zieht das Feuer auf sich.', 'Trifft aus der Ferne, hält aber wenig aus. Er braucht ein robustes Schiff davor.', 'Sehr robust. Er deckt die Schiffe dahinter.'],
     startTitle: 'Deine ersten Befehle.', steps: [
       { title: 'Das Spiel ausprobieren', body: 'Beginne auf einer Übungsbasis. Baue, stelle Schiffe her und kämpfe eine Schlacht, bevor du ein Konto erstellst.' },
       { title: 'Kommandanten erstellen', body: 'Wähle nach der Übung den Namen deines Kommandanten. Spielst du schon? Melde dich an und mach mit deiner Basis weiter.' },
@@ -147,7 +147,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / Envía tu flota', title: 'Cada despegue es una decisión.', paragraphs: ['Cada tipo de nave tiene su función: una atrae el fuego, otra ataca de lejos, otra repara a las demás. La nave elegida más lenta marca el ritmo.', 'Primero te enfrentas a la flota defensora en el espacio y después entras en la base. Tú colocas las naves y les das objetivos. Un cohete de carga trae el botín a casa.'], link: 'Batalla y estrellas' },
       { label: '04 / Encuentra aliados', title: 'Lucha por trofeos. Avanza con tu clan.', paragraphs: ['Los trofeos deciden tu puesto en la clasificación. Un rival con más trofeos da más.', 'Un clan tiene su propio chat y sus miembros no pueden atacarse entre sí.'], link: 'Trofeos y clanes' },
     ],
-    shipsTitle: 'Una función para cada nave.', shipsIntro: 'Tres de los trece tipos de nave. Elige la función antes que la nave.', shipNames: ['Enjambre', 'Francotirador', 'Escudo'], ships: ['Barato y numeroso. Vuela delante y atrae el fuego.', 'Dispara de lejos pero es frágil. Necesita una nave resistente delante.', 'Muy resistente. Cubre a las naves de detrás.'],
+    shipsTitle: 'Una función para cada nave.', shipsIntro: 'Tres de los dieciséis tipos de nave. Elige la función antes que la nave.', shipNames: ['Enjambre', 'Francotirador', 'Escudo'], ships: ['Barato y numeroso. Vuela delante y atrae el fuego.', 'Dispara de lejos pero es frágil. Necesita una nave resistente delante.', 'Muy resistente. Cubre a las naves de detrás.'],
     startTitle: 'Tus primeras órdenes.', steps: [
       { title: 'Prueba el juego', body: 'Empieza en una base de práctica. Construye, produce naves y libra una batalla antes de crear una cuenta.' },
       { title: 'Crea tu comandante', body: 'Elige el nombre de tu comandante después de la práctica. ¿Ya juegas? Inicia sesión y continúa con tu base.' },
@@ -171,7 +171,7 @@ export const LANDING_COPY: Record<Language, LandingCopy> = {
       { label: '03 / 艦隊を投入する', title: 'すべての出航が、決断になる。', paragraphs: ['艦種にはそれぞれ役割があります。砲火を引きつける艦、遠くから撃つ艦、味方を修理する艦。選んだ中で最も遅い艦が速度を決めます。', 'まず宇宙で防衛艦隊と戦い、次に基地へ突入します。艦船の配置も目標もあなたが決めます。戦利品は貨物ロケットが持ち帰ります。'], link: '戦闘と星' },
       { label: '04 / 仲間を見つける', title: 'トロフィーを争い、クランと並び立つ。', paragraphs: ['順位はトロフィーで決まります。自分よりトロフィーの多い相手ほど、多く得られます。', 'クランには専用のチャットがあり、メンバー同士は攻撃できません。'], link: 'トロフィーとクラン' },
     ],
-    shipsTitle: 'すべての艦に、役割がある。', shipsIntro: '13種類の艦船のうちの3種。艦を選ぶ前に、役割を決めよう。', shipNames: ['スウォーム', 'スナイパー', 'シールド'], ships: ['安くて数が多い。先頭を飛び、砲火を引きつける。', '遠くから撃つが打たれ弱い。前に頑丈な艦が必要。', '非常に頑丈。後ろの艦を守る。'],
+    shipsTitle: 'すべての艦に、役割がある。', shipsIntro: '16種類の艦船のうちの3種。艦を選ぶ前に、役割を決めよう。', shipNames: ['スウォーム', 'スナイパー', 'シールド'], ships: ['安くて数が多い。先頭を飛び、砲火を引きつける。', '遠くから撃つが打たれ弱い。前に頑丈な艦が必要。', '非常に頑丈。後ろの艦を守る。'],
     startTitle: '最初の命令。', steps: [
       { title: 'ゲームを試す', body: '練習用の基地から始めましょう。アカウント作成前に、建設、艦船の建造、戦闘を体験できます。' },
       { title: '司令官を作成する', body: '練習の後に司令官の名前を決めます。すでにプレイしている場合は、ログインして自分の基地で続けましょう。' },

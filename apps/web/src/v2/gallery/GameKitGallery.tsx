@@ -15,12 +15,14 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  GemDelivery, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
+  GemDelivery, GOAL_STAMP_MS, GoalCard, POD_ART, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
+import { full } from '../../lib/format.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
-import { CAPSULE_ART, PART_ART, PART_TINT } from '../../v2base/art.js';
+import { countdown } from '../../lib/time.js';
+import { CAPSULE_ART, PART_ART, PART_TINT, itemArt } from '../../v2base/art.js';
 import { pillIcon } from '../../v2base/flyResource.js';
 import { holdGems, releaseGems, useLandedGems } from '../../v2base/gemsLanding.js';
 import { shipArt } from '../../v2base/kitModels.js';
@@ -517,6 +519,7 @@ function MenuParts() {
           <ActionTile size="corner" art={V2_ART.build} tone="action" label="İnşa Et" news={7} onPress={noop} />
           <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label="Kupa" value="1.240" />
         </div>
+        <GoalParts />
         <ActionRow title="Tabya Kulesi (2. seviye)" note="Komuta Merkezi 3 gerekir" timer={{ remaining: 40, total: 100, text: '4 sa 10 dk' }}>
           <ActionTile glyph="speed" tone="good" label="Bitir" cost={<CostLine cost={{ alloy: 0, crystal: 0, gem: 42 }} />} onPress={noop} />
           <ActionTile glyph="row" label="Sırayı seç" lit onPress={noop} />
@@ -531,6 +534,36 @@ function MenuParts() {
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"
           cost={<CostLine cost={{ alloy: 8000, crystal: 0 }} />} locked="Komuta Merkezi 3" onPress={noop} />
       </TileGrid>
+    </div>
+  );
+}
+
+/** The base's next goal in every state, at the width the 350 px base leaves it; a press on the first one stamps it. */
+function GoalParts() {
+  const { t } = useTranslation();
+  const [stamped, setStamped] = useState(false);
+  const noop = (): undefined => undefined;
+  const tag = t('base2.goal.tag');
+  const site = (type: 'LAUNCH_PAD' | 'ALLOY_STORAGE' | 'CRYSTAL_STORAGE') => ({ tag, art: itemArt(type), title: t('base2.goal.build', { name: t(`base2.items.${type}`) }) });
+  const spoken = (title: string): string => `${tag}: ${title}`;
+  return (
+    <div className="col-span-full grid gap-2" data-goal-parts style={{ width: 218 }}>
+      <GoalCard {...site('LAUNCH_PAD')} line={t('base2.goal.why.LAUNCH_PAD')} stamped={stamped} spoken={spoken(site('LAUNCH_PAD').title)}
+        onPress={() => { setStamped(true); window.setTimeout(() => { setStamped(false); }, GOAL_STAMP_MS); }} />
+      {/* A title on two lines, as German has them: the card grows, nothing is cut. */}
+      <div lang="de"><GoalCard tag="Nächstes Ziel" art={itemArt('ALLOY_REFINERY')} title="Legierungsraffinerie bauen" line="Produziert Legierung" spoken="Nächstes Ziel: Legierungsraffinerie bauen" onPress={noop} /></div>
+      <GoalCard {...site('ALLOY_STORAGE')} fill={0.64} spoken={spoken(site('ALLOY_STORAGE').title)} onPress={noop}
+        line={<span className="gk-goal__part"><img src={RESOURCE_ART.crystal} alt="" /><span><b>640</b> / 1.000</span></span>} />
+      <GoalCard {...site('LAUNCH_PAD')} line={t('base2.goal.drones', { time: countdown(45_000) })} spoken={spoken(site('LAUNCH_PAD').title)} onPress={noop} />
+      <GoalCard {...site('CRYSTAL_STORAGE')} title={t('base2.items.CRYSTAL_STORAGE')} line={`${t('base2.builder.first')}: ${countdown(45_000)}`} fill={0.4} spoken={spoken(t('base2.items.CRYSTAL_STORAGE'))} onPress={noop} />
+      <GoalCard tag={tag} title={t('base2.goal.reward')} tone="action" art={POD_ART.closed} line={<CostLine cost={{ alloy: 1500, crystal: 1500, gem: 5 }} />} spoken={spoken(t('base2.goal.reward'))} onPress={noop} />
+      {/* The day's jobs: one half done, and one finished whose reward waits. */}
+      <GoalCard tag={t('base2.goal.today', { done: 1, total: 3 })} title={t('rewards.daily.quests.MINE')} art="/assets/ui/icons/cos-miner.webp" fill={0.5} spoken={t('rewards.daily.quests.MINE')} onPress={noop}
+        line={<><span className="gk-goal__part">{t('rewards.progressCount', { have: 1, need: 2 })}</span><CostLine cost={{ alloy: 3600, crystal: 3600 }} /></>} />
+      <GoalCard tag={t('base2.goal.today', { done: 3, total: 3 })} title={t('base2.goal.reward')} tone="action" art={POD_ART.closed} line={<CostLine cost={{ alloy: 0, crystal: 0, deuterium: 15 }} />} spoken={t('base2.goal.reward')} onPress={noop} />
+      <GoalCard tone="hostile" tag={t('base2.revenge.tag')} title={t('base2.revenge.took', { name: 'Kerem', amount: full(12_400) })} line={t('base2.revenge.left', { time: countdown(34_800_000) })} art={planetArt('gallery')}
+        spoken={t('base2.revenge.tag')} onPress={noop} />
+      <GoalCard {...site('LAUNCH_PAD')} line={t('base2.goal.why.LAUNCH_PAD')} stamped spoken={spoken(site('LAUNCH_PAD').title)} onPress={noop} />
     </div>
   );
 }

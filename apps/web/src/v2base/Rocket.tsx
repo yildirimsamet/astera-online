@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Camera, Group } from 'three';
 import { GRID, lootTaken, type ResourceAmounts } from '@astera/rules/base2d';
-import { siegeResult } from '@astera/rules/siege2d';
+import { SIEGE, siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
 import type { BattleVoice } from './clipSound.js';
 import type { LiveRaid } from './liveRaid.js';
@@ -28,10 +28,10 @@ const SAME_SOURCE_S = 0.12;
 
 const NONE: Record<string, ResourceAmounts> = {};
 
-export function Rocket({ live, speed = 1, spawn, clanFlag = null, sound = playSound }: {
+export function Rocket({ live, wound = false, speed = 1, spawn, clanFlag = null, sound = playSound }: {
   /** Where its sounds go (`BattleVoice`). */
   sound?: BattleVoice['sound'];
-  live: LiveRaid; speed?: number; spawn: (motes: Mote[]) => void; clanFlag?: string | null;
+  live: LiveRaid; /** The battle was already under way when it was first drawn: a rocket long down stands there. */ wound?: boolean; speed?: number; spawn: (motes: Mote[]) => void; clanFlag?: string | null;
 }) {
   const look = useRocketLook(SCALE);
   const loot = useLootChunks(look);
@@ -72,7 +72,9 @@ export function Rocket({ live, speed = 1, spawn, clanFlag = null, sound = playSo
       return;
     }
     if (st.started === null && siege.tick >= b.siegeAt) {
-      st.started = st.clock;
+      const been = wound ? (siege.tick - b.siegeAt) / SIEGE.tickRate : 0;
+      st.started = st.clock - been;
+      if (descentAt(been).landed) Object.assign(st, { burned: true, touched: true, landedAt: st.started });
       st.spot = rocketSpotOf(b.side);
     }
     if (st.started === null) { hideRocket(look); raise(st.spot, 0, camera); return; }

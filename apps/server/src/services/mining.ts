@@ -80,6 +80,7 @@ import { loadPlanetViewData, buildPlanetResult, type PlanetView } from './planet
 import { assertOutsideSilentSpace } from './waitingRoom.js';
 import { personalRockAt, personalRocksOf } from './personalRocks.js';
 import { onScenarioAsteroidMined } from './newcomerScenario.js';
+import { tellClanOfDeed } from './v2/deeds.js';
 
 /**
  * MINING — D19.
@@ -1034,6 +1035,7 @@ export async function resolveMiningArrival(tx: Tx, runId: string, now: Date): Pr
    *
    * IT NAMES NO RIVAL. Who emptied it is their run, not this one's news (D127).
    */
+  if (took > 0 && home.controllerPlayerId && baseApplies(await rulesetOf(tx, run.seasonId))) await tellClanOfDeed(tx, home.controllerPlayerId);
   if (took === 0 && home.controllerPlayerId) {
     await notify(tx, {
       playerId: home.controllerPlayerId,

@@ -26,6 +26,16 @@ describe('the battle screen', () => {
     expect(screen.getByText('2 dk 57 sn')).toBeInTheDocument();
   });
 
+  it('an ability with nothing to do is shut and says why, never "ready" (phase 14, B3)', () => {
+    const hero = { hull: 'KILAVUZ', level: 1, alive: true, hpRatio: 1, cdSeconds: 0, cdTotalSeconds: 24, ready: false, blocked: 'NO_TARGET', activesUsed: 0, activeSeconds: 0 } as const;
+    const { rerender } = render(<BattleHud {...base} hero={hero} />);
+    const key = () => screen.getByRole('button', { name: new RegExp(i18n.t('base2.commander.hulls.KILAVUZ.name')) });
+    expect(key()).toHaveTextContent(i18n.t('base2.commander.noTarget'));
+    expect(key()).not.toHaveTextContent(i18n.t('base2.commander.ready'));
+    rerender(<BattleHud {...base} hero={{ ...hero, ready: true, blocked: null }} />);
+    expect(key()).toHaveTextContent(i18n.t('base2.commander.ready'));
+  });
+
   it('shows who is winning under the clock, only once there is a battle', () => {
     const { rerender } = render(<BattleHud {...base} />);
     expect(screen.queryByRole('img', { name: /Defence/ })).toBeNull();

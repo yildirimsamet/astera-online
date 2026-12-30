@@ -111,7 +111,9 @@ export type ClanPrivateEventKind =
   /** Klan Savunma Desteği: a wave this commander sent, or one standing at their world, moved. */
   | 'support'
   /** Klan Savunma Desteği: a clanmate's world opened or closed its support door. */
-  | 'posture';
+  | 'posture'
+  /** v2: a mate's long upgrade began, was helped or ended. */
+  | 'help';
 
 /** `JSON.parse` throws on malformed input; the schema handles everything else. */
 function safeJson(raw: string): unknown {

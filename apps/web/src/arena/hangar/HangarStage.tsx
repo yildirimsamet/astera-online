@@ -20,7 +20,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ShipClass } from '@astera/rules/arena';
 import { Sky } from '../../galaxy/Environment.jsx';
 import { guardBloomRef } from '../../galaxy/finiteGuard.js';
-import { QUALITY_PRESETS, useRenderQuality } from '../../lib/quality.js';
+import { useRenderPreset, useRenderQuality } from '../../lib/quality.js';
 import { useScaledDprCap } from '../../lib/uiScale.js';
 import { radial, shipDecoders, useShipModels, type ShipModel } from './shipModels.js';
 import { hangarPost } from './stageQuality.js';
@@ -213,7 +213,7 @@ function Rig({ target, turn }: { target: THREE.Vector3; turn: RefObject<Turntabl
  */
 export default function HangarStage({ ship, pulse, refs, onLost }: { ship: ShipClass; pulse: number; refs: boolean; onLost: () => void }) {
   const quality = useRenderQuality();
-  const preset = QUALITY_PRESETS[quality];
+  const preset = useRenderPreset();
   const dprCap = useScaledDprCap(preset.dprCap);
   const [post] = useState(() => hangarPost(quality, matchMedia('(pointer: coarse)').matches));
   const turn = useRef<Turntable>(createTurntable());
@@ -271,7 +271,7 @@ export default function HangarStage({ ship, pulse, refs, onLost }: { ship: ShipC
     {floor !== null && model && <ShipBoundary key={ship}><Suspense fallback={null}>
       <Ship model={model} ship={ship} floor={floor} turn={turn} />
     </Suspense></ShipBoundary>}
-    {post && <ComposerGuard><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
+    {post && <ComposerGuard key={dprCap}><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
       <Bloom ref={guardBloomRef} intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur radius={0.7} levels={6} />
       <Vignette eskil={false} offset={0.26} darkness={0.7} />
     </EffectComposer></ComposerGuard>}

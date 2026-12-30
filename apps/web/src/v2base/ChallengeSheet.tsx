@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CAPSULE_TYPES, SHIPS, type ModuleId, type ShipType } from '@astera/rules/base2d';
-import { CHALLENGE, challengeGems, challengeOf, type ChallengePick, type ChallengeShip } from '@astera/rules/siege2d';
+import { CHALLENGE, challengeGems, challengeOf, type ChallengePick, type ChallengeShip, type LessonId } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { useChallenge, useClaimChallenge } from '../api/queries.js';
-import type { ChallengeView } from '../api/v2Schemas.js';
+import type { ChallengeView, LessonsView } from '../api/v2Schemas.js';
 import { Choices, EmptyState, GameButton, GameTabs, GemPrize, Glyph, InfoPeek, LevelStars, Podium, RoomGauge, RoundButton, SectionTag, ShipPick, SkillOrb, type PodiumSpot } from '../game-ui/index.js';
-import { GemDelivery } from '../game-ui/GemDelivery.js';
 import { haptic } from '../lib/haptics.js';
 import { percent as percentText } from '../lib/format.js';
 import { chipTime } from '../lib/time.js';
@@ -22,20 +20,23 @@ import { CAPSULE_ART } from './art.js';
 import type { ChallengePage, MockFight } from './baseGame.js';
 import { attackLock, attacksLeft, moreFit, pickWith, practiceLock, rankingOf, readPick, rewardOf, roomTaken, scoreClock, writePick } from './challengeModel.js';
 import { ChampionMark } from './ChampionMark.js';
-import { pillIcon } from './flyResource.js';
-import { holdGems, releaseGems } from './gemsLanding.js';
+import { lessonGifts } from './lessonModel.js';
+import { useLessonsPage } from './LessonsPage.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { refusalKey } from './names.js';
 import { useShipCards } from './shipCards.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
+import { RewardGems } from './RewardGems.js';
 import { refusalOf } from './useBaseCommand.js';
 
 /** The challenge's button on the base: the attacks left, or a gift while a reward waits. */
-export function ChallengeDoor({ view, onOpen }: { view: ChallengeView; onOpen: () => void }) {
+export function ChallengeDoor({ view, lessons, onOpen }: { view: ChallengeView; lessons?: LessonsView | undefined; onOpen: () => void }) {
   const { t } = useTranslation();
-  const gifts = view.rewards.length, left = attacksLeft(view);
+  const gifts = view.rewards.length + lessonGifts(lessons), left = attacksLeft(view);
   const news = gifts > 0 ? t('base2.challenge.waits') : t('base2.challenge.attacks', { left, max: view.attacks.max });
-  return <RoundButton art={V2_ART.challenge} label={`${t('base2.challenge.title')} · ${news}`} count={gifts || left} gift={gifts > 0} onPress={onOpen} />;
+  const all = lessons?.lessons ?? [], won = all.filter((l) => l.state === 'passed' || l.state === 'claimed').length;
+  const chapters = won < all.length ? `${t('base2.lessons.title')} · ${t('base2.lessons.count', { won, total: all.length })} · ` : '';
+  return <RoundButton art={V2_ART.challenge} label={`${chapters}${t('base2.challenge.title')} · ${news}`} count={gifts || left} gift={gifts > 0} onPress={onOpen} />;
 }
 
 type Score = NonNullable<ChallengeView['mine']>;
@@ -45,9 +46,11 @@ type Reward = NonNullable<ReturnType<typeof rewardOf>>;
  * THE WEEKLY CHALLENGE (C3). One base for everyone, a fleet on loan, three attacks that count and practice without end.
  * Read in one look: how many attacks are left, what fleet they take and how well they did; the presses stand at the thumb.
  */
-export function ChallengeSheet({ now, page, onPage, onFight, onWatch, onClose }: {
+export function ChallengeSheet({ now, page, lesson, onPage, onFight, onWatch, onClose }: {
   now: number;
   page: ChallengePage;
+  /** The chapter the page opens on; the next one to win unless said. */
+  lesson?: LessonId | null | undefined;
   onPage: (page: ChallengePage) => void;
   onFight: (fight: MockFight) => void;
   onWatch: (id: string, back: ChallengePage) => void;
@@ -66,7 +69,11 @@ export function ChallengeSheet({ now, page, onPage, onFight, onWatch, onClose }:
   /** The gems on their way to the counter, and the week they came from: its reward is not offered again. */
   const [paid, setPaid] = useState<Reward | null>(null);
   const [taken, setTaken] = useState<number | null>(null);
-  const head = { kit: { tone: 'self' as const, art: V2_ART.challenge }, title: t('base2.challenge.title'), detents: ['full'] as const, fill: true, onClose };
+  const lessons = useLessonsPage(page === 'LESSONS', onFight, lesson);
+  const head = { kit: { tone: 'self' as const, art: V2_ART.challenge }, title: t(page === 'LESSONS' ? 'base2.lessons.title' : 'base2.challenge.title'), detents: ['full'] as const, fill: true, onClose };
+  const pages = <Choices size="sm" label={t('base2.lessons.pages')} value={page === 'LESSONS' ? 'LESSONS' : 'WEEK'} onChange={(next) => { onPage(next === 'LESSONS' ? 'LESSONS' : 'ATTACK'); }}
+    options={[{ id: 'LESSONS', label: t('base2.lessons.title') }, { id: 'WEEK', label: t('base2.lessons.weekly') }]} />;
+  if (page === 'LESSONS') return <><Sheet {...head} footer={lessons.footer}><div className="v2-challenge">{pages}{lessons.body}</div></Sheet>{lessons.gift}</>;
   if (!view) return (
     <Sheet {...head}>
       {challenge.isError
@@ -90,6 +97,7 @@ export function ChallengeSheet({ now, page, onPage, onFight, onWatch, onClose }:
     <>
       <Sheet {...head} footer={footer}>
         <div className="v2-challenge">
+          {pages}
           <div>
             <div className="v2-challenge__head">
               <h3 className="v2-challenge__base gk-display gk-outlined">{t(`base2.challenge.bases.${baseId}.name`)}</h3>
@@ -152,24 +160,6 @@ function RewardRow({ reward, onTaken }: { reward: Reward; onTaken: (gems: number
       <span className="v2-challenge__words"><b>{rewardTitle(t, reward)}</b><span className="gk-num">{`+${String(reward.gems)} ${t('skins.gemsTab')}`}</span></span>
       <GameButton tone="self" pending={claim.isPending} onPress={take}>{t('rewards.claim')}</GameButton>
     </div>
-  );
-}
-
-const counter = () => pillIcon('gem');
-
-/** The gems arrive as every gift of gems does: the counter waits for them, and rolls up as they land. */
-function RewardGems({ gems, title, onDone }: { gems: number; title: string; onDone: () => void }) {
-  const { t } = useTranslation();
-  /** Once these have landed, what the counter holds is somebody else's. */
-  const landed = useRef(false);
-  useEffect(() => {
-    holdGems(gems);
-    return () => { if (!landed.current) releaseGems(); };
-  }, [gems]);
-  return createPortal(
-    <GemDelivery gems={gems} title={title} line={t('invite.rewardLine')} unit={t('skins.gemsTab')} action={t('skins.boughtCollect')} counter={counter}
-      onCollect={() => undefined} onLand={() => { landed.current = true; releaseGems(); }} onDone={onDone} />,
-    document.body,
   );
 }
 

@@ -1773,6 +1773,217 @@ Code: `services/intel.ts` (`writeLook`), `services/v2/scout.ts`, `apps/web/src/v
   and the two may not raid each other for 12 hours after that (`CLAN.ceasefireMinutes`).
 - Traps and hidden towers show in none of the three. A visit also keeps back gems, capsules, ship parts and the line-up.
 
+### Astera v2: abandoned bases (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/neutral.ts`, `services/v2/neutral.ts`, `services/v2/raidRules.ts`, `apps/web/src/v2base/launchPlan.ts`.
+A base that belongs to nobody. Its layout, garrison and stores come from its tier and its id, so nothing about it is stored
+but its rest. It gives no trophies and costs no shield.
+
+| Tier | Command Center | Alloy, crystal | Deuterium | Rest after a star | Who may attack | At least | Per player | At most |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 2,500 each | 40 | 2 h | KM 1 and 2 | 15 | 0.15 | 40 |
+| 1 | 2 | 40,000 each | 200 | 12 h | everyone | 15 | 0.25 | 76 |
+| 2 | 5 | 100,000 each | 300 | 12 h | everyone | 8 | 0.12 | 38 |
+| 3 | 7 | 180,000 each | 500 | 12 h | everyone | 3 | 0.05 | 16 |
+
+**Tier 0 is a new commander's first raid.** One Swarm keeps it; every other tier's ships fill 35 % of its hangars. With
+the tutorial's fleet (3 Swarms, 1 Bulwark, 1 Sniper) 64 battles took 2.72 stars on average in the standard line-up and
+2.63 set down by hand, never none (engine v5.1). It stands on the addresses v1 kept for its own commanders, close inside
+the players' shell, spread out by the same farthest-point order. Its stored name is "Neutral T1-101" and up. Tier 0
+never leaves the server, because every installed client reads tiers 1–3 only and would not open the galaxy: the wire
+says tier 1, and `neutralBase.km` carries the real Command Center. Who may attack is checked at launch only
+(`TARGET_LOW`): a commander who reaches KM 3 while the fleet flies still fights.
+
+**The first raids fly fast.** Until a commander has fought three battles as the attacker, a fleet sent at an abandoned base at
+full speed arrives in one minute and is home in one. A fleet that turned back unfought does not count. The fuel stays the
+distance's. Over a player's base, or at another speed, the usual time holds: the defender's warning must not shrink to a
+minute. `raidMinutes` is the one rule for what the sheet shows and what the server flies; the base view carries the count
+(`quickRaids`, 3 to 0).
+
+Measured over three galaxies of 81 commanders: the nearest tier 0 base is 1,780–1,792 units away in the median and
+2,400–2,440 for the worst tenth. A round trip of the tutorial's fleet burns 8 and 10 deuterium, 12 at the very worst.
+
+Missing bases open when a commander is seated, with one exception: a running galaxy that has no KM 1 base yet gets its first
+ones only from `season open-neutrals --yes`, after the release has reached every server (a dry run without `--yes`; safe to run
+again). From then on seating tops up all four sizes. A new galaxy opens with all four.
+
+### Astera v2: auto attack (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/doc.ts` (`autoAttacks`), `services/v2/siege.ts` (`orbitOver`, `scoutOver`), `services/v2/raidPush.ts`,
+`apps/web/src/v2base/autoRaid.ts`.
+A fleet waits ten minutes over its target for its commander. If nobody takes command, it attacks on its own; it used to fly home
+unfought. The commander can turn this off in the base (`autoAttack` in the base document; absent means on), also while the
+fleet flies or waits: how the switch stands when the ten minutes are up decides.
+
+- **A look counts as no command.** A commander who scouts and sends no plan in the 165 seconds they have does not lose the raid
+  either: the fleet attacks from that look. Recalled by hand during the look, it comes home.
+- **The battle is an ordinary one.** Same engine, same loot, trophies, shields, daily limits and rewards. The fleet stands in the
+  ready line-up, on a side drawn by the raid's seed, and gets no orders; its battle capsules come home unused. Attacking a
+  player shortens the attacker's own shield as always.
+- **It lasts as long as it lasts.** The server fights it once at the start to know its length and settles it at that moment, not
+  before. Until then its commander may join at any time: from then on it is a battle led by hand, with orders and with the rule
+  that 30 seconds of silence hand the rest to the fleet. Without joining, no order is taken. The battle never opens by itself on
+  the commander's screen; only one who was lining up when the look ran out goes straight into it.
+- **The result waits.** One card, on the base and in the galaxy, tells how it went until the commander opens or closes it.
+- **When it cannot attack, it flies home** and the battle log says why: the target rests, is under a shield, or now belongs to a
+  clan mate; anything else reads as a wait that ran out. While somebody else fights there, the fleet's clock stands still.
+- **The defender is never told** that nobody led the attack: not in the raid list, the log, the replay or a push, and the galaxy
+  shows the fight as long as any other.
+- **The ready line-up** puts the toughest ships of the attacker's front rank first and in the middle, by hull points. The home
+  fleet's line-up is unchanged: its places are not stored with a battle, so they may only change with the engine's version.
+
+### Astera v2: the real revenge (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/trophies.ts` (`REVENGE_MS`, `opensRevenge`), `services/v2/raidRules.ts` (`openRevenges`,
+`assertBaseRaid`), `services/v2/raids.ts` (`openOrbit`, `clearTheSky`, `raidLog`), `services/v2/siege.ts` (`orbitOver`),
+`apps/web/src/v2base/raidModel.ts` (`revenges`).
+A raid that took a star or resources opens its raider to the commander they raided for twelve hours: the raider's shield, guard
+and Command Center level do not stop that fleet. A defence that held and lost nothing opens nothing, nor does an early quit.
+
+- **It opens three doors and no other.** Three fights a day with one player, clan mates and the twelve hours after leaving, a
+  friendly battle's day, the early quit's bans, Silent Space, one attacker at a time and the rocket at home stay as they are. A
+  strategic weapon still meets the shield.
+- **One raid, one revenge.** While a right stands, a fleet sent at that raider is the revenge, shielded or not; of several rights
+  the one that ends first is used. It is spent by the battle. A fleet that comes home unfought, whoever turned it, gives it back.
+- **No revenge for a revenge.** The battle itself is an ordinary raid: loot, trophies, the shield after it, the defender's radar and
+  siren, and the cut of the attacker's own shield. The fleet may also attack on its own.
+- **The clock is read at launch.** A right that runs out in flight does not turn the fleet home.
+- **Nothing is stored but the raid a flight avenges** (`missions.avenges_raid_id`); whether a right stands is read from the flights
+  and raids. So an older server that turns a revenge home at the shield leaves the right whole.
+- **Only the two commanders know.** The victim's log row says until when, both see that a battle was a revenge; the galaxy's
+  shared answer says nothing and draws the shield as always.
+- **On the base** an unread raid that may be avenged takes the goal card's place at every Command Center level; then come a reward
+  to take, the road below level 3 and the day's job from level 3 on.
+
+### Astera v2: three small jobs a day (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/daily.ts` (`DAILY_JOBS`, `dailyReward`), `services/v2/daily.ts`, `routes/dailyQuests.ts`,
+`apps/web/src/v2base/nextGoal.ts` (`cardPlace`), `apps/web/src/screens/DailyQuests.tsx`.
+Every day the same three: one raid, two mining flights, one probe. Each finished job pays a small reward, taken by hand, once a
+UTC day. It pays for the act: no Honor, no gems, no streak, no notification, and a missed day costs nothing.
+
+- **What counts** is read from the rows the game keeps anyway. A raid: a battle that ended that day, also a lost one, an automatic
+  attack and a revenge; not an early quit, a fleet turned home unfought, a friendly battle or the challenge. A mining flight: it
+  reached its asteroid that day and dug something; not one recalled or one whose rock was gone. A probe: sent that day; not one the
+  game cancelled. A battle begun before midnight belongs to the day it ended.
+- **What it pays** follows the base as it stands at the claim, and never passes 30 % of what the act itself can bring home (owner
+  2026-12-22). The raid: an hour's production of each metal, at most 30 % of the rocket's hold. The two flights: 30 % of two full
+  holds. The probe: 30 % of the rocket's deuterium. A building that is missing counts as level 1. A full store still takes it.
+- **The day turns at 00:00 UTC**, by the server's clock. A reward not taken by then is gone, and the Wiki and the tab say so.
+- **Where it shows:** on the base's one card from Command Center 3 on (a finished job's reward below that level too), and under
+  Daily on the Rewards screen. The raid and the probe lead to the galaxy with nothing chosen: the game names no base.
+- That it brings commanders back the next day is an assumption, to be measured after the release.
+
+### Astera v2: teaching battles (v2 growth phase 11, 2026-12-26)
+
+Code: `packages/rules/src/siege2d/lessons.ts` (`LESSON_IDS`, `lessonSetup`, `lessonReward`, `lessonStates`), `lessonBases.ts`,
+`services/v2/lessons.ts`, `routes/v2/lessons.ts`, `apps/web/src/v2base/LessonsPage.tsx`, `lessonModel.ts`. Measured by
+`tools/lesson-difficulty.ts`; the bounds are held by `packages/rules/test/siege2d-lessons.test.ts`.
+Six fixed battles beside the weekly challenge, opened one after another, each with a fleet on loan and each about one thing. One
+star wins one; each is played as often as one likes.
+
+- **The bounds:** the standard line-up from the first side without an order wins at most 30 of 100, the same with the lesson's one
+  thing done right at least 85. A line-up set down by hand without a thought stays within the 30 too, as the phone has no standard
+  one. They hold for the engine version the test names: a new engine is measured again, and a lesson that fails is built anew,
+  never the battle's rules. On v5.1, 100 runs each (thoughtless; one row and a row a card by hand; learner): 0; 0, 0; 100 —
+  0; 0, 0; 100 — 8; 22, 14; 100 — 0; 0, 0; 100 — 5; 4, 6; 90 — 0; 0, 0; 100. The first three end in 57, 87 and 77 s.
+- **Nothing tells the solution:** not the name, the line, the result or the Wiki; no word on how hard it is. What is lent is shown.
+  How each is won stands only in `packages/rules/test/lessonPlays.ts`, which no phone receives.
+- **Fought on the phone, decided by the server:** a won battle's line-up and orders are sent, and the server wins it again on its
+  own setup before it counts. No battle stands open on the server; a win the server does not hear waits on the phone, never
+  hides the list and is sent again. One it refuses is said once. A lesson won before is not told and not fought again.
+- **The reward** is taken by hand, once an account and lesson: 15 % of the rocket's hold in the two metals as it stands then, and
+  2, 2, 3, 3, 5, 5 gems. A full store still takes it, as a daily job's.
+- **It counts for nothing else:** no daily job, no trophy, no quick raid, no ranking; no card, no push and no opening by itself.
+  The key on the base wears a gift only while a reward waits.
+
+### Astera v2: clan help (v2 growth phase 12, owner 2026-12-26)
+
+Code: `packages/rules/src/base2d/clanHelp.ts` (`HELP`, `helpMs`, `openToHelp`), `services/v2/clanHelp.ts`, `clanHelpReads.ts`,
+`routes/v2/clanHelp.ts`, `apps/web/src/screens/ClanHelp.tsx`. That it brings a clan to life is an assumption; it is not measured.
+Every building upgrade that takes longer than 10 minutes shows itself to the commander's clan; nobody asks. One key helps with all
+of them, the one that ends first in front.
+
+- **A touch** takes 3 % of the upgrade's whole time off its end: at least 1 minute, at most 60. A mate touches an upgrade once, at
+  most four mates touch one. So an upgrade over about 33 minutes loses at most 12 %, a shorter one up to 4 minutes.
+- **Ten touches** a commander and UTC day at clan level 1, one more at every second level, 15 at level 10 (`clanHelpTaps`), counted on the server. One that shortened nothing costs none: finished, helped by four, or
+  helped before.
+- **Out of it:** research, ships, parts, clearing. The helper gains nothing, on purpose: a prize would make the touch a duty.
+- **Who:** both past the clan's adaptation time. A base under attack is helped like any other. Who leaves the clan keeps their name on
+  what they helped with.
+- **What a mate's phone receives** of a base here: name, building, level, end. The helped commander sees who helped and by how much on
+  the building's card. A visitor of the base sees no helpers.
+- **Told in the game** (owner, 2026-12-29): one line under the top bar, "Selin and Mira shortened your upgrades by 12m", on entering and while
+  playing; no push, no chat, no log. It sums every help since the last line, on finished levels too, and names two mates and counts the
+  rest. Helps within 3 seconds make one line. It waits for a battle, a lesson, a call or an open dialog. A tap goes to the building when it
+  is one. The mark of what was told is on the phone (`HelpNews.tsx`): a phone without one begins from now.
+- An upgrade is named by its building and the level it goes to: a level is reached once and never lost, and v2 has no cancel.
+
+### Astera v2: the clan's week and level (v2 growth phase 13, owner 2026-12-26)
+
+Code: `packages/rules/src/base2d/clanWeek.ts` (`CLAN_WEEK`), `services/v2/clanWeek.ts`, `services/v2/deeds.ts`, `routes/v2/clanWeek.ts`,
+`apps/web/src/screens/ClanWeek.tsx`, `ClanLevelUp.tsx`. That a common goal keeps a clan together is an assumption; it is not measured.
+
+- **Points:** a raid 3, a mining flight 1, a probe 1; at most 12 a commander and UTC day. The same deeds under the same conditions as the
+  day's jobs (`deeds.ts` counts for both): a battle over a pirate fleet is a raid, an early quit is none, a probe counts as it leaves.
+- **The week** turns with the weekly challenge, Monday 06:00 UTC. A deed belongs to the week and day it ended in.
+- **The target:** 24 a member of the week's first moment, for two at least; a clan founded in the week is asked for the days that are left.
+  Who joins later adds work, not target. Only what was done while in the clan counts; it stays when the member leaves.
+- **Four steps** at 25, 50, 75 and 100 %. Each pays every member with at least one point that week, taken by hand: 10 % of the rocket's
+  hold in the two metals, the last 15 % and 5 gems, by the taker's own base at the taking and over a full store. Last week's can be
+  taken one week longer, also after leaving or disbanding: what was full while they were there. An account takes a week's step once.
+- **The level:** a week with all four steps raises the clan by one, to 10 at most, and it never falls. It gives the tag's metal (3, 6, 10)
+  and the touches of clan help, never strength. The old game's ladder (`CLAN_PERK_LADDER`) does not run in a base galaxy (`clanPerks.ts`).
+- **On the server** points are counted at every read and never stored. `v2_clan_weeks` keeps the target, the filled steps (they never empty)
+  and the level given; the first who looks after a step is full writes it under the clan's row. The reward is paid under the base's lock.
+- **On the screen** nobody is told they did too little: the crew's points stand as figures, and a step without one's own work says what opens it.
+
+### Astera v2: signals near the base (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/signal.ts` (`SIGNAL`), `services/v2/signal.ts`, `routes/v2/signals.ts`, `apps/web/src/galaxy/BaseSignals.tsx`,
+`SignalFocus.tsx`, `screens/BaseSignalHud.tsx`. The old game's unknown signal (`services/unknownSignal.ts`) shares the table and the
+worker's clock and is unchanged.
+
+- **What it is.** The Radar Station finds one signal at a time: the first 2–10 minutes after its first level, the next 2–4 hours after the
+  last one. A signal stays 2 hours. A base that had a radar before the release hears its first within 2 hours. None in Silent Space.
+- **What the radar tells.** Level 1: that it is there. Level 2: what it is. Level 4: how much. The server leaves out what the level does not
+  read; an open signal is read further the moment the radar rises. A radar under upgrade keeps its old level.
+- **What is in it.** Cargo 55 %, a fuel tank 20 %, an abandoned ship 10 %, nothing 15 %, fixed when it appears. A base's very first signal is
+  never empty (2026-12-27). Cargo is 0.8–1.6 of the Prospector's hold as it is at departure. The average stays at 70–110 % of one hold
+  from Command Center 2 to 7, held by a test.
+- **Where it is told.** In the galaxy: its marker, its chip and its card. On the base: a count on the dock's Galaxy key while the Prospector is at
+  home, until the card has been opened. What was found is a toast the moment the Prospector gets there.
+- **The one Prospector.** It goes to a signal or to an asteroid, never both. It flies at a search pace of 225 units a minute, 4–12 minutes
+  one way. Once under way the signal cannot expire. Called back, it comes home empty, and the signal stands
+  again for what is left of its two hours unless another one has appeared (2026-12-29); its news tells nothing of what it holds.
+- **Coming home.** What the stores cannot take is lost, and the card says so before the flight. An abandoned ship arrives with 30–60 % damage;
+  with no room in the hangars it is broken up for 30 % of its price.
+- **Others** see the Prospector's flight as any other, not what it found. The day's mining job does not count it.
+
+### Astera v2: roaming pirate fleets (owner, 2026-12-26)
+
+Code: `packages/rules/src/base2d/pirate.ts`, `BattleInput.fieldOnly` (`siege2d`), `services/v2/pirates.ts`, `season open-pirates`,
+`apps/web/src/galaxy/PirateFleets.tsx`, `PirateFleetFocus.tsx`, `screens/PirateFleetHud.tsx`, `v2base/MotherShip.tsx`. The old game's
+pirates (`pirateField.ts`, `pirateRaid.ts`) are something else and unchanged.
+
+- **What it is.** Up to three fleets stand in a galaxy, one of each strength: small Command Center 2–3, medium 4–5, large 6–7. Each stays
+  2–4 hours, leaves, and the next of its strength comes 1–3 hours later at another free address. Time the server was down does not add up.
+- **What is told.** Everything, to everybody, without a probe: ships and levels, line-up, cargo, the time it leaves. No word on whether
+  it can be beaten.
+- **The battle.** The field alone. Won when the pirates have nobody left; time out, an early leave or both sides gone is a loss. No stars, no
+  destruction, no trophies, no revenge, no share film. The automatic attack fights it too.
+- **What stays.** Ships the pirates lose are gone for the next commander; their cargo is not. Both sides gone: the fleet is over, nobody is paid.
+- **Strength** (owner, 2026-12-29): `PIRATE_FILL`, 35–45 % of the hangars of a base at its level. A mixed fleet of the same level that fills half
+  its hangars wins 64.5 % at Command Center 2 and 70.5–78.5 % from 3 to 7 (engine v5.1, 200 battles a level).
+- **The cargo** (owner, 2026-12-29: less than a full base gives), alloy and crystal each / deuterium: KM 2 2,000 / 30, KM 3 13,000 / 50, KM 4
+  30,000 / 90, KM 5 65,000 / 150, KM 6 85,000 / 200, KM 7 130,000 / 300. The metal is tied to the price of the pirates' own ships, as in v1;
+  the deuterium pays the way of half a fleet over about 11 to 20 minutes. A bigger commander takes less, as over an abandoned base.
+- **One attacker at a time.** A flight that would arrive after it leaves is refused with the reason. When its time comes while somebody is over
+  it or fights it, it goes when that is done.
+- **It counts** for the day's raid job; not for the Command Center's raid step (that asks for a star) and not against the three quick raids.
+- **Opening.** Nothing appears before `season open-pirates`. Its world's kind (`PIRATE`) never goes out in the galaxy's `planets`: an installed
+  client that does not know it could not read the galaxy. They travel in `pirates`.
+
 ### Astera v2: notifications (owner, 2026-12-24)
 
 Code: `services/v2/defenderPush.ts`, `services/v2/raidPush.ts`, `apps/web/src/lib/reminders.ts`, `apps/web/src/lib/pushAsk.ts`.
@@ -1795,13 +2006,14 @@ Android's. Three moments, each once per phone and never two in one visit: the fi
 | Your base is waiting / is safe in Silent Space | Day 3 / day 7 after leaving, then nothing | The phone |
 | A fleet is heading for your base | When the base's Radar Station sees it; a base without one is not told | The server |
 | Your base was attacked, with the raider and the loss | When a battle was fought, radar or not | The server |
-| Your fleet is over its target | At arrival and one minute before it leaves | The server |
+| Your fleet is over its target | At arrival. With auto attack off, also one minute before it leaves | The server |
+| Your fleet has fought on its own, with its stars | When that battle ends, if its commander did not join | The server |
 
 A fleet standing in orbit is never announced to its defender.
 
 **Night.** 23:00–08:00 on the phone's own clock is quiet. "Heading for your base" is dropped, the rest waits for 08:00 as one
 message per sender: the night's jobs as a count, the night's battles as a count with their summed loss. Only the player's own
-fleet in orbit rings at night: they sent it minutes ago and it waits five.
+fleet rings at night, over its target and after its own battle: they sent it minutes ago.
 
 The times are a first estimate, not measured: no reliable comparison of 30 and 60 minutes was found. `alert_opened` carries the
 kind of each tapped reminder (`remind.idle`, `remind.gift` …) to set them by.

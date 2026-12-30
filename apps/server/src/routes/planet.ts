@@ -119,6 +119,8 @@ const launchBody = z.object({
   acknowledgeRadiation: z.boolean().optional(),
   /** The commander ship escorts this raid (Y9). */
   admiral: z.boolean().optional(),
+  /** v2 Commander Ship joins this raid (defaults to true when unlocked & home; false leaves it home). */
+  includeCommander: z.boolean().optional(),
   /**
    * HOW FAST TO FLY IT. Owner decision, 2026-09-21.
    *
@@ -503,6 +505,7 @@ export function registerPlanetRoutes(app: FastifyInstance): void {
       Array.isArray(body.capsules) ? body.capsules : [],
       body.expectedHonorTier,
       body.capsules && !Array.isArray(body.capsules) ? body.capsules : undefined,
+      body.includeCommander,
     );
   });
 

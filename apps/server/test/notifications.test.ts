@@ -769,6 +769,28 @@ describe('a raid on an unclaimed world', () => {
     // A caretaker world is outside the ladder: taking one moves nobody's score.
     expect(payload.dominion).toBe(0);
   });
+
+  /** Nobody holds it, so nobody was found and the news lost the world's name too: "someone at an unknown world" (player test, 2026-12-26). */
+  it('names the world a probe came home from', async () => {
+    const { db } = await testDb();
+    await truncateAll(db);
+    const clock = new FixedClock(new Date('2026-08-01T00:00:00.000Z'));
+    const { season } = await createSeason(db, {
+      shardCode: 'EU-NEUTRAL-PROBE', seed: 91273, startsAt: clock.now(), playerCap: SERVERS.capacity, rulesetVersion: MULTI_WORLD.rulesetVersion,
+    });
+    const joined = await joinSeason(db, (await makeAccount(db, 'Scout')).id, season.id, clock);
+    const [caretaker] = await db.select({ id: planets.id, name: planets.name }).from(planets)
+      .where(and(eq(planets.seasonId, season.id), eq(planets.kind, 'NEUTRAL'))).limit(1);
+    await grant(db, joined.planetId, 30_000, 3_000);
+    const probe = await launchProbe(db, joined.planetId, caretaker!.id, clock);
+    const worker = new EventWorker(db, clock, { pollMs: 1000, batch: 100, staleMinutes: 5 }, silent);
+    clock.set(probe.arriveAt);
+    await worker.tick();
+    clock.advance(24 * 60);
+    await worker.tick();
+    const news = (await db.select().from(notifications).where(eq(notifications.playerId, joined.playerId))).find((row) => row.kind === 'probe_report');
+    expect(news?.payload.targetPlanetName).toBe(caretaker!.name);
+  });
 });
 
 /**

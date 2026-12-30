@@ -33,7 +33,7 @@ export function seedEverything(client: QueryClient, { calm = false }: { calm?: b
 
   seed(keys.rewards, { chains: [], claimable: 7 });
   // The day's quests: one finished and waiting (the key's red count), one taken, two still to do.
-  const quest = (id: string, state: 'locked' | 'claimable' | 'claimed') => ({ id, goal: 1, progress: state === 'locked' ? 0 : 1, state, alloy: 480, crystal: 210, honor: 250_000 });
+  const quest = (id: string, state: 'locked' | 'claimable' | 'claimed') => ({ id, goal: 1, progress: state === 'locked' ? 0 : 1, state, alloy: 480, crystal: 210, deuterium: 0, honor: 250_000 });
   seed(keys.dailyQuests, { day: '2026-11-24', resetsAt: at(5 * 60), claimable: 1,
     quests: [quest('PROBES', 'locked'), quest('RIFT', 'claimable'), quest('PIRATE', 'locked'), quest('ASTEROID', 'claimed')] });
   const news = (id: string, kind: string, minutes: number, payload: Record<string, unknown>) => ({ id, kind, payload, refId: null, seen: false, at: at(-minutes) });

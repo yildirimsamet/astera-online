@@ -327,11 +327,13 @@ export const menu = {
    */
   qualityLabel: 'Image quality',
   quality: {
+    auto: "Auto",
     high: 'High',
     balanced: 'Balanced',
     low: 'Low',
   },
   qualityHint: {
+    auto: "Now: {{now}}. Drops by itself if your device falls behind.",
     high: "Highest image detail. May use more battery.",
     balanced: "Lowers the resolution limit to reduce graphics work. Heat and battery effects depend on your device.",
     low: "Lowest resolution limit. Edge smoothing stays on; image detail may decrease.",

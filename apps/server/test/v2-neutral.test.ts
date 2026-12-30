@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MULTI_WORLD } from '@astera/rules';
 import {
   NEUTRAL_REST_MS,
   V2_STRATEGIC_WEAPONS_ENABLED,
@@ -16,7 +17,8 @@ import {
   type BaseDoc,
 } from '@astera/rules/base2d';
 import { accounts, buildings, missions, neutralPlanetState, planets, players, scheduledEvents, seasons, units, v2Bases, v2NeutralBases, v2Raids } from '../src/db/schema.js';
-import { ensureV2Neutrals } from '../src/services/v2/neutral.js';
+import { ensureV2Neutrals, openV2Neutrals } from '../src/services/v2/neutral.js';
+import { galaxySchema } from '../../web/src/api/schemas.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -373,23 +375,23 @@ describe('v2 dynamic neutral base seeding', () => {
       .from(planets)
       .innerJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
       .where(and(eq(planets.seasonId, seasonId), eq(planets.kind, 'NEUTRAL')));
-    const counts = { 1: 0, 2: 0, 3: 0 };
+    const counts = { 0: 0, 1: 0, 2: 0, 3: 0 };
     const slots = new Set<number>();
     for (const row of rows) {
-      counts[row.tier as 1 | 2 | 3] += 1;
+      counts[row.tier as 0 | 1 | 2 | 3] += 1;
       slots.add(row.slot);
     }
     return { counts, total: rows.length, uniqueSlots: slots.size, ids: rows.map((r) => r.id) };
   };
 
-  it('opens a fresh v2 galaxy with 26 neutral bases (15 T1 / 8 T2 / 3 T3) and zero v1 units/buildings/reinforce events', async () => {
+  it('opens a fresh v2 galaxy with 41 neutral bases (15 KM 1 / 15 T1 / 8 T2 / 3 T3) and zero v1 units/buildings/reinforce events', async () => {
     const first = await t.commander('Pioneer');
     expect((await first.call('GET', '/api/v2/base')).statusCode).toBe(200);
     const [season] = await t.db.select().from(seasons).limit(1);
     const stats = await tierCounts(season!.id);
-    expect(stats.counts).toEqual({ 1: 15, 2: 8, 3: 3 });
-    expect(stats.total).toBe(26);
-    expect(stats.uniqueSlots).toBe(26);
+    expect(stats.counts).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    expect(stats.total).toBe(41);
+    expect(stats.uniqueSlots).toBe(41);
 
     // No v1 units, buildings or neutral_reinforce events are inserted for v2 neutral bases.
     const neutralEvents = await t.db.select().from(scheduledEvents).where(eq(scheduledEvents.kind, 'neutral_reinforce'));
@@ -401,63 +403,159 @@ describe('v2 dynamic neutral base seeding', () => {
       .where(eq(planets.kind, 'NEUTRAL'));
     expect(neutralBuildings).toHaveLength(0);
 
-    // Every seeded neutral is visible on /api/galaxy with its v2 neutralBase metadata (km 2 / 5 / 7).
+    // Every seeded neutral is visible on /api/galaxy with its v2 neutralBase metadata (km 1 / 2 / 5 / 7).
     const galaxy = (await first.call('GET', '/api/galaxy')).json<{
       planets: { kind: string; neutralBase?: { km: number; restUntil: string | null } }[];
     }>();
     const mapNeutrals = galaxy.planets.filter((p) => p.kind === 'NEUTRAL');
-    expect(mapNeutrals).toHaveLength(26);
+    expect(mapNeutrals).toHaveLength(41);
+    expect(mapNeutrals.filter((p) => p.neutralBase?.km === 1)).toHaveLength(15);
     expect(mapNeutrals.filter((p) => p.neutralBase?.km === 2)).toHaveLength(15);
     expect(mapNeutrals.filter((p) => p.neutralBase?.km === 5)).toHaveLength(8);
     expect(mapNeutrals.filter((p) => p.neutralBase?.km === 7)).toHaveLength(3);
   });
 
-  it('scales neutrals dynamically with player count (26 -> 42 -> 130 cap), idempotently and without slot collisions', async () => {
+  /** An installed client knows tiers 1–3 only: a 0 anywhere in the answer and its galaxy never opens (owner 2026-12-26). */
+  it('an installed client still opens a galaxy with KM 1 bases: tier 0 never leaves the server, the level is in neutralBase', async () => {
+    const who = await t.commander('Pioneer');
+    await who.call('GET', '/api/v2/base');
+    const answer = await who.call('GET', '/api/galaxy');
+    const small = galaxySchema.parse(answer.json()).planets.filter((p) => p.neutralBase?.km === 1);
+    expect(small).toHaveLength(15);
+    for (const world of small) {
+      expect(world.controller).toEqual({ kind: 'NEUTRAL', tier: 1 });
+      expect(world.neutral?.tier).toBe(1);
+      expect(world.name).toMatch(/^Neutral T1-1\d\d$/);
+      expect(world.owner).toBe('Neutral T1');
+    }
+    expect(answer.body).not.toMatch(/"tier":0|Neutral T0/);
+  });
+
+  /** The galaxy as it stood before the KM 1 bases, but for the first `keep` of them. */
+  const removeSmallest = async (keep = 0) => {
+    const small = await t.db.select({ id: neutralPlanetState.planetId }).from(neutralPlanetState)
+      .innerJoin(planets, eq(planets.id, neutralPlanetState.planetId))
+      .where(eq(neutralPlanetState.tier, 0)).orderBy(planets.slotIndex);
+    const gone = small.slice(keep).map((row) => row.id);
+    await t.db.delete(neutralPlanetState).where(inArray(neutralPlanetState.planetId, gone));
+    await t.db.delete(planets).where(inArray(planets.id, gone));
+  };
+
+  /**
+   * Releases are rolled: an API from before the KM 1 bases serves the same galaxy for minutes, and it cannot read one. So
+   * seating never puts the first one into a running galaxy; the operator does, once every API is new (`season open-neutrals`).
+   */
+  describe('the first KM 1 bases of a running galaxy', () => {
+    const seat = async (name: string) => {
+      expect((await (await t.commander(name)).call('GET', '/api/v2/base')).statusCode).toBe(200);
+    };
+    /** 100 commanders after the next one sits down, which asks for 15 / 25 / 12 / 5. */
+    const runningGalaxy = async (smallest: number) => {
+      await seat('Pioneer');
+      const [season] = await t.db.select().from(seasons).limit(1);
+      await removeSmallest(smallest);
+      await addFakePlayers(season!.id, 99);
+      return season!.id;
+    };
+
+    it('a new galaxy opens all four sizes when its first commander is seated', async () => {
+      await seat('Pioneer');
+      const [season] = await t.db.select().from(seasons).limit(1);
+      expect((await tierCounts(season!.id)).counts).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    });
+
+    it('seating in a running galaxy without one leaves them closed and still tops up the other three sizes', async () => {
+      const seasonId = await runningGalaxy(0);
+      await seat('Second');
+      expect((await tierCounts(seasonId)).counts).toEqual({ 0: 0, 1: 25, 2: 12, 3: 5 });
+    });
+
+    it('seating in a running galaxy that has at least one tops up all four sizes', async () => {
+      const seasonId = await runningGalaxy(1);
+      await seat('Second');
+      expect((await tierCounts(seasonId)).counts).toEqual({ 0: 15, 1: 25, 2: 12, 3: 5 });
+    });
+
+    it('the command opens them after seating has left them closed, and the next seating goes on from there', async () => {
+      const seasonId = await runningGalaxy(0);
+      await seat('Second');
+      const small = { seasonId, opened: { 0: 15, 1: 0, 2: 0, 3: 0 } };
+      expect(await openV2Neutrals(t.db, t.clock, false)).toEqual([small]);
+      expect((await tierCounts(seasonId)).counts[0]).toBe(0);
+      expect(await openV2Neutrals(t.db, t.clock, true)).toEqual([small]);
+      expect((await tierCounts(seasonId)).counts).toEqual({ 0: 15, 1: 25, 2: 12, 3: 5 });
+      await seat('Third');
+      expect((await tierCounts(seasonId)).counts).toEqual({ 0: 16, 1: 26, 2: 13, 3: 6 });
+    });
+  });
+
+  it('a galaxy of 36 bases gets 15 more and nothing else moves; asking again opens nothing', async () => {
+    const who = await t.commander('Pioneer');
+    await who.call('GET', '/api/v2/base');
+    const [season] = await t.db.select().from(seasons).limit(1);
+    await addFakePlayers(season!.id, 81);
+    await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, t.clock.now()));
+    await removeSmallest();
+    const worlds = () => t.db.select({ id: planets.id, name: planets.name, slot: planets.slotIndex, x: planets.x, tier: neutralPlanetState.tier }).from(planets)
+      .innerJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id)).orderBy(planets.slotIndex);
+    const before = await worlds();
+    expect(before).toHaveLength(36);
+
+    // The release's own command: a look first, then the bases, then nothing more to do.
+    expect(await openV2Neutrals(t.db, t.clock, false)).toEqual([{ seasonId: season!.id, opened: { 0: 15, 1: 0, 2: 0, 3: 0 } }]);
+    expect(await worlds()).toEqual(before);
+    expect(await openV2Neutrals(t.db, t.clock, true)).toEqual([{ seasonId: season!.id, opened: { 0: 15, 1: 0, 2: 0, 3: 0 } }]);
+    const after = await worlds();
+    expect(after.filter((w) => w.tier !== 0)).toEqual(before);
+    const added = after.filter((w) => w.tier === 0);
+    expect(added.map((w) => w.name).sort()).toEqual(Array.from({ length: 15 }, (_, i) => `Neutral T1-${String(101 + i)}`));
+    expect(added.every((w) => w.slot >= MULTI_WORLD.capitalSlots && w.slot < MULTI_WORLD.capitalSlots + MULTI_WORLD.botSlots)).toBe(true);
+    expect(await openV2Neutrals(t.db, t.clock, true)).toEqual([{ seasonId: season!.id, opened: { 0: 0, 1: 0, 2: 0, 3: 0 } }]);
+    expect(await worlds()).toEqual(after);
+  });
+
+  const addFakePlayers = async (seasonId: string, targetTotal: number) => {
+    const now = t.clock.now();
+    const existing = await t.db.select({ id: players.id }).from(players).where(eq(players.seasonId, seasonId));
+    const missing = targetTotal - existing.length;
+    if (missing <= 0) return;
+    const newAccounts = await t.db.insert(accounts).values(Array.from({ length: missing }, (_, i) => {
+      const name = `cmdr_${String(existing.length + i)}`;
+      return { username: name, displayName: name, passwordHash: 'x' };
+    })).returning({ id: accounts.id, displayName: accounts.displayName });
+    await t.db.insert(players).values(newAccounts.map((a) => ({
+      accountId: a.id, seasonId, name: a.displayName, joinedAt: now, lastSeenAt: now, lastActiveAt: now,
+    })));
+  };
+
+  it('scales neutrals dynamically with player count (41 -> 57 -> 170 cap), idempotently and without slot collisions', async () => {
     const first = await t.commander('Pioneer');
     expect((await first.call('GET', '/api/v2/base')).statusCode).toBe(200);
     const [season] = await t.db.select().from(seasons).limit(1);
     const now = t.clock.now();
 
-    const addFakePlayers = async (targetTotal: number) => {
-      const existing = await t.db.select({ id: players.id }).from(players).where(eq(players.seasonId, season!.id));
-      const missing = targetTotal - existing.length;
-      if (missing <= 0) return;
-      const newAccounts = await t.db.insert(accounts).values(Array.from({ length: missing }, (_, i) => {
-        const name = `cmdr_${String(existing.length + i)}`;
-        return { username: name, displayName: name, passwordHash: 'x' };
-      })).returning({ id: accounts.id, displayName: accounts.displayName });
-      await t.db.insert(players).values(newAccounts.map((a) => ({
-        accountId: a.id,
-        seasonId: season!.id,
-        name: a.displayName,
-        joinedAt: now,
-        lastSeenAt: now,
-        lastActiveAt: now,
-      })));
-    };
-
-    // 100 players -> 25 T1 / 12 T2 / 5 T3 = 42
-    await addFakePlayers(100);
+    // 100 players -> 15 KM 1 / 25 T1 / 12 T2 / 5 T3 = 57
+    await addFakePlayers(season!.id, 100);
     const opened100 = await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now));
-    expect(opened100).toEqual({ 1: 10, 2: 4, 3: 2 });
+    expect(opened100).toEqual({ 0: 0, 1: 10, 2: 4, 3: 2 });
     const stats100 = await tierCounts(season!.id);
-    expect(stats100.counts).toEqual({ 1: 25, 2: 12, 3: 5 });
-    expect(stats100.uniqueSlots).toBe(42);
+    expect(stats100.counts).toEqual({ 0: 15, 1: 25, 2: 12, 3: 5 });
+    expect(stats100.uniqueSlots).toBe(57);
 
     // Calling again at the same player count is a no-op.
-    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 1: 0, 2: 0, 3: 0 });
+    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 });
 
-    // 320 players -> capped at 76 T1 / 38 T2 / 16 T3 = 130
-    await addFakePlayers(320);
+    // 320 players -> capped at 40 KM 1 / 76 T1 / 38 T2 / 16 T3 = 170
+    await addFakePlayers(season!.id, 320);
     await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now));
     const stats320 = await tierCounts(season!.id);
-    expect(stats320.counts).toEqual({ 1: 76, 2: 38, 3: 16 });
-    expect(stats320.total).toBe(130);
-    expect(stats320.uniqueSlots).toBe(130);
+    expect(stats320.counts).toEqual({ 0: 40, 1: 76, 2: 38, 3: 16 });
+    expect(stats320.total).toBe(170);
+    expect(stats320.uniqueSlots).toBe(170);
 
-    // Even beyond 500 players, never exceeds the 130 cap.
-    await addFakePlayers(500);
-    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 1: 0, 2: 0, 3: 0 });
-    expect((await tierCounts(season!.id)).total).toBe(130);
+    // Even beyond 500 players, never exceeds the 170 cap.
+    await addFakePlayers(season!.id, 500);
+    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 });
+    expect((await tierCounts(season!.id)).total).toBe(170);
   });
 });

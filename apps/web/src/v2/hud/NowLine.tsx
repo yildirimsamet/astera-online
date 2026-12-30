@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useBaseGame } from '../../v2base/baseGame.js';
 import type { Contact } from '../../api/schemas.js';
 import { GameButton, TimerPlate, TimerRow, artIconSrc } from '../../game-ui/index.js';
 import { describeNow, nowGlyph, nowSpan, nowTone, type NowEntry } from '../../lib/nowLine.js';
@@ -49,6 +50,7 @@ export interface NowLineProps {
  */
 export function NowLine({ entries, sheet = entries, now, contacts = [], open, onOpen, onClose, onFocus, call }: NowLineProps) {
   const { t } = useTranslation();
+  const v2 = useBaseGame() !== null;
   const head = entries[0];
   if (!head) return null;
   /** How many more the sheet holds: the plate promises what one tap shows. */
@@ -58,7 +60,7 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
     const span = nowSpan(entry, contacts);
     return span ? { remaining: entry.at - now, total: span.to - span.from } : { remaining: 0, total: 0 };
   };
-  const { title, detail } = describeNow(head, contacts);
+  const { title, detail } = describeNow(head, contacts, v2);
   const tone = nowTone(head);
 
   return (
@@ -98,7 +100,7 @@ export function NowLine({ entries, sheet = entries, now, contacts = [], open, on
         >
           <ul className="gk-tlist">
             {sheet.map((entry) => {
-              const said = describeNow(entry, contacts);
+              const said = describeNow(entry, contacts, v2);
               const focus = 'focus' in entry ? entry.focus : undefined;
               /*
                 AN ORDER BEHIND THE HEAD OF ITS LANE HAS NO RUNNING CLOCK (owner, 2026-10-06):

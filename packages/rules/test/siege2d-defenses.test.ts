@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
-import { BUILDING_HP_TUNE, COC_BUILDINGS, levelsOf } from '../src/base2d/index.js';
+import { BUILDING_HP_TUNE, COC_BUILDINGS, GUN_HP_TUNE, levelsOf } from '../src/base2d/index.js';
 import { FIELD_ROLE, SIEGE, createSiege, deployShip, flowField, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
@@ -19,10 +19,11 @@ const SHIELD_HP = FIELD_ROLE.SHIELD.hp;
 const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('siege2d defenses', () => {
-  it('a gun stands as a building stands (BUILDING_HP_TUNE), without editing generated CoC data; its damage is base2d-defence-curve', () => {
+  it('a gun stands GUN_HP_TUNE of its hp, a tenth more than a building, without editing generated CoC data; its damage is base2d-defence-curve', () => {
     const raw = COC_BUILDINGS.BASTION.levels[0]!;
-    expect(levelsOf('BASTION')[0]!.hp).toBe(Math.round(raw.hp! * BUILDING_HP_TUNE));
-    expect(levelsOf('BASTION')[0]!.hp).toBe(255);
+    expect(GUN_HP_TUNE).toBeCloseTo(BUILDING_HP_TUNE * 1.1, 9);
+    expect(levelsOf('BASTION')[0]!.hp).toBe(Math.round(raw.hp! * GUN_HP_TUNE));
+    expect(levelsOf('BASTION')[0]!.hp).toBe(281);
   });
 
   it('a wall piece stands as long as its sheet says, in the siege (its curve: base2d-defence-curve)', () => {
@@ -31,12 +32,11 @@ describe('siege2d defenses', () => {
     expect(s.walls[20 * SIEGE.size + 20]).toBe(levelsOf('ENERGY_WALL')[7]!.hp);
   });
 
-  it('every CoC building but a wall stands BUILDING_HP_TUNE of its hp (owner 2026-12-16: "Üs çok kuvvetli")', () => {
+  it('every CoC building but a wall and a gun stands BUILDING_HP_TUNE of its hp (owner 2026-12-16: "Üs çok kuvvetli")', () => {
     expect(BUILDING_HP_TUNE).toBe(0.85);
     expect(levelsOf('ALLOY_STORAGE')[5]!.hp).toBe(Math.round(COC_BUILDINGS.ALLOY_STORAGE.levels[5]!.hp! * BUILDING_HP_TUNE));
     expect(levelsOf('RESEARCH_LAB')[0]!.hp).toBe(Math.round(COC_BUILDINGS.RESEARCH_LAB.levels[0]!.hp! * BUILDING_HP_TUNE));
     expect(levelsOf('COMMAND_CENTER')[0]!.hp).toBe(Math.round(COC_BUILDINGS.COMMAND_CENTER.levels[0]!.hp! * BUILDING_HP_TUNE));
-    expect(levelsOf('BASTION')[0]!.hp).toBe(255);
     const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 20, 20, 6)], seed: 1 });
     expect(s.buildings[0]!.maxHp).toBe(levelsOf('ALLOY_STORAGE')[5]!.hp);
   });

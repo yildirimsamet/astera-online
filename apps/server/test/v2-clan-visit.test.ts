@@ -77,6 +77,8 @@ describe('a clan mate’s base', () => {
   it('keeps back their gems, traps and hidden guns', async () => {
     const body = (await visit(me, mate)).body;
     expect(body).not.toMatch(/PLASMA_MINE|ARC_PYLON|777/);
+    // Nor how many of their quick first raids are left: that is theirs to plan with.
+    expect(body).not.toContain('quickRaids');
   });
 
   it('changes nothing at the mate’s: a look is not a visit of theirs', async () => {

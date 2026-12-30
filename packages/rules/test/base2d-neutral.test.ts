@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   NEUTRAL_REST_MS,
+  QUICK_RAIDS,
   SHIPS,
   SHIP_TYPES,
   V2_NEUTRAL_OPENING,
   armyCapacity,
+  asBaseNeutralTier,
   canLeave,
   housingOf,
   kmPenaltyPercent,
@@ -12,19 +14,29 @@ import {
   neutralKm,
   neutralLayout,
   neutralLoot,
+  neutralNumber,
+  neutralOpenTo,
   neutralProbeReport,
+  neutralRestMs,
   neutralSeed,
+  quickRaidsLeft,
+  raidMinutes,
   researchStep,
   templateBase,
   topLevelAt,
   v2NeutralDemand,
   validateLayout,
   type BaseBuilding,
+  type BaseNeutralTier,
   type ShipType,
 } from '../src/base2d/index.js';
-import type { NeutralTier } from '../src/types.js';
+import { MULTI_WORLD } from '../src/constants.js';
+import { generateGalaxy } from '../src/galaxy.js';
+import { FORMATIONS, battleResult, formationPlaces, runBattle } from '../src/siege2d/index.js';
+import { neutralOpeningOrder, reservedShellOrder, selectNeutralSlots } from '../src/strategic.js';
 
-const TIERS: readonly NeutralTier[] = [1, 2, 3];
+const HOUR = 3_600_000;
+const TIERS: readonly BaseNeutralTier[] = [0, 1, 2, 3];
 const PLANET_IDS = Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
 
 function labMaxLevel(ship: ShipType, km: number): number {
@@ -37,23 +49,37 @@ function labMaxLevel(ship: ShipType, km: number): number {
 }
 
 describe('neutral ready bases (PvE)', () => {
-  it('maps tiers to Command Center levels (2/5/7) and exports 12 h rest', () => {
+  it('maps tiers to Command Center levels (1/2/5/7); the smallest rests 2 h, the others 12 h (owner 2026-12-26)', () => {
+    expect(neutralKm(0)).toBe(1);
     expect(neutralKm(1)).toBe(2);
     expect(neutralKm(2)).toBe(5);
     expect(neutralKm(3)).toBe(7);
     expect(NEUTRAL_REST_MS).toBe(12 * 3_600_000);
+    expect(TIERS.map(neutralRestMs)).toEqual([2 * HOUR, 12 * HOUR, 12 * HOUR, 12 * HOUR]);
   });
 
-  it('scales neutral base demand dynamically by player count from 26 opening up to 130 cap', () => {
-    expect(V2_NEUTRAL_OPENING.initial).toEqual({ 1: 15, 2: 8, 3: 3 });
-    expect(V2_NEUTRAL_OPENING.cap).toEqual({ 1: 76, 2: 38, 3: 16 });
-    expect(v2NeutralDemand(0)).toEqual({ 1: 15, 2: 8, 3: 3 });
-    expect(v2NeutralDemand(1)).toEqual({ 1: 15, 2: 8, 3: 3 });
-    expect(v2NeutralDemand(60)).toEqual({ 1: 15, 2: 8, 3: 3 });
-    expect(v2NeutralDemand(100)).toEqual({ 1: 25, 2: 12, 3: 5 });
-    expect(v2NeutralDemand(200)).toEqual({ 1: 50, 2: 24, 3: 10 });
-    expect(v2NeutralDemand(320)).toEqual({ 1: 76, 2: 38, 3: 16 });
-    expect(v2NeutralDemand(1000)).toEqual({ 1: 76, 2: 38, 3: 16 });
+  it('reads the stored tier as it is: a KM 1 base is never taken for a KM 2 one', () => {
+    expect([0, 1, 2, 3].map(asBaseNeutralTier)).toEqual([0, 1, 2, 3]);
+    // A world without a stored tier is a KM 2 base, as before.
+    expect([null, undefined, 7].map(asBaseNeutralTier)).toEqual([1, 1, 1]);
+  });
+
+  it('opens a KM 1 base to KM 1 and KM 2 only, every other one to everyone (owner 2026-12-26)', () => {
+    expect([1, 2, 3, 4, 10].map((km) => neutralOpenTo(1, km))).toEqual([true, true, false, false, false]);
+    for (const target of [2, 5, 7]) for (const km of [1, 2, 3, 10]) expect(neutralOpenTo(target, km)).toBe(true);
+  });
+
+  it('scales neutral base demand dynamically by player count from 41 opening up to 170 cap', () => {
+    expect(V2_NEUTRAL_OPENING.initial).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    expect(V2_NEUTRAL_OPENING.cap).toEqual({ 0: 40, 1: 76, 2: 38, 3: 16 });
+    expect(v2NeutralDemand(0)).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(1)).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(60)).toEqual({ 0: 15, 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(100)).toEqual({ 0: 15, 1: 25, 2: 12, 3: 5 });
+    expect(v2NeutralDemand(200)).toEqual({ 0: 30, 1: 50, 2: 24, 3: 10 });
+    expect(v2NeutralDemand(300)).toEqual({ 0: 40, 1: 75, 2: 36, 3: 15 });
+    expect(v2NeutralDemand(320)).toEqual({ 0: 40, 1: 76, 2: 38, 3: 16 });
+    expect(v2NeutralDemand(1000)).toEqual({ 0: 40, 1: 76, 2: 38, 3: 16 });
   });
 
   it('produces at least one gun, one hangar and positive loot on KM 2 tier-1 templates', () => {
@@ -100,7 +126,8 @@ describe('neutral ready bases (PvE)', () => {
         .filter((i): i is Extract<(typeof layout)[number], { kind: 'BUILDING' }> => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR')
         .map((b) => ({ id: b.id, type: b.type, level: b.level }));
       const cap = armyCapacity(hangars);
-      const target = Math.floor(cap * 0.35);
+      // A KM 1 base is a new commander's first raid: one Swarm keeps it (2026-12-29).
+      const target = km === 1 ? SHIPS.SWARM.housing : Math.floor(cap * 0.35);
 
       const garrisons = neutralFleet(km, seed);
       const ships = garrisons.flatMap((g) => g.ships);
@@ -119,7 +146,9 @@ describe('neutral ready bases (PvE)', () => {
 
       // KM 2 locks BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too. A Shield fits
       // KM 2's small garrison since ships take one room less (owner 2026-12-22), and leaves no room for a Swarm.
-      if (km === 2) {
+      if (km === 1) {
+        expect(counts).toEqual({ SWARM: 1 });
+      } else if (km === 2) {
         expect(counts.SHIELD ?? 0).toBe(1);
         expect(counts.BOMBER ?? 0).toBe(0);
         expect(counts.HUNTER ?? 0).toBe(0);
@@ -164,7 +193,7 @@ describe('neutral ready bases (PvE)', () => {
   });
 
   it('stocks each tier more than the one below it, spread over the Command Center and storages, with KM penalty (owner 2026-12-22)', () => {
-    const POOLS = { 1: { ALLOY: 40_000, DEUTERIUM: 200 }, 2: { ALLOY: 100_000, DEUTERIUM: 300 }, 3: { ALLOY: 180_000, DEUTERIUM: 500 } } as const;
+    const POOLS = { 0: { ALLOY: 2_500, DEUTERIUM: 40 }, 1: { ALLOY: 40_000, DEUTERIUM: 200 }, 2: { ALLOY: 100_000, DEUTERIUM: 300 }, 3: { ALLOY: 180_000, DEUTERIUM: 500 } } as const;
     for (const tier of TIERS) {
       const km = neutralKm(tier);
       const layout = neutralLayout(tier, PLANET_IDS[0]!);
@@ -209,5 +238,84 @@ describe('neutral ready bases (PvE)', () => {
     const fleetTotal = Object.values(report.fleet).reduce((n, c) => n + c, 0);
     const expectedTotal = neutralFleet(km, seed).reduce((n, g) => n + g.ships.length, 0);
     expect(fleetTotal).toBe(expectedTotal);
+  });
+});
+
+/** THE FIRST THREE RAIDS FLY FAST (owner 2026-12-26): one minute out, one minute home, over an abandoned base. */
+describe('quick raids', () => {
+  const quick = { neutral: true, pace: 1, left: 3 };
+  it('gives a commander three, counted down by fights that were fought', () => {
+    expect(QUICK_RAIDS).toEqual({ count: 3, minutes: 1 });
+    expect([0, 1, 2, 3, 40].map(quickRaidsLeft)).toEqual([3, 2, 1, 0, 0]);
+  });
+  it('flies one minute at full speed to an abandoned base while one is left, and the usual time otherwise', () => {
+    expect(raidMinutes(6.4, quick)).toBe(1);
+    expect(raidMinutes(6.4, { ...quick, left: 1 })).toBe(1);
+    expect(raidMinutes(6.4, { ...quick, left: 0 })).toBe(6.4);
+    expect(raidMinutes(6.4, { ...quick, neutral: false })).toBe(6.4);
+    for (const pace of [0.5, 1.25, 1.5]) expect(raidMinutes(6.4, { ...quick, pace })).toBe(6.4);
+  });
+  it('never makes a shorter flight longer', () => {
+    expect(raidMinutes(0.7, quick)).toBe(0.7);
+  });
+});
+
+/**
+ * The first raid of a new commander, fought with the fleet the tutorial leaves (docs/v2-buyume/faz-06-savunma.md, 2026-12-29):
+ * one Swarm keeps a KM 1 base, as two of them behind the v5.1 guns sent some of these fleets home without a star.
+ */
+describe('the first raid', () => {
+  const ships = (ship: ShipType, n: number) => Array.from({ length: n }, () => ({ ship, level: 1, hpLost: 0 }));
+  const FLEET = [...ships('SWARM', 3), ...ships('BULWARK', 1), ...ships('SNIPER', 1)];
+  const LINE_UPS = {
+    standard: formationPlaces(FLEET, 'STANDARD', 'ATTACK'),
+    // Set down by hand: the Swarms and the Bulwark ahead, the Sniper far behind.
+    'by hand': [{ x: 20.4, y: 43.9 }, { x: 24, y: 45.5 }, { x: 27.6, y: 43.9 }, { x: 24, y: 41.5 }, { x: 24, y: 53.5 }],
+  };
+
+  it('meets one Swarm at a KM 1 base, whatever the base', () => {
+    for (const id of PLANET_IDS) expect(neutralFleet(1, neutralSeed(id)).flatMap((h) => h.ships)).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
+  });
+
+  for (const [name, places] of Object.entries(LINE_UPS)) {
+    it(`always takes a star of a KM 1 base with the tutorial's fleet, and 2.5 on average: ${name}`, { timeout: 60_000 }, () => {
+      const stars = Array.from({ length: 32 }, (_, i) => {
+        const seed = neutralSeed(`base-${String(i)}`), layout = templateBase(1, seed);
+        return battleResult(runBattle({ layout, seed: seed ^ 77, fleet: FLEET, held: neutralFleet(1, seed, layout), formation: FORMATIONS[i % 4]! }, [{ tick: 0, side: 'S', places }], null)).stars;
+      });
+      expect(Math.min(...stars)).toBeGreaterThanOrEqual(1);
+      expect(stars.reduce((n, x) => n + x, 0) / stars.length).toBeGreaterThanOrEqual(2.5);
+    });
+  }
+});
+
+describe('where the KM 1 bases stand', () => {
+  const first = MULTI_WORLD.capitalSlots;
+  const last = first + MULTI_WORLD.botSlots;
+  const slots = generateGalaxy(104_730, MULTI_WORLD.neutralSlotPool).slots;
+  const order = reservedShellOrder(104_730, slots);
+  it('takes the reserved shell just inside the commanders, every address once, the same way each time', () => {
+    expect(order).toHaveLength(MULTI_WORLD.botSlots);
+    expect(new Set(order.map((o) => o.slot.index)).size).toBe(MULTI_WORLD.botSlots);
+    expect(order.every((o) => o.slot.index >= first && o.slot.index < last)).toBe(true);
+    expect(reservedShellOrder(104_730, slots)).toEqual(order);
+  });
+  it('spreads the first ones out: no two of the opening fifteen are close neighbours', () => {
+    const near = (n: readonly { slot: { x: number; y: number; z: number } }[]) => Math.min(...n.flatMap((a, i) => n.slice(i + 1).map((b) =>
+      Math.hypot(a.slot.x - b.slot.x, a.slot.y - b.slot.y, a.slot.z - b.slot.z))));
+    const byIndex = [...order].sort((a, b) => a.slot.index - b.slot.index);
+    expect(near(order.slice(0, 15))).toBeGreaterThan(2 * near(byIndex.slice(0, 15)));
+  });
+  it('numbers every abandoned base once: KM 1 names begin at T1-101, past the 76 of its neighbour tier', () => {
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+    const names = neutralOpeningOrder(104_730, selectNeutralSlots(104_730, slots)).map(({ tier }) => {
+      counts[tier]! += 1;
+      return `Neutral T${String(tier)}-${String(counts[tier]).padStart(2, '0')}`;
+    });
+    const small = order.map((_, i) => `Neutral T1-${String(101 + i)}`);
+    expect(small.slice(0, 2).map(neutralNumber)).toEqual([301, 304]);
+    const numbers = [...names, ...small].map(neutralNumber);
+    expect(numbers).not.toContain(null);
+    expect(new Set(numbers).size).toBe(names.length + small.length);
   });
 });

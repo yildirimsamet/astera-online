@@ -50,10 +50,10 @@ import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSc
 import { authCapabilitiesSchema } from './starterSchemas.js';
 import { battleShareSchema } from './battleShareSchemas.js';
 import { inviteClaimSchema, inviteFromSchema, referralsSchema } from './referralSchemas.js';
-import { baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
+import { baseSignalsSchema, baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, lessonClaimSchema, clanHelpAnswerSchema, clanHelpSchema, clanWeekSchema, clanWeekTakenSchema, lessonsSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema, signalLaunchSchema, signalRecallSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
-import type { BattleCommand, ChallengePick, PlanCommand } from '@astera/rules/siege2d';
+import type { BattleCommand, ChallengePick, LessonId, PlanCommand } from '@astera/rules/siege2d';
 
 /** One recorded pre-register v2 sandbox command sent on onboarding claim for server replay. */
 export interface V2SandboxStep {
@@ -340,10 +340,11 @@ export interface MonumentSendInput {
 }
 export interface MonumentRecallSelection { lotId: string; count: number }
 export type FlightRecallInput =
-  | { missionId: string; pirate?: boolean; monument?: never; trade?: never; unknownSignal?: never }
-  | { missionId: string; pirate?: never; monument: true; trade?: never; unknownSignal?: never }
-  | { missionId: string; pirate?: never; monument?: never; trade: true; unknownSignal?: never }
-  | { missionId: string; pirate?: never; monument?: never; trade?: never; unknownSignal: true };
+  | { missionId: string; pirate?: boolean; monument?: never; trade?: never; unknownSignal?: never; baseSignal?: never }
+  | { missionId: string; pirate?: never; monument: true; trade?: never; unknownSignal?: never; baseSignal?: never }
+  | { missionId: string; pirate?: never; monument?: never; trade: true; unknownSignal?: never; baseSignal?: never }
+  | { missionId: string; pirate?: never; monument?: never; trade?: never; unknownSignal: true; baseSignal?: never }
+  | { missionId: string; pirate?: never; monument?: never; trade?: never; unknownSignal?: never; baseSignal: true };
 
 export interface IntergalacticConvoyLaunchInput {
   originPlanetId: string;
@@ -720,6 +721,10 @@ export class Api {
   galaxyShipModels = () => this.send('/arena/galaxy-ships', galaxyShipModelsSchema);
 
   commanderShip = () => this.send('/api/commander-ship', commanderShipSchema);
+  /** v2: the signals the Radar Station has found. A server from before them answers 404. */
+  baseSignals = () => this.send('/api/v2/signals', baseSignalsSchema);
+  launchBaseSignal = (id: string) => this.send(`/api/v2/signals/${encodeURIComponent(id)}/launch`, signalLaunchSchema, { method: 'POST', body: {} });
+  recallBaseSignal = (id: string) => this.send(`/api/v2/signals/${encodeURIComponent(id)}/recall`, signalRecallSchema, { method: 'POST', body: {} });
   /** v2 (plan §6.2): the commander's base, opened on first call. A v1 server answers 404. */
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
@@ -740,7 +745,7 @@ export class Api {
     this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
   /** A clan mate's base as it stands now (owner 2026-12-26); refused to anyone else. */
   v2ClanBase = (planetId: string) => this.send(`/api/v2/clan-base/${encodeURIComponent(planetId)}`, baseViewSchema);
-  v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
+  v2Replay = (id: string) => this.replay(`/api/v2/raids/${encodeURIComponent(id)}/replay`);
   v2RaidComeback = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/comeback`, comebackQuoteSchema);
 
   /** The weekly challenge and the friendly battle (C2): a raid's battle with nothing at stake. */
@@ -750,6 +755,16 @@ export class Api {
   v2StartChallenge = (attack: { week: number; pick: ChallengePick; plan: PlanCommand }, engine: string) =>
     this.send('/api/v2/challenge/start', mockBattleSchema, { method: 'POST', body: attack, headers: { 'x-astera-engine': engine } });
   v2ClaimChallenge = (week: number) => this.send('/api/v2/challenge/rewards', challengeClaimSchema, { method: 'POST', body: { week } });
+  /** The teaching battles (v2 growth phase 11): fought here, told once won, and fought again by the server. */
+  v2Lessons = () => this.send('/api/v2/lessons', lessonsSchema);
+  v2PassLesson = (id: LessonId, fight: { plan: PlanCommand; commands: BattleCommand[]; endTick?: number }, engine: string) =>
+    this.send(`/api/v2/lessons/${id}/pass`, lessonsSchema, { method: 'POST', body: fight, headers: { 'x-astera-engine': engine } });
+  /** Clan help (v2 growth phase 12): one press helps every mate's upgrade. */
+  v2ClanHelp = () => this.send('/api/v2/clan/help', clanHelpSchema);
+  v2ClanWeek = () => this.send('/api/v2/clan/week', clanWeekSchema);
+  v2TakeClanStep = (body: { week: number; step: number }) => this.send('/api/v2/clan/week/claim', clanWeekTakenSchema, { method: 'POST', body });
+  v2HelpClan = () => this.send('/api/v2/clan/help', clanHelpAnswerSchema, { method: 'POST', body: {} });
+  v2ClaimLesson = (id: LessonId) => this.send(`/api/v2/lessons/${id}/claim`, lessonClaimSchema, { method: 'POST', body: {} });
   v2OpenFriendly = (host: { playerId: string; capsules?: CapsuleCounts }, engine: string) =>
     this.send('/api/v2/friendly', mockScoutSchema, { method: 'POST', body: host, headers: { 'x-astera-engine': engine } });
   v2FriendlyLog = () => this.send('/api/v2/friendly/log', friendlyLogSchema);
@@ -761,7 +776,9 @@ export class Api {
     this.send(`/api/v2/mock/${encodeURIComponent(id)}/finish`, mockViewSchema, { method: 'POST', body: end });
   v2ResumeMock = (id: string, engine: string) =>
     this.send(`/api/v2/mock/${encodeURIComponent(id)}/resume`, mockResumeSchema, { method: 'POST', body: {}, headers: { 'x-astera-engine': engine } });
-  v2MockReplay = (id: string) => this.send(`/api/v2/mock/${encodeURIComponent(id)}/replay`, replaySchema);
+  v2MockReplay = (id: string) => this.replay(`/api/v2/mock/${encodeURIComponent(id)}/replay`);
+  /** Names the engine this page fights the replay with; an older one gets its summary. Read late: the engine stays out of the opening bundle. */
+  private replay = async (path: string) => this.send(path, replaySchema, { headers: { 'x-astera-engine': (await import('@astera/rules/siege2d')).BATTLE_ENGINE } });
 
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
   v2GemPurchases = () => this.send('/api/v2/gems/purchases', gemPurchasesSchema);
@@ -1485,6 +1502,8 @@ export class Api {
     capsules: readonly CapsuleIdView[] | CapsuleCounts = [],
     /** Honor V2 fuel surcharge tier quoted to the commander before committing. */
     expectedHonorTier?: HonorBenefitTier,
+    /** v2 Commander Ship participation toggle (undefined = server default; false = leave parked). */
+    includeCommander?: boolean,
   ) =>
     this.send('/api/fleet/launch', launchSchema, {
       method: 'POST',
@@ -1500,6 +1519,7 @@ export class Api {
         ...(bodies?.targetBody && bodies.targetBody !== 'PLANET' ? { targetBody: bodies.targetBody } : {}),
         ...((Array.isArray(capsules) ? capsules.length > 0 : Object.values(capsules).some((n) => (n ?? 0) > 0)) ? { capsules } : {}),
         ...(expectedHonorTier !== undefined ? { expectedHonorTier } : {}),
+        ...(includeCommander !== undefined ? { includeCommander } : {}),
       },
     });
 

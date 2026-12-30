@@ -4,6 +4,7 @@ import type { FleetShip } from '../src/siege2d/drops.js';
 import { createField, formationPlaces, placeRoom, stepField, type FORMATIONS, type FieldPlace, type FieldShip, type FieldState } from '../src/siege2d/field.js';
 import { gapOf, span } from '../src/siege2d/mind/board.js';
 import { MEYDAN } from '../src/siege2d/roles.js';
+import { homeLine } from './homeLine.js';
 
 /**
  * A crowded field (owner 2026-12-25; docs/kalabalik-savas-plani-2026-12-25.md): ships of one side do not fly into each
@@ -209,7 +210,8 @@ describe('no ship is shut in behind its own side', () => {
 
 describe('a crowded field is fair and repeats', () => {
   it('two like crowds mirror each other to the last bit', () => {
-    const s = field({ SWARM: 30, HUNTER: 6 }, { SWARM: 30, HUNTER: 6 });
+    const crowd = fleetOf({ SWARM: 30, HUNTER: 6 });
+    const s = createField({ seed: 1, attack: { fleet: crowd, places: homeLine(crowd) }, defence: { fleet: crowd, formation: 'STANDARD' } });
     const a = s.ships.filter((u) => u.team === 'ATTACK'), d = s.ships.filter((u) => u.team === 'DEFENSE');
     for (let t = 0; t < 12 * TICK && !s.finished; t++) {
       stepField(s);

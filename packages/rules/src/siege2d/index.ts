@@ -15,5 +15,7 @@ export * from './field.js';
 export * from './roles.js';
 export * from './modifiers.js';
 export * from './battle.js';
+export * from './commanderBattle.js';
 export * from './mindScenarios.js';
 export * from './challenge.js';
+export * from './lessons.js';

@@ -12,7 +12,7 @@ import {
   meteorTrail,
   type MeteorPath,
 } from './meteor.js';
-import { useRenderQuality } from '../lib/quality.js';
+import { useBakedQuality } from '../lib/quality.js';
 import {
   GALACTIC_ACROSS,
   GALACTIC_CENTRE,
@@ -167,7 +167,7 @@ const SKY_FADE_SECONDS = 1.1;
  * so a star can never drift across the cloud it sits in.
  */
 export function Sky() {
-  const quality = useRenderQuality();
+  const quality = useBakedQuality();
   const bakeSize = SKY_BAKE_SIZE[quality];
   const starCount = SKY_STAR_COUNT[quality];
   const deepCount = SKY_DEEP_STAR_COUNT[quality];

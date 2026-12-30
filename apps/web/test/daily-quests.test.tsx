@@ -10,6 +10,7 @@ import type * as Sound from '../src/lib/sound.js';
 import { dailyQuestGate } from '../src/lib/dailyQuests.js';
 import { DailyQuests } from '../src/screens/DailyQuests.js';
 import { ToastProvider } from '../src/ui/Toast.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 import { planetView } from './fixtures.js';
 import { urlOf } from './starterVesselFixture.js';
 
@@ -134,5 +135,65 @@ describe('where each quest is done', () => {
 
   it('knows no place for a quest it has never heard of', () => {
     expect(dailyQuestGate('FUTURE')).toBeNull();
+  });
+});
+
+/** v2's three small jobs (owner 2026-12-26) in the same panel: resources alone, and no error for a race with another screen. */
+describe('the day\'s jobs on the base game', () => {
+  const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+  const job = (id: string, goal: number, progress: number, state: State) => ({ id, goal, progress, state, honor: 0, ...(id === 'PROBE' ? { alloy: 0, crystal: 0, deuterium: 15 } : { alloy: 3_900, crystal: 3_600, deuterium: 0 }) });
+  const listed = (probe: State) => ({ day: '2026-12-26', resetsAt: new Date(Date.now() + 5 * 3_600_000).toISOString(), claimable: probe === 'claimable' ? 1 : 0,
+    quests: [job('RAID', 1, 0, 'locked'), job('MINE', 2, 1, 'locked'), job('PROBE', 1, 1, probe)] });
+  const open = (answer: () => Response) => {
+    let probe: State = 'claimable';
+    const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const ours = urlOf(input).includes('/api/daily-quests');
+      if (ours && init?.method === 'POST') { probe = 'claimed'; return Promise.resolve(answer()); }
+      return Promise.resolve(new Response(JSON.stringify(ours ? listed(probe) : null), { status: ours ? 200 : 404, headers: { 'content-type': 'application/json' } }));
+    });
+    const api = new Api({ fetch: fetcher as unknown as typeof globalThis.fetch });
+    const onGo = vi.fn();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ApiProvider api={api}><ToastProvider><BaseGameContext.Provider value={game}>
+      <DailyQuests onGo={onGo} /></BaseGameContext.Provider></ToastProvider></ApiProvider></QueryClientProvider>);
+    return onGo;
+  };
+  const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const rowOf = async (id: string) => { const panel = await screen.findByTestId('daily-quests'); return within(panel.querySelector<HTMLElement>(`[data-quest="${id}"]`)!); };
+
+  it('lists three, each with its reward and its own way there: a raid and a probe name no base', async () => {
+    const onGo = open(() => json({}));
+    const panel = await screen.findByTestId('daily-quests');
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
+    expect(panel).toHaveTextContent(/1 \/ 2/u);
+    expect(panel).not.toHaveTextContent(/Honor/u);
+    expect(panel.querySelector('[data-quest="PROBE"]')).toHaveTextContent('15');
+    const user = userEvent.setup();
+    for (const id of ['RAID', 'MINE']) await user.click((await rowOf(id)).getByRole('button'));
+    expect(onGo.mock.calls).toEqual([[{ kind: 'galaxy' }], [{ kind: 'mine' }]]);
+    expect(dailyQuestGate('PROBE')).toEqual({ kind: 'galaxy' });
+  });
+  it('tells this game\'s rule: what counts, and that a reward not taken goes with its day', async () => {
+    open(() => json({}));
+    await userEvent.setup().click(within(await screen.findByTestId('daily-quests')).getByRole('button', { name: i18n.t('rewards.daily.about') }));
+    expect(screen.getByText(i18n.t('rewards.daily.jobsRule'))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('rewards.daily.rule'))).toBeNull();
+  });
+  it('takes the probe\'s deuterium and names it', async () => {
+    open(() => json({ granted: { alloy: 0, crystal: 0, deuterium: 15, honor: 0 }, quests: listed('claimed'), planet: planetView() }));
+    await userEvent.setup().click((await rowOf('PROBE')).getByRole('button'));
+    expect(await screen.findByText('+15 Deuterium')).toBeInTheDocument();
+    expect(document.querySelector('[data-quest="PROBE"]')).toHaveAttribute('data-state', 'claimed');
+  });
+  it('taken in another window first: shows it taken, with no error', async () => {
+    open(() => json({ error: 'DAILY_QUEST_TAKEN', message: 'no' }, 400));
+    await userEvent.setup().click((await rowOf('PROBE')).getByRole('button'));
+    await waitFor(() => { expect(document.querySelector('[data-quest="PROBE"]')).toHaveAttribute('data-state', 'claimed'); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sound.playSound).not.toHaveBeenCalledWith('unseal');
+  });
+  it('still says why when it is something else', async () => {
+    open(() => json({ error: 'UNDER_ATTACK', message: 'no' }, 409));
+    await userEvent.setup().click((await rowOf('PROBE')).getByRole('button'));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });

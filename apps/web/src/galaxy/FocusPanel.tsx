@@ -46,7 +46,7 @@ import {
   siteCode,
   vesselHull,
 } from '@astera/rules';
-import { PAIR_RAIDS, V2_STRATEGIC_WEAPONS_ENABLED, WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
+import { PAIR_RAIDS, V2_STRATEGIC_WEAPONS_ENABLED, WEAPONS_WORKSHOP_LEVELS, belowReach, neutralOpenTo, weaponsOf } from '@astera/rules/base2d';
 import type {
   AsteroidView,
   Contact,
@@ -104,8 +104,9 @@ import {
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
+import { useV2Base } from '../v2base/baseQuery.js';
 import { ScoutDoor } from '../v2base/ScoutScreen.js';
-import { neutralBaseState, pairLimits, quitBans, raidStatus } from '../v2base/raidModel.js';
+import { neutralBaseState, pairLimits, quitBans, raidStatus, revenges } from '../v2base/raidModel.js';
 import { rocketAlone } from '../lib/flights.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
@@ -145,6 +146,8 @@ import { isUnseen } from './unseenWorld.js';
 
 export type Focus =
   | { kind: 'unknownSignal'; id: string }
+  /** A pirate fleet of a base season, standing still (owner 2026-12-26). */
+  | { kind: 'pirateFleet'; id: string }
   | { kind: 'planet'; id: string }
   | { kind: 'monument'; id: string }
   | { kind: 'asteroid'; id: string }
@@ -209,7 +212,7 @@ export function MonumentFocus({ monument, onInspect, onClose }: {
  * object visible, and it costs nothing to ignore. The detail is one more tap, and
  * only once the player has decided this is the one.
  */
-function Shell({
+export function Shell({
   art,
   glyph = 'target',
   tone,
@@ -599,10 +602,11 @@ export function PlanetFocus({
   const game = useBaseGame();
   const api = useApi();
   const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: game !== null, staleTime: 60_000 });
+  const quickRaids = useV2Base(game !== null).data?.quickRaids;
   const traffic = useTraffic();
   const baseGame = game !== null;
   /** Your fleet waits over this very world: its card starts the battle, not another flight. */
-  const overTarget = game?.raids.find((raid) => raid.planetId === target.id && raidStatus(raid, now).canAttack);
+  const overTarget = game?.raids.find((raid) => raid.planetId === target.id && (raidStatus(raid, now).canAttack || raidStatus(raid, now).canJoin));
   const targetMoonEntry = galaxy.data?.moons?.list.find((m) => m.planetId === target.id) ?? null;
   const targetMoonRarity = galaxy.data?.moons?.rarity[target.id];
   const targetMoonInfo = targetMoonEntry
@@ -737,9 +741,13 @@ export function PlanetFocus({
   const quitTargetUntil = quit && !target.isSelf ? quit.offLimits.get(target.id) ?? null : null;
   // Three fights with one player in a day (owner 2026-12-22): when that player opens again.
   const raidLimitUntil = baseGame && !target.isSelf ? pairLimits(raidLog.data ?? [], now).get(target.id) ?? null : null;
+  // A raid of theirs that may still be avenged (owner 2026-12-26): until then their shield and level do not stop the attack, and nothing else changes.
+  const revengeUntil = baseGame && !target.isSelf ? revenges(raidLog.data ?? [], now).get(target.id) ?? null : null;
   // A commander's base whose Command Center is too far under ours: the server refuses the launch (`raidRules`), so the key says it first.
-  const outOfReach = baseGame && target.kind !== 'NEUTRAL' && !target.isSelf
-    && belowReach(planet.buildings.CORE ?? 0, target.coreLevel);
+  // The same for the smallest abandoned base, which is for KM 1 and KM 2 commanders (owner 2026-12-26).
+  const ownKm = planet.buildings.CORE ?? 0;
+  const outOfReach = neutralState ? !neutralOpenTo(neutralState.km, ownKm)
+    : baseGame && target.kind !== 'NEUTRAL' && !target.isSelf && revengeUntil === null && belowReach(ownKm, target.coreLevel);
   // One attacker at a time (owner 2026-12-08): a world somebody is already attacking refuses another launch.
   const underAttack = baseGame && !target.isSelf && (traffic.data?.underAttack?.includes(target.id) ?? false);
   /*
@@ -858,6 +866,8 @@ export function PlanetFocus({
     : target.state.kind === 'PROTECTED' && target.state.until.getTime() > now
       ? target.state.until
       : null;
+  /** What stops a fleet: a weapon still meets the shield. */
+  const attackShieldedUntil = revengeUntil === null ? shieldedUntil : null;
 
   const deathStarReady = readyDeathStar(planet) !== undefined;
   const deathStarBlock = target.vacation
@@ -957,7 +967,7 @@ export function PlanetFocus({
   /** THE COMMITMENT, drawn in the open dossier and on the closed card alike (the mock). */
   const attackControl = overTarget && game ? (
     <GameButton tone="action" heavy glyph="attack" size="sm" className="gk-focus__grow" marks={{ 'data-attack': '', 'data-primary': '' }}
-      onPress={() => { game.attack(overTarget); }}>{t('base2.live.attack')}</GameButton>
+      onPress={() => { game.attack(overTarget); }}>{t(raidStatus(overTarget, now).canJoin ? 'base2.auto.join' : 'base2.live.attack')}</GameButton>
   ) : !target.clanmate && (!gate.open(outpostTarget ? 'fleet' : 'attack')
     // A closed attack says why and how it opens (player test A-05, owner K1 2026-11-05).
     ? <p data-testid="attack-locked" className="gk-inote gk-focus__wide gk-focus__locked"><Glyph id="lock" />{t(outpostTarget ? 'starter.outpostLocked' : 'starter.attackLocked')}</p>
@@ -987,15 +997,17 @@ export function PlanetFocus({
           ? 'focus.planet.attackShipyardRevolt'
           : outOfBand
           ? 'focus.planet.attackOutOfBand'
-          : shieldedUntil !== null
+          : attackShieldedUntil !== null
             ? 'focus.planet.attackProtected'
             : originRecovering
               ? 'focus.planet.attackOriginRecovering'
               : colonyPhase === 'NEUTRAL_RACE' || colonyPhase === 'SETTLEMENT_IN_FLIGHT'
                 ? 'focus.planet.attackNeutralAgain'
-                : 'focus.planet.attack')}
+                : revengeUntil !== null
+                  ? 'base2.revenge.take'
+                  : 'focus.planet.attack')}
         disabledReason={target.vacation ? t('vacation.title')
-          : outOfReach ? t('base2.refuse.TARGET_LOW')
+          : outOfReach ? t('base2.galaxy.block.LOW')
           : underAttack ? t('base2.refuse.TARGET_UNDER_ATTACK')
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
@@ -1005,17 +1017,20 @@ export function PlanetFocus({
           : originSilentSpace ? t('focus.planet.attackSilentSpaceShort')
           : originShipyardRevolt ? t('focus.planet.attackShipyardRevoltShort')
           : outOfBand ? t('focus.planet.attackOutOfBandShort')
-          : shieldedUntil !== null ? t('focus.planet.attackProtectedShort', { duration: countdown(shieldedUntil.getTime() - now) })
+          : attackShieldedUntil !== null ? t('focus.planet.attackProtectedShort', { duration: countdown(attackShieldedUntil.getTime() - now) })
           : originRecovering ? t('focus.planet.attackOriginRecovering')
           : null}
         onPress={onAttack}
       >
         {t(colonyPhase === 'NEUTRAL_RACE' || colonyPhase === 'SETTLEMENT_IN_FLIGHT'
           ? 'focus.planet.attackNeutralAgainShort'
-          : 'focus.planet.attackShort')}
+          : revengeUntil !== null ? 'base2.revenge.take' : 'focus.planet.attackShort')}
       </GameButton>
   ));
 
+  const revengeNote = revengeUntil !== null && !target.clanmate && !overTarget
+    ? <p data-revenge="" className="gk-inote gk-inote--plate gk-focus__wide">{t('base2.revenge.note', { time: countdown(revengeUntil - now) })}</p>
+    : null;
   const restingNote = neutralState?.resting && !target.clanmate
     ? <p data-resting="" className="gk-inote gk-inote--plate gk-focus__wide">{t('base2.neutral.resting', { time: countdown(neutralState.restMs) })}</p>
     : null;
@@ -1097,6 +1112,7 @@ export function PlanetFocus({
           )}
           {probeControl && <ProbeBatteryHint targetId={target.id} intel={intel} now={now} />}
           {restingNote}
+          {revengeNote}
           <div className="gk-focus__pair">
             {probeControl}
             {attackControl}
@@ -1194,6 +1210,7 @@ export function PlanetFocus({
           </div>}
           {probeControl && <ProbeBatteryHint targetId={target.id} intel={intel} now={now} />}
           {restingNote}
+          {revengeNote}
           {(probeControl || attackControl) && (
             <div className="gk-focus__pair gk-focus__wide">
               {probeControl}
@@ -1271,6 +1288,7 @@ export function PlanetFocus({
           now={now}
           ownPeakCore={ownPeakCore}
           moon={targetMoonInfo}
+          {...(neutralState !== null && quickRaids !== undefined ? { quickRaids } : {})}
           {...(rivalControl ? { rival: rivalControl } : {})}
         />
       </div>}
@@ -3384,7 +3402,8 @@ export function ThreadFocus({
    * v2 G5: the fleet is over a base and its flight is spent. The orbit's clock (none while another commander fights
    * there), the attack, and the way home without a loss.
    */
-  orbit?: { phase: 'ORBIT' | 'SCOUTING' | 'FIGHTING'; endsAt: number | null; waiting: boolean; onAttack?: () => void; onRecall?: () => void; recalling?: boolean };
+  /** `auto`: what the fleet does when the clock runs out; `onJoin`: it fights alone and may be taken over (owner 2026-12-26). */
+  orbit?: { phase: 'ORBIT' | 'SCOUTING' | 'FIGHTING'; endsAt: number | null; waiting: boolean; auto?: boolean; onJoin?: () => void; onAttack?: () => void; onRecall?: () => void; recalling?: boolean };
   onClose: () => void;
   open: boolean;
   onToggle: () => void;
@@ -3411,7 +3430,7 @@ export function ThreadFocus({
   const titleText = thread.targetBody === 'MOON' ? `${titleBase} · ${tMoon('body.MOON')}` : titleBase;
 
   if (orbit) {
-    const said = t(orbit.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${orbit.phase}`);
+    const said = t(orbit.waiting ? 'base2.raid.waiting' : orbit.onJoin ? 'base2.auto.fighting' : `base2.raid.phase.${orbit.phase}`);
     const left = orbit.endsAt === null ? said : countdown(Math.max(0, orbit.endsAt - now));
     return (
       <Shell above={above} glyph="attack" tone="self" eyebrow={said} title={titleText} open={open} onToggle={onToggle} onClose={onClose}
@@ -3419,6 +3438,7 @@ export function ThreadFocus({
         actions={(
           <div className="gk-focus__wide flex flex-col gap-2">
             {orbit.onAttack && <GameButton tone="action" heavy wide glyph="attack" onPress={orbit.onAttack}>{t('base2.live.attack')}</GameButton>}
+            {orbit.onJoin && <GameButton tone="action" heavy wide glyph="attack" onPress={orbit.onJoin}>{t('base2.auto.join')}</GameButton>}
             {orbit.onRecall && (
               <GameHold weight="reversible" size="md" tone="steel" glyph="recall" label={t('base2.raid.abort')}
                 disabledReason={orbit.recalling ? t('pendingStrip.recallingFleet') : null} onCommit={orbit.onRecall} />
@@ -3431,7 +3451,7 @@ export function ThreadFocus({
             <Figure label={t('focus.thread.craft')} value={String(fleetCount(thread.fleet ?? {}))} />
           </div>
           {thread.fleet && <CrewChips entries={fleetEntries(thread.fleet)} />}
-          <p className="gk-sub">{t('base2.raid.orbitRule')}</p>
+          {orbit.phase === 'ORBIT' && <p className="gk-sub">{t('base2.raid.orbitRule')} <span>{t(orbit.auto === false ? 'base2.auto.willReturn' : 'base2.auto.willAttack')}</span></p>}
         </div>
       </Shell>
     );
@@ -4099,7 +4119,7 @@ const CONTACT_TITLE = {
 
 /* ── shared ──────────────────────────────────────────────────── */
 
-function Figure({
+export function Figure({
   label,
   value,
   tone,

@@ -104,7 +104,7 @@ export const pendingStrip = {
   intergalacticConvoyOut: 'Angriff → Intergalaktischer Konvoi',
   intergalacticConvoyHome: 'Der Angriff kehrt zurück · Intergalaktischer Konvoi',
   fleetHome: 'Deine Flotte kehrt von {{target}} zurück',
-  rocketHome: 'Deine Frachtrakete kehrt von {{target}} zurück',
+  rocketHome: 'Deine Frachtrakete kehrt zurück · {{target}}',
   fleetOut: 'Deine Flotte → {{target}}',
   engaging: 'Im Gefecht',
   more: '+{{count}}',
@@ -327,11 +327,13 @@ export const menu = {
    */
   qualityLabel: 'Bildqualität',
   quality: {
+    auto: "Auto",
     high: 'Hoch',
     balanced: 'Ausgeglichen',
     low: 'Niedrig',
   },
   qualityHint: {
+    auto: "Jetzt: {{now}}. Sinkt von selbst, wenn dein Gerät nicht mitkommt.",
     high: "Höchste Bilddetails. Kann mehr Akku verbrauchen.",
     balanced: "Senkt die Auflösungsgrenze und entlastet die Grafik. Wärme und Akkuverbrauch hängen von deinem Gerät ab.",
     low: "Niedrigste Auflösungsgrenze. Kantenglättung bleibt aktiv; Bilddetails können abnehmen.",

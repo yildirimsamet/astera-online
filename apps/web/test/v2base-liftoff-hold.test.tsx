@@ -27,7 +27,7 @@ describe('useLiftoffHold', () => {
 
   it('a battle that ended on the field has no rocket to wait for: the last blast is seen, then the result (owner 2026-12-22)', () => {
     expect(FIELD_HOLD_MS).toBeLessThan(LIFTOFF_HOLD_MS / 2);
-    const { result, rerender } = renderHook(({ over }) => useLiftoffHold(over, false), { initialProps: { over: false } });
+    const { result, rerender } = renderHook(({ over }) => useLiftoffHold(over, null), { initialProps: { over: false } });
     rerender({ over: true });
     act(() => { vi.advanceTimersByTime(FIELD_HOLD_MS - 1); });
     expect(result.current).toBe(false);
@@ -97,6 +97,6 @@ describe('useLiftoffShot', () => {
 
   it('every screen a battle ends on calls it, the replay at the battle\'s own pace by then', () => {
     for (const file of ['LiveRaidScreen', 'PracticeRaidScreen', 'ReplayScreen']) expect(readFileSync(`src/v2base/${file}.tsx`, 'utf8'), file).toContain('useLiftoffShot(');
-    expect(readFileSync('src/v2base/ReplayScreen.tsx', 'utf8')).toContain('speed={done ? 1 : Number(speed)}');
+    expect(readFileSync('src/v2base/ReplayScreen.tsx', 'utf8')).toContain('done ? 1 : Number(speed)');
   });
 });

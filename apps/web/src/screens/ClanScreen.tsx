@@ -1,4 +1,6 @@
 import { useCommunityPolicy } from '../api/communityPolicy.js';
+import { ClanHelp } from './ClanHelp.js';
+import { ClanWeek, ClanWeekLeft, useClanWeek } from './ClanWeek.js';
 import { CommunityPolicyGate } from './CommunityPolicy.js';
 import { ClanTag } from '../ui/ClanTag.js';
 import {
@@ -16,6 +18,7 @@ import {
   type HullId,
   type Resources,
 } from '@astera/rules';
+import { HELP } from '@astera/rules/base2d';
 import {
   useEffect,
   useRef,
@@ -261,6 +264,7 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
 function ClanHeader({ home }: { home: ClanMemberHome }) {
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
+  const level = useClanWeek(baseGame).data?.here?.level ?? null;
   /*
     THE CLAN'S IDENTITY IN ONE CARD. D5: the tag as its badge in the allies' colour, the
     name, the role, the motto, and the two figures a member reads it for — how full the
@@ -269,7 +273,7 @@ function ClanHeader({ home }: { home: ClanMemberHome }) {
   return (
     <header data-testid="clan-head" className="gk-clan__head">
       <AtmosphereImage art={ATMOSPHERE.clan} />
-      <span className="gk-clan__tag gk-num">{home.clan.tag}</span>
+      <span className="gk-clan__tag gk-num"><ClanTag tag={home.clan.tag} tier={clanTagTier(level)} bracket={false} /></span>
       <div className="gk-clan__who">
         <div className="gk-clan__name">
           <h3>{home.clan.name}</h3>
@@ -366,6 +370,7 @@ function ClanOutside({
       </header>
 
       <div className="gk-clan__panel gk-clan__parts">
+        {baseGame && <ClanWeekLeft />}
         {!baseGame && hasDepot ? (
           <section data-former-depot className="gk-well gk-clan__depot gk-clan__owed" aria-label={t('clan.depot.formerHeading')}>
             <span className="gk-clan__owedwords">
@@ -685,6 +690,8 @@ function ClanBenefits({ member = false }: { member?: boolean }) {
     <div className="gk-benefits">
       <Benefit featured glyph="ranking" title={t('clan.benefits.v2TrophyTitle')} body={t('clan.benefits.v2TrophyBody')} />
       <div className="gk-benefits__small">
+        <Benefit glyph="star" title={t('clan.benefits.v2WeekTitle')} body={t('clan.benefits.v2WeekBody')} />
+        <Benefit glyph="speed" title={t('clan.benefits.v2HelpTitle')} body={t('clan.benefits.v2HelpBody', { minutes: HELP.longerThanMs / 60_000 })} />
         <Benefit glyph="chat" title={t('clan.benefits.chatTitle')} body={t('clan.benefits.v2ChatBody')} />
         <Benefit glyph="shield" title={t('clan.benefits.safeTitle')} body={t('clan.benefits.safeBody')} />
       </div>
@@ -859,6 +866,8 @@ function ClanOverview({
 
   return (
     <div className="gk-clan__parts">
+      {baseGame && <ClanWeek clanId={home.clan.id} tag={home.clan.tag} />}
+      {baseGame && <ClanHelp />}
       <ClanSeats members={home.members} now={now} />
 
       {!baseGame && (!home.clan.mature ? (
@@ -1172,6 +1181,8 @@ function ClanMembers({
   const [mate, setMate] = useState<{ playerId: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'leadership' | 'leave' | 'disband'; member?: Member } | null>(null);
   const treasury = useClanWar(!baseGame && confirm?.kind === 'disband' && home.clan.role === 'LEADER');
+  /** The base game has no treasury, so there is nothing to wait for before a clan is disbanded. */
+  const burnUnknown = !baseGame && !treasury.data;
   const burn = treasury.data?.treasury;
   const burnsTreasury = burn !== undefined
     && burn.alloy + burn.crystal + burn.deuterium > 0;
@@ -1202,7 +1213,7 @@ function ClanMembers({
     } else if (confirm.kind === 'leave') {
       actions.leave.mutate(undefined, { onSuccess: () => { setConfirm(null); } });
     } else if (confirm.kind === 'disband') {
-      if (!treasury.data) return;
+      if (burnUnknown) return;
       actions.disband.mutate(burnsTreasury, { onSuccess: () => { setConfirm(null); } });
     }
   };
@@ -1387,7 +1398,7 @@ function ClanMembers({
               onCancel={() => { setConfirm(null); }}
               onConfirm={runConfirm}
               busy={actions.disband.isPending || actions.leave.isPending
-                || (confirm.kind === 'disband' && !treasury.data)}
+                || (confirm.kind === 'disband' && burnUnknown)}
             />
           ) : null}
           {kitError(actions.disband)}

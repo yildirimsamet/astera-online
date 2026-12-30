@@ -94,7 +94,11 @@ import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
 import { registerReferralRoutes } from './routes/v2/referrals.js';
 import { registerBattleShareRoutes } from './routes/v2/battleShare.js';
+import { registerV2ClanHelpRoutes } from './routes/v2/clanHelp.js';
+import { registerV2ClanWeekRoutes } from './routes/v2/clanWeek.js';
+import { registerV2LessonRoutes } from './routes/v2/lessons.js';
 import { registerV2MockBattleRoutes } from './routes/v2/mockBattles.js';
+import { registerV2SignalRoutes } from './routes/v2/signals.js';
 import { registerV2RaidRoutes } from './routes/v2/raids.js';
 import { Presence } from './services/presence.js';
 import { Projections } from './services/projections.js';
@@ -623,7 +627,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerMonumentRoutes(app);
     registerMiningRoutes(app);
     registerPirateRoutes(app);
-    registerUnknownSignalRoutes(app, opts.env.NODE_ENV);
+    registerUnknownSignalRoutes(app, opts.env.NODE_ENV, opts.env.ASTERA_ENGINE_MODE);
     registerNewcomerScenarioRoutes(app);
     registerTradeRoutes(app);
     registerIntergalacticConvoyRoutes(app);
@@ -644,7 +648,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerShopierRoutes(app, opts.env);
     registerRevenueCatRoutes(app, opts.env, opts.revenuecatFetch);
     if (opts.env.ASTERA_ENGINE_MODE === 'v2') {
-      registerEngineGate(app); registerV2BaseRoutes(app, opts.env.REFERRALS_ENABLED); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); registerV2MockBattleRoutes(app);
+      registerEngineGate(app); registerV2BaseRoutes(app, opts.env.REFERRALS_ENABLED); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); registerV2MockBattleRoutes(app); registerV2LessonRoutes(app); registerV2ClanHelpRoutes(app); registerV2ClanWeekRoutes(app); registerV2SignalRoutes(app);
       if (opts.env.REFERRALS_ENABLED) registerReferralRoutes(app, opts.env.AUTH_CODE_HMAC_SECRET);
       if (opts.env.BATTLE_SHARE_ENABLED) registerBattleShareRoutes(app);
     }

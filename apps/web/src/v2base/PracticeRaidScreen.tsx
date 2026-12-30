@@ -4,10 +4,10 @@ import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/ru
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { OwnSkins } from './shipSkin.js';
 import { playSound } from '../lib/sound.js';
-import { GameButton, nextWordId } from '../game-ui/index.js';
+import { nextWordId } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
+import { BattleHud, battlePick, fieldPick, scoutHud } from './BattleHud.js';
 import { battleForce, raidPose, askFocus, scoreShown } from './battleView.js';
 import { BattleBanners, useSiegeOpening } from './battleMoments.js';
 import { useBattleShot, useLiftoffShot } from './battleShot.js';
@@ -20,8 +20,9 @@ import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
+import { foughtAgain, ReplayStage, type ReplayBattle } from './ReplayScreen.js';
 import { RaidEnd } from './RaidEnd.js';
-import { deedsOf, storyOf } from './fieldStory.js';
+import { deedsOf, storyTold } from './fieldStory.js';
 import { BattleTargetProjector, PracticeBattleCoach, type BattleLessonPhase, type ProjectorMode } from './PracticeBattleCoach.js';
 import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type ScreenToTile } from './formationDrag.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
@@ -38,7 +39,7 @@ const threw = (s: LiveRaid): boolean => s.commands.some((c) => 'capsule' in c);
  *  2. Mid-field freeze: select Sniper card -> focus-target Enemy Sniper
  *  3. Mid-siege freeze: select a Capsule -> drop onto the attacking army
  */
-export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, onAgain, onDone, clanFlag = null }: {
+export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, lessons = true, onAgain, onFought, onDone, clanFlag = null }: {
   session?: () => LiveRaid;
   /** "Attack": begins the battle on the phone (the first battle outpost by default). */
   start?: (s: LiveRaid) => void;
@@ -46,6 +47,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   lessons?: boolean;
   /** "Try again" at the end, with the battle just fought (its fleet and line-up). */
   onAgain?: (fought: LiveRaid) => void;
+  /** The battle has ended: once, with the tick it was ended by hand at. */
+  onFought?: (fought: LiveRaid, endTick?: number) => void;
   onDone: () => void;
   /** The practising commander's clan's standard. The lab mounts this outside the providers, so it is handed in, not queried. */
   clanFlag?: string | null;
@@ -58,6 +61,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const [live] = useState(session);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
+  /** The breaking moment is being watched; the result waits under it, kept. */
+  const [replayed, setReplayed] = useState<ReplayBattle | null>(null);
   const [focus, setFocus] = useState<Focus | null>(() => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight, FIELD_REACH).min }));
 
   // Interactive combat tutorial freeze state (field focus + siege capsule).
@@ -76,7 +81,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const siege = live.siege;
   const battle = live.battle;
   const rocket = (battle?.siegeAt ?? -1) >= 0;
-  const ended = useLiftoffHold(over, rocket);
+  const ended = useLiftoffHold(over, rocket ? 'ROCKET' : null);
   const shoot = useBattleShot(useCallback(() => live, [live]), setFocus);
   useLiftoffShot(over && rocket, shoot);
   // Tried again, the fleet already stands in its line-up: the camera starts over it.
@@ -145,6 +150,12 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     }
   }, [siegeLesson, hasCapsuleCmd, battle?.phase]);
 
+  /** Where the commander ended it by hand. */
+  const endTick = useRef<number | undefined>(undefined);
+  const tell = useRef(onFought);
+  tell.current = onFought;
+  useEffect(() => { if (over) tell.current?.(live, endTick.current); }, [over, live]);
+
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const getLive = useCallback(() => (over ? null : live), [over, live]);
   const { hands, word } = useBattleTouch(getLive, () => {
@@ -198,6 +209,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         : lessonPhase === 'DROP_CAPSULE' ? 'SIEGE_ARMY'
           : null;
 
+  if (replayed) return <ReplayStage battle={replayed} from="MOMENT" viewer="ATTACK" clanFlag={clanFlag} home={t('base2.log.moment.back')} onClose={() => { setReplayed(null); }} />;
+
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
@@ -214,11 +227,11 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
           onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? (opening?.key === 'siege' ? { id: opening.id, text: t('base2.battle.siege') } : stage)}
-          pickText={scout ? scout.pickText : fieldPick(live, t)}
+          pickText={scout ? scout.pickText : lessonPhase === null ? battlePick(live, t) : fieldPick(live, t)}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}
-          out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); }, ...(onAgain ? { note: t('base2.mock.endNote') } : {}) }
+          out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endTick.current = endBattle(live).endTick; setOver(true); }, ...(onAgain ? { note: t('base2.mock.endNote') } : {}) }
             : { label: t(onAgain ? 'base2.mock.back' : 'base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
       <FormationDragGhost drag={formationDrag.drag} />
@@ -226,8 +239,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       {warm && <PracticeBattleCoach phase={formationDrag.drag ? null : lessonPhase} projectedRef={projectedRef} />}
       <ArrivalCurtain warm={warm} />
       {ended && (
-        <RaidEnd story={storyOf(live.tally, 'ATTACK')} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false} mock={onAgain !== undefined}
-          offer={onAgain && <GameButton tone="steel" glyph="refresh" wide onPress={() => { onAgain(live); }}>{t('base2.mock.again')}</GameButton>}
+        <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false} mock={onAgain !== undefined}
+          onAgain={onAgain && (() => { onAgain(live); })}
           fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
       )}
     </div>

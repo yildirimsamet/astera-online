@@ -204,6 +204,12 @@ describe('where a notification takes you', () => {
       expect(focused).toHaveBeenCalledWith(id);
     } finally { stop(); }
   });
+  it('the base game’s signal is gone once its find is news: the row opens nothing', async () => {
+    mount([{ ...notification('unknown_signal_result'), refId: 's-1', payload: { signalId: 's-1', find: { kind: 'EMPTY' }, returnAt: new Date().toISOString() } }]);
+    await openSheet();
+    expect(await screen.findByTestId('signal-event')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open related report' })).toBeNull();
+  });
   it('does not replay an old report when Intel is later opened normally', () => {
     const deepLink = nextPanelStop(null, 'battles', 'mission-raided');
     expect(deepLink).toMatchObject({

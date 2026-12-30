@@ -58,6 +58,7 @@ import {
   v2Raids,
 } from '../db/schema.js';
 import { isHostileMission, legBelongsTo } from './flight.js';
+import { TTL_MS } from './v2/battleClock.js';
 import { hiddenByVeil, veiledViewers, type VeiledViewers } from './capsuleSight.js';
 import { instrumentLevels, levelOf } from './intel.js';
 import { loadMiningSnapshot } from './mining.js';
@@ -600,7 +601,10 @@ export interface TrafficSnapshot {
   coreLevels: ReadonlyMap<string, number>;
 }
 
-/** What the galaxy may see of a base raid: whether, and from when to when, it is being fought. */
+/**
+ * What the galaxy may see of a base raid: whether, and from when to when, it is being fought. `ttlAt` is what a battle led by
+ * hand would have: a fleet that attacks on its own ends with its battle, and that would tell the defender nobody leads it.
+ */
 export interface BaseRaidSight { status: string; committedAt: Date | null; ttlAt: Date | null }
 
 /** The base season's raids over the attacks in the air, or none in an old season. */
@@ -608,9 +612,9 @@ async function loadBaseRaids(db: Queryable, seasonId: string, missionRows: reado
   const [season] = await db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, seasonId));
   if (!season || !baseApplies(season.rulesetVersion)) return undefined;
   const ids = missionRows.flatMap(({ mission }) => (mission.kind === 'attack' && mission.status === 'in_flight' ? [mission.id] : []));
-  const rows = ids.length === 0 ? [] : await db.select({ missionId: v2Raids.missionId, status: v2Raids.status, committedAt: v2Raids.committedAt, ttlAt: v2Raids.ttlAt })
+  const rows = ids.length === 0 ? [] : await db.select({ missionId: v2Raids.missionId, status: v2Raids.status, committedAt: v2Raids.committedAt })
     .from(v2Raids).where(inArray(v2Raids.missionId, ids));
-  return new Map(rows.map(({ missionId, ...sight }) => [missionId, sight]));
+  return new Map(rows.map(({ missionId, ...sight }) => [missionId, { ...sight, ttlAt: sight.committedAt && new Date(sight.committedAt.getTime() + TTL_MS) }]));
 }
 
 /**
@@ -1363,8 +1367,8 @@ export function projectGalaxyTraffic(
       const path = { origin: centres.origin, target: centres.target };
       const fleet = survivingFleet(snapshot, mission.id, now, at =>
         projectHpFlight(snapshot.missionCohorts?.get(flying.id) ?? [], missionFlightPath(flying, path), at, hpRadiation).fleet);
-      // Lost to radiation, it is gone; a raid's rocket that set off with no ships flies on.
-      if (fleetCount(fleet) === 0 && !(raidLeg && fleetCount(flying.fleet) === 0)) continue;
+      // Lost to radiation, it is gone; a raid's rocket or Commander Ship that set off with no regular ships flies on.
+      if (fleetCount(fleet) === 0 && !(raidLeg && fleetCount(flying.fleet) === 0) && !flying.commander) continue;
       mission = { ...mission, fleet };
     }
     // Where the craft is DRAWN flying between. The true centres are still what an

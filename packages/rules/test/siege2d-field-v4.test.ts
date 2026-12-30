@@ -22,6 +22,7 @@ import {
   type FleetShip,
   type Formation,
 } from '../src/siege2d/index.js';
+import { homeLine } from './homeLine.js';
 
 const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 1): FleetShip[] =>
   Object.entries(comp).flatMap(([ship, n]) =>
@@ -31,7 +32,7 @@ const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 1): FleetShip[
 function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, dForm: Formation, seed: number): FieldState {
   const s = createField({
     seed,
-    attack: { fleet: attack, places: formationPlaces(attack, aForm, 'ATTACK') },
+    attack: { fleet: attack, places: homeLine(attack, aForm) },
     defence: { fleet: defence, formation: dForm },
   });
   for (let i = 0; i < MEYDAN.maxSeconds * MEYDAN.tickRate && !s.finished; i++) stepField(s);
@@ -39,8 +40,8 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('names the engine in play (v5.0: the mid and end game ships and parts, 2026-12-24) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v5.0');
+  it('names the engine in play (v5.2: the Commander Ship, 2026-12-29) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v5.2');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
     // three drones, a touch weaker together than the four before (owner 2026-12-25)

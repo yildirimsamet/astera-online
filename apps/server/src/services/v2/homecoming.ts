@@ -24,6 +24,8 @@ export async function flyHome(
   at: Date,
   loot?: Record<StoredResource, number>,
   capsules?: CapsuleCounts | null,
+  /** The Commander Ship fell in the battle: it flies home all the same, seen damaged (phase 14, B8), and is whole when it lands. */
+  commanderHurt = false,
 ): Promise<Date> {
   const [out] = await tx.select().from(missions).where(eq(missions.id, missionId)).for('update');
   if (!out) throw new Error(`raid mission ${missionId} vanished`);
@@ -37,6 +39,7 @@ export async function flyHome(
     fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
     fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
     battleCapsules: capsules && capsulesCount(capsules) > 0 ? capsules : null,
+    commander: out.commander && commanderHurt ? { ...out.commander, hurt: true } : out.commander,
     tech: out.tech, distance: out.distance, pace: out.pace, departAt: at, arriveAt, parentMissionId: out.id,
   }).returning();
   if (!home) throw new Error('return flight insert returned nothing');

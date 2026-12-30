@@ -4,11 +4,12 @@ import { battleSprites, fieldFrame, liftoffFrame, lineUpFrame, siegeFrame, type 
 import type { Focus } from './CameraRig.js';
 import type { Clear } from './cameraView.js';
 import type { LiveRaid } from './liveRaid.js';
+import { escortFrame, fleeFrame, motherSpot } from './motherShip.js';
 import { liftoffDue } from './rocket.js';
 import { FIELD } from './terrain.js';
 
-/** The four times the battle moves the camera by itself; after each it is the player's (owner 2026-12-09 R5, the liftoff 2026-12-22). */
-export type Shot = 'LINE_UP' | 'FIELD' | 'SIEGE' | 'LIFTOFF';
+/** The times the battle moves the camera by itself; after each it is the player's (owner 2026-12-09 R5, the liftoff 2026-12-22). `ESCORT` opens a pirate fleet's battle. */
+export type Shot = 'ESCORT' | 'LINE_UP' | 'FIELD' | 'SIEGE' | 'LIFTOFF';
 
 /** What the battle's HUD covers now, as it is laid out: its rows differ by stage, fleet, capsules and the phone's own insets. */
 export function hudClear(height: number): Clear {
@@ -21,9 +22,10 @@ export function hudClear(height: number): Clear {
 function frameOf(live: LiveRaid, shot: Shot): Frame | null {
   const size = { width: window.innerWidth, height: window.innerHeight };
   const clear = hudClear(size.height);
-  if (shot === 'LINE_UP') return lineUpFrame(live.side, size, clear, battleSprites(live).filter((u) => u.team === 'DEFENSE'));
+  if (shot === 'ESCORT') return escortFrame(live, size, clear);
+  if (shot === 'LINE_UP') return lineUpFrame(live.side, size, clear, [...battleSprites(live).filter((u) => u.team === 'DEFENSE'), ...(live.fieldOnly ? [motherSpot(live)] : [])]);
   if (!live.battle) return null;
-  if (shot === 'LIFTOFF') return liftoffFrame(live.battle, size);
+  if (shot === 'LIFTOFF') return live.fieldOnly ? fleeFrame(live, size) : liftoffFrame(live.battle, size);
   // Given up while the siege was being named: the camera is the rocket's by now.
   if (liftoffDue(live)) return null;
   return shot === 'FIELD' ? fieldFrame(live.battle, size, clear) : siegeFrame(live.battle, size, clear);

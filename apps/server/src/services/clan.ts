@@ -77,6 +77,8 @@ import {
 import { releaseClanSupport } from './clanSupport.js';
 import { prepareClanMonuments, promoteClanMonuments, releaseClanMonuments } from './monumentMembership.js';
 import { lockBases, saveBase, settleRow } from './v2/base.js';
+import { helpCount } from './v2/clanHelpReads.js';
+import { clanWeekCount } from './v2/clanWeek.js';
 
 export interface ClanActor {
   playerId: string;
@@ -596,7 +598,7 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
   }
   const membership = await activeClanMembership(db, actor.playerId);
   if (!membership) {
-    const [pendingInvites, resolvedApplications, depot] = await Promise.all([
+    const [pendingInvites, resolvedApplications, depot, week] = await Promise.all([
       db.select({ value: count() }).from(clanRequests).where(and(
         eq(clanRequests.playerId, actor.playerId),
         eq(clanRequests.kind, 'INVITATION'),
@@ -617,6 +619,7 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
           gt(clanLootShares.remainingDeuterium, 0),
         ),
       )),
+      baseApplies(season.rulesetVersion) ? clanWeekCount(db, accountId, now) : 0,
     ]);
     const attentionCount = (pendingInvites[0]?.value ?? 0)
       + (resolvedApplications[0]?.value ?? 0)
@@ -627,6 +630,7 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
       attention: attentionCount > 0,
       attentionCount,
       clanChatUnread: 0,
+      week,
     };
   }
 
@@ -641,7 +645,7 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
       clanChatUnread: 0,
     };
   }
-  const [requests, unread, depot] = await Promise.all([
+  const [requests, unread, depot, help, week] = await Promise.all([
     membership.role === 'LEADER'
       ? db.select({ value: count() }).from(clanRequests).where(and(
           eq(clanRequests.clanId, membership.clanId),
@@ -665,6 +669,8 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
         gt(clanLootShares.remainingDeuterium, 0),
       ),
     )),
+    baseApplies(season.rulesetVersion) ? helpCount(db, accountId, membership, now) : 0,
+    baseApplies(season.rulesetVersion) ? clanWeekCount(db, accountId, now) : 0,
   ]);
   const attentionCount = (requests[0]?.value ?? 0) + (unread[0]?.value ?? 0) + (depot[0]?.value ?? 0);
   return {
@@ -680,6 +686,8 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
     attention: attentionCount > 0,
     attentionCount,
     clanChatUnread: unread[0]?.value ?? 0,
+    help,
+    week,
   };
 }
 

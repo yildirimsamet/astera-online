@@ -1,4 +1,5 @@
 import { COC_LEAGUES } from './cocData.generated.js';
+import type { ResourceAmounts } from './loot.js';
 
 /**
  * TROPHIES, STARS, LEAGUES AND PROTECTION (v2 plan §3.6). Server-side settlement only — the
@@ -92,6 +93,12 @@ export function roomAt(at: readonly number[], limit: number, windowMs: number, n
 }
 /** When this commander may raid that player again, from the moments their fights ended; null while they still may. */
 export const pairOpensAt = (foughtAt: readonly number[], now: number): number | null => roomAt(foughtAt, PAIR_RAIDS.limit, PAIR_RAIDS.windowMs, now);
+
+/** THE REAL REVENGE (owner 2026-12-26): this long after a raid ended, the raider's shield and level do not stop the commander they raided. */
+export const REVENGE_MS = 12 * HOUR;
+/** A raid that harmed its defender, by a star or by what it took. Whether it was a revenge itself, and so opens none, its flight knows. */
+export const opensRevenge = (result: { stars?: number | undefined; loot?: ResourceAmounts | undefined; quit?: boolean | undefined } | null | undefined): boolean =>
+  result?.quit !== true && ((result?.stars ?? 0) >= 1 || Object.values(result?.loot ?? {}).some((n) => n > 0));
 
 /** Unopened this long, a base leaves the galaxy for Silent Space until its commander opens the game (owner 2026-12-09). */
 export const SILENT_SPACE_AFTER_MS = 3 * 24 * HOUR;

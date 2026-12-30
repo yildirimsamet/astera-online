@@ -102,6 +102,7 @@ describe('a raid that ends', () => {
     const [home] = await t.db.select().from(missions).where(eq(missions.kind, 'return'));
     t.clock.set(home!.arriveAt);
     await t.tick();
+    await t.setHome(raider, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     await orbit(raider, keeper);
     await told();
     t.later(ORBIT_MS + 1_000);

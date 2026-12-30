@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   belowReach, reachFloor,
-  EARLY_QUIT, NEW_BASE_SHIELD_MS, PAIR_RAIDS, destructionPercent, isEarlyQuit, leagueOf, pairOpensAt, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
+  EARLY_QUIT, NEW_BASE_SHIELD_MS, PAIR_RAIDS, REVENGE_MS, destructionPercent, isEarlyQuit, leagueOf, opensRevenge, pairOpensAt, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
 } from '../src/base2d/trophies.js';
 
 /**
@@ -138,4 +138,19 @@ describe('base2d raids on one player', () => {
     expect(pairOpensAt([NOW - H, NOW - 2 * H, NOW - 24 * H], NOW), 'a day is over at its last moment').toBeNull();
     expect(pairOpensAt([NOW, NOW - H, NOW - 2 * H, NOW - 3 * H], NOW), 'more than three count from the third newest').toBe(NOW + 22 * H);
   });
+});
+
+/** THE REAL REVENGE (owner 2026-12-26): a raid that harmed its defender opens it to the raider for twelve hours. */
+describe('the right to a revenge', () => {
+  const none = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
+  it('lasts twelve hours', () => { expect(REVENGE_MS).toBe(12 * H); });
+  it.each([
+    [{ stars: 1, loot: none }, true],
+    [{ stars: 0, loot: { ...none, DEUTERIUM: 1 } }, true],
+    [{ stars: 0, loot: none }, false],
+    [{ stars: 0 }, false],
+    [{ stars: 0, loot: { ...none, ALLOY: 9 }, quit: true }, false],
+    [{}, false],
+    [null, false],
+  ])('%j: %s', (result, opens) => { expect(opensRevenge(result)).toBe(opens); });
 });

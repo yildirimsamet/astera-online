@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
-import { useGoalRewardsWaiting, useRewardsWaiting } from '../src/api/queries.js';
+import { useGiftWaiting, useGoalRewardsWaiting, useRewardsWaiting } from '../src/api/queries.js';
 import type { DailyQuests } from '../src/api/schemas.js';
 import i18n from '../src/i18n/index.js';
 import { dailyQuestsKey, dailyRefetchDelay } from '../src/lib/dailyQuests.js';
 import { DailyChip } from '../src/v2/hud/GalaxyCorners.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 import { urlOf } from './starterVesselFixture.js';
 
 /**
@@ -17,7 +18,7 @@ import { urlOf } from './starterVesselFixture.js';
  * claimed, and is gone once the last purse is in. It stays out of the gift's count, which keeps to the goals.
  */
 type State = 'locked' | 'claimable' | 'claimed';
-const row = (id: string, state: State) => ({ id, goal: 1, progress: state === 'locked' ? 0 : 1, state, alloy: 300, crystal: 130, honor: 250_000 });
+const row = (id: string, state: State) => ({ id, goal: 1, progress: state === 'locked' ? 0 : 1, state, alloy: 300, crystal: 130, deuterium: 0, honor: 250_000 });
 const view = (...states: State[]): DailyQuests => {
   const ids = ['PROBES', 'RIFT', 'PIRATE', 'ASTEROID'];
   const quests = states.map((state, index) => row(ids[index] ?? `EXTRA${String(index)}`, state));
@@ -35,6 +36,10 @@ describe('when the daily key stands', () => {
 
   it('stands on a fresh day with nothing done, counting no waiting purse', () => {
     expect(dailyQuestsKey(view('locked', 'locked', 'locked', 'locked'))).toEqual({ claimable: 0, taken: 0, total: 4 });
+  });
+
+  it('never stands for the base game\'s three jobs: their card is on the base', () => {
+    expect(dailyQuestsKey({ ...view(), quests: ['RAID', 'MINE', 'PROBE'].map((id) => row(id, 'claimable')) })).toBeNull();
   });
 
   it('counts the finished quests that wait and the ones already taken', () => {
@@ -91,24 +96,31 @@ describe('the daily key', () => {
 });
 
 describe('the counts of the two keys', () => {
-  const Counts = () => <output data-testid="counts">{`${String(useGoalRewardsWaiting())}|${String(useRewardsWaiting())}`}</output>;
-  const mount = (goals: number, daily: DailyQuests) => {
+  const Counts = () => <output data-testid="counts">{`${String(useGoalRewardsWaiting())}|${String(useRewardsWaiting())}|${String(useGiftWaiting())}`}</output>;
+  const mount = (goals: number, daily: DailyQuests, game: BaseGame | null = null) => {
     const fetcher = vi.fn((input: RequestInfo | URL) => {
       const url = urlOf(input);
       const body = url.includes('/api/daily-quests') ? daily : url.includes('/api/welcome') ? { welcome: null } : { chains: [], claimable: goals };
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
     });
     const api = new Api({ fetch: fetcher as unknown as typeof globalThis.fetch });
-    render(<QueryClientProvider client={new QueryClient()}><ApiProvider api={api}><Counts /></ApiProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><ApiProvider api={api}><BaseGameContext.Provider value={game}><Counts /></BaseGameContext.Provider></ApiProvider></QueryClientProvider>);
   };
 
   it('keeps a waiting daily purse out of the gift, and in what the menu and the status bar mark', async () => {
     mount(1, view('claimable', 'claimable', 'locked', 'locked'));
-    await waitFor(() => { expect(screen.getByTestId('counts')).toHaveTextContent('1|3'); });
+    await waitFor(() => { expect(screen.getByTestId('counts')).toHaveTextContent('1|3|1'); });
   });
 
   it('counts the same when nothing daily waits', async () => {
     mount(2, view('locked', 'locked', 'locked', 'locked'));
-    await waitFor(() => { expect(screen.getByTestId('counts')).toHaveTextContent('2|2'); });
+    await waitFor(() => { expect(screen.getByTestId('counts')).toHaveTextContent('2|2|2'); });
+  });
+
+  it('on the base game, which has no daily key, the gift counts the day\'s rewards too', async () => {
+    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const jobs: DailyQuests = { ...view(), quests: [{ ...row('RAID', 'claimable'), honor: 0 }], claimable: 1 };
+    mount(1, jobs, game);
+    await waitFor(() => { expect(screen.getByTestId('counts')).toHaveTextContent('1|2|2'); });
   });
 });

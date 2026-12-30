@@ -1,9 +1,10 @@
 import { MEYDAN, fieldToWorld, type FieldEvent } from '@astera/rules/siege2d';
 import type { Focus } from './CameraRig.js';
 import { framed, tacticalPose } from './cameraView.js';
-import { advanceLive, takeFieldEvents, type LiveRaid } from './liveRaid.js';
+import { takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { SHIP_H } from './siegeFx.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { windStep, windTo } from './wind.js';
 
 /**
  * THE BATTLE CLIP (owner 2026-12-25): a short portrait film of a fought field, to share. It opens a second before the
@@ -34,7 +35,6 @@ export const FILM = { intro: 45, outro: 120 } as const;
  */
 export interface ClipPlan { from: number; hold: number; frames: number; focus: Required<Focus> }
 
-const STEP_MS = 1000 / MEYDAN.tickRate;
 const FIRE: ReadonlySet<FieldEvent['kind']> = new Set(['SHOT', 'LANCE', 'SHELL', 'HIT']);
 /** Room kept round the outermost ships (tiles): a hull's half, its bar and its engines' fire. */
 const ROOM = 3;
@@ -47,7 +47,7 @@ export function planClip(live: LiveRaid): ClipPlan | null {
   let first = -1;
   while (live.battle?.phase === 'FIELD' && !live.battle.finished && (first < 0 || boxes.length <= first - lead + most)) {
     const was = live.battle.tick;
-    step(live);
+    windStep(live);
     if (live.battle.tick === was) break;
     if (first < 0 && takeFieldEvents(live).some((e) => FIRE.has(e.kind))) first = live.battle.tick;
     boxes.push(boxOf(live));
@@ -69,8 +69,7 @@ export function planClip(live: LiveRaid): ClipPlan | null {
 
 /** Brings a fresh `live` to where the clip opens, its past unseen and unheard. */
 export function seekClip(live: LiveRaid, plan: ClipPlan): void {
-  while (live.battle && live.battle.tick < plan.from) step(live);
-  takeFieldEvents(live);
+  windTo(live, plan.from);
   live.carry = -plan.hold * 1000;
 }
 
@@ -86,12 +85,6 @@ export function fieldCount(live: LiveRaid): FieldCount {
 /** The raid beat a fleet on the field: the battle a commander is offered to share. */
 export const wonField = (live: LiveRaid | null): boolean =>
   (live?.battle?.siegeAt ?? -1) >= 0 && live!.battle!.field.ships.some((u) => u.team === 'DEFENSE');
-
-function step(live: LiveRaid): void {
-  live.carry = 0;
-  // A hair over a step, so rounding never leaves one out.
-  advanceLive(live, STEP_MS + 1e-6);
-}
 
 interface Box { x0: number; x1: number; y0: number; y1: number }
 const around = (a: Box, b: Box): Box => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });

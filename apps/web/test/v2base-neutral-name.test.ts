@@ -4,6 +4,7 @@ import { neutralNumber } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import i18n from '../src/i18n/index.js';
 import { nameNeutrals } from '../src/i18n/neutralName.js';
+import { describeNotification } from '../src/lib/notifications.js';
 import { base2 as de } from '../src/i18n/locales/de/base2.js';
 import { base2 as en } from '../src/i18n/locales/en/base2.js';
 import { base2 as es } from '../src/i18n/locales/es/base2.js';
@@ -41,6 +42,34 @@ describe('the abandoned bases\' names', () => {
     ]), { headers: { 'content-type': 'application/json' } })) });
     const [row] = z.array(z.object({ opponent: z.string() })).parse(await api.v2RaidLog());
     expect(row?.opponent).toBe(`Verlassene Basis ${String(neutralNumber('Neutral T1-07'))}`);
+  });
+
+  /** An abandoned base has no owner. The server fills the owner's field with a word of its own; it reads as the base (player test, 2026-12-26). */
+  it('says the base where the server put a word of its own for the owner', async () => {
+    await i18n.changeLanguage('tr');
+    const raw = 'Neutral T1-111';
+    const name = `Terk edilmiş üs ${String(neutralNumber(raw))}`;
+    // The galaxy, a probe report (old ones hold plain "Neutral"), the telescope's watch, a notification, a report.
+    expect(nameNeutrals([
+      { name: raw, owner: 'Neutral T1' }, { targetName: raw, targetUsername: 'Neutral T1' }, { targetName: raw, targetUsername: 'Neutral' },
+      { targetName: raw, ownerName: `Neutral ${raw}` }, { targetPlanetName: raw, targetUsername: 'someone' }, { opponentPlanet: raw, opponentName: 'someone' },
+    ])).toEqual([
+      { name, owner: name }, { targetName: name, targetUsername: name }, { targetName: name, targetUsername: name },
+      { targetName: name, ownerName: name }, { targetPlanetName: name, targetUsername: name }, { opponentPlanet: name, opponentName: name },
+    ]);
+    // A commander keeps the name they chose, on whatever world.
+    for (const kept of [{ name: raw, owner: 'Kestrel' }, { name: 'Vega', owner: 'someone' }, { targetName: 'Vega', targetUsername: 'Neutral T1' }]) {
+      expect(nameNeutrals(kept)).toEqual({ ...kept, ...('name' in kept && kept.name === raw ? { name } : {}) });
+    }
+  });
+
+  it('a notification says it once', async () => {
+    await i18n.changeLanguage('tr');
+    const payload = nameNeutrals({ targetPlanetId: 'p', targetUsername: 'someone', targetPlanetName: 'Neutral T1-111', detected: false });
+    const name = `Terk edilmiş üs ${String(neutralNumber('Neutral T1-111'))}`;
+    const said = describeNotification({ id: 'n', kind: 'probe_report', payload, at: new Date(0), seen: false, refId: null }, 0);
+    expect(said?.split(name)).toHaveLength(2);
+    expect(said).not.toMatch(/someone|gezegeni/);
   });
 
   it('six languages, the strength short beside it', () => {

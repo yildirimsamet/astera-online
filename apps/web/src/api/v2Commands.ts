@@ -32,9 +32,12 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'MAKE_CAPSULE': return post('/api/v2/capsules/make', { capsule: cmd.capsule });
     case 'CANCEL_CAPSULE': return { method: 'DELETE', path: `/api/v2/capsules/queue/${String(cmd.index)}` };
     case 'FORMATION': return post('/api/v2/army/formation', { formation: cmd.formation });
+    case 'AUTO_ATTACK': return post('/api/v2/army/auto-attack', { on: cmd.on });
     case 'TUTORIAL': return post('/api/v2/base/tutorial', { ...cmd.marks });
     case 'START_MODULE': return post('/api/v2/modules/start', { module: cmd.module });
     case 'FINISH_MODULE': return post('/api/v2/modules/finish');
     case 'SET_LOADOUT': return post('/api/v2/modules/loadout', { ship: cmd.ship, modules: cmd.modules });
+    case 'SELECT_COMMANDER': return post('/api/v2/commander/select', { hull: cmd.hull });
+    case 'PROMOTE_COMMANDER': return post('/api/v2/commander/promote');
   }
 }

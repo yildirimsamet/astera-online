@@ -17,9 +17,9 @@ const LANGUAGES = ['tr', 'en', 'de', 'es', 'fr', 'ja'] as const;
 const flight = (fleet: PendingThread['fleet'], leg: PendingThread['leg'] = 'return'): PendingThread => ({
   id: 'm1', kind: 'fleet', targetName: 'Vega', minutesRemaining: 5, arriveAt: new Date(Date.now() + 300_000), leg, fleet,
 });
-const landed = (ships: number, lootAlloy: number): NotificationView => ({
+const landed = (ships: number, lootAlloy: number, from = 'Vega'): NotificationView => ({
   id: 'n', kind: 'fleet_returned', seen: false, at: new Date(0),
-  payload: { trip: 'raid', ships, fromPlanetId: 'p', fromUsername: null, fromPlanetName: 'Vega', lootAlloy, lootCrystal: 0, lootDeuterium: 0 },
+  payload: { trip: 'raid', ships, fromPlanetId: 'p', fromUsername: null, fromPlanetName: from, lootAlloy, lootCrystal: 0, lootDeuterium: 0 },
 });
 const nothing = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
 const ship = { ship: 'SWARM' as const, level: 1, hpLost: 0 };
@@ -35,6 +35,16 @@ describe.each(LANGUAGES)('in %s', (lng) => {
     expect(alone).toContain('Vega');
     expect(alone).not.toBe(flightTitle(flight({ SWARM: 1 })));
     expect(flightTitle(flight({ SWARM: 1 }))).toBe(i18n.t('pendingStrip.fleetHome', { target: 'Vega' }));
+  });
+
+  /** A pirate fleet and an abandoned base are named by a noun, not a name: no words around them may need another form of it. */
+  it('the timers and the news read right over a pirate fleet and an abandoned base', () => {
+    const from = { tr: '(hedef: X)', en: 'from X', de: '(Ziel: X)', es: '(objetivo: X)', fr: '(cible : X)', ja: '（Xから）' }[lng];
+    const timer = { tr: 'dönüyor · X', en: 'home from X', de: 'zurück · X', es: 'regresa · X', fr: 'revient · X', ja: 'Xから帰還中' }[lng];
+    for (const target of [i18n.t('base2.pirate.name'), i18n.t('base2.neutral.name', { n: 19 })]) {
+      expect(flightTitle({ ...flight({}), targetName: target })).toContain(timer.replace('X', target));
+      expect(describeNotification(landed(0, 0, target), 0)).toContain(from.replace('X', target));
+    }
   });
 
   it('the end screen counts down to the rocket, not to a fleet with loot', () => {

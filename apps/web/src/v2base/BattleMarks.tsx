@@ -3,6 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { MARK, TRAIL, orderTrail, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
+import type { DrawnMarks } from './replayMoment.js';
 import { MOST_CHOSEN } from './Fleet.js';
 import { OWN_RIM } from './kitModels.js';
 
@@ -22,6 +23,11 @@ import { OWN_RIM } from './kitModels.js';
  *   fifth of a second), hold, then fade. Asset: `battle/target-lock.webp` (Space Combat Kit `targetbox2`, picked over
  *   its L-bracket `targetbox` and the Synty hex rings: the solid corners still read at phone size). Why: "this one", the
  *   RTS attack-order mark the player already knows (owner 2026-12-18: the old reticle and red lines looked ugly).
+ * - A moment's fallen and what felled them (v2 growth phase 5). Physically: the corner brackets close on each ship that
+ *   falls in the replay's breaking moment and stay where it went down; a painted band lies round each ship, gun or trap that
+ *   felled one. Assets: `battle/fallen-mark.webp` (Space Combat Kit `targetbox`: thin corners, for the fallen lie close
+ *   together and the solid ones hid them) and the chosen ring's band. Why: the brackets already say "this one" and the band
+ *   "these", so the eye goes from who fell to who struck; each in its side's own colour, no light.
  * - Order trail. Physically: one line of chevrons painted on the ground from the middle of the ships sent to the
  *   target's edge, a light running along it toward the target, for the first 0.8 s. Asset: `battle/field-chevron.webp`
  *   (the fields' own arrow). Why: "these go there" as one stroke, not a web of lines, in the same arrow as the fields.
@@ -30,7 +36,11 @@ const HALF = GRID.size / 2;
 const CHEVRON_TEX = '/assets/v2base/battle/field-chevron.webp';
 const CHEVRONS = 3;
 const TARGET_TEX = '/assets/v2base/battle/target-lock.webp';
+const FALLEN_TEX = '/assets/v2base/battle/fallen-mark.webp';
 const MOST_TARGETS = 6;
+const MOST_FALLEN = 24;
+/** The brackets round a ship of the moment (tiles). */
+const FALLEN_SIZE = 2.2;
 const MOST_TRAIL = MOST_TARGETS * TRAIL.most;
 /** The trail stands while a mark's ships are given (`LINE_TICKS` of `MARK_TICKS`, 0.8 of 2.5 s) and fades out over its last 0.2 s. */
 const TRAIL_END = 0.32;
@@ -45,11 +55,11 @@ const SIZE = new THREE.Vector3();
 const TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 
 export interface BattleMarksHandle {
-  draw: (marks: { fields: readonly FieldMark[]; rings: readonly ChosenRing[]; targets: readonly TargetMark[] }, seconds: number) => void;
+  draw: (marks: { fields: readonly FieldMark[]; rings: readonly ChosenRing[]; targets: readonly TargetMark[]; moment?: DrawnMarks | null }, seconds: number) => void;
 }
 
 export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
-  const [chevronMap, targetMap] = useLoader(THREE.TextureLoader, [CHEVRON_TEX, TARGET_TEX]);
+  const [chevronMap, targetMap, fallenMap] = useLoader(THREE.TextureLoader, [CHEVRON_TEX, TARGET_TEX, FALLEN_TEX]);
   const parts = useMemo(() => {
     const flatMaterial = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -62,7 +72,7 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       return { mesh, material };
     }));
     const ringGeometry = new THREE.RingGeometry(0.84, 1, 48, 1);
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: OURS, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const ringMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MOST_CHOSEN);
     rings.count = 0;
     rings.frustumCulled = false;
@@ -80,6 +90,13 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       s.renderOrder = 5;
       return s;
     });
+    const fallen = Array.from({ length: MOST_FALLEN }, () => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fallenMap!, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      s.visible = false;
+      s.renderOrder = 5;
+      s.scale.setScalar(FALLEN_SIZE);
+      return s;
+    });
     const trail = Array.from({ length: MOST_TRAIL }, () => {
       const material = flatMaterial(chevronMap!);
       material.color.copy(OURS);
@@ -90,18 +107,18 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       mesh.scale.setScalar(TRAIL.size);
       return { mesh, material };
     });
-    return { quad, fields, ringGeometry, ringMaterial, rings, rimGeometry, rimMaterial, rims, targets, trail };
-  }, [chevronMap, targetMap]);
+    return { quad, fields, ringGeometry, ringMaterial, rings, rimGeometry, rimMaterial, rims, targets, fallen, trail };
+  }, [chevronMap, targetMap, fallenMap]);
   useLayoutEffect(() => () => {
     parts.quad.dispose();
     for (const f of parts.fields) for (const c of f) c.material.dispose();
     parts.ringGeometry.dispose(); parts.ringMaterial.dispose();
     parts.rimGeometry.dispose(); parts.rimMaterial.dispose();
-    for (const t of parts.targets) t.material.dispose();
+    for (const t of [...parts.targets, ...parts.fallen]) t.material.dispose();
     for (const c of parts.trail) c.material.dispose();
   }, [parts]);
   useImperativeHandle(ref, () => ({
-    draw: ({ fields, rings, targets }, seconds) => {
+    draw: ({ fields, rings, targets, moment = null }, seconds) => {
       const asking = fields.some((f) => f.hot);
       parts.fields.forEach((f, i) => {
         const mark = fields[i];
@@ -123,15 +140,25 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
         });
       });
       let n = 0;
-      for (const r of rings.slice(0, MOST_CHOSEN)) {
+      for (const r of [...rings.map((c) => ({ ...c, team: 'ATTACK' as const })), ...moment?.strikers ?? []].slice(0, MOST_CHOSEN)) {
         M.compose(AT.set(r.x - HALF, 0.07, r.y - HALF), TURN, SIZE.set(r.radius, r.radius, r.radius));
         parts.rings.setMatrixAt(n, M);
+        parts.rings.setColorAt(n, r.team === 'ATTACK' ? OURS : FOE);
         parts.rims.setMatrixAt(n++, M);
       }
       parts.rings.count = n;
       parts.rims.count = n;
       parts.rings.instanceMatrix.needsUpdate = true;
       parts.rims.instanceMatrix.needsUpdate = true;
+      if (parts.rings.instanceColor) parts.rings.instanceColor.needsUpdate = true;
+      parts.fallen.forEach((s, i) => {
+        const f = moment?.fallen[i];
+        s.visible = f !== undefined;
+        if (!f) return;
+        s.position.set(f.x - HALF, f.h, f.y - HALF);
+        s.material.color.copy(f.team === 'ATTACK' ? OURS : FOE);
+        s.material.opacity = f.down ? 0.7 : 1;
+      });
       let used = 0;
       parts.targets.forEach((s, i) => {
         const t = targets[i];
@@ -167,6 +194,7 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       {parts.fields.map((f, i) => <group key={i}>{f.map((c, k) => <primitive key={k} object={c.mesh} />)}</group>)}
       <primitive object={parts.rims} />
       <primitive object={parts.rings} />
+      {parts.fallen.map((s, i) => <primitive key={`f${String(i)}`} object={s} />)}
       {parts.targets.map((s, i) => <primitive key={i} object={s} />)}
       {parts.trail.map((c, i) => <primitive key={`t${String(i)}`} object={c.mesh} />)}
     </>

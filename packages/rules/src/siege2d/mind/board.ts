@@ -1,5 +1,6 @@
+import { commanderEdge } from '../../base2d/commander.js';
 import type { FieldGroup, FieldNote, FieldShip, FieldState } from '../field.js';
-import { BARRIER_REACH, CABLE, CLOSE_BAND, LANCE, PULSE, SWEEP, armourDealt, domeEntry, facesFrom, frontOf, returnable } from '../roles.js';
+import { BARRIER_REACH, CABLE, CLOSE_BAND, HISAR_AEGIS_COS, LANCE, PULSE, SWEEP, armourDealt, domeEntry, facesFrom, frontOf, returnable } from '../roles.js';
 import type { SiegeTeam } from '../types.js';
 import { detAtan2 } from '../../combat2d/detMath.js';
 
@@ -36,7 +37,8 @@ export const wrapAngle = (a: number): number => {
 export const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 0 && w.jammed === 0;
 
 /** `w`'s barrier, round its true nose (`face`, which turns at `turnRate`), faces `from`. */
-export const facesByNose = (w: FieldShip, from: { x: number; sy: number }): boolean => facesFrom(w.face, from.x - w.x, from.sy - w.sy, frontOf(w.ship));
+export const facesByNose = (w: FieldShip, from: { x: number; sy: number }): boolean =>
+  facesFrom(w.face, from.x - w.x, from.sy - w.sy, w.commander === 'HISAR' ? HISAR_AEGIS_COS : frontOf(w.ship));
 
 /** A Shield's front: a barrier round the nose (a dome is a barrier too, all round its ship; `FieldShip.dome`). */
 export const hasFront = (u: FieldShip): boolean => u.barrierMax > 0 && u.dome === 0;
@@ -186,7 +188,8 @@ export function rawBlow(by: FieldShip, blow: number): number {
  * way (one tick's pulses would weaken another's shots by the order they were resolved in, R2-F9).
  */
 export function blowOn(by: FieldShip, to: FieldShip, loosed: number): number {
-  return by.vsBrokenPct > 0 && (to.shredded > 0 || to.down > 0) ? loosed * (1 + by.vsBrokenPct / 100) : loosed;
+  const blow = by.commander && to.commander ? loosed * commanderEdge(by.commander, to.commander) : loosed;
+  return by.vsBrokenPct > 0 && (to.shredded > 0 || to.down > 0) ? blow * (1 + by.vsBrokenPct / 100) : blow;
 }
 
 /** What a loosed blow takes off `to` as things stand: all of it off a barrier that stops it, else what its armour lets by. */

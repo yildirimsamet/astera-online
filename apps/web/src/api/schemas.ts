@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { vesselSchema, vesselStandingSchema } from './starterSchemas.js';
 import { tolerantList } from './tolerantList.js';
 import { SHIP_CLASSES } from '@astera/rules/arena/ui';
+import { SHIP_TYPES } from '@astera/rules/base2d';
+import { FORMATIONS } from '@astera/rules/siege2d';
 import { CHAT_LANGUAGES, COUNTRY_CODES, FAULT_KINDS, PLANET_SKIN_IDS, REACTION_EMOJIS, VESSEL_LOOKS } from '@astera/rules';
 import type {
   BuildQueueId,
@@ -1623,13 +1625,15 @@ export const dailyQuestsSchema = z.object({
     state: z.enum(['locked', 'claimable', 'claimed']),
     alloy: z.number(),
     crystal: z.number(),
+    /** v2's probe job pays it (owner 2026-12-26); an API one release behind sends none. */
+    deuterium: z.number().default(0),
     /** Micro-Honor this quest pays with its purse; show it with `honorScore`. */
     honor: z.number().int().nonnegative(),
   })),
   claimable: z.number().int().nonnegative(),
 });
 export const dailyQuestClaimSchema = z.object({
-  granted: z.object({ alloy: z.number(), crystal: z.number(), honor: z.number().int().nonnegative() }),
+  granted: z.object({ alloy: z.number(), crystal: z.number(), deuterium: z.number().default(0), honor: z.number().int().nonnegative() }),
   quests: dailyQuestsSchema,
   ...withPlanet,
 });
@@ -1762,7 +1766,7 @@ export const monumentWaveSchema = z.object({
   fadeAt: z.coerce.date().nullable().optional(),
   returnReason: z.enum(['RECALLED', 'CAPACITY', 'MEMBERSHIP', 'CONTROL_CHANGED', 'DEFEAT', 'WORLD_CHANGED', 'FREEZE']).nullable().optional(),
   /** Y9: the commander ship escorting this wave, drawn at its rear. */
-  admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1) }).optional(),
+  admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1), hurt: z.literal(true).optional() }).optional(),
   returnForecast: monumentReturnForecastSchema,
 });
 export type MonumentWave = z.infer<typeof monumentWaveSchema>;
@@ -1803,7 +1807,17 @@ export const monumentRecallQuoteSchema = z.object({
 });
 export const monumentRecallSchema = z.object({ wave: monumentMutationWaveSchema });
 
+/** A pirate fleet standing in a base season's galaxy (owner 2026-12-26): everybody sees all of it. `id` is its world's, never among `planets`. */
+const pirateFleetSchema = z.object({
+  id: z.string(), name: z.string(), position: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+  km: z.number().int(), ships: z.array(z.object({ ship: z.enum(SHIP_TYPES), level: z.number(), hpLost: z.number() })),
+  formation: z.enum(FORMATIONS), leavesAt: z.coerce.date(),
+});
+export type PirateFleet = z.infer<typeof pirateFleetSchema>;
+
 export const galaxySchema = z.object({
+  /** Absent outside a base season and on an older server. */
+  pirates: tolerantList(pirateFleetSchema, 'galaxy.pirates').optional(),
   radiationModel: z.enum(['HP', 'PCT']).optional(),
   /** Empty before ruleset 14; absent on every server that predates it. */
   radiation: z.array(radiationSourceSchema).optional(),
@@ -1990,7 +2004,7 @@ export const galaxySchema = z.object({
         claimPriorityUntil: z.coerce.date().nullable().optional(),
         nextReinforcementAt: z.coerce.date().nullable().optional(),
       }).optional(),
-      /** Present on neutral worlds in a base season (G4): deterministic KM level and 12 h rest window after a loss. */
+      /** Present on neutral worlds in a base season (G4): its Command Center level (a KM 1 one too, whose `tier` says 1) and when its rest after a loss ends. */
       neutralBase: z.object({
         km: z.number().int(),
         restUntil: z.coerce.date().nullable(),
@@ -2217,6 +2231,10 @@ export const clanBadgeSchema = z.object({
   attentionCount: z.number().int().nonnegative(),
   /** Chat only; management and depot attention must never light the chat beacon. */
   clanChatUnread: z.number().int().nonnegative(),
+  /** Mates' upgrades one press could help now (v2 growth phase 12); an older server says none. */
+  help: z.number().int().nonnegative().default(0),
+  /** Rewards of the clan's week waiting to be taken (v2 growth phase 13); an older server says none. */
+  week: z.number().int().nonnegative().default(0),
 });
 
 export const clanStrengthSchema = z.object({
@@ -3051,7 +3069,7 @@ const pendingThread = z.object({
   /** F2 Klan Koridoru: a clan flight's first leg, drawn as the clan's fast lane. */
   corridor: z.boolean().optional(),
   /** Y9: the commander ship flying at the rear of this craft; your own craft only. */
-  admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1) }).optional(),
+  admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1), hurt: z.literal(true).optional() }).optional(),
   /** G17: Optik Örtü rides on this leg of your own craft; drawn cloaked. */
   veiled: z.literal(true).optional(),
   /** v2 G5: your own raid on a base; once there it waits in orbit for your order. */
@@ -4082,7 +4100,7 @@ export const trafficSchema = z.object({
        */
       mass: massClass.optional(),
       /** Exact hull tally, only for an identified fleet inside Telescope sight. */
-      admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1).max(20) }).optional(),
+      admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1).max(20), hurt: z.literal(true).optional() }).optional(),
       fleet: fleet.optional(),
       /** Its raid's cargo rocket flies with it, or alone when no ship is left; identified fleets only. */
       capsule: z.literal(true).optional(),

@@ -23,8 +23,9 @@ import { canVibrate, haptic, setHapticsEnabled, useHapticsEnabled } from '../lib
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { useNow, untilReady } from '../lib/time.js';
 import {
-  RENDER_QUALITIES,
+  QUALITY_CHOICES,
   setRenderQuality,
+  useQualityChoice,
   useRenderQuality,
 } from '../lib/quality.js';
 import { artIconSrc, Choices, Glyph, LanguagePicker, MenuTile, Plate, RoundButton, SectionTag, SettingLink, Slider, TileGrid, Toggle } from '../game-ui/index.js';
@@ -509,12 +510,13 @@ function NowPlaying() {
 
 function QualitySetting() {
   const { t } = useTranslation();
+  const choice = useQualityChoice();
   const quality = useRenderQuality();
   return (
     <div className="grid gap-1.5 px-1.5 pb-1 pt-1.5">
       <p className="gk-label">{t('menu.qualityLabel')}</p>
-      <Choices label={t('menu.qualityLabel')} options={RENDER_QUALITIES.map((id) => ({ id, label: t(`menu.quality.${id}`) }))} value={quality} onChange={setRenderQuality} />
-      <p className="gk-sub">{t(`menu.qualityHint.${quality}`)}</p>
+      <Choices label={t('menu.qualityLabel')} options={QUALITY_CHOICES.map((id) => ({ id, label: t(`menu.quality.${id}`) }))} value={choice} onChange={setRenderQuality} />
+      <p className="gk-sub">{t(`menu.qualityHint.${choice}`, { now: t(`menu.quality.${quality}`) })}</p>
     </div>
   );
 }

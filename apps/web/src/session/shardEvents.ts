@@ -221,14 +221,15 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
       return [...OWN_LANDING, keys.intel, keys.galaxy];
     /** V-04: v2 raid changes only the base, active raids, raid log, pending flights and the rewards it may open, never the 22-read resync. */
     case 'raid':
-      return hasBase ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards] : [];
+      return hasBase ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests] : [];
     /**
      * V-05: on a v2 server `build_complete` updates the base, pending and the Command Center's rewards, not the v1 galaxy or
      * planets. Its own world is read too: the galaxy's launch sheet takes the ships and the deuterium from there (2026-12-23).
-     * A welcome box opened on another device says it with this kind too.
+     * A welcome box opened on another device says it with this kind too, and so does a day's job paid there; what a job pays
+     * follows the buildings (owner 2026-12-26).
      */
     case 'build_complete':
-      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
+      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
     /** A shared battle's day is over; its own read brings the gem counter along (`useBattleShare`). */
     case 'battle_share':
       return [keys.battleShare, keys.notifications];
@@ -274,14 +275,15 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
     case 'unknown-signal-spawn':
       return [keys.unknownSignals];
     case 'unknown-signal':
-      return [keys.unknownSignals, keys.pending, keys.planet, keys.planets, keys.notifications, keys.skins];
+      return [keys.unknownSignals, keys.pending, keys.planet, keys.planets, keys.notifications, keys.skins, ...(hasBase ? [keys.v2Base] : [])];
     case 'newcomer-scenario':
       return [keys.newcomerScenario, keys.pirates, keys.traffic, keys.planet, keys.planets];
     /** A booked battle can make the next launch a repeat raid and moves the 24-hour peak. */
     case 'honor':
       return [keys.reports, keys.planet, keys.planets, keys.leaderboard, ['honor-target']];
     case 'sensors':
-      return [keys.traffic, keys.miningField, keys.pirates, keys.galaxy];
+      // A base's radar that rose reads its open signal further, at once.
+      return [keys.traffic, keys.miningField, keys.pirates, keys.galaxy, ...(hasBase ? [keys.unknownSignals] : [])];
     case 'monument':
       return [keys.monuments, keys.pending, keys.planet, keys.planets, keys.notifications, keys.reports, keys.galaxy, keys.traffic, keys.clanWar];
     /** A world this commander watches launched or recovered combat craft. `intel` also writes the map's readings (`sightCache.ts`). */
@@ -329,6 +331,7 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
     case 'clan-membership':
       return [
         keys.clanBadge,
+        keys.v2ClanWeek,
         keys.clanHome,
         keys.clanStrength,
         keys.clanEvents,
@@ -342,6 +345,9 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
     /** Somebody spoke. The badge carries the unread count the beacon is drawn from. */
     case 'clan-chat':
       return [keys.clanBadge, keys.clanChat];
+    /** A mate's long upgrade began, ended or was helped (v2 growth phase 12). */
+    case 'clan-help':
+      return [keys.clanBadge, keys.v2ClanHelp, keys.v2ClanWeek];
     case 'dm':
       return [keys.dmConversations, keys.dmMessages, keys.dmUnread];
     /** A share was credited or claimed; the outside view carries the depot too. */

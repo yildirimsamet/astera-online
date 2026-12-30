@@ -1,12 +1,19 @@
-import { and, eq } from 'drizzle-orm';
-import { alloyRate, crystalRate, deuteriumRate, productionMult } from '@astera/rules';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { alloyRate, baseApplies, crystalRate, deuteriumRate, productionMult } from '@astera/rules';
 import { admiralOpen, dailyCap, settleHold, type ArenaResources, type ShipClass } from '@astera/rules/arena';
+import { commanderHome, type CommanderHull } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../db/client.js';
-import { arenaShips, players, planets, seasons } from '../db/schema.js';
+import { arenaShips, missions, players, planets, seasons, v2Bases } from '../db/schema.js';
 import { admiralHomewardPath, type HomewardPath } from './admiralPath.js';
 import { capitalPlanet } from './ownership.js';
 import { GameError, recomputePlayerWealth, saveResources, type LockedPlanet } from './planet.js';
 export type ShipRow = typeof arenaShips.$inferSelect;
+
+const V2_HULL_GALAXY_CLASS: Readonly<Record<CommanderHull, ShipClass>> = {
+  AKINCI: 'akinci',
+  HISAR: 'muhafiz',
+  KILAVUZ: 'kilavuz',
+};
 
 export const ZERO: ArenaResources = { alloy: 0, crystal: 0, deuterium: 0 };
 export const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
@@ -61,7 +68,35 @@ export async function readCommanderShip(q: Queryable, accountId: string, clock: 
   if (!row) throw new GameError('NO_PLANET', 'Join a galaxy first', 404);
   const now = clock.now();
   const home = { capitalPlanetId: row.capitalPlanetId, rulesetVersion: row.rulesetVersion, admiral: admiralOpen(row, now) };
-  if (!row.ship || row.level === null) return { ...home, ship: null, homeward: null };
+  if (!row.ship || row.level === null) {
+    if (!baseApplies(row.rulesetVersion)) return { ...home, ship: null, homeward: null };
+    const [base] = await q.select({ planetId: v2Bases.planetId, doc: v2Bases.doc })
+      .from(v2Bases)
+      .where(eq(v2Bases.accountId, accountId));
+    const ship = base ? commanderHome(base.doc) : null;
+    if (!base || !ship) {
+      return { ...home, ship: null, homeward: null };
+    }
+    const [away] = await q.select({ id: missions.id })
+      .from(missions)
+      .where(and(
+        eq(missions.ownerPlayerId, row.playerId),
+        eq(missions.status, 'in_flight'),
+        isNotNull(missions.commander),
+        or(eq(missions.originPlanetId, base.planetId), eq(missions.targetPlanetId, base.planetId)),
+      ))
+      .limit(1);
+    return {
+      ...home,
+      ship: {
+        class: V2_HULL_GALAXY_CLASS[ship.hull],
+        level: ship.level,
+        status: away ? 'admiral' : 'ready',
+        readyAt: null,
+      },
+      homeward: null,
+    };
+  }
   const pending = row.readyAt !== null && row.readyAt > now;
   const homeward = pending ? await admiralHomewardPath(q, row.playerId, now) : null;
   const status = row.admiralId !== null || homeward ? 'admiral' : row.sortieId !== null ? 'yarik'

@@ -21,7 +21,7 @@ const LOOP: VesselProgress = {
 };
 const view = (over: Record<string, unknown> = {}) => ({
   block: null,
-  target: { shard: 'EU-1', name: 'Vantage', seasonEndsAt: '2027-01-01T00:00:00.000Z' },
+  target: { shard: 'EU-1', name: 'Vantage', seasonEndsAt: new Date(Date.now() + 60 * 86_400_000).toISOString() },
   cargo: { alloy: 1200, crystal: 300, deuterium: 50, fleet: { DART: 3 } },
   fill: { alloy: 0.6, crystal: 0.3, deuterium: 1, ships: 0.5 },
   full: false,

@@ -161,6 +161,8 @@ describe('a raid is a look at the base', () => {
 
     t.later(60 * MIN);
     await t.tick();
+    // A look nobody follows ends in an attack while auto attack is on (`v2-auto-attack.test.ts`); without it the fleet flies home.
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     const second = await arrive();
     await order(second.id, 'scout');
     t.later(10 * MIN);

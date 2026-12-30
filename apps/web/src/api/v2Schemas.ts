@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
-import { BASE_SIDES, CHALLENGE_IDS, FORMATIONS, type ChallengeSetup } from '@astera/rules/siege2d';
+import { CAPSULE_TYPES, COMMANDER_HULLS, MODULE_IDS, SHIP_TYPES, SIGNAL_KINDS, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { BASE_SIDES, CHALLENGE_IDS, FORMATIONS, LESSON_IDS, type ChallengeSetup } from '@astera/rules/siege2d';
 import { shipCosmeticEquipmentSchema } from './schemas.js';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
@@ -55,11 +55,21 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   capsulesAway: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
   formation: z.enum(FORMATIONS).optional(),
+  /** Absent: on (owner 2026-12-26). */
+  autoAttack: z.boolean().optional(),
   tutorial: z.object({ introDone: z.boolean().optional(), collected: z.boolean().optional(), practiced: z.boolean().optional(),
     skipped: z.boolean().optional(), welcomeDone: z.boolean().optional() }).optional(),
   modules: z.record(moduleId, z.number().int().min(1).max(3)).optional(),
   moduleQueue: z.object({ module: moduleId, toLevel: z.number().int(), endsAt: z.number() }).nullable().optional(),
   loadouts: z.record(ship, z.array(moduleId)).optional(),
+  commander: z.object({
+    hull: z.enum(COMMANDER_HULLS),
+    level: z.number().int().min(1),
+    xp: z.number().int().nonnegative(),
+    skin: z.string().nullable().optional(),
+  }).optional(),
+  commanderAway: z.boolean().optional(),
+  commanderHurt: z.boolean().optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -67,6 +77,12 @@ export const baseViewSchema = z.object({
   shieldUntil: z.string().nullable(),
   guardUntil: z.string().nullable(),
   empUntil: z.string().nullable().default(null),
+  /** Quick first raids left (owner 2026-12-26); an older server sends none, which reads as 0. */
+  quickRaids: z.number().int().min(0).max(3).optional(),
+  /** Who helped with a building's upgrade, or with the level it last reached, and by how much (v2 growth phase 12); an older server sends none. */
+  helps: z.array(z.object({ building: z.string(), level: z.number().int(), names: z.array(z.string()), ms: z.number() })).optional(),
+  /** Every help of late with its hour, first to last (owner 2026-12-29); an older server sends none. */
+  helpNews: z.array(z.object({ name: z.string(), building: z.string(), ms: z.number(), at: z.number() })).optional(),
   /** The world it stands on. */
   planetId: z.string(),
   version: z.number(),
@@ -74,6 +90,41 @@ export const baseViewSchema = z.object({
   doc: baseDocSchema,
 });
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
+
+/** The clan's upgrades this commander can still help with (v2 growth phase 12), the one that ends first in front. */
+export const clanHelpSchema = z.object({
+  /** Touches left today, of how many, and when there are new ones. */
+  left: z.number().int().nonnegative(), max: z.number().int().positive(), resetsAt: z.number(),
+  /** A new member helps and is helped from then on; null once they do. */
+  opensAt: z.number().nullable(),
+  rows: z.array(z.object({ name: z.string(), building: z.string(), level: z.number().int().positive(), endsAt: z.number() })),
+});
+export type ClanHelpView = z.infer<typeof clanHelpSchema>;
+/** `helped`: how many buildings the press shortened. */
+export const clanHelpAnswerSchema = clanHelpSchema.extend({ helped: z.number().int().nonnegative() });
+
+const clanStepReward = z.object({ alloy: z.number(), crystal: z.number(), gems: z.number() });
+/** The clan's week (v2 growth phase 13). */
+export const clanWeekSchema = z.object({
+  /** Null for a commander without a clan. */
+  here: z.object({
+    week: z.number().int(), startsAt: z.number(), endsAt: z.number(),
+    target: z.number().int().positive(), points: z.number().int().nonnegative(),
+    /** `IDLE`: full, and waits for this commander's first point of the week. */
+    steps: z.array(clanStepReward.extend({ need: z.number().int(), state: z.enum(['OPEN', 'READY', 'IDLE', 'TAKEN']) })),
+    crew: z.array(z.object({ name: z.string(), points: z.number().int(), me: z.boolean(), left: z.boolean() })),
+    /** This commander's points of the running UTC day. */
+    today: z.number().int(),
+    level: z.number().int().min(1).max(10),
+    /** When a full week last raised the clan, if this commander was there. */
+    raisedAt: z.number().nullable(),
+  }).nullable(),
+  /** Full steps `here` does not show: last week's, or of a clan they have left. */
+  owed: z.array(clanStepReward.extend({ week: z.number().int(), step: z.number().int(), clan: z.string() })),
+});
+export type ClanWeekView = z.infer<typeof clanWeekSchema>;
+export type ClanWeekHere = NonNullable<ClanWeekView['here']>;
+export const clanWeekTakenSchema = z.object({ granted: clanStepReward, week: clanWeekSchema });
 
 /** The gem packs paid for and not shown to their commander yet (owner 2026-12-23), the oldest first. */
 export const gemPurchasesSchema = z.object({ purchases: z.array(z.object({ id: z.number(), gems: z.number() })) });
@@ -103,26 +154,40 @@ export const raidViewSchema = z.object({
   planetId: z.string(),
   opponent: z.string(),
   neutral: z.boolean().optional(),
+  /** A pirate fleet (owner 2026-12-26): a battle on the field alone; `neutral` too. An older server never says it. */
+  pirate: z.boolean().optional(),
   arrivesAt: z.string(),
   orbitExpiresAt: z.string(),
   /** Someone else is fighting over this base: the clock stands still. */
   busy: z.boolean(),
   aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).nullable(),
+  commander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
   result: z.object({
     aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING', 'CLANMATE']).optional(),
     survivors: z.array(armyShip).optional(),
     stars: z.number().optional(),
     percent: z.number().optional(),
+    /** A battle on the field alone has no stars: this says who won it. */
+    won: z.boolean().optional(),
     commandCenterDestroyed: z.boolean().optional(),
     loot: raidResource.optional(),
+    /** What the attacker's rocket had room for, Wide Hold included (owner 2026-12-29); never on a defence, absent from an older server. */
+    hold: raidResource.optional(),
     homeAt: z.string().optional(),
     trophies: z.number().optional(),
     defenderTrophies: z.number().optional(),
     capsulesUsed: capsuleCounts.optional(),
     ticks: z.number().optional(),
     quit: z.boolean().optional(),
+    auto: z.boolean().optional(),
+    commanderSurvived: z.boolean().optional(),
+    commanderXp: z.number().optional(),
     defence: defenceReport.optional(),
   }).nullable(),
+  /** The attacker's own fleet began this battle on its own (owner 2026-12-26); an older server never says it. */
+  auto: z.boolean().optional(),
+  /** The attacker takes revenge for a raid (owner 2026-12-26); an older server never says it. */
+  revenge: z.boolean().optional(),
   fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),
   skins: raidSkinsSchema.optional(),
@@ -146,8 +211,13 @@ export const scoutViewSchema = raidViewSchema.extend({
   // `hold`: what the attacker's cargo rocket carries home (owner 2026-12-04, L10); an older server sends none.
   base: z.object({
     layout: z.array(layoutItemSchema), loot: raidResource, hold: raidResource.optional(), silenced: z.boolean().default(false),
+    fieldOnly: z.boolean().optional(),
     /** The home fleet and its line-up (owner 2026-12-08); an older server sends none. */
-    defence: z.object({ fleet: z.array(armyShip), formation: z.enum(FORMATIONS) }).optional(),
+    defence: z.object({
+      fleet: z.array(armyShip),
+      formation: z.enum(FORMATIONS),
+      commander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+    }).optional(),
   }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
@@ -165,15 +235,24 @@ export const battleViewSchema = raidViewSchema.extend({
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
     hold: raidResource.optional(),
     silenced: z.boolean().default(false),
+    fieldOnly: z.boolean().optional(),
     boosts: boostsSchema.optional(),
+    attackerCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+    defenderCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
   }),
 });
 
-const planSchema = z.object({ tick: z.literal(0), side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number(), y: z.number() })) });
+const planSchema = z.object({
+  tick: z.literal(0),
+  side: z.enum(BASE_SIDES),
+  places: z.array(z.object({ x: z.number(), y: z.number() })),
+  commanderPlace: z.object({ x: z.number(), y: z.number() }).optional(),
+});
 const orderSchema = z.object({ tick: z.number(), ships: z.array(z.number()), building: z.string() });
 const focusSchema = z.object({ tick: z.number(), ships: z.array(z.number()), foes: z.array(z.number()) });
 const capsuleDropSchema = z.object({ tick: z.number(), capsule, x: z.number(), y: z.number() });
-const commandSchema = z.union([planSchema, orderSchema, focusSchema, capsuleDropSchema]);
+const heroAbilitySchema = z.object({ tick: z.number(), hero: z.literal(true) });
+const commandSchema = z.union([planSchema, orderSchema, focusSchema, capsuleDropSchema, heroAbilitySchema]);
 /** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
 export const replaySchema = z.object({
   engineVersion: z.string(),
@@ -182,6 +261,7 @@ export const replaySchema = z.object({
   result: raidViewSchema.shape.result,
   targetName: z.string().optional(),
   neutral: z.boolean().optional(),
+  pirate: z.boolean().optional(),
   seed: z.number().optional(),
   layout: z.array(layoutItemSchema).optional(),
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(fightingShip) })).optional(),
@@ -189,7 +269,10 @@ export const replaySchema = z.object({
   fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),
   silenced: z.boolean().default(false),
+  fieldOnly: z.boolean().optional(),
   boosts: boostsSchema.optional(),
+  attackerCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
+  defenderCommander: z.object({ hull: z.enum(COMMANDER_HULLS), level: z.number().int().min(1) }).optional(),
   commands: z.array(commandSchema).optional(),
   skins: raidSkinsSchema.optional(),
 });
@@ -207,6 +290,8 @@ export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend
   opponentPlanetId: z.string().nullish(),
   /** The attacker's ships that fell, by type. */
   lost: z.record(z.string(), z.number()).optional(),
+  /** Until when this raider's shield and level do not stop the reader (owner 2026-12-26); only on a defence, while that right stands. */
+  revengeUntil: z.string().optional(),
 }));
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];
 
@@ -272,6 +357,30 @@ export const challengeViewSchema = z.object({
 export type ChallengeView = z.infer<typeof challengeViewSchema>;
 export const challengeTopSchema = z.object({ week: z.number(), top: z.array(challengeLineSchema), mine: minePlaceSchema.nullable() });
 export const challengeClaimSchema = z.union([z.object({ applied: z.literal(true), gems: z.number() }), z.object({ applied: z.literal(false) })]);
+
+/** `GET /api/v2/lessons`: the teaching battles in their order, and what each pays as the base stands (v2 growth phase 11). */
+export const lessonRewardSchema = z.object({ alloy: z.number(), crystal: z.number(), gems: z.number() });
+export const lessonsSchema = z.object({ lessons: z.array(z.object({ id: z.enum(LESSON_IDS), state: z.enum(['locked', 'open', 'passed', 'claimed']), reward: lessonRewardSchema })) });
+export type LessonsView = z.infer<typeof lessonsSchema>;
+export const lessonClaimSchema = z.object({ granted: lessonRewardSchema, lessons: lessonsSchema });
 /** `GET /api/v2/friendly/log`: the friendly battles fought from either side, newest first. */
 export const friendlyLogSchema = z.array(scoreSchema.extend({ id: z.string(), role: z.enum(['ATTACKER', 'DEFENDER']), opponent: z.string(), playerId: z.string(), at: z.string() }));
 export type FriendlyLogEntry = z.infer<typeof friendlyLogSchema>[number];
+
+/** `GET /api/v2/signals`: the Radar Station's level and this commander's signals, each only as far as that level reads it. */
+const signalAmount = z.union([
+  z.object({ alloy: z.number(), crystal: z.number() }), z.object({ deuterium: z.number() }), z.object({ ship: z.enum(SHIP_TYPES) }),
+]);
+export const baseSignalSchema = z.object({
+  id: z.string(), at: z.object({ x: z.number(), y: z.number(), z: z.number() }), status: z.enum(['open', 'outbound', 'returning', 'recalled']),
+  appearedAt: z.coerce.date(), expiresAt: z.coerce.date(),
+  /** One way, from this base. */
+  minutes: z.number(),
+  kind: z.enum(SIGNAL_KINDS).optional(), amount: signalAmount.optional(),
+  departAt: z.coerce.date().optional(), arriveAt: z.coerce.date().optional(), returnAt: z.coerce.date().optional(),
+});
+export type BaseSignal = z.infer<typeof baseSignalSchema>;
+export const baseSignalsSchema = z.object({ radar: z.number(), signals: z.array(baseSignalSchema) });
+export type BaseSignalsView = z.infer<typeof baseSignalsSchema>;
+export const signalLaunchSchema = z.object({ signalId: z.string(), arriveAt: z.coerce.date() });
+export const signalRecallSchema = z.object({ signalId: z.string(), returnAt: z.coerce.date() });

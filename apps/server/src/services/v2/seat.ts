@@ -11,6 +11,7 @@ import { galaxyOf } from '../season.js';
 import { refreshSensorEpoch } from '../sensorHistory.js';
 import { shardCodeFor, shardNameFor } from '../servers.js';
 import { ensureV2Neutrals } from './neutral.js';
+import { startPiratesIfOpen } from './pirates.js';
 
 /**
  * A SEAT IN THE ROUND GALAXY FOR A BASE (owner 2026-12-03: "eski galaksiye bağla"). The old galaxy as it was —
@@ -56,10 +57,11 @@ async function openGalaxy(tx: Tx, ordinal: number, now: Date, reuseCode?: string
   if (!season) throw new Error('season insert returned nothing');
   await scheduleAsteroidHour(tx, { seasonId: season.id, hourStartsAt: floorHour(now), resolveAt: now });
   await ensureV2Neutrals(tx, season, now);
+  await startPiratesIfOpen(tx, season.id, now);
   return { season, shard };
 }
 
-/** Open the initial v2 galaxy (reusing EU-1 after a cutover wipe, with a perpetual 100-year cycle and 26 dynamic neutrals). */
+/** Open the initial v2 galaxy (reusing EU-1 after a cutover wipe, with a perpetual 100-year cycle and 41 dynamic neutrals). */
 export async function openFirstV2Galaxy(tx: Tx, now: Date): Promise<{ cycleId: string; created: string[]; existing: string[] }> {
   const live = await tx.select({ code: shards.code, cycleId: seasons.cycleId })
     .from(seasons).innerJoin(shards, eq(shards.id, seasons.shardId))

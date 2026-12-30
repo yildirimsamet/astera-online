@@ -1,8 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import type { NeutralTier } from '@astera/rules';
-import { applyCommand, baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, NEW_BASE_SHIELD_MS, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseCommand, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
+import { applyCommand, asBaseNeutralTier, baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, NEW_BASE_SHIELD_MS, SIGNAL, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseCommand, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
-import type { Db, Tx } from '../../db/client.js';
+import type { Db, Queryable, Tx } from '../../db/client.js';
 import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
 import { publish, publishShard } from '../../stream/bus.js';
 import { schedule } from '../../worker/queue.js';
@@ -10,7 +9,9 @@ import { writeInstalled } from '../buildQueue.js';
 import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
 import { setProbeBatteryLevel } from '../probeDefence.js';
 import { wakeInboundRadarWarnings, wakeStrategicInterceptions } from '../radar.js';
-import { enemyInOrbit } from './raidRules.js';
+import { ensureUnknownSignalSchedule } from '../unknownSignalSchedule.js';
+import { helpsOf, tellClanOfUpgrades, type HelpsGot } from './clanHelpReads.js';
+import { enemyInOrbit, quickRaidsOf } from './raidRules.js';
 import { seatCommander } from './seat.js';
 import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
 
@@ -93,6 +94,13 @@ export function baseView(row: BaseRow, now: number): BaseView {
   };
 }
 
+/** The base as its own commander reads it: with their quick first raids left (`QUICK_RAIDS`, 3 … 0) and who helped them build, which no visitor sees. */
+export interface OwnBaseView extends BaseView, HelpsGot { quickRaids: number }
+export const ownView = async (q: Queryable, row: BaseRow, now: number): Promise<OwnBaseView> => {
+  const view = baseView(row, now);
+  return { ...view, quickRaids: await quickRaidsOf(q, row.accountId), ...await helpsOf(q, row.accountId, view.doc, now) };
+};
+
 export type BaseOp = (doc: BaseDoc, now: number) =>
   | { ok: true; doc: BaseDoc }
   | { ok: false; code: string; params?: Record<string, string | number> };
@@ -124,6 +132,7 @@ export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, se
   }
   await writeSensors(tx, row, doc, now);
   await writeDock(tx, row, doc);
+  await tellClanOfUpgrades(tx, row.home.playerId, row.doc, doc, now);
   await tx.delete(scheduledEvents).where(and(eq(scheduledEvents.refId, row.planetId), eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')));
   const due = baseDueAt(doc);
   if (due !== null) await schedule(tx, { seasonId: row.home.seasonId, kind: 'base_due', refId: row.planetId, resolveAt: new Date(due) });
@@ -143,6 +152,8 @@ async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Prom
     await writeInstalled(tx, row.planetId, 'RADAR', radar);
     await wakeStrategicInterceptions(tx, row.planetId, now);
     await publish(tx, row.home.playerId, 'private:sensors');
+    // A base with its first radar hears its first signal in minutes; one that has a clock keeps it.
+    await ensureUnknownSignalSchedule(tx, row.home.playerId, row.home.seasonId, now, false, false, SIGNAL.firstGapMinutes);
   }
   if (earlyWarningMinutes(doc.tree) > earlyWarningMinutes(row.doc.tree)) {
     await wakeInboundRadarWarnings(tx, row.planetId, now);
@@ -178,8 +189,7 @@ export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: 
     .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
     .where(eq(planets.id, targetPlanetId));
   if (target?.kind !== 'NEUTRAL') return undefined;
-  const tier: NeutralTier = target.tier === 2 ? 2 : target.tier === 3 ? 3 : 1;
-  const km = neutralKm(tier);
+  const km = neutralKm(asBaseNeutralTier(target.tier));
   const seed = neutralSeed(targetPlanetId);
   return { report: neutralProbeReport(km, seed, sender.km), layout: scoutLayout(templateBase(km, seed)) };
 }
@@ -209,19 +219,19 @@ const MAX_SANDBOX_ELAPSED_MS = 15 * 60 * 1000;
  * relative clock (<= 10 min) so exact coordinates, gem finishes, and trained ships transfer faithfully
  * without trusting client state. If the account already owns a base, nothing is overwritten.
  */
-export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, steps: readonly SandboxReplayStep[]): Promise<BaseView> {
+export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, steps: readonly SandboxReplayStep[]): Promise<OwnBaseView> {
   return db.transaction(async (tx) => {
     const existing = await lockBases(tx, [accountId]);
     const now = clock.now();
     const nowMs = now.getTime();
-    if (existing[0]) return baseView(existing[0], nowMs);
+    if (existing[0]) return ownView(tx, existing[0], nowMs);
 
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_base'))`);
     const found = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.accountId, accountId));
     if (found.length > 0) {
       const [row] = await lockBases(tx, [accountId]);
       if (!row) throw new Error('v2 base vanished under lock');
-      return baseView(row, nowMs);
+      return ownView(tx, row, nowMs);
     }
 
     const totalElapsed = steps.reduce((max, s) => Math.max(max, Math.min(MAX_SANDBOX_ELAPSED_MS, Math.max(0, Math.trunc(s.elapsedMs)))), 0);
@@ -254,7 +264,7 @@ export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, s
     if (delta !== 0) {
       await tx.insert(v2GemLedger).values({ accountId, delta, balance: doc.econ.gems, reason: 'ONBOARDING', at: now });
     }
-    return baseView(await saveBase(tx, row, doc, now), nowMs);
+    return ownView(tx, await saveBase(tx, row, doc, now), nowMs);
   });
 }
 
@@ -265,7 +275,7 @@ export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, s
  * of the base's lock: a store's order takes the account first and the base after it, so this must too, or the two deadlock.
  * A refusal of either leaves neither. `ref` names the order on the ledger line.
  */
-export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp, opts: { movesLayout?: boolean; ref?: string; before?: (tx: Tx) => Promise<void> } = {}): Promise<BaseView> {
+export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp, opts: { movesLayout?: boolean; ref?: string; before?: (tx: Tx) => Promise<void> } = {}): Promise<OwnBaseView> {
   await openBase(db, accountId, clock);
   return db.transaction(async (tx) => {
     await opts.before?.(tx);
@@ -279,6 +289,6 @@ export async function mutateBase(db: Db, accountId: string, clock: Clock, reason
     if (!r.ok) throw new GameError(r.code, `Refused: ${r.code}`, 409, r.params);
     const delta = r.doc.econ.gems - settled.econ.gems;
     if (delta !== 0) await tx.insert(v2GemLedger).values({ accountId, delta, balance: r.doc.econ.gems, reason, ref: opts.ref ?? null, at: now });
-    return baseView(await saveBase(tx, row, r.doc, now), now.getTime());
+    return ownView(tx, await saveBase(tx, row, r.doc, now), now.getTime());
   });
 }

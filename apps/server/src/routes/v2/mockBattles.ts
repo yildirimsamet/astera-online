@@ -6,7 +6,7 @@ import { friendlyLog, openFriendly } from '../../services/v2/friendly.js';
 import { checkpointMock, finishMock, mockReplay, resumeMock, startMock } from '../../services/v2/mockBattles.js';
 import { requireAuth } from '../auth.js';
 import { BATTLE_CAPSULES } from '../planet.js';
-import { checkpointBody, commitBody, finishBody, plan, raidParams, sameEngine } from './raids.js';
+import { checkpointBody, commitBody, finishBody, forItsEngine, plan, raidParams, sameEngine } from './raids.js';
 
 const week = z.number().int().min(1).max(100_000);
 const weekParams = z.object({ week: z.coerce.number().pipe(week) });
@@ -38,5 +38,5 @@ export function registerV2MockBattleRoutes(app: FastifyInstance): void {
   app.post('/api/v2/mock/:id/resume', { preHandler: [requireAuth, sameEngine] }, async (req) =>
     resumeMock(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
   app.get('/api/v2/mock/:id/replay', { preHandler: requireAuth }, async (req) =>
-    mockReplay(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
+    forItsEngine(req, await mockReplay(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock)));
 }

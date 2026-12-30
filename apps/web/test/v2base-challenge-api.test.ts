@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CLAN } from '@astera/rules';
-import { challengeOf, type PlanCommand } from '@astera/rules/siege2d';
+import { BATTLE_ENGINE, challengeOf, type PlanCommand } from '@astera/rules/siege2d';
 import { Api, ApiError } from '../src/api/client.js';
 import i18n from '../src/i18n/index.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
@@ -77,7 +77,10 @@ describe('the calls of the weekly challenge and the friendly battle', () => {
     expect(await calling({ ...scout, scoutMs: 900 }).api.v2ResumeMock('m1', 'e1')).toMatchObject({ status: 'SCOUTING', scoutMs: 900 });
     const seen = calling({ engineVersion: 'e1', replayable: true, status: 'DONE', result: done.result, seed: 7, layout: setup.layout, garrisons: setup.held, formation: setup.formation, fleet: mock.fleet, commands: [plan], skins });
     expect((await seen.api.v2MockReplay('m1')).result?.stars).toBe(2);
-    expect(seen.asked().path).toBe('/api/v2/mock/m1/replay');
+    expect(seen.asked(), 'a replay names the engine this page fights it with').toMatchObject({ path: '/api/v2/mock/m1/replay', method: 'GET', engine: BATTLE_ENGINE });
+    const raid = calling({ engineVersion: 'e1', replayable: false, status: 'RESOLVED', result: null });
+    await raid.api.v2Replay('r1');
+    expect(raid.asked()).toMatchObject({ path: '/api/v2/raids/r1/replay', method: 'GET', engine: BATTLE_ENGINE });
   });
   it('reads the friendly battles of both sides', async () => {
     const { api, asked } = calling([{ id: 'f1', role: 'DEFENDER', opponent: 'Mira', playerId: 'p1', stars: 1, percent: 52, ticks: 4000, at: '2026-12-24T09:00:00.000Z' }]);

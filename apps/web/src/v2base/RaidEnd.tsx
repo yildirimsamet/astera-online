@@ -2,14 +2,15 @@ import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ShipType, StoredResource } from '@astera/rules/base2d';
-import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
+import { REVENGE_MS, type ShipType, type StoredResource } from '@astera/rules/base2d';
+import { BattleResult, GameButton, type BattleResultRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { tickClock } from './challengeModel.js';
 import { useShipArt } from './shipSkin.js';
 import type { Deeds, FieldStory } from './fieldStory.js';
+import { fighterName, mostWords } from './momentWords.js';
 import { ShipReport } from './ShipReport.js';
 import { lootFit, type Outcome, type fleetReport } from './outcome.js';
 
@@ -19,24 +20,30 @@ const CARRIED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, story, deeds, offer, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, offer, onAgain, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
   mock?: boolean;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
+  /** Plays the battle again from its breaking moment (v2 growth phase 5): the moment's own line opens it. */
+  onWatchMoment?: (() => void) | undefined;
   /** Each ship type's part on the field (owner 2026-12-17): its card opens its report. */
   deeds?: Partial<Record<ShipType, Deeds>> | undefined;
   /** All the cargo rocket could bring home, Wide Hold included: each resource is a bar against it (owner 2026-12-29). */
   hold?: Readonly<Record<StoredResource, number>> | undefined;
   /** The cargo rocket filled: what it could not hold stayed with the defender (owner 2026-12-04, L10). */
   full?: boolean;
+  /** Who may take revenge for this raid (`avengerOf`, owner 2026-12-26). */
+  avenger?: string | undefined;
   /** What the commander's stores have room for; what does not fit is lost when the fleet lands (owner 2026-12-04). */
   room?: Readonly<Record<StoredResource, number>> | undefined;
   /** How long until the fleet lands with it. */
   homeMs?: number | undefined;
   /** Over the way home: the comeback bonus ad of a won raid. */
   offer?: ReactNode;
+  /** Fights the same battle again: the key a lost one leads with, the second one after a win. */
+  onAgain?: (() => void) | undefined;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -53,23 +60,43 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   // Against the rocket's room all three stand, one it brought none of too: what it could still have carried is part of the reading.
   const loot = hold && outcome.loot.length > 0 ? CARRIED.map((resource) => ({ resource, amount: outcome.loot.find((l) => l.resource === resource)?.amount ?? 0 })) : outcome.loot;
   const sent = fleet.reduce((n, f) => n + f.used, 0), lost = fleet.reduce((n, f) => n + f.lost, 0);
+  // The moment, the last line told, comes first as a key: a long result scrolls. It stands out in a defeat and where half the fleet was lost.
+  const lines = story ? storyLines(story, 'ATTACK', t) : [];
+  const told = story?.moment && onWatchMoment && lines.length > 0
+    ? [{ text: lines[lines.length - 1] ?? '', label: t('base2.log.watch'), strong: !outcome.win || lost * 2 >= sent, onPress: onWatchMoment }, ...lines.slice(0, -1)] : lines;
+  const aside = [
+    ...(outcome.quit ? [t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral')] : []),
+    ...(avenger === undefined ? [] : [t('base2.revenge.end', { name: avenger, hours: REVENGE_MS / 3_600_000 })]),
+  ].join(' ');
   const rows: BattleResultRow[] = [
     ...loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `${n > 0 ? '+' : ''}${full(n)}`, tone: 'good', ...warn(l.resource),
       ...(hold ? { of: { value: hold[l.resource], text: full(hold[l.resource]), tone: TONE[l.resource] } } : {}) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
+    ...(outcome.commanderXp !== undefined ? [{
+      art: V2_ART.army,
+      label: outcome.commanderSurvived && outcome.commanderXp > 0
+        ? `${t('base2.commander.xpGained')} (${t('base2.commander.survivedBonus')})`
+        : t('base2.commander.xpGained'),
+      value: outcome.commanderXp,
+      format: (n: number) => `+${full(n)} XP`,
+      ...(outcome.commanderXp > 0 ? { tone: 'good' as const } : {}),
+    }] : []),
   ];
+  const back = { label: t(mock ? 'base2.mock.back' : 'base2.live.home'), glyph: 'home' as const, onPress: onDone };
+  const again = onAgain && { label: t('base2.mock.again'), glyph: 'refresh' as const, onPress: onAgain };
+  const [main, second] = again && !outcome.win ? [again, back] : [back, again];
   return (<>
-    <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}
-      stars={outcome.stars} starsLabel={t('base2.live.starsOf', { stars: outcome.stars })}
-      detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows} cargo={t('base2.live.cargo')}
-      {...(outcome.quit ? { aside: t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') } : {})}
+    <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? (outcome.fieldOnly ? 'base2.pirate.won' : 'base2.live.victory') : 'base2.live.defeat')}
+      {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
+        : { stars: outcome.stars, starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: t('base2.live.destroyed', { percent: outcome.percent }) })} rows={rows} cargo={t('base2.live.cargo')}
+      {...(aside === '' ? {} : { aside })}
       {...(homeMs === undefined ? {} : { note: t(sent > lost ? (homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow') : homeMs > 0 ? 'base2.live.rocketIn' : 'base2.live.rocketNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), back: t(mock ? 'base2.mock.left' : 'base2.live.fleetBack', { back: sent - lost, sent }), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
-      {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
-      offer={offer} action={{ label: t(mock ? 'base2.mock.back' : 'base2.live.home'), onPress: onDone }} />
+      {...(story ? { story: { title: t('base2.live.storyTitle'), lines: told } } : {})}
+      offer={<>{offer}{second && <GameButton tone="steel" glyph={second.glyph} wide onPress={second.onPress}>{second.label}</GameButton>}</>} action={main} />
     {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
   </>);
 }
@@ -77,14 +104,14 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
 /** The card's lines for `team`: who hurt most, what its Shields stopped, the moment that decided it. */
 export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFunction): string[] {
   const out: string[] = [];
-  if (story.top) out.push(t('base2.live.storyTop', { ship: t(`base2.ships.${story.top.ship}`), amount: full(story.top.amount) }));
+  if (story.top) out.push(t('base2.live.storyTop', { ship: fighterName(story.top.ship, t), amount: full(story.top.amount) }));
   if (story.blocked > 0) out.push(t('base2.live.storyBlocked', { count: story.blocked }));
   if (story.deflected > 0) out.push(t('base2.live.storyDeflected', { amount: full(story.deflected) }));
   if (story.shrapnel > 0) out.push(t('base2.live.storyShrapnel', { amount: full(story.shrapnel) }));
   const m = story.moment;
   if (m) {
     const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');
-    out.push(t(`base2.live.${key}`, { time: tickClock(m.tick), count: m.lost, ship: m.ship ? t(`base2.ships.${m.ship}`) : t('base2.live.storyShips') }));
+    out.push(t(`base2.live.${key}`, { time: tickClock(m.tick), count: m.lost, ship: m.ship ? fighterName(m.ship, t) : t('base2.live.storyShips') }) + mostWords(m, t));
   }
   return out;
 }

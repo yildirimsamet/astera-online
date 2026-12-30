@@ -298,10 +298,10 @@ export const vocabulary = {
     },
     SWARM: {
       name: 'Swarm',
-      tag: 'Five fast drones',
-      role: "One Swarm is a pack of five fast drones that rush the nearest enemy.",
+      tag: 'Three fast drones',
+      role: "One Swarm is a pack of three fast drones that rush the nearest enemy.",
       pitch: "Many small hits overwhelm a lone ship. Area damage hits several drones at once.",
-      detail: "A Swarm takes five Hangar berths, one for each drone. Each drone falls quickly, and Bombers and Thorn turrets thin them out. Lost drones count as damage to the pack.",
+      detail: "A Swarm takes 4 Hangar berths. Each drone falls quickly, and Bombers and Thorn turrets thin them out. Lost drones count as damage to the pack.",
     },
     BULWARK: {
       name: 'Bulwark',

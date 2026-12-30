@@ -82,6 +82,8 @@ export function Exhaust({ ref }: { ref: Ref<ExhaustHandle> }) {
       let n = 0;
       const seen = new Set<number>();
       for (const u of units.slice(0, MOST)) {
+        // Commander Ships render their dedicated 3D volumetric Yarık EngineFlameBatch in CommanderHulls.
+        if (u.commander) continue;
         seen.add(u.idx);
         const before = was.current.get(u.idx) ?? { x: u.x, y: u.y, pace: 0 };
         const yaw = headings.yaw(u.idx);

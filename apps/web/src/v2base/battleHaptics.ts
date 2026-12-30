@@ -11,8 +11,8 @@ export const LOSS_FELT_GAP_S = 0.8;
  * hardest), one of my ships lost taps if none was felt for `LOSS_FELT_GAP_S`; shots and hits are never felt.
  */
 export function battleHaptic(moments: readonly SiegeMoment[], sinceLossFelt: number): 'quake' | 'tap' | null {
-  if (moments.some((m) => m.kind === 'FALL' && m.by === 'COMMAND_CENTER')) return 'quake';
-  return moments.some((m) => m.kind === 'FALL' || (m.kind === 'LOSS' && m.foe === false && sinceLossFelt >= LOSS_FELT_GAP_S)) ? 'tap' : null;
+  if (moments.some((m) => (m.kind === 'FALL' && m.by === 'COMMAND_CENTER') || (m.kind === 'LOSS' && m.commander === true))) return 'quake';
+  return moments.some((m) => m.kind === 'FALL' || m.kind === 'HERO_ACTIVE' || m.kind === 'HERO_SHOCK' || (m.kind === 'LOSS' && m.foe === false && sinceLossFelt >= LOSS_FELT_GAP_S)) ? 'tap' : null;
 }
 
 /** Heavy hulls set down in a row are felt at most this often (s). */

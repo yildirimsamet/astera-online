@@ -218,7 +218,7 @@ const slotBase: ContextSlotProps = {
   onDismiss: noop,
 };
 
-const quiet: DockBadges = { base: false, raided: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
+const quiet: DockBadges = { base: false, raided: 0, signals: 0, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
 
 /** The Now line with its sheet held here, as the shell holds it in the game. */
 function GalleryNow(props: Pick<NowLineProps, 'entries' | 'now'>) {
@@ -1269,11 +1269,16 @@ function GalleryRewards({ state }: { state: string }) {
   return v2 ? <ApiProvider api={api}>{panel}</ApiProvider> : panel;
 }
 
-/** `&daily=mixed|fresh|done`: the day's four quests — one ready, one taken, two to do; none done; all taken. */
+/** `&daily=mixed|fresh|done`: the day's four quests — one ready, one taken, two to do; none done; all taken. With `&game=v2` the day's three jobs. */
 function galleryDailyQuests() {
   const at = new URLSearchParams(window.location.search).get('daily');
-  const row = (id: string, goal: number, progress: number, state: 'locked' | 'claimable' | 'claimed', alloy: number, crystal: number) => ({ id, goal, progress, state, alloy, crystal, honor: 250_000 });
-  const quests = at === 'fresh'
+  const v2 = new URLSearchParams(window.location.search).get('game') === 'v2';
+  const row = (id: string, goal: number, progress: number, state: 'locked' | 'claimable' | 'claimed', alloy: number, crystal: number, deuterium = 0) => ({ id, goal, progress, state, alloy, crystal, deuterium, honor: v2 ? 0 : 250_000 });
+  const jobs = (raid: 0 | 1, mine: 0 | 1 | 2, probe: 0 | 1, taken: boolean) => [
+    row('RAID', 1, raid, raid === 0 ? 'locked' : 'claimed', 3_900, 3_900),
+    row('MINE', 2, mine, mine < 2 ? 'locked' : 'claimed', 3_600, 3_600),
+    row('PROBE', 1, probe, probe === 0 ? 'locked' : taken ? 'claimed' : 'claimable', 0, 0, 15)];
+  const quests = v2 ? (at === 'fresh' ? jobs(0, 0, 0, false) : at === 'done' ? jobs(1, 2, 1, true) : jobs(1, 1, 1, false)) : at === 'fresh'
     ? [row('PROBES', 3, 0, 'locked', 480, 210), row('RIFT', 1, 0, 'locked', 770, 330), row('PIRATE', 1, 0, 'locked', 960, 410), row('ASTEROID', 1, 0, 'locked', 480, 210)]
     : at === 'done'
       ? [row('PROBES', 3, 3, 'claimed', 480, 210), row('RIFT', 1, 1, 'claimed', 770, 330), row('PIRATE', 1, 1, 'claimed', 960, 410), row('ASTEROID', 1, 1, 'claimed', 480, 210)]
@@ -2351,7 +2356,7 @@ export function Gallery({ view }: { view: string | null }) {
 
       <Section title="B4 · dock">
         <Dock active="galaxy" badges={quiet} onSelect={noop} />
-        <Dock active="fleet" badges={{ base: true, raided: 2, fleet: { airborne: 3, progress: 0.4 }, intel: 2, clan: 12 }} onSelect={noop} />
+        <Dock active="fleet" badges={{ base: true, raided: 2, signals: 1, fleet: { airborne: 3, progress: 0.4 }, intel: 2, clan: 12 }} onSelect={noop} />
       </Section>
     </div>
   );

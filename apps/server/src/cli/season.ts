@@ -26,6 +26,8 @@ import { activateRadiationBombs } from '../services/radiationBombAdoption.js';
 import { activateAdmiral } from '../services/admiralActivation.js';
 import { activateMoons } from '../services/moonActivation.js';
 import { activateSynthesis } from '../services/synthesisActivation.js';
+import { openV2Neutrals } from '../services/v2/neutral.js';
+import { openPirates } from '../services/v2/pirates.js';
 import { activateTempoSlowdown } from '../services/tempoAdoption.js';
 import { activateHonorShadow, hideHonorRanking, openHonorRanking, refreshHonorEligibility } from '../services/honorActivation.js';
 import { enableHonorBenefits } from '../services/honorBenefits.js';
@@ -133,6 +135,18 @@ season activate-synthesis --shard CODE [--yes]
                                    season dealt before ruleset 21, from now on: moons make
                                    Asteryum from this instant and the daily Asteryum Fırtınası
                                    joins the calendar. Dry run unless --yes; safe to rerun.
+
+season open-neutrals [--yes]       open the abandoned bases a live base galaxy is missing for
+                                   its population. Only this opens the first KM 1 ones in a
+                                   running galaxy: run it once every API is on this release,
+                                   an older one cannot serve them. Those standing keep their
+                                   place and name. Dry run unless --yes; safe to rerun.
+
+season open-pirates [--yes]        let the roaming pirate fleets into every live base galaxy:
+                                   one small, one medium and one large, the next of each
+                                   comes by itself from then on. Run it once every API and
+                                   worker is on this release, an older one cannot fight
+                                   them. Dry run unless --yes; safe to rerun.
 
 season activate-radiation-bombs --shard CODE [--yes]
                                    enable bombs, parked-ship exposure and the 50 HP/min cap
@@ -420,6 +434,20 @@ async function main(): Promise<void> {
         console.log(`${values.shard}: ${result.status}; start=${result.startsAt.toISOString()}; moons=${String(result.moons)}; storms=${String(result.storms)}; riftHours=${String(result.riftHours)}`);
         console.log(result.applied ? 'Opened Asteryum and the Sentez Laboratuvarı. Moons make Asteryum from now; nothing was minted for the past.'
           : result.status === 'READY' ? 'Nothing was written; pass --yes to apply.' : 'Nothing was written.');
+        break;
+      }
+      case 'open-neutrals': {
+        const galaxies = await openV2Neutrals(db, systemClock, values.yes === true);
+        for (const { seasonId, opened } of galaxies) {
+          console.log(`${seasonId}: KM 1 ${String(opened[0])}, T1 ${String(opened[1])}, T2 ${String(opened[2])}, T3 ${String(opened[3])}`);
+        }
+        console.log(values.yes === true ? 'Opened.' : 'Nothing was written; pass --yes to apply.');
+        break;
+      }
+      case 'open-pirates': {
+        const galaxies = await openPirates(db, systemClock, values.yes === true);
+        for (const { seasonId, opened } of galaxies) console.log(`${seasonId}: ${opened.join(', ') || 'nothing missing'}`);
+        console.log(values.yes === true ? 'Opened; the fleets arrive with the next worker pass.' : 'Nothing was written; pass --yes to apply.');
         break;
       }
       case 'activate-radiation-bombs': {

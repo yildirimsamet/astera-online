@@ -42,7 +42,7 @@ export interface DockProps {
  * Four labelled places in one order, always — a place with no name is a place a
  * player never finds. Galaxy and Base are one key (owner 2026-12-04, night) that names
  * the place you are not on: on the galaxy it says Base, on the base Galaxy. Each says what is waiting behind it without being opened:
- * attacks not yet seen on Base in the red of news, else a warning dot (a fault to repair), a ring on Fleet
+ * a quiet count of the signals that wait on Galaxy, attacks not yet seen on Base in the red of news, else a warning dot (a fault to repair), a ring on Fleet
  * filling toward your next own landing beside a quiet count of what is up, the
  * unseen reports on Intel and what the clan needs on Clan in the red of news.
  */
@@ -55,6 +55,8 @@ export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fre
     const lock = locked[tab];
     const said = lock !== undefined
       ? t('dock.locked')
+      : tab === 'galaxy' && badges.signals > 0
+        ? t('dock.signals', { count: badges.signals })
       : tab === 'base' && badges.raided > 0
         ? t('dock.raided', { count: badges.raided })
       : tab === 'base' && badges.base
@@ -76,6 +78,7 @@ export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fre
       ...(lock === undefined ? {} : { locked: lock }),
       ...(disabled.includes(tab) ? { disabled: true } : {}),
       ...(fresh.includes(tab) ? { fresh: t('dock.fresh') } : {}),
+      ...(tab === 'galaxy' ? { tally: badges.signals } : {}),
       ...(tab === 'base' ? { badge: badges.raided, warn: badges.base && badges.raided === 0 } : {}),
       ...(tab === 'fleet' ? { tally: badges.fleet.airborne, progress: badges.fleet.progress } : {}),
       ...(tab === 'intel' ? { badge: badges.intel } : {}),

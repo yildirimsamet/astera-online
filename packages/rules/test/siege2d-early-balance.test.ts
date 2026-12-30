@@ -4,11 +4,11 @@ import {
   FIELD_ROLE,
   MEYDAN,
   createField,
-  formationPlaces,
   stepField,
   type FieldState,
   type FleetShip,
 } from '../src/siege2d/index.js';
+import { homeLine } from './homeLine.js';
 
 const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 1): FleetShip[] =>
   Object.entries(comp).flatMap(([ship, n]) =>
@@ -18,7 +18,7 @@ const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 1): FleetShip[
 function duel(a: FleetShip[], d: FleetShip[], seed = 1): FieldState {
   const s = createField({
     seed,
-    attack: { fleet: a, places: formationPlaces(a, 'STANDARD', 'ATTACK') },
+    attack: { fleet: a, places: homeLine(a) },
     defence: { fleet: d, formation: 'STANDARD' },
   });
   for (let i = 0; i < MEYDAN.maxSeconds * MEYDAN.tickRate && !s.finished; i++) stepField(s);

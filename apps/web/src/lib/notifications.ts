@@ -7,6 +7,7 @@ import { moduleName } from '../starter/moduleName.js';
 import type { NotificationView } from '../api/schemas.js';
 import { unknownSignalOutcomeSchema } from '../api/schemas.js';
 import { HULLS } from '@astera/rules';
+import { SHIP_TYPES } from '@astera/rules/base2d';
 import { cosmeticCopy } from '../ui/cosmeticCopy.js';
 import i18n from '../i18n/index.js';
 import { moonT } from '../i18n/moon.js';
@@ -285,6 +286,19 @@ const returned = z.discriminatedUnion('trip', [
     wastedCrystal: z.number(),
     wastedDeuterium: z.number().default(0),
   }),
+  /** The Prospector home from a signal near the base (owner 2026-12-26). `wreck`: the derelict it flew in; `scrapped`: no hangar had room for it. */
+  z.object({
+    trip: z.literal('signal'),
+    craft: z.number(),
+    alloy: z.number(),
+    crystal: z.number(),
+    deuterium: z.number().default(0),
+    wasted: z.number().optional(),
+    recalled: z.boolean().optional(),
+    wreck: z.enum(SHIP_TYPES).optional(),
+    scrapped: z.boolean().optional(),
+    ...dockFields,
+  }),
   /**
    * A flight the server gave up on. `craftKind` says what was lost, because the
    * COUNT cannot: a probe has no unit rows, so `craft` is zero and the sentence
@@ -549,6 +563,18 @@ const spoils = (alloy: number, crystal: number, deuterium = 0): string[] => {
   return out;
 };
 
+/** What a signal held, or brought: whole piles, no plus sign, so a sentence can carry them. */
+const piles = (haul: { alloy: number; crystal: number; deuterium: number }): string =>
+  (['alloy', 'crystal', 'deuterium'] as const).flatMap((key) => (haul[key] >= 1 ? [i18n.t(`focus.haul.amount.${key}`, { value: compact(haul[key]) })] : [])).join(', ');
+
+/** What the Prospector found at a signal near the base (owner 2026-12-26); the old game's result carries an `outcome` instead. */
+const signalFound = z.object({ find: z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('CARGO'), alloy: z.number(), crystal: z.number() }),
+  z.object({ kind: z.literal('FUEL'), deuterium: z.number() }),
+  z.object({ kind: z.literal('WRECK'), ship: z.enum(SHIP_TYPES) }),
+  z.object({ kind: z.literal('EMPTY') }),
+]) });
+
 /** The separator between clauses of one notification. One place, one decision. */
 const JOIN = (): string => i18n.t('notifications.join');
 
@@ -605,7 +631,8 @@ const identity = (
   legacy: string | null | undefined,
   clanTag?: string | null,
 ): string => {
-  if (username && planetName) {
+  // An abandoned base is its own owner (`nameNeutrals`): its name is said once.
+  if (username && planetName && username !== planetName) {
     return i18n.t('notifications.commanderAt', {
       username: commanderLabel(username, clanTag),
       planet: planetName,
@@ -897,6 +924,11 @@ export function describeNotification(notification: NotificationView, now: number
     return loot.length > 0 ? `${line} ${i18n.t('notifications.arenaSortieLoot', { loot: loot.join(JOIN()) })}` : line;
   }
   if (notification.kind === 'unknown_signal_result') {
+    const near = signalFound.safeParse(notification.payload);
+    if (near.success) {
+      const { find } = near.data;
+      return i18n.t(`base2.signal.news.${find.kind}`, { what: find.kind === 'WRECK' ? i18n.t(`base2.ships.${find.ship}`) : piles({ alloy: 0, crystal: 0, deuterium: 0, ...find }) });
+    }
     const parsed = z.object({ outcome: unknownSignalOutcomeSchema }).safeParse(notification.payload);
     if (!parsed.success) return null;
     const outcome = parsed.data.outcome;
@@ -1352,6 +1384,16 @@ export function describeNotification(notification: NotificationView, now: number
           { where, count: trip.ships, amount: compact(loot) },
         ), lifted), trip);
       }
+      if (trip.trip === 'signal') {
+        if (trip.recalled === true) return i18n.t('base2.signal.news.recalled');
+        const ship = trip.wreck === undefined ? '' : i18n.t(`base2.ships.${trip.wreck}`);
+        const brought = piles(trip);
+        const line = trip.wreck !== undefined
+          ? trip.scrapped === true ? i18n.t('base2.signal.news.scrapped', { ship, what: brought }) : i18n.t('base2.signal.news.wreck', { what: ship })
+          : brought === '' ? i18n.t('base2.signal.news.nothing') : i18n.t('base2.signal.news.home', { what: brought });
+        const lost = trip.wasted ?? 0;
+        return withDock(lost > 0 ? `${line}${JOIN()}${i18n.t('base2.signal.news.lost', { amount: compact(lost) })}` : line, trip);
+      }
       if (trip.trip === 'mining_recalled') {
         return i18n.t('notifications.miningRecalledHome', { count: trip.craft });
       }
@@ -1756,6 +1798,8 @@ export function signalFamily(notification: NotificationView): SignalFamily {
   if (notification.kind === 'newcomer_hour_ending' || notification.kind === 'newcomer_hour_summary') return 'gain';
   if (notification.kind === 'arena_sortie_end') return 'watch';
   if (notification.kind === 'unknown_signal_result') {
+    const near = signalFound.safeParse(notification.payload);
+    if (near.success) return near.data.find.kind === 'EMPTY' ? 'note' : 'gain';
     const parsed = z.object({ outcome: unknownSignalOutcomeSchema }).safeParse(notification.payload);
     return parsed.success ? parsed.data.outcome.kind === 'PIRATES' ? 'threat' : 'gain' : 'note';
   }
@@ -1895,7 +1939,8 @@ export function signalOutcome(notification: NotificationView): SignalOutcome {
   if (notification.kind === 'target_gone') return 'neutral';
   if (notification.kind === 'fleet_returned') {
     const parsed = returned.safeParse(notification.payload);
-    if (parsed.success && parsed.data.trip === 'mining_recalled') return 'neutral';
+    if (parsed.success && (parsed.data.trip === 'mining_recalled'
+      || (parsed.data.trip === 'signal' && parsed.data.wreck === undefined && parsed.data.alloy + parsed.data.crystal + parsed.data.deuterium < 1))) return 'neutral';
   }
   if (family === 'threat' || isAlarming(notification)) return 'loss';
   if (family === 'world' || family === 'watch' || family === 'note') return 'neutral';

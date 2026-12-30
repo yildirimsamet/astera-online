@@ -1,8 +1,9 @@
 import { landOnBase } from '../services/v2/homecoming.js';
 import { openOrbit } from '../services/v2/raids.js';
 import { RAID_COMING_KIND, RAID_FOUGHT_KIND, scheduleDefenderPush, sendDefenderPush } from '../services/v2/defenderPush.js';
-import { RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, sendRaidApproachPush, sendRaidOrbitPush } from '../services/v2/raidPush.js';
+import { RAID_APPROACH_PAYLOAD_KIND, RAID_AUTO_FOUGHT_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, sendAutoFoughtPush, sendRaidApproachPush, sendRaidOrbitPush } from '../services/v2/raidPush.js';
 import { settleBaseAt } from '../services/v2/base.js';
+import { hasBaseSignals, resolveSignalArrival, resolveSignalReturn, resolveSignalSpawn } from '../services/v2/signal.js';
 import { z } from 'zod';
 import { MOON_LOCATION, PLANET_LOCATION } from '../services/unitLocation.js';
 import { settleAdWatchLater } from '../services/ads/adWatches.js';
@@ -328,7 +329,7 @@ export const onProbeDefence: Handler = async ({ db, clock }, event) => {
         shotDown: true,
         targetPlanetId: mission.targetPlanetId,
         targetUsername: scouted?.username ?? 'someone',
-        targetPlanetName: scouted?.planetName ?? 'an unknown world',
+        targetPlanetName: target.name,
         ...(scouted?.clanTag ? { targetClanTag: scouted.clanTag } : {}),
       },
       at: clock.now(),
@@ -740,13 +741,15 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
          * "The information is the game", and the information arrived in silence.
          */
         const scouted = await identityOfPlanet(tx, delivered.targetPlanetId);
+        // An abandoned base has nobody to identify, but it has a name.
+        const [world] = scouted ? [] : await tx.select({ name: planets.name }).from(planets).where(eq(planets.id, delivered.targetPlanetId));
         await notify(tx, {
           playerId: delivered.observerPlayerId,
           kind: 'probe_report',
           payload: {
             targetPlanetId: delivered.targetPlanetId,
             targetUsername: scouted?.username ?? 'someone',
-            targetPlanetName: scouted?.planetName ?? 'an unknown world',
+            targetPlanetName: scouted?.planetName ?? world?.name ?? 'an unknown world',
             ...(scouted?.clanTag ? { targetClanTag: scouted.clanTag } : {}),
             // Their radar caught it. The intel screen says so too; this is the
             // first time the player finds out, and it decides whether they are
@@ -1918,8 +1921,8 @@ async function settleReturn(
     : { loot: flown.loot, salvage: flown.salvage };
   await clearMissionUnits(tx, storagePlanetId, mission.id);
   await finishAdmiralLeg(tx, at, 'mission', mission.id, fleetCount(returning));
-  // Nothing landed: the hold went with the last ship, and `radiation_lost` said so.
-  if (fleetCount(returning) === 0 && fleetCount(dosed.destroyed) > 0) return;
+  // Nothing landed: the hold went with the last ship, and `radiation_lost` said so (v2 Commander Ships still land).
+  if (fleetCount(returning) === 0 && fleetCount(dosed.destroyed) > 0 && !mission.commander) return;
   /*
     AY S34: HOME TO THE BODY IT LEFT. A wing that left from the moon lands back on it while the moon stands,
     its dock has room and the world is still the commander's; anything else comes down on the planet.
@@ -3389,7 +3392,8 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
   arena_ship_ready: ({ db, clock }, event) => shipReadyNotice(db, clock, event),
   unknown_signal_spawn: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('unknown_signal_spawn without player');
-    await db.transaction(tx => resolveUnknownSignalSpawn(tx, event.refId!, event.resolveAt, clock));
+    await db.transaction(async tx => await hasBaseSignals(tx, event.seasonId)
+      ? resolveSignalSpawn(tx, event.refId!, event.resolveAt, clock) : resolveUnknownSignalSpawn(tx, event.refId!, event.resolveAt, clock));
   },
   unknown_signal_expire: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('unknown_signal_expire without signal');
@@ -3397,11 +3401,13 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
   },
   unknown_signal_arrival: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('unknown_signal_arrival without signal');
-    await db.transaction(tx => resolveUnknownSignalArrival(tx, event.refId!, clock));
+    await db.transaction(async tx => await hasBaseSignals(tx, event.seasonId)
+      ? resolveSignalArrival(tx, event.refId!, clock) : resolveUnknownSignalArrival(tx, event.refId!, clock));
   },
   unknown_signal_return: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('unknown_signal_return without signal');
-    await db.transaction(tx => resolveUnknownSignalReturn(tx, event.refId!, clock));
+    await db.transaction(async tx => await hasBaseSignals(tx, event.seasonId)
+      ? resolveSignalReturn(tx, event.refId!, clock) : resolveUnknownSignalReturn(tx, event.refId!, clock));
   },
   base_due: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('base_due without a world');
@@ -3411,6 +3417,10 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
     }
     if (event.payload?.kind === RAID_ORBIT_READY_KIND || event.payload?.kind === RAID_ORBIT_LAST_KIND) {
       await sendRaidOrbitPush(db, clock, event.payload.kind, event.refId);
+      return;
+    }
+    if (event.payload?.kind === RAID_AUTO_FOUGHT_KIND) {
+      await sendAutoFoughtPush(db, clock, event.refId);
       return;
     }
     if (event.payload?.kind === RAID_COMING_KIND || event.payload?.kind === RAID_FOUGHT_KIND) {

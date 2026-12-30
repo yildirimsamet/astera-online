@@ -1,12 +1,14 @@
 import {
-  MODULES, MODULE_IDS, MODULE_MAX_LEVEL, NEUTRAL_REST_MS, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
-  limitAt, neutralKm, topLevelAt, type BaseItemType, type ShipType,
+  CLAN_LEVEL_TOP, CLAN_WEEK, DAILY_JOBS, HELP, clanHelpTaps, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, ORBIT_MS, OBSTACLE_GEMS, PAIR_RAIDS, PIRATE_STAY_MS, PIRATE_STRENGTHS, QUICK_RAIDS, SECOND_DRILL_FROM_KM, DEUTERIUM_DRILL_FROM_KM, SHIPS, SHIP_TYPES, SIGNAL, STARTING_GEMS, V2_HIDDEN_BUILDINGS,
+  limitAt, neutralKm, neutralLoot, neutralOpenTo, neutralRestMs, templateBase, topLevelAt, type BaseItemType, type ShipType,
 } from '@astera/rules/base2d';
 import { CLAN } from '@astera/rules';
-import { CHALLENGE, FRIENDLY } from '@astera/rules/siege2d';
+import { CHALLENGE, FRIENDLY, LESSON, LESSON_IDS } from '@astera/rules/siege2d';
 import { base2 as en } from '../i18n/locales/en/base2.js';
 import { base2 as tr } from '../i18n/locales/tr/base2.js';
 import { partEffect } from '../v2base/armyModel.js';
+import { rewards as enRewards } from '../i18n/locales/en/rewards.js';
+import { rewards as trRewards } from '../i18n/locales/tr/rewards.js';
 import { RULE_TOPICS, rulesFacts } from '../v2base/rulesFacts.js';
 import { shipDress } from '../v2base/shipSkin.js';
 import type { WikiBlock, WikiLanguage, WikiSection } from './model.js';
@@ -45,6 +47,14 @@ function rule(language: WikiLanguage, id: (typeof RULE_TOPICS)[number]['id']): W
   return section(id, words.title!, list(...topic.lines.map((line) => fill(words[line]!))));
 }
 
+/** The day's three small jobs: their names and rule as the game's own Daily tab says them. */
+function dailySection(language: WikiLanguage): WikiSection {
+  const words = (language === 'tr' ? trRewards : enRewards).daily;
+  return section('daily', words.title, p(words.jobsRule), list(...DAILY_JOBS.map(({ id }) => words.quests[id])), p(language === 'tr'
+    ? 'Ödülü üssündeki karttan veya Ödüller ekranındaki Günlük sekmesinden alırsın. Miktar, üssün büyüdükçe artar. Depon doluysa bile ödülün tamamı eklenir.'
+    : 'Take the reward on your base’s card or under Daily on the Rewards screen. It grows with your base, and a full store still takes all of it.'));
+}
+
 /** The Command Center level a building first stands at, and how many a base may hold at the top. */
 function buildingTable(language: WikiLanguage, types: readonly BaseItemType[], does: Readonly<Partial<Record<BaseItemType, string>>>): WikiBlock {
   const columns = language === 'tr' ? ['Yapı', 'Açıldığı KM', 'En çok', 'Ne işe yarar'] : ['Building', 'Opens at CC', 'Most', 'What it does'];
@@ -74,12 +84,57 @@ function partTable(language: WikiLanguage): WikiBlock {
   };
 }
 
+/** The commanders a KM 1 abandoned base is open to, from the rule itself. */
+const SMALL_FOR = KMS.filter((own) => neutralOpenTo(neutralKm(0), own));
+
+/** Every abandoned base's size: what it holds and how long it rests. */
+function abandonedTable(language: WikiLanguage): WikiBlock {
+  const tr = language === 'tr';
+  const n = (value: number): string => value.toLocaleString(language);
+  return {
+    kind: 'table', caption: tr ? 'Terk edilmiş üsler' : 'Abandoned bases',
+    columns: tr ? ['KM', 'Alaşım ve kristal', 'Döteryum', 'Toparlanma'] : ['CC', 'Alloy and crystal', 'Deuterium', 'Rest'],
+    rows: ([0, 1, 2, 3] as const).map((tier) => {
+      const km = neutralKm(tier);
+      const holds = neutralLoot(templateBase(km, 0), km, km).total;
+      const hours = String(neutralRestMs(tier) / 3_600_000);
+      return [String(km), n(holds.ALLOY), n(holds.DEUTERIUM), `${hours} ${tr ? 'saat' : 'hours'}`];
+    }),
+  };
+}
+
 const minutes = ORBIT_MS / 60_000;
 
 /** The moment the challenge's week turns, on the clock of one zone. */
+/** The UTC day's turn on a clock of that place. */
+const dayTurn = (locale: string, timeZone: string): string => new Intl.DateTimeFormat(locale, { ...CLOCK, timeZone }).format(Date.UTC(2026, 0, 1));
 const turns = (locale: string, timeZone: string, part: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale, { ...part, timeZone }).format(CHALLENGE.epochMs);
 const CHALLENGE_PAGE = { en: 'Weekly Challenge and Friendly Battle', tr: 'Haftalık Meydan Okuma ve Dost Savaşı' } as const;
+const QUICK = {
+  en: `Until you have fought ${String(QUICK_RAIDS.count)} battles, the flight is quick. A fleet sent to an abandoned base at full speed arrives in ${String(QUICK_RAIDS.minutes)} minute, and comes home in ${String(QUICK_RAIDS.minutes)} minute.`,
+  tr: `İlk ${String(QUICK_RAIDS.count)} savaşını yapana kadar uçuş hızlıdır. Terk edilmiş bir üsse tam hızda gönderdiğin filo ${String(QUICK_RAIDS.minutes)} dakikada varır, ${String(QUICK_RAIDS.minutes)} dakikada eve döner.`,
+} as const;
 const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
+/** Signals near the base (owner 2026-12-26), beside the other ways to resources. */
+const signalSection = (language: WikiLanguage): WikiSection => {
+  const [km, all, hours] = [SIGNAL.kindFrom, SIGNAL.amountFrom, SIGNAL.lifetimeMinutes / 60].map(String);
+  return language === 'tr'
+    ? section('signals', 'Sinyaller', p(`Radar İstasyonun üssünün çevresinde sinyaller bulur. Bir sinyal ${hours!} saat durur. Kazıcını gönderirsen içindekini getirir: kargo, yakıt tankı veya hasarlı bir gemi. Bazıları boştur.`),
+      p(`Radar seviye ${km!} sinyalin türünü, seviye ${all!} miktarını da gösterir. Tek bir Kazıcın var: bir asteroite ya da bir sinyale gider. Depona sığmayan kaybolur; hangarında yer yoksa gemi sökülür ve fiyatının %${String(SIGNAL.scrapPercent)} kadarı depona gider.`))
+    : section('signals', 'Signals', p(`Your Radar Station finds signals near your base. A signal stays for ${hours!} hours. Send your Prospector and it brings back what is inside: cargo, a fuel tank or a damaged ship. Some are empty.`),
+      p(`Radar level ${km!} shows what a signal is, level ${all!} also shows how much it holds. You have one Prospector: it goes to an asteroid or to a signal. What your stores cannot take is lost. A ship with no room in your hangars is broken up for ${String(SIGNAL.scrapPercent)}% of its price.`));
+};
+
+/** The roaming pirate fleets (owner 2026-12-26), beside the other targets nobody owns. */
+const pirateSection = (language: WikiLanguage): WikiSection => {
+  const [from, to] = [PIRATE_STAY_MS.min, PIRATE_STAY_MS.max].map((ms) => String(ms / 3_600_000));
+  const many = String(PIRATE_STRENGTHS.length);
+  return language === 'tr'
+    ? section('pirates', 'Korsan filoları', p(`Galakside en çok ${many} korsan filosu durur. Her biri ${from!} ile ${to!} saat arasında kalır, sonra gider. Bir süre sonra başka bir yerde yenisi çıkar. Gemilerini, dizilişini, yükünü ve gideceği saati herkes görür.`),
+      list('Savaş yalnız meydanda geçer: üs yok, yıldız yok, kupa değişmez.', 'Filoyu yenersen ana gemi yükünü bırakıp kaçar. Yükün büyüklüğü filonun seviyesine bağlıdır. Senin üssün daha büyükse daha azını alırsın. Döteryumu, yarım bir filonun kısa uçuşuna yeter; daha büyük bir filo ya da daha uzun bir yol, getirdiğinden çok döteryum yakar.', 'Yenilirsen batırdığın korsan gemileri geri gelmez. Sonra gelen komutan kalanlarla savaşır.', 'Aynı anda tek filo saldırabilir. Filon korsanlar gitmeden varmalıdır.'))
+    : section('pirates', 'Pirate fleets', p(`Up to ${many} pirate fleets stand in the galaxy. Each stays for ${from!} to ${to!} hours and then leaves. Some time later a new one appears somewhere else. Everybody can see its ships, its line-up, its cargo and when it leaves.`),
+      list('The battle is on the field only: no base, no stars, no trophies.', 'Beat the fleet and the mother ship drops its cargo and flees. How much it carries depends on the fleet’s level. If your base is bigger, you get less of it. Its deuterium pays for a short flight of half a fleet; a bigger fleet or a longer flight burns more deuterium than it brings.', 'If you lose, the pirate ships you destroyed stay destroyed. The next commander fights what is left.', 'Only one fleet can attack at a time. Yours has to arrive before the pirates leave.'));
+};
 
 function turkish(): SiteArticle[] {
   const w = tr; const kapsul = w.capsules.items; const parca = w.modules.items;
@@ -91,14 +146,16 @@ function turkish(): SiteArticle[] {
         'Tersane ve Filo Hangarı ile ilk gemilerini üret.',
         'Fırlatma Rampası kur. Ganimeti taşıyan kargo roketi oradan kalkar, rampasız saldırı yapılamaz.',
         'Kaynağın yetince Komuta Merkezini yükselt. Yeni yapıları ve daha yüksek seviyeleri o açar.')),
-      section('first-raid', 'İlk saldırın', p('Galakside bir terk edilmiş üs seç. Orada kupa kaybetmezsin, bu yüzden savaşı öğrenmek için en iyi yer orasıdır.')),
-      section('night', 'Oyunu kapatırken', list(`Üssün ilk ${rulesFacts().newHours} saat kalkan altındadır: hiçbir oyuncu saldıramaz.`, 'İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
+      section('first-raid', 'İlk saldırın', p('Galakside KM 1 yazan bir terk edilmiş üs seç. Orada kupa kaybetmezsin, bu yüzden savaşı öğrenmek için en iyi yer orasıdır.'), p(QUICK.tr)),
+      section('night', 'Oyunu kapatırken', list(`Üssün ilk ${rulesFacts().newHours} saat kalkan altındadır: sen bir oyuncuya saldırmadıkça hiçbir oyuncu saldıramaz.`, 'İnşaat dronlarını boş bırakma: inşaat sen yokken de sürer.', 'Topla. Üretim binasında bekleyen kaynak, depodakinden daha kolay yağmalanır.', 'Savunma için evde gemi bırak. Evde kalan gemiler üssünü korur.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Kaynaklar', description: 'Alaşım, kristal ve döteryum nereden gelir, neye harcanır ve sen yokken üretim ne kadar sürer?', sections: [
       section('three', 'Üç kaynak', list('Alaşım: gemiler, Komuta Merkezi, Kristal Çıkarıcı, Kristal Deposu ve kulelerin çoğu bunu ister.', 'Kristal: gemiler, araştırmalar, Alaşım Rafinerisi, Alaşım Deposu ve tuzaklar bunu ister.', `Döteryum: filonun yakıtıdır. ${firstShips('tr')} dışındaki bütün gemiler ve ileri yükseltmeler de ister. Sondajı Komuta Merkezi ${String(DEUTERIUM_DRILL_FROM_KM)} ile, ikincisi ${String(SECOND_DRILL_FROM_KM)} ile açılır.`)),
       section('collect', 'Toplama', p('Üretim binası ürettiğini kendi içinde tutar. Üstündeki işarete dokununca depona geçer. Yeri dolarsa üretim bekler.')),
       rule('tr', 'offline'),
       section('more', 'Başka kaynak yolları', list('Oyunculara ve terk edilmiş üslere saldırmak.', 'Kazı Rıhtımından asteroitlere kazıcı göndermek.', 'Üssündeki enkazı temizlemek ve ödülleri almak.')),
+      signalSection('tr'),
+      dailySection('tr'),
     ] },
     { slug: 'base-buildings', image: model('SHIPYARD'), title: 'Üs yapıları', description: 'Üssündeki her yapının görevi, hangi Komuta Merkezi seviyesinde açıldığı ve en çok kaç tane kurabileceğin.', sections: [
       section('list', 'Yapılar ve görevleri', buildingTable('tr', ['COMMAND_CENTER', 'ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD', 'MINING_DOCK', 'RADAR_STATION', 'RESEARCH_LAB', 'CAPSULE_LAB', 'MODULE_WORKSHOP', 'PROBE_BATTERY'], {
@@ -115,12 +172,16 @@ function turkish(): SiteArticle[] {
       section('steps', 'Adımlar', list(
         'Galakside bir hedef seç. Üsse sonda gönderirsen yerleşimini ve savunmasını önceden görürsün.',
         'Gemileri seç ve gönder. Yakıt olarak döteryum gider. En yavaş gemi filonun hızını belirler.',
-        `Filo varınca yörüngede saldırı emrini ${String(minutes)} dakika bekler. Emir gelmezse eve döner.`,
+        `Filo varınca yörüngede saldırı emrini ${String(minutes)} dakika bekler. Emir gelmezse kendisi saldırır.`,
         'Üssün dört yanından birini seç, gemilerini diz ve savaşı başlat.',
         'Önce meydanda savunan filoyla, sonra üssün kendisiyle savaşırsın.',
         'Ganimet kargo roketiyle, filonla birlikte eve gelir.',
         `Saldırıdan sonra üssün son hâli sende kalır: gezegene dokunup “${w.scout.open}” düğmesine bas.`)),
-      section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın.', `Hiçbir şey kaybetmeden saldırmak istersen ${CHALLENGE_PAGE.tr} sayfasına bak.`)),
+      section('who', 'Kime saldırabilirsin?', list(fill(w.rules.trophies.reach), `Aynı oyuncuyla ${String(facts.pairHours)} saatte en çok ${String(PAIR_RAIDS.limit)} kez savaşabilirsin.`, 'Kalkanı veya koruması olan oyuncuya ve klan arkadaşına saldıramazsın. Rövanşın kalkanı ve korumayı geçer.', `Hiçbir şey kaybetmeden saldırmak istersen ${CHALLENGE_PAGE.tr} sayfasına bak.`)),
+      section('revenge', w.revenge.mark, p(`Bir oyuncu üssünden yıldız veya kaynak aldıysa ${String(facts.revengeHours)} saat boyunca ona rövanş hakkın olur. Bu sürede kalkanı, koruması ve seviye farkı seni durdurmaz.`),
+        list(`Savaş kayıtlarında veya gezegeninde “${w.revenge.take}” düğmesine bas.`, 'Süreye filo kalkarken bakılır. Yolda dolarsa filon yine saldırır.', 'Her baskın bir rövanş hakkı verir. Filon savaşmadan dönerse hakkın durur.', 'Rövanşa rövanş alınmaz.', 'Ganimet, kupa ve savaştan sonraki kalkan her saldırıdaki gibidir.')),
+      section('auto', w.auto.title, p('Vaktinde gelmezsen veya hedefi inceleyip savaşı başlatmazsan filon kendisi saldırır. Hazır dizilişle savaşır: hedef gösteremezsin, kapsüller kullanılmadan eve döner.'),
+        list(`Savaş sürerken “${w.auto.join}” düğmesiyle komutayı alabilirsin.`, 'Ganimet, kupa ve kalkan kuralları aynıdır.', 'Saldıramayacağı bir hedefte savaşmadan eve döner.', `Filoyu gönderirken veya filo beklerken “${w.auto.title}” ayarını kapatabilirsin. O zaman süre bitince eve döner.`)),
       section('quit', 'Erken çekilmek', p(w.live.quitNote)),
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Savaş ve yıldızlar', description: 'Meydan savaşı, kuşatma, savaş kapsülleri ve yıldızların nasıl kazanıldığı.', sections: [
@@ -147,9 +208,12 @@ function turkish(): SiteArticle[] {
       section('habit', 'Ne zaman onarmalı?', list('Yeni saldırıdan önce ağır hasarlı gemileri onar.', 'Tamirhane bir onarımı bitirmeden yenisini başlatmaz. Uzun onarımı oyunu kapatmadan önce başlat.')),
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Terk edilmiş üsler', description: 'Sahibi olmayan üsler: ne kadar güçlüler, ne kadar kaynak verirler ve ne zaman gidilir?', sections: [
-      section('strength', 'Güçleri', p(`Üç güçte bulunurlar: Komuta Merkezi ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. Güçlü olanın deposu daha doludur. Kartında seviyesi yazar.`)),
-      section('loot', 'Ganimet', list(`En az bir yıldız alınan üs ${String(NEUTRAL_REST_MS / 3_600_000)} saat toparlanır. Bu sürede kimse saldıramaz.`, 'Kaç üs yağmalarsan yağmala, ganimetin azalmaz.', w.rules.trophies.neutral)),
+      section('strength', 'Güçleri', p('Dört güçte bulunurlar. Güçlü olanın deposu daha doludur. Kartında Komuta Merkezi (KM) seviyesi yazar. Yıldız aldığın üs toparlanana kadar kimse ona saldıramaz.'), abandonedTable('tr'),
+        p(`KM 1 üslerine yalnız ${SMALL_FOR.map((km) => `KM ${String(km)}`).join(' ve ')} olanlar saldırabilir. Diğerleri herkese açıktır.`)),
+      section('quick', 'Hızlı uçuş', p(QUICK.tr), p('Hak, savaş yapılınca kullanılmış olur. Savaşmadan geri dönen filo hakkını harcamaz. Yakıt mesafeye göre alınır.')),
+      section('loot', 'Ganimet', list('Kaç üs yağmalarsan yağmala, ganimetin azalmaz.', w.rules.trophies.neutral)),
       section('use', 'Ne zaman gidilir?', list('Yeni bir filo dizilişini denemek için.', 'Dengin bir oyuncu bulamadığında.', 'Kupa kaybetmeden kaynak toplamak için.')),
+      pirateSection('tr'),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Araştırma ve parçalar', description: 'Araştırma Laboratuvarı, araştırma ağacı ve Modül Atölyesinde yapılan gemi parçaları.', sections: [
       section('lab', 'Araştırma Laboratuvarı', p('Laboratuvar iki işi yapar: gemi türlerinin seviyesini yükseltir ve araştırma ağacını ilerletir. Aynı anda bir araştırma sürer.'), p('Ağacın gövdesi herkes içindir. Saldırı ve Savunma dalları oradan ayrılır.')),
@@ -158,6 +222,18 @@ function turkish(): SiteArticle[] {
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Kupa ve klan', description: 'Sıralamadaki yerini kupa belirler. Klan ise birlikte konuştuğun ve birbirine saldırmayan oyunculardır.', sections: [
       section('rank', 'Sıralama', p('Liderlik tablosu kupaya göre dizilir. Üssün ve kupaların sıfırlanmaz; oyunda sezon yoktur.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
       section('clan', 'Klan', list('Klanın kendi sohbeti vardır.', `Aynı klandaki oyuncular birbirine saldıramaz. Biri klandan ayrılınca ${String(CLAN.ceasefireMinutes / 60)} saat daha saldıramazlar.`, `Klan arkadaşının üssünü, filosunu, kaynaklarını ve araştırmasını sonda göndermeden görebilirsin: gezegenine dokunup “${w.scout.open}” düğmesine bas.`, `Klan arkadaşının üssünde kayıpsız savaşabilirsin; nasıl olduğunu ${CHALLENGE_PAGE.tr} sayfası anlatır.`, 'Klana katılmak için İstihbaratın yanındaki Klan düğmesini aç.')),
+      section('clan-week', 'Klan haftası', p('Klanın her hafta ortak bir puan hedefi vardır. Klan sayfası puanı, dört ödülü ve kimin kaç puan kazandığını gösterir.'), list(
+        `Baskın ${String(CLAN_WEEK.points.RAID)}, maden uçuşu ${String(CLAN_WEEK.points.MINE)}, sonda ${String(CLAN_WEEK.points.PROBE)} puandır. Bir üye bir günde en çok ${String(CLAN_WEEK.perDay)} puan kazanır.`,
+        `Hedef, hafta başındaki üye sayısına göre belirlenir: üye başına ${String(CLAN_WEEK.perMember)}, en az ${String(CLAN_WEEK.perMember * CLAN_WEEK.leastMembers)} puan.`,
+        `Hedefin %${CLAN_WEEK.steps.map((step) => String(step.at)).join(', %')} kadarı dolunca birer ödül açılır. O hafta en az 1 puan kazanan her üye ödülü alabilir; miktar kendi kargo roketinin taşıdığı alaşım ve kristale göredir. Son ödülde ${String(CLAN_WEEK.steps[3].gems)} Elmas da vardır.`,
+        'Dört ödül de açılırsa klan bir seviye yükselir. Seviye düşmez, savaşta avantaj vermez: klan etiketi 3. seviyede bronz, 6. seviyede gümüş, 10. seviyede altın olur; günlük yardım hakkı artar.',
+        `Yeni hafta her ${turns('tr', 'Europe/Istanbul', { weekday: 'long' }).toLocaleLowerCase('tr')} Türkiye saatiyle ${turns('tr', 'Europe/Istanbul', CLOCK)}, UTC ile ${turns('tr', 'UTC', CLOCK)} başlar. Almadığın ödülü bir hafta daha alabilirsin.`)),
+      section('help', 'Klan yardımı', p(`Bir klan üyesinin ${String(HELP.longerThanMs / 60_000)} dakikadan uzun süren her bina yükseltmesi, klan arkadaşlarının Klan sayfasındaki Yardım bölümünde kendiliğinden görünür. Tek düğme hepsine birden yardım eder.`), list(
+        `Her yardım, yükseltmeyi baştaki süresinin %${String(HELP.share * 100)} kadarı kısaltır: en az ${String(HELP.minMs / 60_000)}, en çok ${String(HELP.maxMs / 60_000)} dakika.`,
+        `Bir yükseltmeye en çok ${String(HELP.helpers)} arkadaşın, her biri bir kez yardım edebilir.`,
+        `Günde ${String(clanHelpTaps(1))} yardım hakkın vardır; klan seviyesi yükseldikçe ${String(clanHelpTaps(CLAN_LEVEL_TOP))} olur. Haklar Türkiye saatiyle ${dayTurn('tr', 'Europe/Istanbul')}, UTC ile ${dayTurn('tr', 'UTC')} yenilenir. Hakların yetmezse önce en az süresi kalana yardım edilir.`,
+        `Klana yeni katılan bir üye ${String(CLAN.adaptationMinutes / 60)} saat sonra yardım edebilir ve yardım alabilir.`,
+        'Araştırma, gemi ve parça üretimi yardım almaz. Yardım eden bir şey kazanmaz.', 'Oyuna girdiğinde, sen yokken kimlerin yardım ettiğini ve kaç dakika kazandığını tek satırda okursun. Binaya dokununca o yükseltmeye yardım edenleri görürsün.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.tr, description: 'Kaybetmeden savaşmanın iki yolu: herkesin aynı üsse saldırdığı haftalık yarış ve klan arkadaşının üssünde dost savaşı.', sections: [
       section('challenge', w.challenge.title, p(`Her hafta bütün komutanlar aynı üsse, aynı ödünç gemilerle saldırır. Hangi gemiden kaç tane alacağını sen seçersin; filon ${String(CHALLENGE.room)} hangar yerine sığmalıdır. İlk derslerini bitirince üssünde ${w.challenge.title} düğmesi görünür.`), list(
@@ -165,6 +241,11 @@ function turkish(): SiteArticle[] {
         `Haftada ${String(CHALLENGE.attacks)} saldırı hakkın vardır. Gemilerini dizip “${w.live.attack}” düğmesine bastığın anda bir hak harcanır.`,
         `“${w.challenge.practice}” düğmesiyle aynı savaşı istediğin kadar denersin. Denemeler hak harcamaz ve sıralamaya girmez.`,
         'Senin gemilerin, kapsüllerin, kaynakların ve kupaların eksilmez.')),
+      section('lessons', w.lessons.title, p(`Aynı ekranın “${w.lessons.title}” yanında ${String(LESSON_IDS.length)} hazır savaş vardır. Her birinin üssü, filosu ve kapsülleri hep aynıdır; hepsi ödünçtür.`), list(
+        'Bölümü kazanmak için 1 yıldız yeter; kazanınca sıradaki açılır.',
+        'Kaybetsen de kazansan da istediğin kadar yeniden oynarsın.',
+        `İlk zaferin bir kez ödül verir: ödülü aldığın andaki kargo roketinin alabileceği metalin %${String(LESSON.holdPercent)} kadarı ve 2 ile 5 arası elmas. Depon doluysa bile hepsini alırsın.`,
+        'Bölümler günün işlerine sayılmaz, kupanı ve sıralamanı değiştirmez.')),
       section('ranking', 'Sıralama ve ödül', list(
         'Sıranı en iyi saldırın belirler. Önce yıldıza, sonra yıkım yüzdesine, sonra süreye bakılır: kısa süren savaş öne geçer. Hepsi eşitse savaşını önce bitiren üsttedir.',
         fill(w.challenge.prizes),
@@ -197,14 +278,16 @@ function english(): SiteArticle[] {
         'Make your first ships with the Shipyard and the Fleet Hangar.',
         'Build a Launch Pad. The cargo rocket that carries loot leaves from it, so there is no attack without one.',
         'Upgrade the Command Center when you can pay for it. It opens new buildings and higher levels.')),
-      section('first-raid', 'Your first attack', p('Pick an abandoned base in the galaxy. You cannot lose trophies there, so it is the best place to learn how a battle works.')),
-      section('night', 'Before you close the game', list(`Your base is under a shield for its first ${rulesFacts().newHours} hours: no player can attack it.`, 'Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
+      section('first-raid', 'Your first attack', p('Pick an abandoned base marked CC 1 in the galaxy. You cannot lose trophies there, so it is the best place to learn how a battle works.'), p(QUICK.en)),
+      section('night', 'Before you close the game', list(`Your base is under a shield for its first ${rulesFacts().newHours} hours: no player can attack it unless you attack one first.`, 'Keep your construction drones busy: building goes on while you are away.', 'Collect. What waits in a production building is easier to loot than what lies in storage.', 'Leave ships at home. They defend your base.')),
     ] },
     { slug: 'resources', image: model('ALLOY_REFINERY'), title: 'Resources', description: 'Where alloy, crystal and deuterium come from, what they pay for and how long production runs without you.', sections: [
       section('three', 'Three resources', list('Alloy pays for ships, the Command Center, the Crystal Extractor, the Crystal Storage and most towers.', 'Crystal pays for ships, research, the Alloy Refinery, the Alloy Storage and traps.', `Deuterium is your fleet’s fuel. Every ship but ${firstShips('en')} needs it too, and so do advanced upgrades. Its drill opens at Command Center ${String(DEUTERIUM_DRILL_FROM_KM)}, a second one at ${String(SECOND_DRILL_FROM_KM)}.`)),
       section('collect', 'Collecting', p('A production building keeps what it makes. Tap the mark above it to move it into storage. When its own room is full, it waits.')),
       rule('en', 'offline'),
       section('more', 'Other ways to get resources', list('Attack players and abandoned bases.', 'Send miners to asteroids from the Mining Dock.', 'Clear the debris on your base and claim your rewards.')),
+      signalSection('en'),
+      dailySection('en'),
     ] },
     { slug: 'base-buildings', image: model('SHIPYARD'), title: 'Base buildings', description: 'What every building on your base does, the Command Center level that opens it and how many you can have.', sections: [
       section('list', 'Buildings and their jobs', buildingTable('en', ['COMMAND_CENTER', 'ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD', 'MINING_DOCK', 'RADAR_STATION', 'RESEARCH_LAB', 'CAPSULE_LAB', 'MODULE_WORKSHOP', 'PROBE_BATTERY'], {
@@ -221,12 +304,16 @@ function english(): SiteArticle[] {
       section('steps', 'The steps', list(
         'Choose a target in the galaxy. A probe shows you the base’s layout and defences beforehand.',
         'Choose your ships and send them. The flight costs deuterium. The slowest ship sets the fleet’s speed.',
-        `When the fleet arrives, it waits ${String(minutes)} minutes in orbit for your order. Without one it flies home.`,
+        `When the fleet arrives, it waits ${String(minutes)} minutes in orbit for your order. Without one it attacks on its own.`,
         'Choose one of the four sides of the base, line up your ships and start the battle.',
         'You fight the defending fleet on the field first, then the base itself.',
         'The loot comes home in the cargo rocket together with your fleet.',
         `After the attack you keep a look at the base as it stood at the end: tap the planet and press “${w.scout.open}”.`)),
-      section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan.', `To attack with nothing to lose, see the page ${CHALLENGE_PAGE.en}.`)),
+      section('who', 'Who can you attack?', list(fill(w.rules.trophies.reach), `You can fight the same player at most ${String(PAIR_RAIDS.limit)} times in ${String(facts.pairHours)} hours.`, 'You cannot attack a player with a shield or guard, or a member of your own clan. Your revenge goes past a shield and a guard.', `To attack with nothing to lose, see the page ${CHALLENGE_PAGE.en}.`)),
+      section('revenge', w.revenge.mark, p(`When a player took a star or resources from your base, you may take revenge for ${String(facts.revengeHours)} hours. In that time their shield, their guard and the level gap do not stop you.`),
+        list(`Press “${w.revenge.take}” in the battle log or on their planet.`, 'What counts is when your fleet leaves. If time runs out on the way, it still attacks.', 'Each raid gives one revenge. If your fleet comes home without a fight, you keep it.', 'There is no revenge for a revenge.', 'Loot, trophies and the shield after the battle work as in any attack.')),
+      section('auto', w.auto.title, p('If you do not come in time, or you scout the target and start no battle, your fleet attacks on its own. It fights in the ready line-up: you point it at no target, and its capsules come home unused.'),
+        list(`While the battle lasts, “${w.auto.join}” gives you command.`, 'Loot, trophies and shields work as in any attack.', 'Over a target it may not attack, it flies home without a fight.', `You can turn “${w.auto.title}” off as you send the fleet or while it waits. Then it flies home when time runs out.`)),
       section('quit', 'Leaving early', p(w.live.quitNote)),
     ] },
     { slug: 'battle', image: shipDress('SHIELD').card, title: 'Battle and stars', description: 'The battle on the field, the siege, battle capsules and how stars are won.', sections: [
@@ -253,9 +340,12 @@ function english(): SiteArticle[] {
       section('habit', 'When to repair', list('Repair badly damaged ships before the next attack.', 'The Repair Yard finishes one repair before it starts another. Start a long one before you close the game.')),
     ] },
     { slug: 'abandoned-bases', image: shipDress('BOMBER').card, title: 'Abandoned bases', description: 'Bases that belong to nobody: how strong they are, what they hold and when to go there.', sections: [
-      section('strength', 'How strong they are', p(`They come in three strengths: Command Center ${([1, 2, 3] as const).map((tier) => String(neutralKm(tier))).join(', ')}. A stronger one holds more. Its card shows its level.`)),
-      section('loot', 'Loot', list(`A base that lost at least one star recovers for ${String(NEUTRAL_REST_MS / 3_600_000)} hours. Nobody can attack it in that time.`, 'Your loot does not shrink, however many bases you raid.', w.rules.trophies.neutral)),
+      section('strength', 'How strong they are', p('They come in four strengths. A stronger one holds more. Its card shows its Command Center (CC) level. After you take a star, nobody can attack the base until it has rested.'), abandonedTable('en'),
+        p(`Only ${SMALL_FOR.map((km) => `CC ${String(km)}`).join(' and ')} commanders can attack a CC 1 base. The others are open to everyone.`)),
+      section('quick', 'Quick flight', p(QUICK.en), p('A battle uses one of them. A fleet that turns back without a battle does not. The fuel still depends on the distance.')),
+      section('loot', 'Loot', list('Your loot does not shrink, however many bases you raid.', w.rules.trophies.neutral)),
       section('use', 'When to go there', list('To try out a new line-up.', 'When you find no player of your strength.', 'To gather resources without risking trophies.')),
+      pirateSection('en'),
     ] },
     { slug: 'research-and-parts', image: model('RESEARCH_LAB'), title: 'Research and parts', description: 'The Research Lab, the research tree and the ship parts made in the Module Workshop.', sections: [
       section('lab', 'The Research Lab', p('The lab does two things: it raises the level of your ship types and it moves the research tree forward. One research runs at a time.'), p('The trunk of the tree is for everyone. The Attack and Defence branches grow out of it.')),
@@ -264,6 +354,18 @@ function english(): SiteArticle[] {
     { slug: 'trophies-and-clans', image: shipDress('GUARDIAN').card, title: 'Trophies and clans', description: 'Trophies decide your place in the ranking. A clan is a group of players who talk together and do not attack each other.', sections: [
       section('rank', 'The ranking', p('The leaderboard is ordered by trophies. Your base and your trophies are never reset; the game has no seasons.'), list(w.rules.trophies.gain, w.rules.trophies.none)),
       section('clan', 'Your clan', list('A clan has its own chat.', `Members of a clan cannot attack each other, nor for ${String(CLAN.ceasefireMinutes / 60)} hours after one of them leaves.`, `You can see a clan mate’s base, fleet, resources and research without a probe: tap their planet and press “${w.scout.open}”.`, `You can fight over a clan mate’s base with nothing to lose; the page ${CHALLENGE_PAGE.en} tells how.`, 'To join one, open the Clan key beside Intel.')),
+      section('clan-week', 'Clan week', p('Every week the clan has one target of points to reach together. The Clan page shows the points, the four rewards and who earned what.'), list(
+        `A raid is worth ${String(CLAN_WEEK.points.RAID)} points, a mining flight ${String(CLAN_WEEK.points.MINE)}, a probe ${String(CLAN_WEEK.points.PROBE)}. A member earns at most ${String(CLAN_WEEK.perDay)} points a day.`,
+        `The target follows the members at the start of the week: ${String(CLAN_WEEK.perMember)} points each, ${String(CLAN_WEEK.perMember * CLAN_WEEK.leastMembers)} at least.`,
+        `One reward opens at ${CLAN_WEEK.steps.map((step) => String(step.at)).join(', ')}% of the target. Every member with at least 1 point that week can take it; how much follows the alloy and crystal their own cargo rocket carries. The last one also holds ${String(CLAN_WEEK.steps[3].gems)} gems.`,
+        'When all four rewards open, the clan rises one level. A level is never lost and gives no advantage in battle: the clan tag turns bronze at level 3, silver at 6 and gold at 10, and members get more helps a day.',
+        `A new week begins every ${turns('en-GB', 'UTC', { weekday: 'long' })} at ${turns('en-GB', 'UTC', CLOCK)} UTC. A reward you did not take can be taken for one week more.`)),
+      section('help', 'Clan help', p(`Every building upgrade of a member that takes longer than ${String(HELP.longerThanMs / 60_000)} minutes shows by itself under Help on the Clan page of their clan mates. One key helps with all of them.`), list(
+        `Each help takes ${String(HELP.share * 100)}% of the upgrade’s whole time off it: at least ${String(HELP.minMs / 60_000)} minute, at most ${String(HELP.maxMs / 60_000)} minutes.`,
+        `Up to ${String(HELP.helpers)} mates can help with one upgrade, once each.`,
+        `You have ${String(clanHelpTaps(1))} helps a day, and up to ${String(clanHelpTaps(CLAN_LEVEL_TOP))} as the clan’s level rises; they renew at ${dayTurn('en', 'UTC')} UTC. When there are too few, the upgrade that ends first is helped first.`,
+        `A new member helps and is helped ${String(CLAN.adaptationMinutes / 60)} hours after joining.`,
+        'Research, ships and parts take no help. The helper gains nothing.', 'When you enter the game, one line tells who helped while you were away and how many minutes you gained. Tap a building to see who helped with that upgrade.')),
     ] },
     { slug: 'challenge-and-friendly-battle', image: '/assets/v2base/ui/challenge.webp', title: CHALLENGE_PAGE.en, description: 'Two ways to fight with nothing to lose: the weekly contest over one base for everyone, and a friendly battle over a clan mate’s base.', sections: [
       section('challenge', w.challenge.title, p(`Every week all commanders attack the same base with the same ships on loan. You choose how many of each ship to take; the fleet must fit in ${String(CHALLENGE.room)} hangar room. Once you finish your first lessons, the ${w.challenge.title} button stands on your base.`), list(
@@ -271,6 +373,11 @@ function english(): SiteArticle[] {
         `You have ${String(CHALLENGE.attacks)} attacks a week. One is spent the moment you line up your ships and press “${w.live.attack}”.`,
         `Press “${w.challenge.practice}” to fight the same battle as often as you like. Practice spends no attack and does not count for the ranking.`,
         'None of your own ships, capsules, resources or trophies are used up.')),
+      section('lessons', w.lessons.title, p(`Under “${w.lessons.title}” on the same screen are ${String(LESSON_IDS.length)} set battles. The base, the fleet and the capsules of each are always the same, and all of them are on loan.`), list(
+        'One star is enough to win a chapter, and winning opens the next one.',
+        'Won or lost, you can play each as often as you like.',
+        `Your first win pays once: ${String(LESSON.holdPercent)}% of the metals your cargo rocket can hold when you take the reward, and 2 to 5 gems. You get all of it even if your stores are full.`,
+        'Chapters do not count for the day’s jobs and change neither your trophies nor your ranking.')),
       section('ranking', 'Ranking and rewards', list(
         'Your best attack decides your place. Stars come first, then the percent destroyed, then time: the shorter battle ranks higher. If all of these are equal, whoever finished first stands above.',
         fill(w.challenge.prizes),

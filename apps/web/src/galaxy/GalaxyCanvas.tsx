@@ -40,6 +40,7 @@ import type {
   GalaxyPlanet,
   MiningRun,
   PendingThread,
+  PirateFleet,
   RivalMark,
   StrategicInterception,
   StrategicInterceptionImpact,
@@ -54,6 +55,8 @@ import { useDirector, useReachState, type ShotTarget } from '../starter/director
 import { SHOT_RETURN_SECONDS, bayView, homeward, reachRange, shotPose, type DirectorShot } from '../starter/director/shotPose.js';
 import { RADAR_LESSON, lessonBearing, lessonFlight, lessonFrame, lessonSide } from '../starter/director/radarLesson.js';
 import { Monuments } from './Monuments.js';
+import type { BaseSignal } from '../api/v2Schemas.js';
+import { BaseSignals } from './BaseSignals.js';
 import { UnknownSignals } from './UnknownSignals.js';
 import { RadiationIndicator } from '../ui/RadiationIndicator.js';
 import { RadiationBombEffects } from './RadiationBombEffects.js';
@@ -91,7 +94,8 @@ import {
 import { useAmbientFrames, useCommittedDemandFrame } from './frames.jsx';
 import { monotonicElapsed, useGalaxyCoveredWhole } from '../lib/galaxyCover.js';
 import { useSchoolPresentation } from '../onboarding/flightSchool/presentation.js';
-import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
+import { FramePace } from '../lib/FramePace.js';
+import { useRenderPreset } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import { Wrecks, wreckPosition, type WreckView } from './Wrecks.js';
 import { Asteroids } from './Asteroids.jsx';
@@ -104,6 +108,7 @@ import {
 } from './IntergalacticConvoy.jsx';
 import type { IntergalacticConvoyEvent } from '../lib/intergalacticConvoy.js';
 import { AimMark, RendezvousMarks } from './Rendezvous.jsx';
+import { meetingOf, pirateReach, pirateStop, sideView, waitingAt } from './pirateFormation.js';
 import { OwnFleets, Traffic, contactClearance, ownFlightClearance, ownFlightFocusRadius, contactFocusRadius } from './Fleets.jsx';
 import { threadKey } from './threadKey.js';
 import { DeathStarImpacts } from './DeathStarImpact.jsx';
@@ -159,13 +164,14 @@ import {
   toWorld,
   tradeShipWorldPosition,
   intergalacticConvoyWorldPosition,
+  type LegStop,
   type PlanetNode,
   type Vec3Tuple,
 } from './scene.js';
 import { installCommanderNameTap, installTapGuard, wasMiss, wasTap } from './tap.js';
 import { serverNow } from '../lib/clock.js';
 import { staleness } from '../lib/time.js';
-import { CommanderShipLabels } from './CommanderShipLabel.js';
+import { CommanderShipLabels, GalaxyV2Context } from './CommanderShipLabel.js';
 import { recordAgeMinutes } from '../lib/dossier.js';
 import { RankBadge } from './RankBadge.jsx';
 import { layoutPlanetLabels, planetLabelRank, PLANET_LABEL_MAX_WIDTH, PLANET_LABEL_DETAIL_MAX_WIDTH, type PlanetLabelSize } from './planetLabels.js';
@@ -175,7 +181,7 @@ import { worldKindKey } from './worldKind.js';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { FaultMark } from '../ui/marks.js';
-import { FLIGHT_FPS, HoldRate } from './frames.js';
+import { FLIGHT_FPS, HoldRate, currentFps } from './frames.js';
 import { galaxyFrames, useFpsMeterEnabled } from '../lib/fpsMeter.js';
 import { recordAnalyticsFrame } from '../lib/playerAnalytics/runtime.js';
 import { perfGalaxyFrame, perfPreparationCode, setPerfExtra, setPerfGalaxyContext, usePerfSession } from '../lib/perfSession.js';
@@ -227,6 +233,8 @@ const UNIVERSE_FLIGHT = 1.6;
 
 /** Seconds spent easing onto a new subject. Long enough to follow, short enough not to wait. */
 const EASE = 0.5;
+/** And to swing round to the side of two fleets that face each other. */
+const SIDE_TURN = 0.9;
 
 /**
  * How close the camera comes whenever it flies home. D56.
@@ -251,6 +259,8 @@ const HOME_DISTANCE = 7;
  * shot. Every ordinary focus uses this same close range in both directions.
  */
 const CRAFT_DISTANCE = 7;
+/** Half a pirate fleet's length, the mother ship and all (`PirateFleets.tsx`). */
+const PIRATE_FLEET_RADIUS = 2.3;
 /** The director's ranges (plan 2026-11-18): the whole ship, one bay on it, the ship alone in the dark, a subject out there. */
 const SHOT_SHIP_RANGE = 4.4;
 const SHOT_BAY_RANGE = 3;
@@ -281,6 +291,10 @@ export interface GalaxyCanvasProps {
     /** Bays with a short repair under way, and what each repairs: they weld in its colours. */
     working?: readonly { system: VesselSystem; module: VesselModule }[] };
   unknownSignals?: readonly UnknownSignalView[];
+  /** The base game's own signals (owner 2026-12-26); `hint`: the first one says what to do with it. */
+  baseSignals?: { signals: readonly BaseSignal[]; hint: boolean } | undefined;
+  /** The pirate fleets of a base season. */
+  pirateFleets?: readonly PirateFleet[] | undefined;
   /** Kuruluş Saati (plan §4 An 1): capital refinery furnace burns in 5x overload. */
   furnaceOverload?: boolean;
   /** F2 Klan Alarmı: clanmate worlds under a raid still in the air, from the reader's bell. */
@@ -459,6 +473,7 @@ export interface GalaxyCanvasProps {
 
 /** The Yarık's ship loader stays out of the galaxy's first chunk; most commanders have no ship. */
 const ParkedShipModel = lazy(() => import('./ParkedShip.js'));
+const PirateFleets = lazy(() => import('./PirateFleets.js').then(module => ({ default: module.PirateFleets })));
 const HomewardShipModel = lazy(() => import('./HomewardShip.js'));
 /** Somebody else's jump: its hull and the studio's flames load only when one is in the sky. */
 const LiveJumpScene = lazy(() => import('./LiveJump.js').then(module => ({ default: module.LiveJump })));
@@ -499,6 +514,8 @@ export function GalaxyCanvas({
   moonHops,
   moonBuildPlanetIds,
   unknownSignals = EMPTY_UNKNOWN_SIGNALS,
+  baseSignals,
+  pirateFleets,
   furnaceOverload = false,
   clanAlarms = NO_CLAN_ALARMS,
   unknownSignalRadar,
@@ -592,6 +609,9 @@ export function GalaxyCanvas({
 
   const selectedId = focus?.kind === 'planet' ? focus.id : null;
 
+  /** All a flight may end at: the worlds, and the pirate fleets that stand in open space. */
+  const stops = useMemo((): readonly LegStop[] => (pirateFleets && pirateFleets.length > 0 ? [...nodes, ...pirateFleets.map((fleet) => pirateStop(fleet, scale))] : nodes), [nodes, pirateFleets, scale]);
+
   /**
    * The camera's subject.
    *
@@ -613,8 +633,13 @@ export function GalaxyCanvas({
    */
   const resolveSubject = useCallback((target: Focus): (() => [number, number, number] | null) | null => {
     if (target.kind === 'unknownSignal') {
-      const signal = unknownSignals.find(row => row.id === target.id);
+      const signal = unknownSignals.find(row => row.id === target.id) ?? baseSignals?.signals.find(row => row.id === target.id);
       return signal ? () => toWorld(signal.at) : null;
+    }
+
+    if (target.kind === 'pirateFleet') {
+      const fleet = pirateFleets?.find(row => row.id === target.id);
+      return fleet ? () => toWorld(fleet.position) : null;
     }
 
     if (target.kind === 'planet') {
@@ -662,8 +687,8 @@ export function GalaxyCanvas({
        * last minute of its approach, and then sit looking past it for the whole
        * engagement.
        */
-      const standoff = legStandoff(thread, nodes);
-      const clear = ownFlightClearance(thread, nodes, cargoRocket === true, scale);
+      const standoff = legStandoff(thread, stops);
+      const clear = ownFlightClearance(thread, stops, cargoRocket === true, scale);
       return () => clear(threadPosition(path, serverNow(), standoff));
     }
 
@@ -722,15 +747,18 @@ export function GalaxyCanvas({
       if (!contact || contact.effectOnly === true) return null;
       // The window is already on the server's shared visual leg; nodes remain for
       // the landed engagement hold, which still reads the target's drawn radius.
-      const clear = contactClearance(contact, nodes, scale);
-      return () => clear(contactPosition(contact, serverNow(), nodes));
+      const clear = contactClearance(contact, stops, scale);
+      return () => clear(contactPosition(contact, serverNow(), stops));
     }
 
     return null;
   }, [
     nodes,
+    stops,
     monuments,
     unknownSignals,
+    baseSignals,
+    pirateFleets,
     asteroids,
     seasonStart,
     pending,
@@ -874,8 +902,7 @@ export function GalaxyCanvas({
       ? CONVOY_FOCUS_DISTANCE
       : CRAFT_DISTANCE;
 
-  const focusRadius = useMemo(() => {
-    if (!focus) return 0;
+  const radiusOf = useCallback((focus: Focus): number => {
     if (focus.kind === 'planet') return (nodes.find(node => node.id === focus.id)?.radius ?? 0) * LIMB_SCALE;
     if (focus.kind === 'asteroid') return asteroidRadius(asteroids.find(rock => rock.id === focus.id)?.level ?? 1, scale) * 1.1;
     if (focus.kind === 'tradeShip') return TRADE_SHIP_SCALE * Math.sqrt(3) / 2;
@@ -884,12 +911,29 @@ export function GalaxyCanvas({
       const thread = pending.find((row, index) => threadKey(row, index) === focus.key);
       return thread ? ownFlightFocusRadius(thread) * scale : 0;
     }
+    if (focus.kind === 'pirateFleet') return PIRATE_FLEET_RADIUS * scale;
     if (focus.kind === 'contact') {
       const contact = contacts.find(row => row.id === focus.id);
       return contact ? contactFocusRadius(contact) * scale : 0;
     }
     return 0;
-  }, [focus, nodes, asteroids, wrecks, runs, pending, contacts, scale]);
+  }, [nodes, asteroids, wrecks, runs, pending, contacts, scale]);
+
+  /**
+   * TWO FLEETS FACE TO FACE ARE ONE SUBJECT (coordinator 2026-12-29). With a fleet standing before the pirates, a look
+   * at either came down the line between them: one hid the other, or the other was cut off. Both are framed, from the side.
+   */
+  const meeting = useMemo(() => {
+    if (focus?.kind !== 'pirateFleet' && focus?.kind !== 'thread' && focus?.kind !== 'contact') return null;
+    for (const fleet of pirateFleets ?? []) {
+      const waiting = waitingAt(fleet, pending, contacts, serverNow());
+      const guest = focus.kind === 'pirateFleet' ? (focus.id === fleet.id ? waiting[0] : undefined) : waiting.find((one) => focusIdentity(one) === focusIdentity(focus));
+      const at = guest && resolveSubject(guest)?.();
+      if (at) return meetingOf({ at: toWorld(fleet.position), radius: pirateReach(fleet) * scale }, { at, radius: radiusOf(guest) });
+    }
+    return null;
+  }, [focus, pirateFleets, pending, contacts, resolveSubject, radiusOf, scale]);
+  const focusRadius = meeting?.radius ?? (focus ? radiusOf(focus) : 0);
 
   /**
    * WHAT IS FOCUSED, AS A STABLE STRING — and it is the fix for a camera that
@@ -923,8 +967,7 @@ export function GalaxyCanvas({
    * about it, and every screen that mounts a disc — the game, the Academy, the
    * write-free rehearsal — gets the player's own setting without being told.
    */
-  const quality = useRenderQuality();
-  const preset = QUALITY_PRESETS[quality];
+  const preset = useRenderPreset();
   // The ceiling moves with the interface size, so the disc costs and looks the same at every size.
   const dprCap = useScaledDprCap(preset.dprCap);
   const coveredWhole = useGalaxyCoveredWhole();
@@ -1065,7 +1108,7 @@ export function GalaxyCanvas({
       <Meteors shower={meteorShower} />
 
       <ModelScale.Provider value={scale}><OpeningWork.Provider value={openingWork}>
-      <CommanderShipLabels.Provider value={!universe?.open}><GalaxyVisualPhase>
+      <GalaxyV2Context.Provider value={cargoRocket === true}><CommanderShipLabels.Provider value={!universe?.open}><GalaxyVisualPhase>
       <Suspense fallback={null}>
         {/* Wreckage is independent of the rock field — a battle can leave one on a
             day when nothing is crossing the disc. D32. */}
@@ -1131,6 +1174,10 @@ export function GalaxyCanvas({
         {clanAlarms.length > 0 && <AlarmRings nodes={nodes} alarms={clanAlarms} />}
         {unknownSignals.length > 0 && <UnknownSignals signals={unknownSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
           onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
+        {baseSignals && <BaseSignals {...baseSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
+          onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
+        {pirateFleets && pirateFleets.length > 0 && <Suspense fallback={null}><PirateFleets fleets={pirateFleets} focusedId={focus?.kind === 'pirateFleet' ? focus.id : null} pending={pending} contacts={contacts}
+          onSelect={id => { onFocus({ kind: 'pirateFleet', id }); }} /></Suspense>}
         {furnaceOverload && (
           <Suspense fallback={null}>
             <FurnaceOverloadFx position={home} radius={nodes.find((n) => n.id === activePlanetId)?.radius ?? 0.6} active />
@@ -1241,7 +1288,7 @@ export function GalaxyCanvas({
         <OwnFleets
           appearance={cosmeticAppearance}
           pending={pending}
-          nodes={nodes}
+          nodes={stops}
           cargoRocket={cargoRocket === true}
           {...(fighting ? { fighting } : {})}
           focusedKey={focus?.kind === 'thread' ? focus.key : null}
@@ -1279,7 +1326,7 @@ export function GalaxyCanvas({
         {aimAt && <AimMark from={home} to={aimAt} />}
         <Traffic
           contacts={contacts}
-          nodes={nodes}
+          nodes={stops}
           focusedId={focus?.kind === 'contact' ? focus.id : null}
           onSelect={(id) => {
             onFocus({ kind: 'contact', id });
@@ -1307,7 +1354,7 @@ export function GalaxyCanvas({
           onReady?.();
         }} />
       </Suspense>
-      </GalaxyVisualPhase></CommanderShipLabels.Provider>
+      </GalaxyVisualPhase></CommanderShipLabels.Provider></GalaxyV2Context.Provider>
       </OpeningWork.Provider></ModelScale.Provider>
 
       {/*
@@ -1379,8 +1426,10 @@ export function GalaxyCanvas({
         showTelescopeReach={showTelescopeReach}
         showRadarReach={showRadarReach}
         activePlanetId={activePlanetId ?? selfId ?? null}
-        subject={subject}
-        focusKey={focusKey}
+        subject={meeting ? () => meeting.middle : subject}
+        // A fleet that comes or goes makes another picture: the camera glides to it instead of jumping.
+        focusKey={meeting ? `${focusKey ?? ''}:meeting` : focusKey}
+        line={meeting?.line ?? null}
         approach={reviewFocusDistance !== undefined && Number.isFinite(reviewFocusDistance)
           ? Math.max(1.2, reviewFocusDistance)
           : focusDistanceOverride !== undefined && Number.isFinite(focusDistanceOverride)
@@ -1402,10 +1451,11 @@ export function GalaxyCanvas({
         shot={activeShot}
       />}
       {/* E11: a page docked on the right does not hide the camera's subject. */}
-      <ViewOffset />
+      <ViewOffset overCard={meeting !== null} />
       {school && (school.overview !== undefined || school.transit !== undefined) && <SchoolCamera frame={school.overview} transit={school.transit} nodes={nodes} onSelect={id => { onFocus({ kind: 'planet', id }); }} />}
       <AmbientTicker />
       <FpsProbe />
+      <FramePace surface="galaxy" active={prepared && !coveredWhole} wanted={currentFps} />
       <PerfProbe
         focused={focus !== null}
         context={{
@@ -1728,7 +1778,8 @@ export function GalaxyPlanetName({ node, compact = false }: { node: PlanetNode; 
   const { t } = useTranslation();
   return (
     <span className={`${compact ? 'font-v2-ui' : 'legend'} text-micro font-normal text-v2-ink-2 flex max-w-full items-center gap-1.5`}>
-      <span className="truncate" lang="en">{node.name}</span>
+      {/* An abandoned base is already named in the reader's language (`nameNeutrals`). */}
+      <span className="truncate" {...(node.kind === 'NEUTRAL' ? {} : { lang: 'en' })}>{node.name}</span>
       {node.isOwned && node.faulty ? (
         <span
           data-colony-fault-icon
@@ -1819,6 +1870,7 @@ function Rig({
   activePlanetId,
   subject,
   focusKey,
+  line,
   approach: focusApproach,
   focusRadius,
   inspectionRadius,
@@ -1864,6 +1916,8 @@ function Rig({
    * player picks something else, and at no other time.
    */
   focusKey: string | null;
+  /** Two fleets in one picture: the line between them, which the camera looks at from the side. */
+  line: [number, number, number] | null;
   /** Requested camera distance for the selected subject. Null preserves the range. */
   approach: number | null;
   focusRadius: number;
@@ -2039,6 +2093,13 @@ function Rig({
     invalidate();
   };
 
+  /** To what is focused; two fleets are swung round to as well, which takes a little longer. */
+  const goToSubject = (at: readonly [number, number, number]): void => {
+    const controls = ref.current;
+    goTo(at[0], at[1], at[2], approach, exactApproach, line ? SIDE_TURN : EASE);
+    if (line && controls && ease.current) ease.current.towards = new THREE.Vector3(...sideView(line, controls.object.position.clone().sub(controls.target).toArray()));
+  };
+
   /** Out to the universe and back to exactly where the player was, on the camera's ordinary curve. */
   useEffect(() => {
     const controls = ref.current;
@@ -2166,7 +2227,7 @@ function Rig({
     const at = live.current?.();
     if (at) {
       acquired.current = true;
-      goTo(at[0], at[1], at[2], approach, exactApproach);
+      goToSubject(at);
     }
     // `live` is read through a ref by design: this must not re-run when the data
     // behind the subject refetches, only when the player picks something else.
@@ -2184,7 +2245,7 @@ function Rig({
     mode.current = 'follow';
     acquired.current = true;
     ease.current = null;
-    goTo(at[0], at[1], at[2], approach, exactApproach);
+    goToSubject(at);
   }, [centerSignal]);
 
   /**
@@ -2307,7 +2368,7 @@ function Rig({
     }
     if (act.acquire && at) {
       acquired.current = true;
-      goTo(at[0], at[1], at[2], approach, exactApproach);
+      goToSubject(at);
     }
 
     if (act.track && at) {

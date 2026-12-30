@@ -1,6 +1,8 @@
 import { CAPSULES, capsuleHeal, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
+import { COMMANDER_HULL_SPECS, type CommanderHull } from '../base2d/commander.js';
 import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
 import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
+import { commanderSpot, injectFieldCommander, type BattleCommander, type FieldCommanderRuntime } from './commanderBattle.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
 import type { SiegeTeam } from './types.js';
@@ -56,8 +58,10 @@ export interface FieldShip {
   /** Team-local sequential index (0..N-1) so symmetric tie-breaking never favours ATTACK over DEFENSE. */
   localId: number;
   team: SiegeTeam; ship: ShipType; level: number;
-  /** Its place in its side's fleet list (a Swarm's drones share one). */
+  /** Its place in its side's fleet list (a Swarm's drones share one; −1 for a Commander Ship). */
   fleetIdx: number;
+  /** Present only on a Commander Ship (first-class hero combatant, excluded from regular fleet losses). */
+  commander?: CommanderHull;
   /** Public field coordinates: x ∈ [0, width], y ∈ [0, depth]. */
   x: number; y: number;
   /** Internal centered vertical coordinate (sy = y - depth/2 ∈ [-32, +32]) for bit-exact IEEE-754 symmetry. */
@@ -209,6 +213,8 @@ export interface FieldState {
   /** What the raiders' free capsule heals a second, when their research raises it (`capsuleHeal`). */
   fieldMend?: number;
   events: FieldEvent[];
+  /** Present only when at least one side fielded a Commander Ship. */
+  commanderRuntime?: Partial<Record<SiegeTeam, FieldCommanderRuntime>>;
   finished: boolean; winner: SiegeTeam | null;
 }
 
@@ -251,8 +257,12 @@ export function placeFits(fleet: readonly FleetShip[], places: readonly (FieldPl
   return places.every((p, j) => !p || moving.includes(j) || span(p.x - x, p.y - y) >= (r + placeRoom(fleet[j]!.ship)) * 0.99);
 }
 
-export function freeSpot(fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], k: number, x: number, y: number, reach: number): FieldPlace | null {
-  if (placeFits(fleet, places, k, x, y)) return { x, y };
+export const freeSpot = (fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], k: number, x: number, y: number, reach: number): FieldPlace | null =>
+  nearestSpot((px, py) => placeFits(fleet, places, k, px, py), x, y, reach);
+
+/** The nearest place to (x, y) that `fits`, ring by ring out to `reach`; on one ring the farthest back. */
+export function nearestSpot(fits: (x: number, y: number) => boolean, x: number, y: number, reach: number): FieldPlace | null {
+  if (fits(x, y)) return { x, y };
   for (let d = 0.2; d <= reach; d += 0.2) {
     const steps = Math.max(8, Math.ceil((2 * Math.PI * d) / 0.2));
     let best: FieldPlace | null = null;
@@ -260,7 +270,7 @@ export function freeSpot(fleet: readonly FleetShip[], places: readonly (FieldPla
     for (let i = 0; i < steps; i++) {
       const a = (i / steps) * 2 * Math.PI;
       const p = { x: Math.round((x + detCos(a) * d) * 100) / 100, y: Math.round((y + detSin(a) * d) * 100) / 100 };
-      if (placeFits(fleet, places, k, p.x, p.y) && -p.y < bestBack) { best = p; bestBack = -p.y; }
+      if (fits(p.x, p.y) && -p.y < bestBack) { best = p; bestBack = -p.y; }
     }
     if (best) return best;
   }
@@ -300,8 +310,8 @@ export function landPlaces(fleet: readonly FleetShip[], places: readonly (FieldP
 
 export function formationPlaces(fleet: readonly FleetShip[], formation: Formation, team: SiegeTeam): FieldPlace[] {
   let spread = 1;
-  let places = lay(fleet, formation, spread);
-  while (places.deepest > MEYDAN.depth && spread < 4) { spread *= 1.1; places = lay(fleet, formation, spread); }
+  let places = lay(fleet, formation, spread, team);
+  while (places.deepest > MEYDAN.depth && spread < 4) { spread *= 1.1; places = lay(fleet, formation, spread, team); }
   const at = setBack(fleet, landPlaces(fleet, fleet.map(() => null), places.at) ?? packedPlaces(fleet));
   return team === 'ATTACK' ? at : at.map((p) => ({ x: p.x, y: MEYDAN.depth - p.y }));
 }
@@ -327,14 +337,16 @@ function frontSpread(fleet: readonly FleetShip[], formation: Formation): number 
   return Math.min(FRONT_WIDEST / width, Math.max(1, row / width));
 }
 
-function lay(fleet: readonly FleetShip[], formation: Formation, spread: number): { at: FieldPlace[]; deepest: number } {
+function lay(fleet: readonly FleetShip[], formation: Formation, spread: number, team: SiegeTeam): { at: FieldPlace[]; deepest: number } {
   const room = placeRoom;
   const places: FieldPlace[] = new Array<FieldPlace>(fleet.length);
   const front = MEYDAN.depth - MEYDAN.deploy;
   let lineY = front;
   for (const rank of [0, 1, 2] as const) {
     const members = fleet.map((f, i) => ({ f, i })).filter(({ f }) => RANK[f.ship] === rank)
-      .sort((a, b) => room(b.f.ship) - room(a.f.ship) || a.f.ship.localeCompare(b.f.ship) || a.i - b.i);
+      // The attacker's front stands by hp, toughest first (owner 2026-12-26). The home fleet's places are not stored with a battle: theirs change only with the engine.
+      .sort((a, b) => (team === 'ATTACK' && rank === 0 ? shipLevelStats(b.f.ship, 1).hp - shipLevelStats(a.f.ship, 1).hp : 0)
+        || room(b.f.ship) - room(a.f.ship) || a.f.ship.localeCompare(b.f.ship) || a.i - b.i);
     if (members.length === 0) continue;
     const wider = rank === 0 ? Math.max(spread, frontSpread(fleet, formation)) : spread;
     const segments = SHAPES[formation][rank]!.map((g) => {
@@ -434,6 +446,10 @@ export function createField(input: {
   /** The home fleet in a formation, or laid out by hand (`places`, public coordinates; the AI lab's scenarios). */
   defence: { fleet: readonly FleetShip[]; formation: Formation; places?: readonly FieldPlace[] };
   boosts?: SiegeBoosts;
+  /** Optional first-class Commander Ships (independent of lab boosts, SB-04). */
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander;
+  commanderPlace?: FieldPlace;
   /** Keep a trace of every ship's choices and reasons (`FieldState.trace`; the AI lab). */
   trace?: boolean;
 }): FieldState {
@@ -443,7 +459,14 @@ export function createField(input: {
     ...(input.trace ? { trace: [] } : {}), ...(input.boosts?.fieldMend !== undefined ? { fieldMend: input.boosts.fieldMend } : {}),
   };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts?.shipDmg, input.boosts?.shipHp);
-  lineUp(state, 'DEFENSE', input.defence.fleet, input.defence.places ?? formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'), input.boosts?.homeDmg, input.boosts?.homeHp);
+  const homePlaces = input.defence.places ?? formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE');
+  lineUp(state, 'DEFENSE', input.defence.fleet, homePlaces, input.boosts?.homeDmg, input.boosts?.homeHp);
+  if (input.attackerCommander) {
+    injectFieldCommander(state, 'ATTACK', input.attackerCommander, input.commanderPlace ?? commanderSpot(input.attackerCommander.hull, input.attack.fleet, input.attack.places, 'ATTACK'));
+  }
+  if (input.defenderCommander) {
+    injectFieldCommander(state, 'DEFENSE', input.defenderCommander, commanderSpot(input.defenderCommander.hull, input.defence.fleet, homePlaces, 'DEFENSE'));
+  }
   settle(state);
   syncPublicY(state);
   formGroups(state, 'ATTACK');
@@ -713,6 +736,19 @@ function fall(state: FieldState, u: FieldShip): void {
   u.alive = false;
   if (u.aiming > 0) letGo(state, u);
   state.events.push({ kind: 'DOWN', to: u.idx });
+}
+
+/** A Commander Ship's own strike (its salvo, its shock), through the same road as a shot: a plate swallows it, else the hull takes it. */
+export function strikeShip(state: FieldState, by: FieldShip, to: FieldShip, dealt: number): void {
+  if (!to.alive || dealt <= 0) return;
+  if (to.plates > 0) {
+    to.plates--;
+    state.events.push({ kind: 'PLATE', by: by.idx, to: to.idx, left: to.plates });
+    return;
+  }
+  to.hp -= dealt;
+  state.events.push({ kind: 'HIT', by: by.idx, to: to.idx, amount: dealt });
+  if (to.hp <= 0) fall(state, to);
 }
 
 /** Flat armor mitigation with `ARMOR_FLOOR` (20%) penetration floor. */
@@ -1017,6 +1053,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
           if (centreGap(o, at) > PULSE.radius) continue;
           jams.push(o);
           if (o.dome > 0) popped.add(o.idx);
+          if (o.commander === 'HISAR' && o.barrier > 0) barDeltas[o.idx]! += b.blow * 2;
         }
         state.events.push({ kind: 'PULSE', by: by.idx, x: at.x, y: MID_Y + at.sy });
       }
@@ -1531,7 +1568,8 @@ function actZones(state: FieldState): void {
       const share = (CAPSULES.PLASMA.boltMaxHpPct ?? 0) / 100;
       for (const u of state.ships) {
         if (u.team !== 'DEFENSE' || !inside(u)) continue;
-        u.hp -= u.maxHp * share;
+        const mult = u.commander ? COMMANDER_HULL_SPECS[u.commander].plasmaShare : 1;
+        u.hp -= u.maxHp * share * mult;
         if (u.hp <= 0) fall(state, u);
       }
       z.boltsLeft--;
@@ -1580,7 +1618,7 @@ export function stepField(state: FieldState): void {
     if (u.jammed > 0) u.jammed--;
     if (u.stealth > 0) u.stealth--;
     if (u.shredTicks > 0 && --u.shredTicks === 0) u.shredded = 0;
-    if (u.barrierMax > 0) mendBarrier(state, u);
+    if (u.barrierMax > 0 && !u.commander) mendBarrier(state, u);
     return ready;
   });
 
@@ -1738,7 +1776,7 @@ function end(state: FieldState): boolean {
 export function fieldOutcome(state: FieldState, team: SiegeTeam): SiegeShipOutcome[] {
   const out: SiegeShipOutcome[] = [];
   for (const u of state.ships) {
-    if (u.team !== team) continue;
+    if (u.team !== team || u.commander !== undefined) continue;
     const bodies = state.ships.filter((x) => x.team === team && x.fleetIdx === u.fleetIdx);
     if (bodies[0] !== u) continue;
     const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);

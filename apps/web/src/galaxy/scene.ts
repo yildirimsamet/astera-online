@@ -266,6 +266,9 @@ export interface PlanetNode {
   claimPriorityMine?: boolean;
 }
 
+/** What a leg may end at or begin from, by its place and the room it takes: a world, or a pirate fleet in open space (`pirateStop`). */
+export type LegStop = Pick<PlanetNode, 'position' | 'radius' | 'skin' | 'ringId'>;
+
 /**
  * THREE WEIGHTS — THE WORD, NOT THE SIZE. D153.
  *
@@ -494,12 +497,12 @@ export { orbitStandoff };
  * the tolerance is there so a float that has been through JSON cannot silently
  * turn a raid into a leg with no target.
  */
-export function targetNodeOf(
-  nodes: readonly PlanetNode[],
+export function targetNodeOf<Stop extends LegStop>(
+  nodes: readonly Stop[],
   to: { x: number; y: number; z: number },
-): PlanetNode | undefined {
+): Stop | undefined {
   const at = toWorld(to);
-  let best: PlanetNode | undefined;
+  let best: Stop | undefined;
   let nearest = 0.01;
   for (const node of nodes) {
     const gap = Math.hypot(
@@ -566,7 +569,7 @@ export const NO_STANDOFF: LegStandoff = { start: 0, end: 0 };
  */
 export function bombardmentTarget(
   thread: PendingThread,
-  nodes: readonly PlanetNode[],
+  nodes: readonly LegStop[],
 ): { radius: number | null } | undefined {
   if (!thread.path || thread.leg === 'return') return undefined;
   if (thread.kind === 'pirate') return { radius: null };
@@ -576,7 +579,7 @@ export function bombardmentTarget(
 
 export function legStandoff(
   thread: PendingThread,
-  nodes: readonly PlanetNode[],
+  nodes: readonly LegStop[],
 ): LegStandoff {
   if (!thread.path) return NO_STANDOFF;
   // Bomb paths already freeze the source surface and target surface + half hull on the server.
@@ -626,7 +629,7 @@ export function legStandoff(
 }
 
 /** A leg home: off the foreign world's orbit, down to the home world's surface clearance. */
-export function homewardStandoff(path: NonNullable<PendingThread['path']>, nodes: readonly PlanetNode[]): LegStandoff {
+export function homewardStandoff(path: NonNullable<PendingThread['path']>, nodes: readonly LegStop[]): LegStandoff {
   const startNode = targetNodeOf(nodes, path.from);
   const endNode = targetNodeOf(nodes, path.to);
   return { start: startNode ? orbitStandoff(startNode.radius) : 0, end: endNode ? surfaceStandoff(endNode.radius) : 0 };
@@ -683,7 +686,7 @@ export function runPosition(
   run: MiningRun,
   home: { x: number; y: number; z: number },
   now: number,
-  nodes: readonly PlanetNode[] = [],
+  nodes: readonly LegStop[] = [],
   reach = 0,
   rockAt?: (ms: number) => Vec3Tuple,
 ): Vec3Tuple {
@@ -907,7 +910,7 @@ export const isHeading = (from: Vec3Tuple, to: Vec3Tuple): boolean =>
 export function contactPosition(
   contact: Contact,
   now: number,
-  nodes: readonly PlanetNode[] = [],
+  nodes: readonly LegStop[] = [],
 ): Vec3Tuple {
   /**
    * A SENSED RAID THAT HAS LANDED HOLDS IN ORBIT. D52/D123.
@@ -1025,7 +1028,7 @@ const windowPosition = (contact: Contact, now: number): Vec3Tuple =>
  */
 export function concealedVolley(
   target: { x: number; y: number; z: number },
-  nodes: readonly PlanetNode[],
+  nodes: readonly LegStop[],
   /** How big the firing battery is drawn — the stand-in where there is no world. */
   craftScale: number,
 ): { standoff: number; radius: number } {
@@ -1067,7 +1070,7 @@ export function concealedVolley(
 export function engagementPosition(
   contact: Contact,
   target: { x: number; y: number; z: number },
-  nodes: readonly PlanetNode[],
+  nodes: readonly LegStop[],
   now: number,
 ): Vec3Tuple {
   /*
@@ -1115,7 +1118,7 @@ export function engagementTargetPosition(
 export function engagementHold(
   target: { x: number; y: number; z: number },
   approach: { x: number; y: number; z: number },
-  nodes: readonly PlanetNode[],
+  nodes: readonly LegStop[],
 ): Vec3Tuple {
   const centre = toWorld(target);
   const node = targetNodeOf(nodes, target);

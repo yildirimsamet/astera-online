@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import i18n from '../src/i18n/index.js';
@@ -165,5 +165,43 @@ describe('dual-resource wall upgrade and Mortar upgrade UI (G6)', () => {
       expect(locale.card.payAlloy.trim().length).toBeGreaterThan(0);
       expect(locale.card.payCrystal.trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+/** Clan help on the helped side (v2 growth phase 12): who touched it, by how much, and a clock that runs down to its new end. */
+describe('a building its clan helped', () => {
+  const LEVEL = 11, at = T0 + 3_600_000;
+  const doc = (endsAt: number): BaseDoc => {
+    const d = walled();
+    return { ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === 'ref1' ? { ...b, level: LEVEL - 1, upgradeEndsAt: endsAt } : b)) } };
+  };
+  const row = (endsAt: number, helps?: { building: string; level: number; names: string[]; ms: number }[]) =>
+    <BuildingActions card={cardOf(doc(endsAt), 'ref1', T0)!} now={T0} held={HELD} gems={0} row={false} helps={helps} onAction={() => undefined} />;
+  it('names its helpers and what they took off, for this level alone', async () => {
+    await i18n.changeLanguage('tr');
+    render(row(at, [{ building: 'ref1', level: LEVEL, names: ['Kerem', 'Selin'], ms: 11 * 60_000 }, { building: 'cc', level: 3, names: ['Mira'], ms: 60_000 }]));
+    expect(screen.getByText('Kerem ve Selin yardım etti · 11 dk')).toBeTruthy();
+    cleanup();
+    render(row(at, [{ building: 'ref1', level: LEVEL - 1, names: ['Kerem'], ms: 60_000 }]));
+    expect(document.querySelector('.gk-acts__note'), 'the last level’s helpers did not help this one').toBeNull();
+    cleanup();
+    const done = { ...doc(at), econ: { ...doc(at).econ, buildings: doc(at).econ.buildings.map((b) => (b.id === 'ref1' ? { id: b.id, type: b.type, level: LEVEL } : b)) } };
+    render(<BuildingActions card={cardOf(done, 'ref1', T0)!} now={T0} held={HELD} gems={0} row={false} helps={[{ building: 'ref1', level: LEVEL, names: ['Kerem'], ms: 60_000 }]} onAction={() => undefined} />);
+    expect(document.body.textContent, 'the upgrade is over: the card says no more of it').not.toContain('yardım etti');
+    await i18n.changeLanguage('en');
+  });
+  it('runs its clock down to the new end instead of jumping there', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const clock = () => document.querySelector('.gk-acts__clock .gk-num')!.textContent;
+    const { rerender } = render(row(at));
+    const before = clock();
+    rerender(row(at - 20 * 60_000));
+    expect(clock()).toBe(before);
+    act(() => { vi.advanceTimersByTime(150); });
+    expect(clock()).not.toBe(before);
+    expect(clock()).not.toBe('40m 00s');
+    act(() => { vi.advanceTimersByTime(1_200); });
+    expect(clock()).toBe('40m 00s');
+    vi.useRealTimers();
   });
 });

@@ -82,7 +82,7 @@ import {
   targetNodeOf,
   threadPosition,
   toWorld,
-  type PlanetNode,
+  type LegStop,
   type Vec3Tuple,
 } from './scene.js';
 import { trackingMarkStyle, trackingTicksGeometry, type TrackingKind } from './trackingMark.js';
@@ -173,7 +173,7 @@ export function OwnFleets({
    * bombardment across its face. Both are the drawn radius, which only the disc
    * knows.
    */
-  nodes: readonly PlanetNode[];
+  nodes: readonly LegStop[];
   focusedKey: string | null;
   onSelect: (key: string) => void;
 }) {
@@ -356,11 +356,11 @@ export function contactBalls(contact: Contact, base: number): CraftBall[] {
 }
 
 /** One flight's place on the disc, held clear of the worlds at its ends; `scale` is the galaxy's model scale. */
-export function ownFlightClearance(thread: PendingThread, nodes: readonly PlanetNode[], cargoRocket: boolean, scale: number): (at: Vec3Tuple) => Vec3Tuple {
+export function ownFlightClearance(thread: PendingThread, nodes: readonly LegStop[], cargoRocket: boolean, scale: number): (at: Vec3Tuple) => Vec3Tuple {
   return thread.path ? clearanceOf(pathWorlds(thread.path, nodes), flightBalls(thread, cargoRocket, ROUTE.fleet.scale * scale)) : (at) => at;
 }
 
-export function contactClearance(contact: Contact, nodes: readonly PlanetNode[], scale: number): (at: Vec3Tuple) => Vec3Tuple {
+export function contactClearance(contact: Contact, nodes: readonly LegStop[], scale: number): (at: Vec3Tuple) => Vec3Tuple {
   const balls = contactBalls(contact, CONTACT_STYLE[contact.kind].scale * scale);
   return balls.length > 0 ? clearanceOf(contactWorlds(contact, nodes), balls) : (at) => at;
 }
@@ -938,7 +938,7 @@ function Flight({
   /** The same key focus uses. Stable across refetches, so a volley does not re-roll. */
   id: string;
   thread: PendingThread;
-  nodes: readonly PlanetNode[];
+  nodes: readonly LegStop[];
   focused: boolean;
   onSelect: () => void;
 }) {
@@ -1189,8 +1189,13 @@ function Flight({
           focused={focused}
         />
 
-        {thread.admiral && markers && <Suspense fallback={null}>
-          <EscortShipModel escort={thread.admiral} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickFleet} />
+        {thread.admiral && <Suspense fallback={null}>
+          <EscortShipModel
+            escort={thread.admiral}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            length={ESCORT_LENGTH * style.scale}
+            onPointerUp={pickFleet}
+          />
         </Suspense>}
 
         {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
@@ -2301,7 +2306,7 @@ function ConcealedEngagement({
   nodes,
 }: {
   contact: Contact;
-  nodes: readonly PlanetNode[];
+  nodes: readonly LegStop[];
 }) {
   const fight = contact.engagement;
   const engaging = useEngagement(
@@ -2392,7 +2397,7 @@ export function Traffic({
 }: {
   contacts: readonly Contact[];
   /** The worlds are needed when a landed engagement holds in target orbit. */
-  nodes: readonly PlanetNode[];
+  nodes: readonly LegStop[];
   focusedId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -2715,7 +2720,7 @@ function Foreign({
   onSelect,
 }: {
   contact: Contact;
-  nodes: readonly PlanetNode[];
+  nodes: readonly LegStop[];
   focused: boolean;
   onSelect: () => void;
 }) {
@@ -2942,8 +2947,14 @@ function Foreign({
         {place === 'centre' && <CraftHitTargets bounds={LONE_ROCKET_BOUNDS} onPointerUp={pickContact} hitboxKind="contact" />}
         {(contact.engagement ?? contact.orbiting) && markers && <FlightStatusBadge markers={markers} slots={slots} scale={style.scale} read={(now) => contactStatus(contact, now)} />}
 
-        {contact.kind === 'fleet' && contact.admiral && markers && <Suspense fallback={null}>
-          <EscortShipModel escort={contact.admiral} own={false} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickContact} />
+        {contact.kind === 'fleet' && contact.admiral && <Suspense fallback={null}>
+          <EscortShipModel
+            escort={contact.admiral}
+            own={false}
+            at={markers ? escortSlot(formation, style.scale) : [0, 0, place === 'centre' ? ESCORT_LENGTH * style.scale * 0.72 : 0]}
+            length={ESCORT_LENGTH * style.scale}
+            onPointerUp={pickContact}
+          />
         </Suspense>}
 
         <TrackingMark

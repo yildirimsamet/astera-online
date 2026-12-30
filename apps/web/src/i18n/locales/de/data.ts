@@ -298,10 +298,10 @@ export const vocabulary = {
     },
     SWARM: {
       name: "Schwarm",
-      tag: "Fünf schnelle Drohnen",
-      role: "Ein Schwarm ist ein Rudel aus fünf schnellen Drohnen, die den nächsten Gegner angreifen.",
+      tag: "Drei schnelle Drohnen",
+      role: "Ein Schwarm ist ein Rudel aus drei schnellen Drohnen, die den nächsten Gegner angreifen.",
       pitch: "Viele kleine Treffer überwältigen ein einzelnes Schiff. Flächenschaden trifft mehrere Drohnen zugleich.",
-      detail: "Ein Schwarm belegt fünf Hangarplätze, einen pro Drohne. Jede Drohne fällt schnell; Bomber und Dorn-Geschütze dünnen sie aus. Verlorene Drohnen zählen als Schaden am Rudel.",
+      detail: "Ein Schwarm belegt 4 Hangarplätze. Jede Drohne fällt schnell; Bomber und Dorn-Geschütze dünnen sie aus. Verlorene Drohnen zählen als Schaden am Rudel.",
     },
     BULWARK: {
       name: "Bollwerk",
@@ -709,7 +709,7 @@ export const notifications = {
   pirateHomeBare: 'Rückkehr der Piraten · {{count}} Schiffe',
   pirateHomeTowed_looted: 'Rückkehr der Piraten · {{count}} Schiffe · +{{amount}} geplündert · {{hull}} gefangen',
   pirateHomeTowed_empty: 'Rückkehr der Piraten · {{count}} Schiffe · {{hull}} gefangen',
-  fleetFrom: ' von {{origin}}',
+  fleetFrom: ' (Ziel: {{origin}})',
   probeLost: 'Deine Sonde ging verloren · dieser Flug konnte nicht abgeschlossen werden',
   recalled: '{{count}} Raumschiff zurückgekehrt · dieser Flug konnte nicht abgeschlossen werden',
   miningRecalledHome: '{{count}} Prospektoren-Startseite · Rückruf abgeschlossen',

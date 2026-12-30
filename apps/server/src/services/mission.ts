@@ -1,8 +1,9 @@
-import { assertBaseRaid, assertRocketHome, assertTargetFree } from './v2/raidRules.js';
+import { assertBaseRaid, assertRocketHome, assertTargetFree, quickRaidsOf } from './v2/raidRules.js';
 import { scheduleRaidOrbitPushes } from './v2/raidPush.js';
+import { assertPiratesStay } from './v2/pirates.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import {
   ABUSE,
   MULTI_WORLD,
@@ -31,7 +32,8 @@ import {
   type WorldBody,
   baseApplies,
 } from '@astera/rules';
-import { EARLY_WARNING_MAX_MINUTES, capsulesCount, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import { EARLY_WARNING_MAX_MINUTES, capsulesCount, commanderHome, raidFuelCost, raidMinutes, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import type { BattleCommander } from '@astera/rules/siege2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -157,6 +159,8 @@ export async function launchAttack(
   expectedHonorTier?: HonorBenefitTier,
   /** v2 battle capsules carried out with the raid fleet (G7). */
   battleCapsules?: CapsuleCounts,
+  /** v2 Commander Ship participation toggle (default true when unlocked & home; false leaves it parked). */
+  includeCommander?: boolean,
 ): Promise<LaunchResult> {
   if (originPlanetId === targetPlanetId) {
     throw new GameError('SELF_ATTACK', 'You cannot attack your own planet');
@@ -286,7 +290,7 @@ export async function launchAttack(
     const [them] = target.controllerPlayerId
       ? await tx.select().from(players).where(eq(players.id, target.controllerPlayerId))
       : [];
-    if (target.kind !== 'NEUTRAL' && !them) {
+    if (target.kind !== 'NEUTRAL' && target.kind !== 'PIRATE' && !them) {
       throw new GameError('PLAYER_NOT_FOUND', 'No such player', 404);
     }
 
@@ -314,8 +318,9 @@ export async function launchAttack(
      * is not the reaching-out this rule is about.
      */
     const onBase = baseApplies(origin.rulesetVersion);
+    let avengesRaidId: string | null = null;
     if (onBase) {
-      await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now);
+      avengesRaidId = await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now, { revenge: true });
       await assertRocketHome(tx, originPlanetId, origin.now);
       await assertTargetFree(tx, targetPlanetId);
     }
@@ -433,11 +438,26 @@ export async function launchAttack(
       throw new GameError('BAD_CAPSULES', 'Battle capsules are not available in this season', 400);
     }
     const [originBase] = onBase
-      ? requestedCapsules
+      ? (requestedCapsules || includeCommander !== false)
         ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
         : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];
-    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).tree : undefined;
+    const originSettled = originBase ? settleDoc(originBase.doc, origin.now.getTime()) : undefined;
+    const originTechs = originSettled?.tree;
+    let carriedCommander: BattleCommander | null = null;
+    if (onBase && includeCommander !== false && originSettled) {
+      const ship = commanderHome(originSettled);
+      const [away] = ship
+        ? await tx.select({ id: missions.id }).from(missions).where(and(
+          eq(missions.ownerPlayerId, origin.playerId), eq(missions.status, 'in_flight'), isNotNull(missions.commander),
+        )).limit(1)
+        : [];
+      if (includeCommander === true) {
+        if (!ship) throw new GameError('COMMANDER_LOCKED', 'No Commander Ship stands on the runway', 409);
+        if (away) throw new GameError('COMMANDER_AWAY', 'Commander Ship is already away on a raid', 409);
+      }
+      if (!away) carriedCommander = ship;
+    }
     const mods = { boost: fleetSpeedMult(origin.orbit) * raidSpeedMult(originTechs), tech: await techOf(tx, origin.playerId) };
     const chosenPace = pace ?? 1;
     if (!isMissionPace(chosenPace)) {
@@ -462,14 +482,19 @@ export async function launchAttack(
     // The Beacon in orbit, if there is one. D25.
     const tech = mods.tech;
     const escortTime = escort?.bonuses.time ?? 1;
-    const oneWay = fleetTravelExact(dist, requested, { ...mods, pace: chosenPace }) * escortTime;
+    const travel = fleetTravelExact(dist, requested, { ...mods, pace: chosenPace }) * escortTime;
+    // A commander's first raids on abandoned bases fly in a minute (owner 2026-12-26); the return takes as long as the way out.
+    const oneWay = originBase
+      ? raidMinutes(travel, { neutral: target.kind === 'NEUTRAL', pace: chosenPace, left: await quickRaidsOf(tx, originBase.accountId) })
+      : travel;
     const arriveAt = addMinutes(origin.now, oneWay);
+    if (target.kind === 'PIRATE') await assertPiratesStay(tx, targetPlanetId, arriveAt);
     // Nothing hostile lands in a planned maintenance window (F0.9, K7).
     await assertLandsOutsideMaintenance(tx, [arriveAt]);
     // A fleet takes up orbit over a base the moment it arrives; any other raid is settled after its engagement.
     const resolveAt = onBase ? arriveAt : new Date(engagementEndsAt(arriveAt.getTime()));
     // Home at the same pace it went out (owner, 2026-10-06): the round trip is two equal legs.
-    const homeward = fleetTravelExact(dist, requested, { ...mods, pace: chosenPace }) * escortTime;
+    const homeward = oneWay;
     const homeAt = addMinutes(resolveAt, homeward);
     await assertRadiationSafe(tx, {
       seasonId: origin.seasonId, from: origin, to: target, departAt: origin.now, arriveAt,
@@ -542,9 +567,16 @@ export async function launchAttack(
         departAt: origin.now,
         arriveAt,
         appliedCapsules: applied,
+        avengesRaidId,
         ...(carriedCapsules ? { battleCapsules: carriedCapsules } : {}),
+        ...(carriedCommander ? { commander: carriedCommander } : {}),
       })
       .returning();
+    // The auto-attack switch as the launch showed it is written down: a fleet out without it left before there was one (`fleetAttacksAlone`).
+    if (originBase) {
+      await tx.update(v2Bases).set({ doc: sql`jsonb_set(${v2Bases.doc}, '{autoAttack}', 'true')`, version: sql`${v2Bases.version} + 1`, updatedAt: origin.now })
+        .where(and(eq(v2Bases.accountId, originBase.accountId), sql`${v2Bases.doc} -> 'autoAttack' is null`));
+    }
     await attachAdmiral(tx, escort?.id, 'mission', mission!.id);
     await markProgress(tx, origin.playerId, origin.now); // D212
 

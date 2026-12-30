@@ -19,8 +19,10 @@ import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queu
 import { V2_EVENT_KINDS } from './engineMode.js';
 import { pruneV2MockBattles, sweepV2MockBattles } from '../services/v2/mockBattles.js';
 import { sweepV2Raids } from '../services/v2/raids.js';
+import { sweepV2Pirates } from '../services/v2/pirates.js';
 import { sweepAccountTraces } from '../services/v2/referrals.js';
 import { sweepBattleShares } from '../services/v2/battleShare.js';
+import { sweepV2Signals } from '../services/v2/signal.js';
 import { sweepV2SilentSpace } from '../services/v2/silentSpace.js';
 import { STARTER_HANDLERS } from './starterHandlers.js';
 import { claimDueStarter, completeStarter, failStarter, nextDueStarterAt, reapStarter } from './starterQueue.js';
@@ -140,6 +142,8 @@ export interface WorkerStatus {
  * be something to find.
  */
 const SWEEP_EVERY_MS = 30_000;
+/** A pirate fleet comes and goes on the hour's scale; its last seconds need no more than this. */
+const V2_PIRATES_EVERY_MS = 5_000;
 const STARTER_RETENTION_EVERY_MS = 60 * 60 * 1000;
 /** The rewarded-ad ledger keeps days, so an hourly trim is plenty. */
 const AD_PRUNE_EVERY_MS = 60 * 60 * 1000;
@@ -189,6 +193,7 @@ export class EventWorker {
   private silentSpaceAt = -Infinity;
   private silentSpaceTask: Promise<void> | null = null;
   private v2SilentSpaceAt = -Infinity;
+  private v2PiratesAt = -Infinity;
   private mediaDeletionTask: Promise<void> | null = null;
   private battleShareTask: Promise<void> | null = null;
   private battleShareAt = -Infinity;
@@ -286,6 +291,14 @@ export class EventWorker {
       } catch (err) {
         this.log.error({ err }, 'v2 raid sweep failed; the next tick tries again');
       }
+      if (now.getTime() - this.v2PiratesAt >= V2_PIRATES_EVERY_MS) {
+        this.v2PiratesAt = now.getTime();
+        try {
+          await sweepV2Pirates(this.db, this.clock);
+        } catch (err) {
+          this.log.error({ err }, 'v2 pirate sweep failed; the next one tries again');
+        }
+      }
       try {
         await sweepV2MockBattles(this.db, this.clock);
       } catch (err) {
@@ -308,6 +321,11 @@ export class EventWorker {
         } catch (err) {
           this.log.error({ err }, 'v2 Silent Space, trace or old mock battle sweep failed; the next one tries again');
         }
+      }
+      if (now.getTime() - this.unknownSignalSweepAt >= 60_000) {
+        this.unknownSignalSweepAt = now.getTime();
+        try { await sweepV2Signals(this.db, this.clock); }
+        catch (err) { this.log.error({ err }, 'v2 signal sweep failed; the next one tries again'); }
       }
       this.startBackgroundMaintenance(now);
       this.maintainedAt = new Date();

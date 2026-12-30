@@ -72,6 +72,11 @@ export const GUN_BASE: Readonly<Record<(typeof GUN_TYPES)[number], number>> = {
   BASTION: 40, HARPOON: 39.4, MORTAR: 8.4, THORN: 24.5, ARC_PYLON: 57.6,
 };
 /**
+ * How much more a gun deals than that (engine v5.1, owner 2026-12-26: "sadece üs üzerindeki savunmaları ... birazcık saldırı
+ * gücünü birazcık can miktarlarını arttır yeter"). With GUN_HP_TUNE, the two numbers that say how strong the guns are.
+ */
+export const GUN_DAMAGE_TUNE = 1.1;
+/**
  * Defences paid in crystal instead of CoC's alloy, so a base spends about as much of each metal (G6). The other guns went
  * back to alloy (owner 2026-12-22): with walls hidden every gun in crystal asked 5.4 crystal for one alloy at KM 10.
  */
@@ -82,9 +87,11 @@ const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>(['MORTAR',
  * CoC-like rows gave wall hp per unit of fleet ×7.7 from KM2 to KM8, and at KM8 ships spent half the siege at walls.
  */
 export const WALL_BASE = 950;
-/** Every CoC building but a wall stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
+/** Every CoC building but a wall and a gun stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
  *  Astera's own buildings keep the hp they were given. */
 export const BUILDING_HP_TUNE = 0.85;
+/** The share a gun stands of its hp: a tenth more than the other buildings (engine v5.1, owner 2026-12-26). */
+export const GUN_HP_TUNE = 0.935;
 /** Walls may be paid in either alloy or crystal at every level (G6). */
 const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l): CocLevel => ({
   ...l, resource: 'ALLOY', altResource: 'CRYSTAL', hp: Math.round(WALL_BASE * levelMult(l.level)),
@@ -93,8 +100,8 @@ const TUNED_GUN_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Obj
   GUN_TYPES.map((type) => [type, COC_BUILDINGS[type].levels.map((l): CocLevel => ({
     ...l,
     ...(CRYSTAL_PAID.has(type) ? { resource: 'CRYSTAL' as const } : {}),
-    ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * BUILDING_HP_TUNE) }),
-    ...(l.dps === undefined ? {} : { dps: Math.round(GUN_BASE[type] * levelMult(l.level) * 10) / 10 }),
+    ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * GUN_HP_TUNE) }),
+    ...(l.dps === undefined ? {} : { dps: Math.round(GUN_BASE[type] * GUN_DAMAGE_TUNE * levelMult(l.level) * 10) / 10 }),
   }))]),
 );
 const TRAP_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(

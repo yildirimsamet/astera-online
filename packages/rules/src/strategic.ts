@@ -223,7 +223,7 @@ export interface NeutralLayout {
  * A deterministic profile seed chooses the first point; distance then keeps every
  * early census spread over the sphere instead of walking down Fibonacci latitude.
  */
-function farthestNeutralOrder(slots: readonly NeutralSlot[]): NeutralSlot[] {
+function farthestNeutralOrder<T extends Pick<NeutralSlot, 'slot' | 'profileSeed'>>(slots: readonly T[]): T[] {
   if (slots.length === 0) return [];
   const remaining = [...slots].toSorted(
     (a, b) => a.profileSeed - b.profileSeed || a.slot.index - b.slot.index,
@@ -264,6 +264,17 @@ export function neutralOpeningOrder(
   return ([1, 2, 3] as const).flatMap(
     (tier) => farthestNeutralOrder(selected.filter((entry) => entry.tier === tier)),
   );
+}
+
+/**
+ * The addresses kept for the server's commanders, spread over the sphere in the same way. A base server seats nobody there:
+ * its KM 1 abandoned bases stand on them, close inside the commanders' own shell (owner 2026-12-26).
+ */
+export function reservedShellOrder(seed: number, slots: readonly PlanetSlot[]): Pick<NeutralSlot, 'slot' | 'profileSeed'>[] {
+  const { capitalSlots, botSlots } = MULTI_WORLD;
+  return farthestNeutralOrder(slots
+    .filter((slot) => slot.index >= capitalSlots && slot.index < capitalSlots + botSlots)
+    .map((slot) => ({ slot, profileSeed: profileSeed(seed, slot.index) })));
 }
 
 /** Stable 32-bit profile identity; never consumes the galaxy generator's random stream. */

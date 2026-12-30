@@ -2,10 +2,10 @@ import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { useV2Base } from '../v2base/baseQuery.js';
 import { PushAsk } from '../v2base/PushAsk.js';
-import { useReferrals } from '../v2base/invites/useReferrals.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
-import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
+import { fleetAttacksAlone } from '@astera/rules/base2d';
+import { FoughtCall, OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
 import { raidStatus } from '../v2base/raidModel.js';
 import { raidPhase } from '../lib/nowLine.js';
 import { useStarterGoal, useStarterLesson } from '../starter/tutorial/visualGoal.js';
@@ -78,6 +78,9 @@ import { NextSeason } from '../ui/NextSeason.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monumentFinderTargets } from '../galaxy/monuments.js';
+import { BaseSignalChip, SignalFocusHost } from './BaseSignalHud.js';
+import { PirateFleetChip, PirateFleetFocusHost } from './PirateFleetHud.js';
+import { firstSignal } from '../lib/baseSignal.js';
 import { UnknownSignalHud } from './UnknownSignalHud.js';
 import { subscribeUnknownSignal } from '../lib/unknownSignal.js';
 import { subscribeClanAlarm } from '../lib/clanAlarmDoor.js';
@@ -111,6 +114,7 @@ import {
   useSettlement,
   useCapsuleStock,
   useMonuments,
+  useBaseSignals,
   useUnknownSignals,
   useUnknownSignalActions,
   useUnknownSignalDetail,
@@ -118,7 +122,7 @@ import {
   useCollect,
   useNotifications,
   useDailyQuests,
-  useGoalRewardsWaiting,
+  useGiftWaiting,
 } from '../api/queries.js';
 import type {
   AsteroidView,
@@ -546,7 +550,9 @@ export function GalaxyView({
   const intel = useIntel();
   const season = useSeason();
   const monumentCatalog = useMonuments(hpRadiationApplies(planet.data?.rulesetVersion ?? 0));
-  const personalSignals = useUnknownSignals();
+  const personalSignals = useUnknownSignals(!baseGame);
+  const nearSignals = useBaseSignals(baseGame).data;
+  const pirateFleets = galaxy.data?.pirates;
   const newcomerScenario = useNewcomerScenario(!ship);
   const scenario = newcomerScenario.data?.scenario ?? null;
   const arrivalPending = useQuery({ ...arrivalQuery(api), enabled: !ship && scenario?.step === 'LANDING' }).data?.arrival ?? null;
@@ -589,7 +595,7 @@ export function GalaxyView({
   const now = useNow(5_000);
   // F2: clanmate worlds under a raid, ringed on the map from the reader's own bell.
   const bell = useNotifications();
-  const rewardsWaiting = useGoalRewardsWaiting() + (useReferrals().data?.claimable ?? 0);
+  const rewardsWaiting = useGiftWaiting();
   /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on the Daily tab. */
   const dailyQuests = useDailyQuests(!baseGame);
   const dailyKey = baseGame ? null : dailyQuestsKey(dailyQuests.data);
@@ -713,10 +719,11 @@ export function GalaxyView({
 
   const [focus, setFocus] = useState<Focus | null>(null);
   const focusedSignalId = focus?.kind === 'unknownSignal' ? focus.id : null;
-  const signalDetail = useUnknownSignalDetail(focusedSignalId, !personalSignals.data?.signals.some(row => row.id === focusedSignalId));
+  const signalDetail = useUnknownSignalDetail(baseGame ? null : focusedSignalId, !personalSignals.data?.signals.some(row => row.id === focusedSignalId));
   const signalData = useMemo(() => signalDetail.data && focusedSignalId && !personalSignals.data?.signals.some(row => row.id === focusedSignalId)
     ? { ...personalSignals.data, signals: [...personalSignals.data?.signals ?? [], signalDetail.data.signal] } : personalSignals.data,
     [personalSignals.data, signalDetail.data, focusedSignalId]);
+  const signalDetected = useCallback(() => { say(t('unknownSignal.detected')); }, [say, t]);
   useEffect(() => subscribeUnknownSignal(id => { onPanel(null); setFocus({ kind: 'unknownSignal', id }); }), [onPanel]);
   useEffect(() => { signalActions.send.reset(); signalActions.recall.reset(); }, [focusedSignalId]);
   const [clanInitialTab, setClanInitialTab] = useState<'overview' | 'war'>('overview');
@@ -802,6 +809,10 @@ export function GalaxyView({
    * the whole point of it opening closed.
    */
   const [detail, setDetail] = useState(false);
+  // The first signal ever says what to do with it until its card is opened (owner 2026-12-26).
+  const baseSignals = useMemo(() => (nearSignals
+    ? { signals: nearSignals.signals, hint: !(detail && focusedSignalId !== null) && nearSignals.signals.some((signal) => signal.status === 'open' && firstSignal(signal.id)) } : undefined),
+    [nearSignals, focusedSignalId, detail]);
   const [attacking, setAttacking] = useState(false);
   const [fleetLeft, setFleetLeft] = useState(false);
   // STARTER ONLY (owner playtest 2026-11-06): a probe, fleet or Prospector leaving the ship takes the
@@ -1357,6 +1368,7 @@ export function GalaxyView({
     ),
   );
 
+  const pirateTarget = focus?.kind === 'pirateFleet' ? pirateFleets?.find((fleet) => fleet.id === focus.id) : undefined;
   const selected = focus?.kind === 'planet' ? planets.find((p) => p.id === focus.id) : undefined;
   const selectedClanId = selected?.clan?.id;
   const clanTarget = clanTargetDecision({
@@ -1415,7 +1427,7 @@ export function GalaxyView({
   };
   const moonsAvailable = season.data?.features?.moons === true;
   const arenaAvailable = onEnterArena !== undefined;
-  const commanderShip = useCommanderShip(arenaAvailable);
+  const commanderShip = useCommanderShip(arenaAvailable || baseGame);
   const park = parkedShip(commanderShip.data, Date.now());
   const homeward = homewardShip(commanderShip.data, Date.now());
 
@@ -1515,6 +1527,7 @@ export function GalaxyView({
     if (gate.kind === 'build') { setRequestedPlanetGroup(gate.group); setRequestedItem(gate.item); onPanel('planet'); return; }
     onPanel(null);
     game?.toGalaxy();
+    if (gate.kind === 'galaxy') return;
     if (gate.kind === 'probe') {
       const id = probeTarget(planets, activeWorldPosition);
       if (id) focusPlanet(id);
@@ -1603,6 +1616,8 @@ export function GalaxyView({
   };
   /** A fleet of yours over its target is called here (v2 H1). */
   const called = game ? orbitCall(game.raids) : null;
+  const fought = game?.fought ?? null;
+  const attacksAlone = fleetAttacksAlone(useV2Base(game !== null).data?.doc ?? {});
   const raids = game?.raids;
   /** Your raids whose battle is on: their fleets wear the attack sign over the base (owner 2026-12-24). */
   const fighting = useMemo(() => new Set((raids ?? []).filter((r) => r.role === 'ATTACKER' && r.status === 'ACTIVE').map((r) => r.missionId)), [raids]);
@@ -1704,6 +1719,8 @@ export function GalaxyView({
         moonBuildPlanetIds={moonBuildPlanetIds}
         focusDistanceOverride={moonWarps.length > 0 ? 15.5 : moonScans.length > 0 ? 11.5 : undefined}
         unknownSignals={signalData?.signals}
+        baseSignals={baseSignals}
+        pirateFleets={pirateFleets}
         furnaceOverload={furnaceOverload}
         clanAlarms={clanAlarms}
         unknownSignalRadar={focusedSignalId ? personalSignals.data?.radar ?? undefined : undefined}
@@ -1732,7 +1749,11 @@ export function GalaxyView({
         aegisLevel={planet.data?.instruments.AEGIS ?? 0}
         parkedShip={park}
         homewardShip={homeward}
-        onOpenShip={() => { if (!onBase) onPanel('ship'); }}
+        onOpenShip={() => {
+          if (onBase) return;
+          if (game) game.openBase();
+          else onPanel('ship');
+        }}
         onOpenCommander={(node) => {
           if (onBase) return;
           if (node.controllerPlayerId !== undefined) setLegacyOf({ playerId: node.controllerPlayerId, name: node.owner });
@@ -1773,6 +1794,11 @@ export function GalaxyView({
       <div data-galaxy-top-corners="" style={{ paddingTop: 'calc(var(--v2-top-h, 0px) + var(--v2-float-h, 0px))' }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[var(--gk-gutter)] pb-2" {...(onBase ? { 'data-on-base': game.handsOn ? 'busy' : '' } : {})}>
         {/* Under the status column the top bar's float hangs on the left (H1): the events stack below it. */}
         <div data-hud-tour="status" style={{ marginTop: 'calc(var(--v2-badges-h, 0px) + 2px)' }} className="gk-hudcol pointer-events-none flex min-w-0 flex-col items-start gap-1">
+          {baseGame && <BaseSignalChip data={nearSignals} onDetected={signalDetected}
+            onFocus={(id) => { onPanel(null); onFocus({ kind: 'unknownSignal', id }); }} />}
+          {baseGame && pirateFleets && activeWorldPosition && <PirateFleetChip fleets={pirateFleets} from={activeWorldPosition}
+            focusedId={focus?.kind === 'pirateFleet' ? focus.id : null}
+            onFocus={(id) => { onPanel(null); onFocus({ kind: 'pirateFleet', id }); }} />}
           <UnknownSignalHud data={signalData} planet={planet.data} worlds={worlds}
             focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
             busy={signalActions.send.isPending || signalActions.recall.isPending}
@@ -2007,6 +2033,14 @@ export function GalaxyView({
         />
       )}
 
+      {baseGame && !coachFocus && !sheetHeld && focus?.kind === 'unknownSignal' && (
+        <SignalFocusHost key={focus.id} id={focus.id} data={nearSignals} runs={runs} open={detail} onToggle={toggle} onClose={close} />
+      )}
+
+      {baseGame && !coachFocus && !sheetHeld && !attacking && focus?.kind === 'pirateFleet' && (
+        <PirateFleetFocusHost key={focus.id} fleet={pirateFleets?.find((fleet) => fleet.id === focus.id)} loaded={galaxy.data !== undefined} open={detail} onToggle={toggle} onClose={close} onAttack={() => { setAttacking(true); }} />
+      )}
+
       {!coachFocus && !sheetHeld && focus?.kind === 'asteroid' && season.data && (
         <AsteroidFocusHost
           rock={asteroids.find((a) => a.id === focus.id)}
@@ -2144,6 +2178,8 @@ export function GalaxyView({
           const orbit = over && phase && game ? {
             phase,
             waiting: phase === 'ORBIT' && over.busy,
+            auto: attacksAlone,
+            ...(raidStatus(over, now).canJoin ? { onJoin: () => { close(); game.attack(over); } } : {}),
             endsAt: phase === 'ORBIT' && !over.busy ? Date.parse(over.orbitExpiresAt) : null,
             ...(phase === 'ORBIT' && !over.busy ? { onAttack: () => { close(); game.attack(over); } } : {}),
             ...(phase !== 'FIGHTING' ? { onRecall: () => { game.abort(over); }, recalling: game.aborting === over.id } : {}),
@@ -2267,8 +2303,11 @@ export function GalaxyView({
       {slotShown && hudStage >= 3 && planet.data && season.data && (
         <ContextSlot
           {...(called && game ? { orbit: {
-            card: <OrbitCall key={called.id} raid={called} world={threads[calledIndex]?.targetName} now={now} onAttack={() => { game.attack(called); }} onLook={lookAtCalled} />,
-            pill: raidStatus(called, now).canAttack ? <OrbitPill raid={called} now={now} onPress={() => { close(); game.attack(called); }} /> : null,
+            card: <OrbitCall key={called.id} auto={attacksAlone} raid={called} world={threads[calledIndex]?.targetName} now={now} onAttack={() => { game.attack(called); }} onLook={lookAtCalled} />,
+            pill: raidStatus(called, now).canAttack || raidStatus(called, now).canJoin ? <OrbitPill raid={called} now={now} onPress={() => { close(); game.attack(called); }} /> : null,
+          } } : fought && game ? { orbit: {
+            card: <FoughtCall key={fought.id} entry={fought} onOpen={() => { void game.seeResult?.(fought.id); }} onClose={() => { game.putAway?.(); }} />,
+            pill: null,
           } } : {})}
           {...(cornerButtons ? { corner: cornerButtons } : {})}
           {...(showOnboarding ? { onboarding: <NewcomerScenarioCard /> } : {})}
@@ -2843,6 +2882,14 @@ export function GalaxyView({
 
 
       <PushAsk moment={fleetLeft ? 'fleet' : null} onClose={() => { setFleetLeft(false); }} />
+      {baseGame && panel !== 'recap' && attacking && pirateTarget && planet.data && (
+        <div data-launch-sheet>
+          <Suspense fallback={null}>
+            <BaseLaunchSheet planet={planet.data} target={pirateTarget} title={pirateTarget.name} leavesAt={pirateTarget.leavesAt}
+              onClose={() => { setAttacking(false); }} onLaunched={() => { close(); setFleetLeft(true); }} />
+          </Suspense>
+        </div>
+      )}
       {panel !== 'recap' && attacking && selected && planet.data && (
         // Marked for the onboarding gate (D56): it is opened BY a gated control,
         // so sealing it would trap the player inside the commitment they were

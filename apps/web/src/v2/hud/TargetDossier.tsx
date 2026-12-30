@@ -14,6 +14,7 @@ import {
   type Fleet,
   type MoonRarity,
 } from '@astera/rules';
+import { raidMinutes } from '@astera/rules/base2d';
 import type { GalaxyPlanet, IntelView, PlanetView, Report } from '../../api/schemas.js';
 import { useMoonT } from '../../i18n/moon.js';
 import { MoonProbeSection } from '../../screens/MoonControls.js';
@@ -62,6 +63,8 @@ export interface TargetDossierProps {
   ownPeakCore?: number | null;
   /** Public moon data for this world when moons are active on the galaxy. */
   moon?: { cracks: number; lastHitAt: Date | null; rarity?: MoonRarity } | null;
+  /** Over an abandoned base: the one-minute first raids left (owner 2026-12-26). */
+  quickRaids?: number;
 }
 
 /** The mark's own colour, on the chip that states or toggles it (D183). */
@@ -87,7 +90,7 @@ const answer = (): void => {
  * The readings come from the same hook the launch uses (`useTargetReading`), so what
  * this page promises and what the launch then draws cannot disagree.
  */
-export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, rival, ownPeakCore = null, moon = null }: TargetDossierProps) {
+export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, rival, ownPeakCore = null, moon = null, quickRaids = 0 }: TargetDossierProps) {
   const { t } = useTranslation();
   const tMoon = useMoonT();
   const [bandOpen, setBandOpen] = useState(false);
@@ -118,7 +121,8 @@ export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, 
   const development = read.facts.find((fact) => fact.key === 'development');
   const tierBand = development?.note === undefined ? null : { value: development.value, note: development.note };
   const range = Math.round(distance(planet.planet.position, target.position));
-  const reach = fleetCount(wing) > 0 ? reachMinutes(planet.planet.position, target.position, wing, mods, 'combat') : null;
+  const flight = fleetCount(wing) > 0 ? reachMinutes(planet.planet.position, target.position, wing, mods, 'combat') : null;
+  const reach = flight === null ? null : raidMinutes(flight, { neutral: true, pace: 1, left: quickRaids });
   // Over a base (v2 G6b) the probe's own loot line is the reading; the old haul estimate is not a base's.
   const loot = reading.report?.base ? null : lootEstimate(reading.report, fleetCargo(wing, mods.tech));
   const band = (low: number, high: number): string =>

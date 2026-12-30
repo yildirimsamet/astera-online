@@ -17,7 +17,8 @@ export const admiralOpen = (season: { rulesetVersion: number; admiralStartsAt: D
   !baseApplies(season.rulesetVersion) && (admiralApplies(season.rulesetVersion) || (season.admiralStartsAt !== null && now >= season.admiralStartsAt));
 export interface AdmiralBonuses { damage: number; hull: number; time: number; fuel: number }
 export type AdmiralFlightKind = 'mission' | 'pirate' | 'mining' | 'trade' | 'convoy' | 'monument' | 'signal' | 'defence';
-export interface AdmiralSnapshot { ship: ShipClass; level: number }
+/** `hurt`: it fell in its battle and flies home damaged (v2). */
+export interface AdmiralSnapshot { ship: ShipClass; level: number; hurt?: true }
 
 /** These multipliers sit outside research; they never raise or consume its 25% ceiling. */
 export function admiralBonuses(ship: ShipClass, level: number): AdmiralBonuses {

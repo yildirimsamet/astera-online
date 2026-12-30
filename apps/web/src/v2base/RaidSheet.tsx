@@ -10,7 +10,9 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { raidStatus } from './raidModel.js';
+import { AutoAttackSwitch } from './AutoAttackSwitch.js';
+import { attackWon } from './outcome.js';
+import { raidStatus, turnedWhy } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 
 const refusalOf = (error: unknown): Refusal => ({ code: error instanceof ApiError ? error.code : 'NETWORK' });
@@ -20,13 +22,13 @@ export function RaidSheet({ raid, now, onRefused, onAttack, onClose }: {
   raid: RaidView;
   now: number;
   onRefused: (r: Refusal) => void;
-  /** The fleet waits in orbit: open the live raid. */
+  /** The fleet waits in orbit, or fights alone: open the live raid. */
   onAttack: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <Sheet kit={{ tone: 'hostile' }} title={raid.opponent} {...(raid.neutral === true ? { titleLang: 'en' } : {})} eyebrow={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'hostile' }} title={raid.opponent} eyebrow={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
       <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} />
     </Sheet>
   );
@@ -46,12 +48,13 @@ function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number
     },
     onError: (error) => { onRefused(refusalOf(error)); void client.invalidateQueries({ queryKey: keys.v2Raids }); },
   });
-  const outcome = raid.aborted ? t(`base2.raid.aborted.${raid.aborted}`)
+  const outcome = raid.aborted ? t(turnedWhy(raid, raid.aborted))
+    : raid.pirate === true && raid.result ? t(attackWon(raid.result) ? 'base2.pirate.logWon' : 'base2.pirate.logLost')
     : raid.result?.stars !== undefined ? t('base2.raid.stars', { stars: raid.result.stars, percent: raid.result.percent ?? 0 }) : null;
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
-        <SectionTag>{t(status.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${status.phase}`)}</SectionTag>
+        <SectionTag>{t(status.waiting ? 'base2.raid.waiting' : status.canJoin ? 'base2.auto.fighting' : `base2.raid.phase.${status.phase}`)}</SectionTag>
         {status.endsAt !== null && <span className="gk-num">{countdown(Math.max(0, status.endsAt - now))}</span>}
       </div>
       {outcome && <p>{outcome}</p>}
@@ -66,8 +69,9 @@ function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number
           );
         })}
       </div>
-      {status.canAttack && (
-        <GameButton tone="action" heavy glyph="attack" onPress={onAttack}>{t('base2.live.attack')}</GameButton>
+      {status.phase === 'ORBIT' && raid.role === 'ATTACKER' && <AutoAttackSwitch out />}
+      {(status.canAttack || status.canJoin) && (
+        <GameButton tone="action" heavy glyph="attack" onPress={onAttack}>{t(status.canJoin ? 'base2.auto.join' : 'base2.live.attack')}</GameButton>
       )}
       {status.canAbort && (
         // A flight thrown away on one stray tap (G-08): held, and quiet beside the attack, as on the Fleet page.

@@ -158,7 +158,7 @@ export async function faultStateOf(
 ): Promise<{ kind: 'CAPITAL' | 'COLONY' | 'NEUTRAL'; coreLevel: number; plantLevel: number; active: FaultKind[]; faultProtectedUntil: Date | null } | null> {
   const [world] = await tx.select({ kind: planets.kind, faultProtectedUntil: planets.faultProtectedUntil })
     .from(planets).where(eq(planets.id, planetId));
-  if (!world) return null;
+  if (!world || world.kind === 'PIRATE') return null;
   const [levels, active] = await Promise.all([
     tx.select().from(buildings).where(eq(buildings.planetId, planetId)),
     tx.select({ kind: planetFaults.kind }).from(planetFaults).where(eq(planetFaults.planetId, planetId)),

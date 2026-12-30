@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RaidView } from '../src/api/v2Schemas.js';
+import type { RaidLogEntry, RaidView } from '../src/api/v2Schemas.js';
+import { markAutoRaid } from '../src/v2base/autoRaid.js';
 import { galaxyCover } from '../src/lib/galaxyCover.js';
 import type { PushDestination } from '../src/platform/push.js';
 import { useContext } from 'react';
@@ -15,8 +16,9 @@ vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
 vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, logAsk, onHands, onTaken }: { shown: boolean; story: string | null; logAsk?: boolean; onHands: (busy: boolean) => void; onTaken: (taken: boolean) => void }) => <><button type="button" onClick={() => { onTaken(false); }}>base drawn</button><button type="button" data-shown={shown} data-story={story ?? ''} data-log={logAsk ?? false}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
 vi.mock('../src/v2base/GemPurchases.js', () => ({ GemPurchases: ({ ready }: { ready: boolean }) => <p>{`gems ${ready ? 'may come' : 'wait'}`}</p> }));
-vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
+vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone, onHome }: { raid: RaidView; onDone: () => void; onHome: () => void }) => <><button type="button" onClick={onDone}>{`battle ${raid.id}`}</button><button type="button" onClick={onHome}>go home</button></> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
+vi.mock('../src/v2base/AutoRaidEnd.js', () => ({ AutoRaidEnd: ({ entry, onWatch, onDone }: { entry: RaidLogEntry; onWatch: () => void; onDone: () => void }) => <><button type="button" onClick={onDone}>{`end ${entry.id}`}</button><button type="button" onClick={onWatch}>watch it</button></> }));
 vi.mock('../src/v2base/VisitScreen.js', () => ({ VisitScreen: ({ target, onClose }: { target: { planetId: string; title: string }; onClose: () => void }) => <button type="button" onClick={onClose}>{`visit ${target.planetId} ${target.title}`}</button> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
 
@@ -40,6 +42,7 @@ function Galaxy() {
       <button type="button" onClick={() => { game?.openBase(); }}>to base</button>
       <button type="button" onClick={() => { game?.toGalaxy(); }}>to galaxy</button>
       <button type="button" onClick={() => { game?.openStore('ALLOY'); }}>alloy store</button>
+      {game?.fought && <><button type="button" onClick={() => { void game.seeResult?.(game.fought?.id ?? ''); }}>{`result ${game.fought.id}`}</button><button type="button" onClick={() => { game.putAway?.(); }}>put away</button></>}
     </div>
   );
 }
@@ -50,7 +53,7 @@ const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; 
 );
 
 describe('v2 base over the galaxy', () => {
-  beforeEach(() => { api.v2Raids.mockResolvedValue([raid]); });
+  beforeEach(() => { localStorage.clear(); api.v2Raids.mockResolvedValue([raid]); api.v2RaidLog.mockResolvedValue([]); });
   afterEach(() => { cleanup(); });
 
   it('a fleet come over its target beeps twice and buzzes lightly, once (owner 2026-12-18: "dıt dıt")', async () => {
@@ -156,6 +159,19 @@ describe('v2 base over the galaxy', () => {
     expect(galaxyCover()).toBeNull();
   });
 
+  /** Opened from the galaxy, "back to base" left the player there and they missed the goal card (coordinator 2026-12-27). */
+  it('its "back to base" opens the own base, from the galaxy too', async () => {
+    const onOpen = vi.fn();
+    render(host(false, { onOpen }));
+    await screen.findByText('galaxy 1');
+    act(() => { screen.getByText('attack').click(); });
+    const home = await screen.findByText('go home');
+    expect(onOpen).not.toHaveBeenCalled();
+    act(() => { home.click(); });
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByText('battle r1')).toBeNull();
+  });
+
   it('a clan mate’s base opens over the galaxy and ends back on it (owner 2026-12-26)', async () => {
     render(host(false));
     await screen.findByText('galaxy 1');
@@ -202,5 +218,107 @@ describe('v2 base over the galaxy', () => {
     expect(screen.queryByText('base screen')).toBeNull();
     act(() => { screen.getByText('to base').click(); });
     expect(onOpen).toHaveBeenCalled();
+  });
+});
+
+/** A fleet that attacked on its own (owner 2026-12-26). */
+describe('an attack nobody leads', () => {
+  const alone: RaidView = { ...raid, status: 'ACTIVE', auto: true };
+  const over: RaidLogEntry = { ...alone, status: 'RESOLVED', result: { stars: 2, percent: 64 }, resolvedAt: '2026-12-03T12:08:00.000Z' };
+  const settle = () => act(async () => { await new Promise((done) => { setTimeout(done, 30); }); });
+  beforeEach(() => { localStorage.clear(); felt.playSound.mockClear(); api.v2Raids.mockResolvedValue([alone]); api.v2RaidLog.mockResolvedValue([]); });
+  afterEach(() => { cleanup(); });
+
+  it('never opens its battle by itself; joined on this phone, a reload comes back to it', async () => {
+    render(host(true));
+    await screen.findByText('galaxy 1');
+    await settle();
+    expect(screen.queryByText('battle r1')).toBeNull();
+    // It says so, as a fleet come over its target does.
+    expect(felt.playSound).toHaveBeenCalledWith('call');
+    cleanup();
+    markAutoRaid('r1');
+    render(host(true));
+    expect(await screen.findByText('battle r1')).toBeTruthy();
+  });
+
+  it('its result is offered once: opened and closed, it does not come back, nor after a reload', async () => {
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    render(host(true));
+    const card = await screen.findByText('result r1');
+    act(() => { card.click(); });
+    const end = await screen.findByText('end r1');
+    // The base stays under it: only the replay needs a scene of its own.
+    expect(screen.getByText('base screen')).toBeTruthy();
+    expect(screen.queryByText('result r1')).toBeNull();
+    act(() => { end.click(); });
+    expect(screen.queryByText('end r1')).toBeNull();
+    cleanup();
+    render(host(true));
+    await screen.findByText('galaxy 0');
+    await settle();
+    expect(screen.queryByText('result r1')).toBeNull();
+  });
+
+  it('its result goes back to the own base, from the galaxy too', async () => {
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    const onOpen = vi.fn();
+    render(host(false, { onOpen }));
+    const card = await screen.findByText('result r1');
+    act(() => { card.click(); });
+    const end = await screen.findByText('end r1');
+    expect(onOpen).not.toHaveBeenCalled();
+    act(() => { end.click(); });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('from its result the battle may be watched', async () => {
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    render(host(true));
+    const card = await screen.findByText('result r1');
+    act(() => { card.click(); });
+    const watch = await screen.findByText('watch it');
+    act(() => { watch.click(); });
+    expect(await screen.findByText('replay r1')).toBeTruthy();
+    expect(screen.queryByText('end r1')).toBeNull();
+  });
+
+  it('put away unopened, it is gone too', async () => {
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    render(host(true));
+    const away = await screen.findByText('put away');
+    act(() => { away.click(); });
+    expect(screen.queryByText('result r1')).toBeNull();
+    cleanup();
+    render(host(false));
+    await screen.findByText('galaxy 0');
+    await settle();
+    expect(screen.queryByText('result r1')).toBeNull();
+  });
+
+  it('a battle joined here has shown its own end: no second result', async () => {
+    markAutoRaid('r1');
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    render(host(true));
+    await screen.findByText('galaxy 0');
+    await settle();
+    expect(screen.queryByText('result r1')).toBeNull();
+  });
+
+  it('a tapped push joins the battle while it lasts, and opens the result once it is over', async () => {
+    const tapped: PushDestination = { panel: 'planet', planetId: 'p0', open: 'battle', missionId: 'm1' };
+    render(host(true, { tapped }));
+    expect(await screen.findByText('battle r1')).toBeTruthy();
+    cleanup();
+    localStorage.clear();
+    api.v2Raids.mockResolvedValue([]);
+    api.v2RaidLog.mockResolvedValue([over]);
+    render(host(true, { tapped }));
+    expect(await screen.findByText('end r1')).toBeTruthy();
   });
 });

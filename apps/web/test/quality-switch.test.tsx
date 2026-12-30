@@ -51,11 +51,11 @@ beforeEach(async () => {
 });
 
 describe('the image quality control', () => {
-  it('offers all three rungs under one name', () => {
+  it('offers every rung under one name', () => {
     show();
 
     expect(screen.getByRole('radiogroup', { name: i18n.t('menu.qualityLabel') })).toBeInTheDocument();
-    for (const rung of ['high', 'balanced', 'low'] as const) {
+    for (const rung of ['auto', 'high', 'balanced', 'low'] as const) {
       expect(screen.getByRole('radio', { name: i18n.t(`menu.quality.${rung}`) }))
         .toBeInTheDocument();
     }

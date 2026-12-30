@@ -374,10 +374,10 @@ export const vocabulary = {
     },
     SWARM: {
       name: "Essaim",
-      tag: "Cinq drones rapides",
-      role: "Un Essaim est une meute de cinq drones rapides qui chargent l’ennemi le plus proche.",
+      tag: "Trois drones rapides",
+      role: "Un Essaim est une meute de trois drones rapides qui chargent l’ennemi le plus proche.",
       pitch: "Beaucoup de petits coups submergent un vaisseau isolé. Les dégâts de zone touchent plusieurs drones à la fois.",
-      detail: "Un Essaim occupe cinq places de Hangar, une par drone. Chaque drone tombe vite ; les Bombardiers et les tourelles Épine les éclaircissent. Les drones perdus comptent comme des dégâts à la meute.",
+      detail: "Un Essaim occupe 4 places de Hangar. Chaque drone tombe vite ; les Bombardiers et les tourelles Épine les éclaircissent. Les drones perdus comptent comme des dégâts à la meute.",
     },
     BULWARK: {
       name: "Rempart",
@@ -781,7 +781,7 @@ export const notifications = {
   pirateHomeBare: 'Retour des pirates · {{count}} vaisseaux',
   pirateHomeTowed_looted: 'Retour des pirates · {{count}} vaisseaux · +{{amount}} pillés · {{hull}} capturé',
   pirateHomeTowed_empty: 'Retour des pirates · {{count}} vaisseaux · {{hull}} capturés',
-  fleetFrom: ' de {{origin}}',
+  fleetFrom: ' (cible : {{origin}})',
   probeLost: 'Votre sonde a été perdue · ce vol n\'a pas pu être effectué',
   recalled: 'L\'engin {{count}} est revenu · ce vol n\'a pas pu être effectué',
   miningRecalledHome: '{{count}} Accueil des prospecteurs · rappel terminé',

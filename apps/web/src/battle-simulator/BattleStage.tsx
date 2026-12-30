@@ -12,7 +12,7 @@ import { VESSEL_NOSE_TURN, vesselModelFile } from '../galaxy/mainSky.js';
 import { SpaceLighting } from '../galaxy/SpaceLighting.js';
 import { useGpuContext } from '../galaxy/gpuContext.js';
 import { ComposerGuard } from '../galaxy/ComposerGuard.js';
-import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
+import { useRenderPreset, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import { FiniteSceneGuard } from '../galaxy/FiniteSceneGuard.js';
 import { guardBloomRef } from '../galaxy/finiteGuard.js';
@@ -57,7 +57,7 @@ export function BattleStage(props: StageProps) {
 
 function StageAttempt({ retry, ...props }: StageProps & { retry: () => void }) {
   const { t } = useTranslation();
-  const quality = useRenderQuality(), preset = QUALITY_PRESETS[quality], dprCap = useScaledDprCap(preset.dprCap), gpu = useGpuContext();
+  const preset = useRenderPreset(), dprCap = useScaledDprCap(preset.dprCap), gpu = useGpuContext();
   useEffect(() => { if (!gpu.live) { props.onSuspend(); props.onUnavailable?.(); } }, [gpu.live, props.onSuspend, props.onUnavailable]);
   const recovery = <div className="sim-stage-message" role="status"><p>{t(gpu.live ? 'simulator.stageFailed' : 'simulator.gpuLost')}</p>
     <button type="button" onClick={retry}>{t('simulator.reopenStage')}</button></div>;
@@ -74,7 +74,7 @@ function StageAttempt({ retry, ...props }: StageProps & { retry: () => void }) {
       <Stars radius={130} depth={80} count={1300} factor={3} saturation={.1} fade speed={0} />
       <PlaybackFrames clock={props.clock} time={props.time} playing={props.playing} />
       <Suspense fallback={null}><BattleWorld {...props} /></Suspense>
-      {gpu.live && <ComposerGuard key={`${gpu.epoch}:${quality}`}><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
+      {gpu.live && <ComposerGuard key={`${gpu.epoch}:${dprCap}`}><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
         <FiniteSceneGuard /><Bloom ref={guardBloomRef} intensity={.65} luminanceThreshold={.9} luminanceSmoothing={.25} mipmapBlur />
         <Vignette eskil={false} offset={.28} darkness={.58} />
       </EffectComposer></ComposerGuard>}

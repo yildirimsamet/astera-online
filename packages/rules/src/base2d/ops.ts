@@ -2,6 +2,7 @@ import { TUTORIAL_MARKS, buyDock, clearObstacle, econWithTech, moveItem, moveMan
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type LabCapsuleType } from './capsules.js';
+import { promoteCommander, selectCommanderHull, type CommanderHull } from './commander.js';
 import { finishModuleNow, setLoadout, startModule, type ModuleId } from './modules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
@@ -46,8 +47,14 @@ export type BaseCommand =
   | { kind: 'SET_LOADOUT'; ship: ShipType; modules: ModuleId[] }
   /** How the home fleet lines up on the field against a raid (meydan plan 2026-12-06): free, instant. */
   | { kind: 'FORMATION'; formation: Formation }
+  /** Whether a fleet nobody commands in time attacks on its own (owner 2026-12-26): free, instant, also while one is out. */
+  | { kind: 'AUTO_ATTACK'; on: boolean }
   /** Onboarding lessons passed (free, instant): a mark only ever turns on. */
-  | { kind: 'TUTORIAL'; marks: TutorialMarks };
+  | { kind: 'TUTORIAL'; marks: TutorialMarks }
+  /** Choose the Commander Ship's hull, once and for good (free, instant). */
+  | { kind: 'SELECT_COMMANDER'; hull: CommanderHull }
+  /** Promote Commander Ship to next level (instant, consumes XP + resources). */
+  | { kind: 'PROMOTE_COMMANDER' };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -145,6 +152,8 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return rebuildShips(doc, cmd.ship, cmd.count, now);
     case 'FORMATION':
       return { ok: true, doc: { ...doc, formation: cmd.formation } };
+    case 'AUTO_ATTACK':
+      return { ok: true, doc: { ...doc, autoAttack: cmd.on } };
     case 'TUTORIAL': {
       const tutorial: TutorialMarks = { ...doc.tutorial };
       for (const mark of TUTORIAL_MARKS) if (cmd.marks[mark] === true) tutorial[mark] = true;
@@ -169,5 +178,9 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       const r = setLoadout(doc, cmd.ship, cmd.modules);
       return r.ok || r.code !== 'TOO_MANY' ? r : { ok: false, code: r.code, params: { slots: r.slots } };
     }
+    case 'SELECT_COMMANDER':
+      return selectCommanderHull(doc, cmd.hull);
+    case 'PROMOTE_COMMANDER':
+      return promoteCommander(doc);
   }
 }

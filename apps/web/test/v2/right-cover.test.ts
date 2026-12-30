@@ -43,6 +43,6 @@ describe('what a page covers on the right of the galaxy', () => {
 describe('the galaxy canvas', () => {
   it('shifts its view by what a page covers', () => {
     const source = readFileSync('src/galaxy/GalaxyCanvas.tsx', 'utf8');
-    expect(source).toMatch(/<ViewOffset \/>/);
+    expect(source).toMatch(/<ViewOffset overCard=\{meeting !== null\} \/>/);
   });
 });

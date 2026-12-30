@@ -60,7 +60,7 @@ export async function battleShareView(db: Db, accountId: string, now: Date): Pro
   const [won] = await db.select({ raidId: v2Raids.id, result: v2Raids.result }).from(v2Raids).where(and(
     eq(v2Raids.attackerAccountId, accountId), eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.engineVersion, V2_ENGINE_VERSION),
     gte(v2Raids.resolvedAt, new Date(now.getTime() - FILM_MS)), sql`(${v2Raids.result} ->> 'stars')::int > 0`,
-    sql`jsonb_path_exists(${v2Raids.snapshot}, '$.garrisons[*].ships[*]')`,
+    sql`(jsonb_path_exists(${v2Raids.snapshot}, '$.garrisons[*].ships[*]') OR (${v2Raids.snapshot} ? 'defenderCommander'))`,
   )).orderBy(desc(v2Raids.resolvedAt)).limit(1);
   const thisWeek = shares.filter((s) => s.week === week);
   const waiting = shares.find((s) => s.state === 'WAITING');

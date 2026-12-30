@@ -4,9 +4,9 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, SIGNAL, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, moduleSlots, needsFor, nodeCost, raisedBy as raised, raisedHp, rampCharges, repairSpeed, researchStep, siegeBoosts,
-  treeNodeMaxLevel, weaponsOf, type BaseItemType, type LabCapsuleType, type ModuleId, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
+  treeNodeMaxLevel, weaponsOf, type BaseItemType, type CommanderHull, type LabCapsuleType, type ModuleId, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 
 /**
@@ -18,11 +18,12 @@ export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' |
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
-export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar' | 'padCarries'; level?: number; params?: Record<string, number> }
+export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'signalFound' | 'signalKind' | 'signalAmount' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar' | 'padCarries'; level?: number; params?: Record<string, number> }
 /** A thing the next level brings: a building and how many more, a ship (the Lab: the level it may be raised to), a capsule, a ship part, a research. */
 export type Unlock =
   | { kind: 'BUILDING'; type: BaseItemType; more: number }
   | { kind: 'SHIP'; ship: ShipType; level?: number }
+  | { kind: 'COMMANDER'; hull: CommanderHull }
   | { kind: 'CAPSULE'; capsule: LabCapsuleType }
   | { kind: 'PART'; part: ModuleId }
   | { kind: 'NODE'; node: TreeNodeId; level: number };
@@ -39,8 +40,11 @@ const raisedBy = (max: number, lab: number, needs: (toLevel: number) => number |
 function unlocksOf(type: BaseItemType, level: number): Unlock[] {
   switch (type) {
     case 'COMMAND_CENTER':
-      return Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType).filter((t) => !V2_HIDDEN_BUILDINGS.has(t))
-        .flatMap((t): Unlock[] => { const more = limitAt(t, level) - limitAt(t, level - 1); return more > 0 ? [{ kind: 'BUILDING', type: t, more }] : []; });
+      return [
+        ...Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType).filter((t) => !V2_HIDDEN_BUILDINGS.has(t))
+          .flatMap((t): Unlock[] => { const more = limitAt(t, level) - limitAt(t, level - 1); return more > 0 ? [{ kind: 'BUILDING', type: t, more }] : []; }),
+        ...(level === COMMAND_PAD_SPEC.km ? COMMANDER_HULLS.map((hull): Unlock => ({ kind: 'COMMANDER', hull })) : []),
+      ];
     case 'SHIPYARD':
       return SHIP_TYPES.filter((ship) => SHIPS[ship].shipyardLevel === level).map((ship) => ({ kind: 'SHIP', ship }));
     case 'CAPSULE_LAB':
@@ -101,6 +105,9 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
     const from = (reveals: (l: number) => boolean) => levels.findIndex((_, i) => reveals(i + 1)) + 1;
     notes.push(radarRevealsSize(level) ? { key: 'radarSize' } : { key: 'radarSize', level: from(radarRevealsSize) });
     notes.push(radarRevealsOrigin(level) ? { key: 'radarOrigin' } : { key: 'radarOrigin', level: from(radarRevealsOrigin) });
+    // The signals it finds near the base, and how much of each it reads (owner 2026-12-26).
+    notes.push({ key: 'signalFound' });
+    notes.push({ key: 'signalKind', ...(level < SIGNAL.kindFrom ? { level: SIGNAL.kindFrom } : {}) }, { key: 'signalAmount', ...(level < SIGNAL.amountFrom ? { level: SIGNAL.amountFrom } : {}) });
   }
   if (type === 'PROBE_BATTERY') {
     const battery = (l: number) => PROBE_DEFENCE.levels[l - 1];

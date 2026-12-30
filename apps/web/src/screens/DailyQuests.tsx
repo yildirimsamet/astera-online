@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DAILY_QUESTS, type DailyQuestId } from '@astera/rules';
+import { isDailyJob, type DailyJobId } from '@astera/rules/base2d';
+import { ApiError } from '../api/client.js';
 import { useClaimDailyQuest, useDailyQuests } from '../api/queries.js';
 import { CostLine, GameButton, Glyph, InfoPeek, ProgressBar, type GlyphId } from '../game-ui/index.js';
 import { dailyQuestGate } from '../lib/dailyQuests.js';
@@ -11,6 +13,7 @@ import type { RewardGate } from '../lib/rewardGates.js';
 import { playSound } from '../lib/sound.js';
 import { roughDuration, useNow } from '../lib/time.js';
 import { describe, useToast } from '../ui/Toast.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import './daily-quests.css';
 
 /*
@@ -23,21 +26,24 @@ import './daily-quests.css';
   - Why: a day's list is four acts you could do; a lamp that lights when you do one, and a bar that
     crosses when the list is whole, is what finishing looks like.
 */
-const MARK: Record<DailyQuestId, GlyphId> = { PROBES: 'eye', RIFT: 'worm', PIRATE: 'pirate', ASTEROID: 'asteroid' };
+type QuestId = DailyQuestId | DailyJobId;
+const MARK: Record<QuestId, GlyphId> = { PROBES: 'eye', RIFT: 'worm', PIRATE: 'pirate', ASTEROID: 'asteroid', RAID: 'attack', MINE: 'asteroid', PROBE: 'eye' };
 /** How long a row that just became ready keeps its crossing bar. */
 const FRESH_MS = 1_400;
 
-const known = (id: string): id is DailyQuestId => DAILY_QUESTS.some((quest) => quest.id === id);
+const known = (id: string): id is QuestId => isDailyJob(id) || DAILY_QUESTS.some((quest) => quest.id === id);
 
 /**
  * GÜNLÜK GÖREVLER (owner, 2026-11-24). Four acts the loop already has, each paying a small purse once a UTC
  * day. The server counts them; this panel says what is done, what is left, where to do it, and takes the
  * purse. It stays out of the way while it loads and wherever the server has no panel for this commander.
+ * v2 lists its own three small jobs here (owner 2026-12-26).
  */
 export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | undefined }) {
   const { t } = useTranslation();
   const { data } = useDailyQuests();
   const claim = useClaimDailyQuest();
+  const baseGame = useBaseGame() !== null;
   const say = useToast();
   const now = useNow(30_000);
   const seen = useRef<Map<string, string> | null>(null);
@@ -65,13 +71,18 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
     claim.mutate(id, {
       onSuccess: (result) => {
         playSound('unseal');
-        const { alloy, crystal, honor } = result.granted;
+        const { alloy, crystal, deuterium, honor } = result.granted;
+        if (deuterium > 0) { say(`+${compact(deuterium)} ${t('vocabulary.resource.deuterium')}`); return; }
         // A season with no ranked Honor pays none, and the toast does not name a zero.
         say(honor > 0
           ? t('rewards.daily.granted', { alloy: compact(alloy), crystal: compact(crystal), honor: honorScore(honor) })
           : t('rewards.granted', { alloy: compact(alloy), crystal: compact(crystal) }));
       },
-      onError: (error) => { say(describe(error), 'error'); },
+      onError: (error) => {
+        // v2: another screen was first, or the day turned. The list is read again and shows it.
+        if (baseGame && error instanceof ApiError && (error.code === 'DAILY_QUEST_TAKEN' || error.code === 'DAILY_QUEST_LOCKED')) return;
+        say(describe(error), 'error');
+      },
     });
   };
   const claiming = claim.isPending ? claim.variables : null;
@@ -83,7 +94,7 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
     </header>
     <ul className="dq__list">
       {rows.map((quest) => {
-        const id = quest.id as DailyQuestId;
+        const id = quest.id as QuestId;
         const gate = dailyQuestGate(id);
         return <li key={quest.id} data-quest={quest.id} data-state={quest.state} {...(fresh.has(quest.id) ? { 'data-fresh': '' } : {})} className="dq__row">
           <span className="dq__mark" aria-hidden="true"><Glyph id={MARK[id]} /></span>
@@ -95,7 +106,7 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
             <ProgressBar value={quest.progress} max={quest.goal} segments={quest.goal} />
           </div>
           <div className="dq__side">
-            <CostLine cost={{ alloy: quest.alloy, crystal: quest.crystal }} />
+            <CostLine cost={{ alloy: quest.alloy, crystal: quest.crystal, deuterium: quest.deuterium }} />
             <div className="dq__act">
               {quest.honor > 0 && <span className="dq__honor gk-num"><Glyph id="star" />{honorScore(quest.honor)} {t('leaderboard.honorTitle')}</span>}
               {quest.state === 'claimable'
@@ -112,6 +123,6 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
         </li>;
       })}
     </ul>
-    <InfoPeek about={t('rewards.daily.about')} fact={<span className="dq__fact">{t('rewards.daily.fact')}</span>} rule={<p className="gk-copy">{t('rewards.daily.rule')}</p>} />
+    <InfoPeek about={t('rewards.daily.about')} fact={<span className="dq__fact">{t('rewards.daily.fact')}</span>} rule={<p className="gk-copy">{t(baseGame ? 'rewards.daily.jobsRule' : 'rewards.daily.rule')}</p>} />
   </section>;
 }

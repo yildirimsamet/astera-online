@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Capacitor } from '@capacitor/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +89,15 @@ describe('the target dossier', () => {
     show({ planet: origin });
     const minutes = travelMinutes(distance(origin.planet.position, world().position), fleetPace({ DART: 1 }, flightModifiers(origin)));
     expect(screen.getByText(`Earliest ${duration(minutes)}`)).toBeInTheDocument();
+  });
+
+  // The sheet one press later says 1 minute: the two never disagree (owner 2026-12-26).
+  it('says one minute over an abandoned base while quick first raids are left', () => {
+    show({ quickRaids: 2 });
+    expect(screen.getByText(`Earliest ${duration(1)}`)).toBeInTheDocument();
+    cleanup();
+    show({ quickRaids: 0 });
+    expect(screen.queryByText(`Earliest ${duration(1)}`)).not.toBeInTheDocument();
   });
 
   it('does not advertise an attack arrival when only cargo ships are available', () => {

@@ -17,7 +17,7 @@ import { useAmbientFrames, HoldRate, FLIGHT_FPS } from './frames.js';
 import { hullVisualScale } from './flightVisual.js';
 import { guardBloomRef } from './finiteGuard.js';
 import { FiniteSceneGuard } from './FiniteSceneGuard.js';
-import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
+import { useRenderPreset } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import type { Marker } from './Squadrons.js';
 
@@ -74,8 +74,7 @@ export function PremiumShipInspector({ craft, angle, engines, engineId, reset, o
   reset: number;
   onReady: () => void;
 }) {
-  const quality = useRenderQuality();
-  const preset = QUALITY_PRESETS[quality];
+  const preset = useRenderPreset();
   const dprCap = useScaledDprCap(preset.dprCap);
   return <Canvas frameloop="demand" camera={{ position: [1.3, 0.75, -2.15], fov: 40, near: 0.01, far: 600 }}
     dpr={[1, dprCap]} gl={{ antialias: false, powerPreference: 'high-performance' }}
@@ -93,7 +92,7 @@ export function PremiumShipInspector({ craft, angle, engines, engineId, reset, o
     <Suspense fallback={null}>
       <InspectionModel craft={craft} engines={engines} engineId={engineId} onReady={onReady} />
     </Suspense>
-    <ComposerGuard><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
+    <ComposerGuard key={dprCap}><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
       <FiniteSceneGuard />
       <Bloom ref={guardBloomRef} intensity={0.62} luminanceThreshold={0.78} luminanceSmoothing={0.22} mipmapBlur radius={0.72} levels={6} />
       <Vignette eskil={false} offset={0.24} darkness={0.62} />

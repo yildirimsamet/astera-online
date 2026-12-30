@@ -376,6 +376,17 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s3));
   transform: translateX(-50%);
 }
+/* The next goal between Army and Build (owner 2026-12-26): their foot, the room their keys leave, one hand wide on a desk. */
+.v2-base__goal {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s2));
+  width: min(320px, 100% - 2 * (var(--gk-gutter) + 55px));
+  margin-inline: auto;
+  animation: gk-rise var(--gk-settle) var(--gk-pop);
+}
 /* Global toasts on the base run the full width, as everywhere else (owner 2026-12-07). */
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */
@@ -393,6 +404,9 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 .v2-battle__top[data-row] > .v2-battle__clock { grid-area: 1 / 2; }
 /* What to do while a field is chosen (G-23). */
 .v2-battle__brief { grid-column: 1 / -1; justify-self: center; margin: 4px 0 0; padding: 6px 12px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-body); line-height: 1.2; text-align: center; color: var(--gk-ink); background: var(--gk-scrim); }
+/* The breaking moment's line in the corner beside the clock; the replay's own keys over the way out, clear of the score. */
+.v2-replay__line { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); max-width: min(360px, 100% - 2 * var(--gk-gutter) - 156px); margin: 0; padding: 5px 10px; border-radius: var(--gk-r-lg); pointer-events: none; background: var(--gk-scrim); font-size: var(--gk-t-body); line-height: 1.3; color: var(--gk-ink); }
+.v2-replay__keys { position: absolute; z-index: 4; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--gk-hit) + var(--gk-s2)); left: var(--gk-gutter); display: flex; flex-wrap: wrap; gap: var(--gk-s2); max-width: calc(100% - 2 * var(--gk-gutter) - 100px); }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
 .v2-battle__banner { position: absolute; z-index: 5; inset: 17% 0 auto; display: grid; pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
@@ -816,9 +830,30 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-challenge__first { display: grid; justify-items: center; gap: 2px; margin: 0; padding: var(--gk-s3); text-align: center; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
 .v2-challenge__first b { font-size: var(--gk-t-lead); color: var(--gk-ink); }
 
+/* The teaching battles (`LessonsPage`): one plate a lesson, the one in hand open. */
+.v2-lessons { display: grid; gap: var(--gk-s1); margin: 0; padding: 0; list-style: none; }
+.v2-lesson { padding: 0 var(--gk-s2); }
+.v2-lesson[data-on] { border-color: var(--gk-self); }
+.v2-lesson[data-state='locked'] .v2-lesson__head { color: var(--gk-ink-3); }
+.v2-lesson__row { display: flex; align-items: center; gap: var(--gk-s2); }
+.v2-lesson[data-state='passed'] .v2-lesson__row { padding-block: var(--gk-s1); }
+.v2-lesson__head { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: var(--gk-s2); flex: 1; min-width: 0; min-height: var(--gk-hit); padding: 0; border: 0; text-align: start; color: var(--gk-ink); background: none; cursor: pointer; }
+.v2-lesson__head > .gk-glyph { width: 18px; height: 18px; }
+.v2-lesson[data-state='claimed'] .v2-lesson__head > .gk-glyph { color: var(--gk-good); }
+.v2-lesson__n { font-size: var(--gk-t-number); text-align: center; color: var(--gk-ink-2); }
+.v2-lesson__name { font-size: var(--gk-t-lead); }
+.v2-lesson__facts { display: grid; gap: var(--gk-s2); padding-block-end: var(--gk-s2); }
+.v2-lesson__facts > p { margin: 0; }
+.v2-lesson__facts > ul:empty { display: none; }
+.v2-lesson__pays { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gk-s1) var(--gk-s3); font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.v2-lesson__pays .gk-num { display: inline-flex; align-items: center; gap: 4px; color: var(--gk-ink); }
+.v2-lesson__pays > .gk-num > img { width: 18px; height: 18px; object-fit: contain; }
+
 /* A friendly battle's sheet (`FriendlySheet`): the fleet that flies, a coin a ship type, and its three facts. */
 .v2-friendly { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gk-s2); }
 .v2-shipchips { display: flex; flex-wrap: wrap; gap: var(--gk-s1); margin: 0; padding: 0; list-style: none; }
 .v2-shipchips li { display: grid; justify-items: center; gap: 1px; width: 56px; padding: 3px 2px 4px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-sm); font-size: var(--gk-t-small); color: var(--gk-ink); background: var(--gk-metal-3); }
 .v2-shipchips img { width: 44px; height: 34px; object-fit: contain; }
+.v2-shipchips li:has(> .v2-shipchips__name) { width: auto; min-width: 62px; padding-inline: 5px; }
+.v2-shipchips__name { color: var(--gk-ink-2); }
 .v2-friendly__facts { display: grid; gap: var(--gk-s1); margin: 0; padding: 0; list-style: none; }

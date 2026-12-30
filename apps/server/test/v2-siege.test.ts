@@ -129,7 +129,8 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await post(atk, 'scout')).json()).toMatchObject({ error: 'NOT_IN_ORBIT' });
   });
 
-  it('a scout with no plan for 165 s (60 to choose the field, 90 to line up, 15 grace; owner 2026-12-09) turns the fleet home', async () => {
+  it('a scout with no plan for 165 s (60 to choose the field, 90 to line up, 15 grace; owner 2026-12-09) turns the fleet home when it may not attack on its own', async () => {
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     await post(atk, 'scout');
     t.later(164 * SEC);
     expect((await atk.call('GET', '/api/v2/raids')).json()).toMatchObject([{ status: 'SCOUTING' }]);
@@ -546,13 +547,32 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     await post(atk, 'finish', { commands: [] });
     const a = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
     const d = replaySchema.parse((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
-    expect(d).toEqual(a);
+    // The same battle for both, but the rocket's room, the raider's own (owner 2026-12-29).
+    const { hold, ...told } = z.object({ hold: z.unknown() }).passthrough().parse(a.result);
+    expect(hold).toBeDefined();
+    expect(d).toEqual({ ...a, result: told });
     const stranger = await t.commander('Stranger');
     expect((await stranger.call('GET', `/api/v2/raids/${raidId}/replay`)).statusCode).toBe(404);
     await t.db.update(v2Raids).set({ engineVersion: 'v2.0' }).where(eq(v2Raids.id, raidId));
     const old = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
     expect(old).toMatchObject({ replayable: false, engineVersion: 'v2.0' });
     expect(old.commands).toBeUndefined();
+  });
+
+  it('a page still on an older battle engine is given only the summary of a replay: it would show another battle than the one settled', async () => {
+    await post(atk, 'scout');
+    await commit();
+    await post(atk, 'finish', { commands: [] });
+    const page = async (headers: Record<string, string>) =>
+      (await t.app.inject({ method: 'GET', url: `/api/v2/raids/${raidId}/replay`, headers: { ...atk.headers, 'x-astera-web': 'a'.repeat(40), ...headers } })).json<Record<string, unknown>>();
+    const { result } = await stored();
+    // A page from before replays named their engine, and one that names another.
+    for (const old of [{}, { 'x-astera-engine': 'v4.2' }] as Record<string, string>[]) {
+      const told = await page(old);
+      expect(told).toMatchObject({ replayable: false, status: 'RESOLVED', targetName: 'Keeper', result: { stars: result!.stars, percent: result!.percent } });
+      for (const input of ['seed', 'layout', 'garrisons', 'fleet', 'commands']) expect(told).not.toHaveProperty(input);
+    }
+    expect(await page({ 'x-astera-engine': BATTLE_ENGINE })).toMatchObject({ replayable: true, commands: [{ side: 'S' }] });
   });
 
   it('the battle log lists fought raids both ways, newest first, with the other side and the outcome', async () => {
@@ -570,7 +590,9 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(mine[0]!.opponent).toContain('Keeper');
     expect(theirs[0]).toMatchObject({ id: raidId, role: 'DEFENDER' });
     expect(theirs[0]!.opponent).toContain('Raider');
-    expect(theirs[0]!.result).toEqual(mine[0]!.result);
+    const { hold, ...told } = z.object({ hold: z.unknown() }).passthrough().parse(mine[0]!.result);
+    expect(hold).toBeDefined();
+    expect(theirs[0]!.result, 'the same battle, without the raider\'s rocket').toEqual(told);
     expect(JSON.stringify(theirs[0])).not.toContain('"fleet"');
     // Whose base it was, for the way there, and what the raid cost the raider (owner 2026-12-22, D12-5).
     const raid = (await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId)))[0]!;

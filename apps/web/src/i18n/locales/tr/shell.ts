@@ -265,11 +265,13 @@ export const menu = {
    */
   qualityLabel: 'Görüntü kalitesi',
   quality: {
+    auto: "Otomatik",
     high: 'Yüksek',
     balanced: 'Dengeli',
     low: 'Düşük',
   },
   qualityHint: {
+    auto: "Şu an: {{now}}. Cihazın zorlanırsa kendiliğinden düşer.",
     high: "En yüksek görüntü ayrıntısı. Daha fazla pil tüketebilir.",
     balanced: "Daha düşük çözünürlükle grafik yükünü azaltır. Isınma ve pil tüketimine etkisi cihazına bağlıdır.",
     low: "En düşük çözünürlük sınırı. Kenar yumuşatma açık kalır; görüntü ayrıntısı azalabilir.",

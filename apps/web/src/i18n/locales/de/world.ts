@@ -417,7 +417,7 @@ export const focus = {
     attackQuitTarget: "Früh abgebrochen · {{duration}}",
     attackRaidLimit: "Angriffe {{count}}/{{count}} · {{duration}}",
     attackShort: "Angriff planen",
-    probeShort: "-Sonde",
+    probeShort: "Sonde",
     probeBatteryHint: "Letzter Bericht: Sondenbatterie {{ready}}/{{capacity}} Ladungen",
     probeLostHint: "Letzte Sonde hier abgeschossen {{age}} · dort steht eine geladene Sondenbatterie",
     probeCoolingShort: "Sonde in {{duration}}",

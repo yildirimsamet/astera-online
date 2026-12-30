@@ -3,6 +3,7 @@ import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { GRID, RAID_BOOST_PERCENT, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import type { LessonId } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
 import { useChallenge, usePending, useWelcome } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -32,13 +33,16 @@ import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { TreeScreen } from './TreeScreen.js';
-import { readLogSeen, unseenDefences } from './battleLog.js';
+import { knownAutoRaids, unseenAlone } from './autoRaid.js';
+import { newsOfRaid, readLogSeen, unseenDefences } from './battleLog.js';
 import { baseMoment } from '../lib/pushAsk.js';
 import { PushAsk } from './PushAsk.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { ChallengeDoor, ChallengeSheet } from './ChallengeSheet.js';
+import { firstPage } from './lessonModel.js';
+import { useLessons } from './useLessons.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { V2TutorialCoach, nudgeV2Coach } from './V2TutorialCoach.js';
 import {
@@ -69,6 +73,9 @@ import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PadRocket } from './PadRocket.js';
+import { PadCommander } from './PadCommander.js';
+import { CommanderSheet } from './CommanderSheet.js';
+import { COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { rocketHome } from './rocketHome.js';
 import { parkedShips, type ArmyCounts, type Yard } from './parkedModel.js';
 import { useV2Base } from './baseQuery.js';
@@ -76,6 +83,7 @@ import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
 import { RampHost } from './RampSheet.js';
 import { WeaponsHost } from './WeaponsSheet.js';
+import { NextGoal } from './NextGoal.js';
 import { darkened } from './siegeView.js';
 import { machinesOf, popStretch, productionStopped, selectHop, workMotion } from './machines.js';
 import { FLY_MS, flyResource } from './flyResource.js';
@@ -129,7 +137,7 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => V2_STRATEGIC_WEAPONS_ENABLED && Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, logAsk = false, onLogAsk, challengeAsk = null, onChallengeAsk, onHands, onTaken, onTutorialLock, sandbox }: {
+export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, logAsk = false, onLogAsk, challengeAsk = null, onChallengeAsk, buildingAsk = null, onBuildingAsk, onHands, onTaken, onTutorialLock, sandbox }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
@@ -147,6 +155,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   /** The weekly challenge asked open, on this page: a battle or a replay chosen there has ended (C3). */
   challengeAsk?: ChallengePage | null;
   onChallengeAsk?: (page: ChallengePage | null) => void;
+  /** A building asked for from outside the base: the line that tells of a mate's help (owner 2026-12-29). */
+  buildingAsk?: string | null;
+  onBuildingAsk?: (id: string | null) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
   /** The screen is taken: the scene is not up yet, something is in hand, or the practice raid is on. */
@@ -197,6 +208,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [armyAsk, onArmyAsk]);
   /** The research tree, over the Army sheet. */
   const [treeOpen, setTreeOpen] = useState(false);
+  /** The Commander Ship sheet, opened from the Command Pad. */
+  const [commanderOpen, setCommanderOpen] = useState(false);
   /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
   const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
   /** A new thing waiting to be put down; `turned`: a rectangle turned a quarter (owner 2026-12-11). */
@@ -231,8 +244,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [logAsk, shown, onLogAsk]);
   /** The page of the weekly challenge that is open. */
   const [challengePage, setChallengePage] = useState<ChallengePage | null>(null);
+  /** The chapter the goal card asked for; the star key asks for none. */
+  const [chapter, setChapter] = useState<LessonId | null>(null);
   useEffect(() => {
     if (challengeAsk === null || !shown) return;
+    setChapter(null);
     setChallengePage(challengeAsk);
     onChallengeAsk?.(null);
   }, [challengeAsk, shown, onChallengeAsk]);
@@ -263,6 +279,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const logQuery = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), refetchInterval: 60_000, enabled: !sandbox });
   // Read off the phone each time: Intel's Battles tab lists the same raids and counts as having seen them.
   const unseen = unseenDefences(logQuery.data ?? [], readLogSeen());
+  /** And the attacks the fleet made alone (owner 2026-12-26): news to its commander too, but nothing done to their base. */
+  const unseenOwn = unseenAlone(logQuery.data ?? [], knownAutoRaids(), readLogSeen()).length;
+  const raided = newsOfRaid(logQuery.data ?? [], readLogSeen(), now);
   const openLog = () => { setLogOpen(true); };
   const alarm = baseAlarm(raids, (incoming ?? []).flatMap((f) => (f.kind === 'incoming' ? [{ arriveAt: f.arriveAt.getTime() }] : [])), now);
   const alarmOf = alarm && `${alarm.phase}:${alarm.raidId ?? ''}`;
@@ -321,6 +340,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const guided = lesson !== null && !alarm && !stopped;
   /** Asked for once the first lessons are over (C3); without an answer there is no button. */
   const challenge = useChallenge(!sandbox && settled !== null && lesson === null).data;
+  const lessonsQuery = useLessons(!sandbox && settled !== null && lesson === null);
+  const lessons = lessonsQuery.data;
   // The base keeps every lesson this device passed, so another device never replays it.
   const unsynced = !sandbox && data ? unsyncedMarks(flags, data.doc) : null;
   const unsyncedKey = unsynced ? JSON.stringify(unsynced) : null;
@@ -380,6 +401,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       void nativeMeta.logTutorialComplete();
     }
   }, [sandbox, lesson, known.skipped]);
+  /** Selects a building and turns the camera to it, once the base has been read (`go`). */
+  const goer = useRef<(id: string) => void>(() => undefined);
+  const read = settled !== null;
+  useEffect(() => {
+    if (!shown || !read || buildingAsk === null) return;
+    onBuildingAsk?.(null);
+    goer.current(buildingAsk);
+  }, [shown, read, buildingAsk, onBuildingAsk]);
 
   if (!data || !settled) {
     if (!shown) return null;
@@ -433,6 +462,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     setSelection(selectItem(id));
     setFocus({ x: item.wx, z: item.wz });
   };
+  goer.current = go;
   const selectedId = selection?.id ?? null;
   const rowNow = selection?.kind === 'row' ? selection : null;
   const card = selectedId === null ? null : rowNow ? rowCardOf(settled, selectedId, rowNow.ids, now) : cardOf(settled, selectedId, now);
@@ -621,11 +651,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const choose = (type: BaseItemType) => {
     setShopOpen(false);
     onShopShelf(null);
-    const spot = freeSpot(settled, type);
+    const horiz = freeSpot(settled, type, false);
+    const turned = !horiz && canTurn(type);
+    const spot = horiz ?? (turned ? freeSpot(settled, type, true) : null);
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
     setSelection(null);
-    setPlacing({ type, ...spot });
-    setFocus({ x: spot.x + spanOf(type).w / 2 - GRID.size / 2, z: spot.y + spanOf(type).h / 2 - GRID.size / 2 });
+    setPlacing({ type, ...spot, ...(turned ? { turned: true } : {}) });
+    const { w, h } = spanOf(type, turned);
+    setFocus({ x: spot.x + w / 2 - GRID.size / 2, z: spot.y + h / 2 - GRID.size / 2 });
   };
   /** Turn the new rectangle a quarter about its middle, kept inside the land. */
   const turnPlacing = () => {
@@ -668,6 +701,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       case 'open': {
         const to = OPENS[card.type];
         if (to) setArmyTab(to.tab);
+        else if (card.type === 'COMMAND_PAD') setCommanderOpen(true);
         else if (isArms(card.type)) setArming({ type: card.type, level: card.level });
         break;
       }
@@ -706,8 +740,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     setSelection(null);
   };
   const shelf = card ? OPENS[card.type] : undefined;
+  const activeCommanderHull = settled.commander?.hull ?? null;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
-    : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
+    : card?.type === 'COMMAND_PAD'
+      ? { label: t('base2.commander.title'), art: activeCommanderHull ? COMMANDER_PORTRAIT[activeCommanderHull] : V2_ART.army }
+      : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const ordersRaid = game?.ordersFor ? raids.find((raid) => raid.id === game.ordersFor) ?? null : null;
@@ -743,6 +780,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
+  const commandPad = standing.find((i) => i.type === 'COMMAND_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
   /** The rocket is down: what it carried flies from the pad to the bar, which then counts it in. */
   const unload = (from: DOMRect) => {
@@ -757,7 +795,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     });
     window.setTimeout(releaseHaul, FLY_MS);
   };
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && !commanderOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !challengePage && !buildersOpen && !story && !welcomeOpen;
+  const cardOpen = shown && warm && calm && lesson === null && !alarm && !stopped;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   // The phone's permission is asked for here once the lessons are over and nothing else speaks (`lib/pushAsk.ts`).
   const askFor = !sandbox && shown && warm && calm && lesson === null && !alarm ? baseMoment({
@@ -783,7 +822,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     document.body,
   );
   const orders = ordersRaid && <RaidSheet raid={ordersRaid} now={now} onRefused={onRefused} onAttack={() => { game?.closeOrders(); game?.attack(ordersRaid); }} onClose={() => { game?.closeOrders(); }} />;
-  const overlayOpen = shopOpen || shopShelf !== null || armyTab !== null || welcomeOpen || Boolean(ending?.upgrading);
+  const overlayOpen = shopOpen || shopShelf !== null || armyTab !== null || commanderOpen || welcomeOpen || Boolean(ending?.upgrading);
   const coachAction = guided
     ? lesson === 'INTRO'
       ? { actionLabel: t('base2.tutorial.npc.startBtn'), onAction: () => { learn({ introDone: true }); } }
@@ -799,6 +838,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
         {hangars && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
         <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} onLand={unload} /></Suspense>
+        <Suspense fallback={null}><PadCommander pad={commandPad} hull={activeCommanderHull} away={settled.commanderAway === true} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} guideLock={guided} onConfirm={confirm} onCancel={() => { if (!guided) setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
@@ -840,6 +880,15 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           </div>
         </>
       )}
+      {/* One card between Army and Build (owner 2026-12-26): a raid nobody has read yet and that may be avenged, at any level; else what
+          comes next, until Command Center 3. Stopped production has its own key there. */}
+      {!sandbox && (
+        <NextGoal doc={settled} raw={data.doc} moment={moment} now={now} planetId={data.planetId} log={logQuery.data ?? []} quickRaids={data.quickRaids ?? 0}
+          lessons={lessonsQuery.isLoading ? undefined : lessons ?? null} onLesson={(id) => { setChapter(id); setChallengePage('LESSONS'); }}
+          visible={cardOpen} raided={raided} onLog={openLog} fleetOut={home.kind === 'AWAY' || home.kind === 'RETURNING'} rocketAlone={home.kind === 'RETURNING' && home.alone === true}
+          onBuild={choose} onShelf={(type) => { onShopShelf(shelfOf(type)); }} onArmy={setArmyTab} onDrones={() => { setBuildersOpen(true); }} onSelect={go}
+          onWorld={(planetId) => { game?.showWorld?.(planetId); }} onRock={(asteroidId) => { game?.showRock?.(asteroidId); }} onGalaxy={() => { game?.toGalaxy(); }} />
+      )}
       {shown && warm && guided && !(sandbox?.authOpen) && (
         <V2TutorialCoach
           step={lesson}
@@ -854,9 +903,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {calm && (
         <div className="v2-base__left">
-          {challenge && lesson === null && <ChallengeDoor view={challenge} onOpen={() => { setChallengePage('ATTACK'); }} />}
+          {challenge && lesson === null && <ChallengeDoor view={challenge} lessons={lessons} onOpen={() => { setChapter(null); setChallengePage(firstPage(lessons, challenge.rewards.length)); }} />}
           <div className={guided ? 'v2-tutorial-dim' : undefined}>
-            <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={() => { if (!guided) openLog(); }} />
+            <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen + unseenOwn} onPress={() => { if (!guided) openLog(); }} />
           </div>
           <div className={focusControl === 'ARMY' ? 'v2-tutorial__cue' : guided ? 'v2-tutorial-dim' : undefined}
             {...(focusControl === 'ARMY' ? { 'data-tutorial-cue': 'army', 'data-tutorial-target': 'active' } : {})}>
@@ -866,7 +915,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onWatchMock={(id) => { setLogOpen(false); game?.watchMock?.(id); }}
         onShowBase={(planetId) => { setLogOpen(false); game?.showWorld?.(planetId); }} onClose={() => { setLogOpen(false); }} />}
-      {challengePage && <ChallengeSheet now={now} page={challengePage} onPage={setChallengePage} onFight={(battle) => { setChallengePage(null); game?.fight?.(battle); }}
+      {challengePage && <ChallengeSheet now={now} page={challengePage} lesson={chapter} onPage={setChallengePage} onFight={(battle) => { setChallengePage(null); game?.fight?.(battle); }}
         onWatch={(id, back) => { setChallengePage(null); game?.watchMock?.(id, back); }} onClose={() => { setChallengePage(null); }} />}
       {orders}
       {armyTab && (
@@ -883,6 +932,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           }} onClose={() => { setArmyTab(null); }} />
       )}
       {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
+      {commanderOpen && <CommanderSheet doc={settled} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setCommanderOpen(false); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
@@ -937,7 +987,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           {carry || wallDrag ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
             : <BuildingActions card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems} row={card.kind === 'WALL' && (lineOf?.ids.length ?? 0) > 1}
                 guideAction={guided ? (focusControl === 'FINISH' ? 'finish' : focusControl === 'COLLECT' ? 'collect' : null) : null}
-                open={opens} onAction={act} />}
+                open={opens} helps={data.helps} onAction={act} />}
         </div>
       )}
       {lifting && isBaseItemType(lifting.type) && (

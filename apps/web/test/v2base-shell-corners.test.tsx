@@ -37,10 +37,11 @@ vi.mock('../src/api/queries.js', async () => {
   };
 });
 /** What the shell last told the scene's camera, and how the scene tells the shell where it turned. */
-const scene = vi.hoisted((): { home?: number; turned?: (away: boolean) => void } => ({}));
+const scene = vi.hoisted((): { home?: number; turned?: (away: boolean) => void; selected?: { id: string } | null } => ({}));
 vi.mock('../src/v2base/BaseScene.js', () => ({
-  BaseScene: ({ home, turned, onWarm }: { home?: number; turned?: (away: boolean) => void; onWarm?: () => void }) => {
+  BaseScene: ({ home, turned, selected, onWarm }: { home?: number; turned?: (away: boolean) => void; selected?: { id: string } | null; onWarm?: () => void }) => {
     scene.home = home;
+    scene.selected = selected;
     scene.turned = turned;
     useEffect(() => { onWarm?.(); }, [onWarm]);
     return <div data-testid="base-scene" />;
@@ -81,6 +82,7 @@ function renderShell(
   closeOrders = vi.fn(),
   onShopShelf = vi.fn(),
   openChat: (() => void) | null = null,
+  asked: { buildingAsk?: string; onBuildingAsk?: (id: string | null) => void } = {},
 ) {
   const game: BaseGame = {
     raids,
@@ -100,7 +102,7 @@ function renderShell(
       <ToastProvider>
         <BaseGameContext.Provider value={game}>
           <OpenChatContext.Provider value={openChat}>
-            <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} />
+            <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} {...asked} />
           </OpenChatContext.Provider>
         </BaseGameContext.Provider>
       </ToastProvider>
@@ -318,5 +320,19 @@ describe('V2Shell base corners', () => {
     expect(await screen.findByText(i18n.t('base2.tutorial.welcomeTitle'))).toBeInTheDocument();
     expect(screen.getByTestId('welcome-week')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Back to base|Üssüne Dön/i })).toBeNull();
+  });
+});
+
+/** The line that tells of a mate's help leads to its building (owner 2026-12-29), also when the base has still to be read. */
+describe('a building asked for from outside', () => {
+  it('is selected once the base is there, and the ask is taken', async () => {
+    localStorage.setItem('astera.v2.tutorial', JSON.stringify({ skipped: true }));
+    api.v2Base.mockResolvedValue(baseData());
+    const onBuildingAsk = vi.fn();
+    const id = baseData().doc.econ.buildings.find((b) => b.id !== 'cc')!.id;
+    renderShell([], undefined, null, undefined, undefined, null, { buildingAsk: id, onBuildingAsk });
+    await screen.findByTestId('base-scene');
+    expect(scene.selected?.id).toBe(id);
+    expect(onBuildingAsk).toHaveBeenCalledWith(null);
   });
 });

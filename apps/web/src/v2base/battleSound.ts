@@ -54,7 +54,14 @@ function soundOf(m: SiegeMoment): Said | null {
     case 'BREAK': return { cue: 'crunch', gain: 1, rate: 1 };
     case 'TRAP': return { cue: m.by === 'EMP_TRAP' ? 'zap' : 'blast', gain: 1, rate: 1 };
     // By its size, and mine lower and louder than theirs: the ear tells who is losing (owner 2026-12-22).
-    case 'LOSS': return { cue: LOSS_CUE[heft(m.by)], gain: m.foe === true ? 0.8 : 1, rate: m.foe === true ? 1.06 : m.foe === false ? 0.9 : 1 };
+    case 'LOSS': return m.commander === true
+      ? { cue: 'boomBig', gain: 1, rate: m.foe === true ? 1.05 : 0.9 }
+      : { cue: LOSS_CUE[heft(m.by)], gain: m.foe === true ? 0.8 : 1, rate: m.foe === true ? 1.06 : m.foe === false ? 0.9 : 1 };
+    case 'HERO_ACTIVE':
+      if (m.by === 'HISAR') return { cue: 'capBreaker', gain: 0.95, rate: 0.88 };
+      if (m.by === 'KILAVUZ') return { cue: 'capPlasma', gain: 1, rate: 1.04 };
+      return { cue: 'blast', gain: 1, rate: 1.12 };
+    case 'HERO_SHOCK': return { cue: 'crunch', gain: 0.95, rate: 0.85 };
     case 'AIM': return null;
     // A barrier stops the round (R1): an energy hum (Kenney forceField), when the round reaches it.
     case 'GUARD': return { cue: 'block', gain: 1, rate: 1, ...(m.flight ? { delay: m.flight } : {}) };

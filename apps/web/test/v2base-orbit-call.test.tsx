@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -31,7 +32,7 @@ describe('the fleet over its target, on the galaxy', () => {
 
   it('starts the battle in one press, with the time left', async () => {
     const onAttack = vi.fn();
-    render(<OrbitCall raid={raid()} world="Thistle" now={T0 + 60_000} onAttack={onAttack} onLook={vi.fn()} />);
+    render(<OrbitCall auto raid={raid()} world="Thistle" now={T0 + 60_000} onAttack={onAttack} onLook={vi.fn()} />);
     expect(screen.getByText(countdown(240_000))).toBeInTheDocument();
     expect(screen.getByText('Thistle · Vega')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: attackName }));
@@ -39,7 +40,7 @@ describe('the fleet over its target, on the galaxy', () => {
   });
 
   it('is red and short: the attack sits on the title\'s row, not on a row of its own (owner 2026-12-18)', () => {
-    const { container } = render(<OrbitCall raid={raid()} world="Thistle" now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
+    const { container } = render(<OrbitCall auto raid={raid()} world="Thistle" now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
     const card = container.querySelector('.gk-ccard')!;
     expect(card).toHaveAttribute('data-tone', 'hostile');
     expect(card).toHaveAttribute('data-inline');
@@ -47,7 +48,7 @@ describe('the fleet over its target, on the galaxy', () => {
   });
 
   it('folded, it stays a strip that opens it again: the call is never lost', async () => {
-    render(<OrbitCall raid={raid()} now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
+    render(<OrbitCall auto raid={raid()} now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: i18n.t('slot.dismiss') }));
     expect(screen.queryByRole('button', { name: attackName })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: i18n.t('directives.show') }));
@@ -55,7 +56,7 @@ describe('the fleet over its target, on the galaxy', () => {
   });
 
   it('while another commander fights there it says so, and has no attack', () => {
-    render(<OrbitCall raid={raid({ busy: true })} now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
+    render(<OrbitCall auto raid={raid({ busy: true })} now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
     expect(screen.getByText(i18n.t('base2.raid.waiting'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: attackName })).toBeNull();
   });
@@ -65,6 +66,17 @@ describe('the fleet over its target, on the galaxy', () => {
     expect(screen.getByText('call')).toBeInTheDocument();
     expect(screen.queryByText('lesson')).toBeNull();
     expect(screen.queryByText('chip')).toBeNull();
+  });
+
+  it('hangs that chip under the marks on the left, never over them', () => {
+    render(slot({ selected: true, orbit: { card: <p>call</p>, pill: <p>chip</p> } }));
+    // The signs of the galaxy hang from the same corner: the row says that it stands there, and they step under it.
+    expect(screen.getByText('chip').closest('[data-slot-pill]')).not.toBeNull();
+    const css = readFileSync('src/game-ui/game-ui.css', 'utf8');
+    expect(css).toMatch(/:root:has\(\[data-slot-pill\]\) \[data-hud-tour='status'\] \{ padding-top: \d+px; \}/);
+    // The badges over the chip share the column's class: pushed too, the shield mark slid down under it (2026-12-29).
+    expect(css).not.toMatch(/:has\(\[data-slot-pill\]\)[^{]*\.gk-hudcol/);
+    expect(screen.getByText('chip').parentElement?.className).toContain('var(--v2-badges-h,0px)');
   });
 
   it('behind a selection it waits as a chip that brings the battle', async () => {

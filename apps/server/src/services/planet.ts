@@ -416,7 +416,7 @@ export class LeaseRequired extends Error {}
  * break at all; below the gate a colony still recovers on the same clock.
  */
 export function loyaltyAt(
-  row: { kind: 'CAPITAL' | 'COLONY' | 'NEUTRAL'; loyalty: number; lastTickAt: Date },
+  row: { kind: typeof planets.$inferSelect.kind; loyalty: number; lastTickAt: Date },
   levels: { CORE: number; DEUTERIUM_PLANT: number },
   faultCount: number,
   now: Date,

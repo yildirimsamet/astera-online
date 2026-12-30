@@ -34,7 +34,7 @@ const builtLevel = (econ: BaseState, type: BaseBuildingType): number =>
   Math.max(0, ...econ.buildings.filter((b) => b.type === type).map((b) => b.level));
 const housing = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
 /** Room the Fleet Hangars still have: trained, flying, queued and docked ships all live there. */
-const armyRoom = (doc: BaseDoc): number =>
+export const armyRoom = (doc: BaseDoc): number =>
   armyCapacity(doc.econ.buildings) - housing(doc.army) - housingOf(doc.away ?? {}) - housing(doc.training) - housing(doc.rebuild ?? []) - housing(doc.repair?.ships ?? []);
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });

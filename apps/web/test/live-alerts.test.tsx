@@ -30,6 +30,13 @@ it('keeps the first snapshot silent, then announces a fresh result only once', (
   expect(say).toHaveBeenCalledTimes(1);
 });
 
+it('says what a Prospector found at a signal the moment it gets there', () => {
+  const view = renderHook(() => { useLiveAlerts(true); });
+  notifications = [{ id: 'find', kind: 'unknown_signal_result', refId: 's-1', seen: false, at: new Date(), payload: { signalId: 's-1', find: { kind: 'FUEL', deuterium: 28 }, returnAt: new Date().toISOString() } }];
+  view.rerender();
+  expect(say.mock.calls).toEqual([['Signal: fuel tank, 28 Deuterium on the way', 'info']]);
+});
+
 it('does not let unreadable results consume the three alert slots', () => {
   const view = renderHook(() => { useLiveAlerts(true); });
   notifications = [event('broken1', false), event('broken2', false), event('broken3', false), event('battle')];

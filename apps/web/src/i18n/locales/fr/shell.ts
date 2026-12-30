@@ -270,11 +270,13 @@ export const menu = {
     */
   qualityLabel: "Qualité d’image",
   quality: {
+    auto: "Auto",
     high: "Élevée",
     balanced: "Équilibrée",
     low: "Faible",
   },
   qualityHint: {
+    auto: "En ce moment : {{now}}. Baisse d’elle-même si ton appareil ralentit.",
     high: "Détails visuels maximaux. Peut consommer davantage de batterie.",
     balanced:
       "Réduit la limite de résolution pour alléger le travail graphique. L’effet sur la chauffe et la batterie dépend de ton appareil.",

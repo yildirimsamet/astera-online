@@ -374,10 +374,10 @@ export const vocabulary = {
     },
     SWARM: {
       name: 'Sürü',
-      tag: 'Beş hızlı dron',
-      role: "Bir Sürü, en yakın düşmana hücum eden beş hızlı drondan oluşan bir pakettir.",
+      tag: 'Üç hızlı dron',
+      role: "Bir Sürü, en yakın düşmana hücum eden üç hızlı drondan oluşan bir pakettir.",
       pitch: "Çok sayıda küçük vuruş tek bir gemiyi bunaltır. Alan hasarı aynı anda birkaç dronu vurur.",
-      detail: "Bir Sürü, her dron için bir tane olmak üzere beş Hangar yeri kaplar. Her dron çabuk düşer; Bombacılar ve Kirpi taretleri onları seyreltir. Kaybedilen dronlar paketin hasarı sayılır.",
+      detail: "Bir Sürü, Hangarda 4 yer kaplar. Her dron çabuk düşer; Bombacılar ve Kirpi taretleri onları seyreltir. Kaybedilen dronlar paketin hasarı sayılır.",
     },
     BULWARK: {
       name: 'Zırhlı',
@@ -781,7 +781,7 @@ export const notifications = {
   pirateHomeBare: 'Akın filosu evde · {{count}} gemi',
   pirateHomeTowed_looted: 'Akın filosu evde · {{count}} gemi · +{{amount}} ganimet · {{hull}} ele geçirildi',
   pirateHomeTowed_empty: 'Akın filosu evde · {{count}} gemi · {{hull}} ele geçirildi',
-  fleetFrom: ' ({{origin}} dönüşü)',
+  fleetFrom: ' (hedef: {{origin}})',
   probeLost: 'Sondan kayboldu. O uçuş tamamlanamadı',
   recalled: '{{count}} araç geri döndü. O uçuş tamamlanamadı',
   miningRecalledHome: '{{count}} Kazıcı evde · geri çağırma tamamlandı',

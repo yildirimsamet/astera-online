@@ -118,6 +118,7 @@ describe('v2 raids fly the galaxy', () => {
    */
   it('lets one attacker at a base at a time: from launch until the raid ends or the fleet is called back', async () => {
     const refused = async () => { expect((await launch(other, def, { SWARM: 1 })).json()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' }); };
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     const f = await fly(atk, def, { SWARM: 1 });
     await refused();
     await arrive(f);
@@ -145,8 +146,8 @@ describe('v2 raids fly the galaxy', () => {
     expect(await underAttack(other)).toEqual([]);
   });
 
-  it('flies home whole when the ten minutes are up, as long as it flew out, and mends light wounds', async () => {
-    await t.setHome(atk, { army: [{ ship: 'SWARM', level: 1, hpLost: 1 }] });
+  it('with auto attack off, flies home whole when the ten minutes are up, as long as it flew out, and mends light wounds', async () => {
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }), army: [{ ship: 'SWARM', level: 1, hpLost: 1 }] });
     const before = t.clock.now().getTime();
     const f = await fly(atk, def, { SWARM: 1 });
     const out = Date.parse(f.arriveAt) - before;
@@ -167,6 +168,7 @@ describe('v2 raids fly the galaxy', () => {
 
   it('an unfought raid stays in the attacker’s battle log: when and why it turned home (owner 2026-12-21)', async () => {
     const log = async (who: Commander) => z.array(raid.extend({ resolvedAt: z.string() })).parse((await who.call('GET', '/api/v2/raids/log')).json());
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     const f = await fly(atk, def);
     await arrive(f);
     const [r] = await raids(atk);
@@ -302,6 +304,7 @@ describe('v2 raids fly the galaxy', () => {
     });
 
     it('nor while it rides home; once it lands a new raid may leave', async () => {
+      await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
       const f = await fly(atk, def, { SWARM: 1 });
       await arrive(f);
       t.later(ORBIT);

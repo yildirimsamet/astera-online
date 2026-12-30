@@ -8,6 +8,7 @@ import {
   rollUnknownSignalOutcome, seededFrom, validateUnknownSignalFleet,
   type Fleet, type Vec3, type UnknownSignalOutcome, type UnknownSignalTier,
 } from '@astera/rules';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Clock } from '../clock.js';
 import { addMinutes, minutesSince } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
@@ -133,20 +134,30 @@ export async function resolveUnknownSignalExpire(tx: Tx, id: string, clock: Cloc
   if (expired) await publish(tx, expired.playerId, 'private:unknown-signal');
 }
 
+const ofSeasons = (column: PgColumn, ids: readonly string[] | undefined) => (ids ? inArray(column, [...ids]) : undefined);
+
 /** Repair only clocks whose authoritative row still requires the event. Retried events remain idempotent. */
 export async function repairUnknownSignals(db: Db, clock: Clock): Promise<void> {
   await backfillUnknownSignals(db, clock);
+  await repairSignalClocks(db, clock);
+}
+
+/** A base's signal may be flown to more than once (a recall gives it back), so each leg's event is named by its hour too. */
+export const flightKey = (leg: 'arrival' | 'return', id: string, at: Date): string => `unknown-signal:${leg}:${id}:${String(at.getTime())}`;
+
+/** The clocks alone; a v2 worker names the galaxies whose signals are its own. */
+export async function repairSignalClocks(db: Db, clock: Clock, seasonIds?: readonly string[]): Promise<void> {
   const [states, flights] = await Promise.all([
-    db.select().from(unknownSignalState).where(and(isNotNull(unknownSignalState.nextAt),
+    db.select().from(unknownSignalState).where(and(isNotNull(unknownSignalState.nextAt), ofSeasons(unknownSignalState.seasonId, seasonIds),
       sql`not exists (select 1 from ${scheduledEvents} e where e.ref_id = ${unknownSignalState.playerId}
         and e.kind = 'unknown_signal_spawn' and e.resolve_at = ${unknownSignalState.nextAt}
         and e.status in ('pending','processing'))`)).orderBy(unknownSignalState.nextAt).limit(250),
-    db.select().from(unknownSignals).where(or(
+    db.select().from(unknownSignals).where(and(ofSeasons(unknownSignals.seasonId, seasonIds), or(
       and(eq(unknownSignals.status, 'outbound'), sql`not exists (select 1 from ${scheduledEvents} e
         where e.ref_id = ${unknownSignals.id} and e.kind = 'unknown_signal_arrival' and e.status in ('pending','processing'))`),
       and(inArray(unknownSignals.status, ['returning', 'recalled']), sql`not exists (select 1 from ${scheduledEvents} e
         where e.ref_id = ${unknownSignals.id} and e.kind = 'unknown_signal_return' and e.status in ('pending','processing'))`),
-    )).limit(250),
+    ))).limit(250),
   ]);
   await db.transaction(async tx => {
     for (const state of states) {
@@ -158,14 +169,15 @@ export async function repairUnknownSignals(db: Db, clock: Clock): Promise<void> 
       const outbound = signal.status === 'outbound';
       const at = outbound ? signal.arriveAt : signal.returnAt;
       if (!at) continue;
-      const key = `unknown-signal:${outbound ? 'arrival' : 'return'}:${signal.id}`;
+      const leg = outbound ? 'arrival' : 'return';
+      const key = seasonIds ? flightKey(leg, signal.id, at) : `unknown-signal:${leg}:${signal.id}`;
       await schedule(tx, { seasonId: signal.seasonId, kind: outbound ? 'unknown_signal_arrival' : 'unknown_signal_return',
         refId: signal.id, resolveAt: at, dedupeKey: key });
       await tx.update(scheduledEvents).set({ status: 'pending', attempts: 0, claimedAt: null })
         .where(and(eq(scheduledEvents.dedupeKey, key), inArray(scheduledEvents.status, ['done', 'failed'])));
     }
     const expired = await tx.update(unknownSignals).set({ status: 'expired' })
-      .where(and(eq(unknownSignals.status, 'open'), lte(unknownSignals.expiresAt, clock.now())))
+      .where(and(eq(unknownSignals.status, 'open'), lte(unknownSignals.expiresAt, clock.now()), ofSeasons(unknownSignals.seasonId, seasonIds)))
       .returning({ playerId: unknownSignals.playerId });
     for (const id of new Set(expired.map(s => s.playerId))) await publish(tx, id, 'private:unknown-signal');
   });

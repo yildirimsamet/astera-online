@@ -115,7 +115,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       cooldown: 0, struck: false, armor: armourAt(drop.ship, drop.level), face: p.face, turnRate: r.turnRate,
       barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, inWay: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
       ricochetPct: fx.ricochetPct, plates: fx.plates, runUpPct: fx.runUpPct, run: 0, tetherPct: fx.tetherPct, evadeAt: fx.evadeAt, dash: 0,
-      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null, sentBack: null, swept: null,
+      avengePct: fx.avengePct, grief: 0, mourned: false, hop: null, struckBy: null, sentBack: null, swept: null,
     });
   }
 }
@@ -800,7 +800,7 @@ export function stepSiege(state: SiegeState): void {
   for (const u of state.units) {
     if (!u.alive) continue;
     turnNose(state, u, before[2 * u.idx]!, before[2 * u.idx + 1]!);
-    if (u.barrierMax > 0) mendBarrier(u);
+    if (u.barrierMax > 0 && !u.commander) mendBarrier(u);
   }
   actTraps(state);
   actDefenses(state);

@@ -77,6 +77,7 @@ describe('a raid that cannot be settled', () => {
   it('does not hold up the raids behind it in the worker\'s sweep', async () => {
     t.later(31 * SEC);
     const now = t.clock.now();
+    await t.setHome(other, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     const landed = await launch(other, atk);
     const [flight] = await t.db.select().from(missions).where(and(eq(missions.kind, 'attack'), eq(missions.arriveAt, landed)));
     await t.db.insert(v2Raids).values({ missionId: flight!.id, attackerAccountId: other.id, defenderAccountId: atk.id, status: 'ORBIT_READY', seed: 1,

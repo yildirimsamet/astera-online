@@ -5,7 +5,7 @@ import { planetSkinVisual } from '../ui/planetSkins.js';
 import { LEGEND_LOOKS } from './legend/legendLooks.js';
 import { legendRingOf } from './legendRings/legendRingLooks.js';
 import { ESCORT_LENGTH, escortSlot, hullVisualScale, type FormationLayout } from './flightVisual.js';
-import { targetNodeOf, toWorld, type PlanetNode, type Vec3Tuple } from './scene.js';
+import { targetNodeOf, toWorld, type LegStop, type Vec3Tuple } from './scene.js';
 import type { Marker } from './Squadrons.js';
 import type { TowedHull } from './towing.js';
 
@@ -38,7 +38,7 @@ const ON_LINE = 0.02;
 const NONE: LegWorlds = { ahead: null, behind: null, along: [0, 0, 1], length: 0 };
 const minus = (a: Vec3Tuple, b: Vec3Tuple): Vec3Tuple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3Tuple, b: Vec3Tuple): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const worldOf = (node: PlanetNode | undefined): World | null => {
+const worldOf = (node: LegStop | undefined): World | null => {
   if (!node) return null;
   const finish = node.skin && planetSkinVisual(node.skin.id, node.skin.status)?.finish;
   const look = finish?.kind === 'LIVING' ? LEGEND_LOOKS[finish.world].reach : 1;
@@ -59,7 +59,7 @@ export function craftBalls({ formation, base, escort, rocketAt }: {
 }
 
 /** Your own leg names its two ends. */
-export function pathWorlds(path: NonNullable<PendingThread['path']>, nodes: readonly PlanetNode[]): LegWorlds {
+export function pathWorlds(path: NonNullable<PendingThread['path']>, nodes: readonly LegStop[]): LegWorlds {
   const from = toWorld(path.from);
   const way = minus(toWorld(path.to), from);
   const length = Math.hypot(...way);
@@ -68,14 +68,14 @@ export function pathWorlds(path: NonNullable<PendingThread['path']>, nodes: read
 }
 
 /** A contact is only a bearing (D24), so its worlds are the ones already drawn on that line. */
-export function contactWorlds(contact: Contact, nodes: readonly PlanetNode[]): LegWorlds {
+export function contactWorlds(contact: Contact, nodes: readonly LegStop[]): LegWorlds {
   const from = toWorld(contact.from);
   const way = minus(toWorld(contact.to), from);
   const span = Math.hypot(...way);
   if (!(span > 1e-6)) return NONE;
   const along: Vec3Tuple = [way[0] / span, way[1] / span, way[2] / span];
-  let ahead: { node: PlanetNode; far: number } | null = null;
-  let behind: { node: PlanetNode; far: number } | null = null;
+  let ahead: { node: LegStop; far: number } | null = null;
+  let behind: { node: LegStop; far: number } | null = null;
   for (const node of nodes) {
     const to = minus(node.position, from);
     const far = dot(to, along);
@@ -109,7 +109,8 @@ export function clearanceOf({ ahead, behind, along, length }: LegWorlds, balls: 
     const span = Math.min(need * EASE, room);
     return (at: Vec3Tuple): number => {
       const far = nose * dot(minus(world.at, at), along);
-      return need * Math.max(0, Math.min(1, 1 - (far - hold) / span));
+      // The server holds a fleet at a point of its own; one inside the hold is brought out the rest of the way too.
+      return need * Math.max(0, Math.min(1, 1 - (far - hold) / span)) + Math.max(0, hold - far);
     };
   };
   const back = push(ahead, 1);

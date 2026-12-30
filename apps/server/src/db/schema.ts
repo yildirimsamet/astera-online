@@ -18,14 +18,15 @@ import {
   pgTable,
   primaryKey,
   real,
+  serial,
   text,
   timestamp,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, ShipType, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
-import type { BattleCommand, Formation } from '@astera/rules/siege2d';
+import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, PirateStrength, ShipType, SiegeBoosts, SignalFind, StoredResource } from '@astera/rules/base2d';
+import type { BattleCommand, BattleCommander, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
@@ -90,7 +91,7 @@ import type { HonorCommitment } from '../services/honorCommitment.js';
  */
 
 export const seasonStatus = pgEnum('season_status', ['pending', 'live', 'frozen', 'wiped']);
-export const planetKind = pgEnum('planet_kind', ['CAPITAL', 'COLONY', 'NEUTRAL']);
+export const planetKind = pgEnum('planet_kind', ['CAPITAL', 'COLONY', 'NEUTRAL', 'PIRATE']);
 export const missionKind = pgEnum('mission_kind', [
   'attack', 'probe', 'return', 'transfer', 'settlement', 'death_star', 'clan_transfer',
   /**
@@ -1680,14 +1681,15 @@ export const planets = pgTable('planets', {
   ),
   check(
     'planets_controller_kind_check',
-    sql`(${t.kind} = 'NEUTRAL' AND ${t.controllerPlayerId} IS NULL)
-      OR (${t.kind} <> 'NEUTRAL' AND ${t.controllerPlayerId} IS NOT NULL)`,
+    // Only a commander's worlds are named: a new kind may not be read in the transaction that adds it.
+    sql`(${t.kind} IN ('CAPITAL', 'COLONY')) = (${t.controllerPlayerId} IS NOT NULL)`,
   ),
 ]);
 
 /** Shared stock/profile state for one deterministic neutral world. D97. */
 export const neutralPlanetState = pgTable('neutral_planet_state', {
   planetId: uuid('planet_id').primaryKey().references(() => planets.id),
+  /** 1–3; on a base server also 0, a KM 1 abandoned base (owner 2026-12-26). It never leaves the server: the wire says 1 (`publicGalaxy`). */
   tier: integer('tier').notNull(),
   profileSeed: integer('profile_seed').notNull(),
   claimUntil: timestamp('claim_until', { withTimezone: true }),
@@ -1708,7 +1710,7 @@ export const neutralPlanetState = pgTable('neutral_planet_state', {
    */
   abandoned: boolean('abandoned').notNull().default(false),
 }, (t) => [
-  check('neutral_planet_tier_check', sql`${t.tier} BETWEEN 1 AND 3`),
+  check('neutral_planet_tier_check', sql`${t.tier} BETWEEN 0 AND 3`),
   // F1.8 N6: deleting the row this points at (reclaim) checks this key by index, not by a table scan.
   index('neutral_planet_claim_priority_idx').on(t.claimPriorityPlayerId),
 ]);
@@ -2019,6 +2021,8 @@ export const missions = pgTable('missions', {
   appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
   /** v2 battle capsules carried out on an attack or returning unused on a return leg (G7). */
   battleCapsules: jsonb('battle_capsules').$type<CapsuleCounts>(),
+  /** v2 Commander Ship flying with this mission (outbound or return leg; dynamic source of `commanderAway`). */
+  commander: jsonb('commander').$type<BattleCommander & { hurt?: true }>(),
   departAt: timestamp('depart_at', { withTimezone: true }).notNull(),
   arriveAt: timestamp('arrive_at', { withTimezone: true }).notNull(),
   /** Legacy launch flag retained for old mission rows; new EMP launches always write false. */
@@ -2031,6 +2035,11 @@ export const missions = pgTable('missions', {
    * roster snapshotted on its outbound mission.
    */
   parentMissionId: uuid('parent_mission_id'),
+  /**
+   * The raid this attack takes revenge for (v2, owner 2026-12-26), written at launch while its right stands (`openRevenge`).
+   * No foreign key, as above. The right is spent by a battle, so a fleet that never fought gives it back by itself.
+   */
+  avengesRaidId: uuid('avenges_raid_id'),
   /**
    * THE ATTACKER'S DOCTRINES, FROZEN AT LAUNCH. T9.
    *
@@ -2078,6 +2087,7 @@ export const missions = pgTable('missions', {
   // A commander's own recent launches (probe cooldowns, launch counts). `status` is
   // useless here: almost every row is `resolved`, so the status index scans them all.
   index('missions_owner_kind_depart_idx').on(t.ownerPlayerId, t.kind, t.departAt),
+  index('missions_avenges_idx').on(t.avengesRaidId).where(sql`${t.avengesRaidId} IS NOT NULL`),
 ]);
 
 /** Counted at attack launch, never inferred from a later report. D114. */
@@ -4586,6 +4596,8 @@ export const unknownSignals = pgTable('unknown_signals', {
   recalledAt: timestamp('recalled_at', { withTimezone: true }),
   radiationSettledAt: timestamp('radiation_settled_at', { withTimezone: true }),
   outcome: jsonb('outcome').$type<UnknownSignalOutcome>(),
+  /** A base's signal (v2): what the Prospector finds, fixed as it leaves. `outcome` stays null there: others' traffic reads it. */
+  content: jsonb('content').$type<SignalFind>(),
   deliveredAt: timestamp('delivered_at', { withTimezone: true }),
   /** A first game's first signal: its roll never ambushes (owner, 2026-10-20). */
   pirateFree: boolean('pirate_free').notNull().default(false),
@@ -5073,6 +5085,8 @@ export const dailyQuestClaims = pgTable('daily_quest_claims', {
   questId: text('quest_id').notNull(),
   alloy: real('alloy').notNull().default(0),
   crystal: real('crystal').notNull().default(0),
+  /** Only v2's probe job pays it (owner 2026-12-26). */
+  deuterium: real('deuterium').notNull().default(0),
   /** Micro-Honor this claim paid (owner 2026-11-24), frozen here so a later change of the amount rewrites nothing. */
   honorMicros: integer('honor_micros').notNull(),
   claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull(),
@@ -6574,7 +6588,12 @@ export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId:
   /** Defender specialisation boosts frozen at scout (G2). */
   boosts?: SiegeBoosts;
   /** How the home fleet lines up on the field (meydan plan §2): hidden from the attacker until the battle. */
-  formation?: Formation }
+  formation?: Formation;
+  /** A pirate fleet's battle: the field is all of it, no base stands behind (`BattleInput.fieldOnly`). */
+  fieldOnly?: true;
+  /** Frozen Commander Ships participating in this battle (Faz 1.3). */
+  attackerCommander?: BattleCommander;
+  defenderCommander?: BattleCommander; }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING' | 'CLANMATE';
@@ -6583,9 +6602,13 @@ export interface V2RaidResult {
   stars?: number;
   percent?: number;
   commandCenterDestroyed?: boolean;
+  /** A battle with a pirate fleet, won or lost: it has no stars and no destruction. */
+  won?: boolean;
   /** Loot flying home with the fleet (CoC: it is the attacker's whatever ships survive). */
   loot?: Record<StoredResource, number>;
-  /** When the fleet lands home; absent when nothing flies back. */
+  /** All the cargo rocket had room for, Wide Hold included (owner 2026-12-29): the attacker's own, the defender is not told. */
+  hold?: Record<StoredResource, number>;
+  /** When the flight home lands; absent on a raid that turned back before its fight. */
   homeAt?: string;
   /** Trophy change: the attacker's and the defender's. */
   trophies?: number;
@@ -6595,6 +6618,10 @@ export interface V2RaidResult {
   /** Battle capsules landed during the siege (G7). */
   capsulesUsed?: CapsuleCounts;
   ticks?: number;
+  /** Whether the attacker's Commander Ship survived the battle (present when Commander joined). */
+  commanderSurvived?: boolean;
+  /** Normalized combat XP earned by the attacker's Commander Ship in this battle. */
+  commanderXp?: number;
   /** What a player defender got and lost (Faz 5 G8); absent on neutral raids. */
   defence?: V2DefenceReport;
 }
@@ -6634,6 +6661,35 @@ export const v2NeutralBases = pgTable('v2_neutral_bases', {
   check('v2_neutral_bases_raids_won', sql`${t.raidsWon} >= 0`),
 ]);
 
+export type V2PirateStatus = 'COMING' | 'HERE' | 'BEATEN' | 'GONE';
+/**
+ * A ROAMING PIRATE FLEET (owner 2026-12-26, docs/v2-buyume/faz-10-korsan-filosu.md). One of each strength at a time in a
+ * galaxy: waiting its hour (`COMING`), standing at its world (`HERE`), then beaten or gone, and the next one waits. Its
+ * `planets` row (kind `PIRATE`) is what flights and battles hang on: made when it arrives, kept after it, its address given
+ * back (`slot_index` becomes minus its `number`).
+ */
+export const v2PirateFleets = pgTable('v2_pirate_fleets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  number: serial('number').notNull(),
+  seasonId: uuid('season_id').notNull().references(() => seasons.id, { onDelete: 'cascade' }),
+  strength: text('strength').$type<PirateStrength>().notNull(),
+  /** Everything about it that is not written here is read from this (`pirateRoll`, `pirateFleet`). */
+  seed: integer('seed').notNull(),
+  status: text('status').$type<V2PirateStatus>().notNull().default('COMING'),
+  opensAt: timestamp('opens_at', { withTimezone: true }).notNull(),
+  /** Set as it arrives: a server that was down opens it late, and it stays its whole time. */
+  leavesAt: timestamp('leaves_at', { withTimezone: true }),
+  planetId: uuid('planet_id').unique().references(() => planets.id, { onDelete: 'cascade' }),
+  /** The ships left. What a battle took stays lost, for the next commander too. */
+  ships: jsonb('ships').$type<ArmyShip[]>().notNull().default([]),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+}, (t) => [
+  check('v2_pirate_fleets_strength', sql`${t.strength} in ('SMALL','MEDIUM','LARGE')`),
+  check('v2_pirate_fleets_status', sql`${t.status} in ('COMING','HERE','BEATEN','GONE')`),
+  check('v2_pirate_fleets_place', sql`(${t.status} = 'COMING') = (${t.planetId} is null) and (${t.status} = 'COMING') = (${t.leavesAt} is null)`),
+  uniqueIndex('v2_pirate_fleets_one_each').on(t.seasonId, t.strength).where(sql`${t.status} in ('COMING','HERE')`),
+]);
+
 /** A live raid (plan §4.3): flight → orbit → scout → live drop → result → flight home. */
 export const v2Raids = pgTable('v2_raids', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -6641,7 +6697,7 @@ export const v2Raids = pgTable('v2_raids', {
   /** The attack that brought the fleet; it stays `in_flight` while the fleet is over the target. */
   missionId: uuid('mission_id').notNull().unique().references(() => missions.id, { onDelete: 'cascade' }),
   attackerAccountId: uuid('attacker_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
-  /** Null when the target is a neutral ready base (G4). */
+  /** Null when the target is a neutral ready base (G4) or a pirate fleet. */
   defenderAccountId: uuid('defender_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
   status: text('status').$type<V2RaidStatus>().notNull(),
   seed: integer('seed').notNull(),
@@ -6649,6 +6705,8 @@ export const v2Raids = pgTable('v2_raids', {
   fleet: jsonb('fleet').$type<EquippedShip[]>().notNull(),
   /** Battle capsules carried into orbit with the raid fleet (G7). */
   capsules: jsonb('capsules').$type<CapsuleCounts>(),
+  /** Attacker's Commander Ship carried into orbit with the raid fleet (Faz 1.3). */
+  commander: jsonb('commander').$type<BattleCommander & { hurt?: true }>(),
   arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
   orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }).notNull(),
   scoutedAt: timestamp('scouted_at', { withTimezone: true }),
@@ -6659,6 +6717,8 @@ export const v2Raids = pgTable('v2_raids', {
   snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
   commands: jsonb('commands').$type<BattleCommand[]>().notNull().default([]),
   result: jsonb('result').$type<V2RaidResult>(),
+  /** The fleet attacked on its own, nobody took command in time (owner 2026-12-26). `lastHeartbeatAt` stays null until its commander joins. */
+  auto: boolean('auto').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('v2_raids_status', sql`${t.status} in ('ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','TURNED')`),
@@ -6696,6 +6756,74 @@ export const v2BattleShares = pgTable('v2_battle_shares', {
   uniqueIndex('v2_battle_shares_week_uniq').on(t.accountId, t.week).where(sql`${t.state} <> 'GONE'`),
   uniqueIndex('v2_battle_shares_author_uniq').on(t.author, t.week).where(sql`${t.state} <> 'GONE'`),
   index('v2_battle_shares_look_idx').on(t.lookAt).where(sql`${t.state} = 'WAITING'`),
+]);
+
+/**
+ * THE TEACHING BATTLES A COMMANDER HAS WON (v2 growth phase 11): one row a lesson and account, written once the server has
+ * won the battle again itself (`services/v2/lessons.ts`). The row's own mark says whether its reward was taken.
+ */
+export const v2LessonPasses = pgTable('v2_lesson_passes', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  lesson: text('lesson').notNull(),
+  passedAt: timestamp('passed_at', { withTimezone: true }).notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.accountId, t.lesson] })]);
+
+/**
+ * CLAN HELP (owner 2026-12-26, v2 growth phase 12; `services/v2/clanHelp.ts`): one row a touch. A building is raised to a
+ * level once, so building and level name the upgrade, and the key keeps each mate's touch on it to one.
+ */
+export const v2ClanHelps = pgTable('v2_clan_helps', {
+  helpedAccountId: uuid('helped_account_id').notNull().references(() => v2Bases.accountId, { onDelete: 'cascade' }),
+  building: text('building').notNull(),
+  /** The level it was going up to. */
+  level: integer('level').notNull(),
+  helperAccountId: uuid('helper_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  reducedMs: integer('reduced_ms').notNull(),
+  helpedAt: timestamp('helped_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ name: 'v2_clan_helps_pk', columns: [t.helpedAccountId, t.building, t.level, t.helperAccountId] }),
+  check('v2_clan_helps_reduced', sql`${t.reducedMs} > 0`),
+  // A helper's touches of the day.
+  index('v2_clan_helps_helper_idx').on(t.helperAccountId, t.helpedAt),
+]);
+
+/**
+ * A CLAN'S WEEK (owner 2026-12-26, v2 growth phase 13; `services/v2/clanWeek.ts`), opened by the first of the clan that looks.
+ * The points are counted from the game's own rows and never written; what stands here may not change any more once it was
+ * seen: the target, the steps that were filled, and the level the full week gave.
+ */
+export const v2ClanWeeks = pgTable('v2_clan_weeks', {
+  clanId: uuid('clan_id').notNull().references(() => clans.id, { onDelete: 'cascade' }),
+  /** The weekly challenge's number of the week (`challengeWeek`). */
+  week: integer('week').notNull(),
+  /** Members at its first moment, and the points they are asked for. */
+  members: integer('members').notNull(),
+  target: integer('target').notNull(),
+  steps: integer('steps').notNull().default(0),
+  /** The level it raised the clan to; null: it was not full, or the clan stood at the top. */
+  level: integer('level'),
+  leveledAt: timestamp('leveled_at', { withTimezone: true }),
+  openedAt: timestamp('opened_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ name: 'v2_clan_weeks_pk', columns: [t.clanId, t.week] }),
+  check('v2_clan_weeks_range', sql`${t.week} >= 1 and ${t.members} >= 0 and ${t.target} >= 4 and ${t.steps} between 0 and 4`),
+  check('v2_clan_weeks_level', sql`(${t.level} is null) = (${t.leveledAt} is null) and (${t.level} is null or (${t.steps} = 4 and ${t.level} between 2 and 10))`),
+]);
+
+/** A step's reward taken: once an account, week and step, whichever clan it was filled in. It names no clan, so that paying it waits for none. */
+export const v2ClanWeekClaims = pgTable('v2_clan_week_claims', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  week: integer('week').notNull(),
+  /** 0 to 3. */
+  step: integer('step').notNull(),
+  alloy: integer('alloy').notNull(),
+  crystal: integer('crystal').notNull(),
+  gems: integer('gems').notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ name: 'v2_clan_week_claims_pk', columns: [t.accountId, t.week, t.step] }),
+  check('v2_clan_week_claims_step', sql`${t.step} between 0 and 3`),
 ]);
 
 /** The week's base with a loaned fleet, or a clan mate's base with a copy of one's own (C2). */

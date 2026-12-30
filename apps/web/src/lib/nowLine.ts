@@ -11,7 +11,7 @@ import type { RaidView } from '../api/v2Schemas.js';
 import type { GlyphId } from '../game-ui/icons.js';
 import i18n from '../i18n/index.js';
 import { researchName } from '../i18n/names.js';
-import { contactFor, flightFocus, flightTitle, incomingDetail, runArrival, runTitle, type FlightFocus } from './flights.js';
+import { contactFor, escortLine, flightFocus, flightTitle, incomingDetail, runArrival, runTitle, type FlightFocus } from './flights.js';
 import { buildOrderLabel } from './orders.js';
 import { clockTime } from './time.js';
 
@@ -191,6 +191,7 @@ export const EVENT_NAME = {
 export function describeNow(
   entry: NowEntry,
   contacts: readonly Contact[] = [],
+  v2 = false,
 ): { title: string; detail: string | null } {
   switch (entry.kind) {
     case 'incoming':
@@ -198,16 +199,21 @@ export function describeNow(
     case 'raid': {
       const { view, phase, waiting, thread } = entry.raid;
       if (view.role === 'DEFENDER') return { title: i18n.t(`base2.raid.incoming.${phase}`), detail: view.opponent };
-      return { title: thread ? flightTitle(thread) : view.opponent, detail: i18n.t(waiting ? 'base2.raid.waiting' : `base2.raid.phase.${phase}`) };
+      return { title: thread ? flightTitle(thread) : view.opponent, detail: i18n.t(waiting ? 'base2.raid.waiting' : phase === 'FIGHTING' && view.auto ? 'base2.auto.fighting' : `base2.raid.phase.${phase}`) };
     }
     case 'strike':
-    case 'flight':
+    case 'flight': {
+      // A probe flies with an empty fleet: a count of nothing is no line (owner 2026-11-17).
+      const count = entry.thread.fleet && fleetCount(entry.thread.fleet) > 0
+        ? i18n.t('pendingStrip.craftCount', { count: fleetCount(entry.thread.fleet) })
+        : null;
+      const escort = escortLine(entry.thread, v2);
+      const parts = [count, escort].filter((part): part is string => part !== null);
       return {
         title: flightTitle(entry.thread),
-        // A probe flies with an empty fleet: a count of nothing is no line (owner 2026-11-17).
-        detail: entry.thread.fleet && fleetCount(entry.thread.fleet) > 0
-          ? i18n.t('pendingStrip.craftCount', { count: fleetCount(entry.thread.fleet) }) : null,
+        detail: parts.length > 0 ? parts.join(' ') : null,
       };
+    }
     case 'run':
       return { title: runTitle(entry.run), detail: i18n.t('pendingStrip.craftCount', { count: entry.run.craft }) };
     case 'build':

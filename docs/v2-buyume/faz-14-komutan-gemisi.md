@@ -1,0 +1,90 @@
+# Faz 14: Komutan Gemisi'ni büyüme sürümüne kat ve düzelt
+
+Kaynak dal: `feat/v2-commander` (`36926d8d5`, merge-base `c2c2069a6`). Dalın kendi planı: `docs/komutan-gemisi-v2-plani-2026-12-28.md`.
+Hedef: 13 büyüme fazı + Komutan Gemisi, tek sürüm. Commit ve deploy yok; owner söyleyene kadar bekler.
+Ekran görüntüleri (bugünkü hâl): `out/komutan-inceleme-2026-12-29/`.
+
+## Owner kararları (2026-12-29)
+
+1. Taş kağıt makas: Hisar Akıncı'yı, Akıncı Kılavuz'u, Kılavuz Hisar'ı yener. Eşit filo ve eşit seviyede üstün gemi savaşların %60-65'ini kazanır.
+2. Düşmanın Komutan Gemisi keşifte görünür.
+3. Gemi seçildikten sonra şimdilik DEĞİŞTİRİLEMEZ. (Aynı gece daha önce onaylanan "üzerine filo gelirken değiştiremesin" kuralının yerine geçer.)
+4. Gemi ganimet kapsülü roketi gibi yol alır: hedefe filoyla gider, filoyla döner. Bütün filo ölse bile tek başına, hasarlı olarak döner.
+5. AÇIK: üç gövde bugün KM4, KM5 ve KM6'da açılıyor. Değiştirme yokken bu, KM4'te seçen herkesi Akıncı'ya kilitler. Önerim: üçü de KM4'te açılsın. Owner cevabı bekleniyor.
+
+## Kim ne yapar
+
+- Agent B: 14A + 14B + 14C'nin başlangıç sayıları (kural, sunucu, motor; web'de yalnız birleştirme ve sözleşme).
+- Agent A: 14D (web), canlıyla birleştirme raporu bittikten ve iki ağaç birleştikten sonra.
+- Yönetici: iki ağacı birleştirir, 14C'nin son ayarı, 14E.
+
+## 14A. Birleştirme (agent B)
+
+- Taban: B'nin çalışma ağacı (`prova-b` = `985f7c1e652ff82688c8b76e0572423de3c1ba0e`). Üç yollu birleşme: ortak ata `c2c2069a6`, bizim `985f7c1e`, onların `36926d8d5`. Canlıyla (`0c147d82b`) birleşmeyi A yapıyor; o çakışmalara dokunma.
+- Migration `0291_v2_commander` 0300 olur; journal `when` 0299'dan büyük olur. Snapshot zinciri düzelir.
+- Motor adı: birleşik motor `v5.2`. `v5.1` hiçbir yerde canlıya çıkmadı, ama iki farklı motor bu adı kullandı; karışmasın.
+- Bilinen 21 çakışma. İki tarafın da davranışı kalır; biri ötekini silmez.
+- Büyümenin yeni yolları gemiyi tanır: otomatik saldırı, korsan savaşı (XP modu `PIRATE` hazır, kullanılmıyor), rövanş (`REVENGE` hiç gönderilmiyor), hızlı baskınlar, "Sıradaki hedef" kartında KM4 pist hedefi.
+- Doğrulama: iki tarafın bütün hedefli testleri; eski motorla kayıtlı savaş tekrarları yeni ada göre reddedilir.
+
+## 14B. Kural ve sunucu hataları (önce test)
+
+| # | Hata | Beklenen |
+|---|---|---|
+| B1 | Pist kurmadan gemi seçiliyor | Kurulmuş `COMMAND_PAD` şart: seçme, sefer, savunma, casus sondası, galaksi |
+| B2 | XP sınırsız birikiyor | Seviye tavanında XP birikmez; terfi XP'si bir seviyelik bedelde durur |
+| B3 | Yetenek boşa gidiyor (Kılavuz kuşatmada %84, Akıncı %24) | Etkisi olmayacaksa komut geri çevrilir, bekleme başlamaz; istemci düğmeyi aynı kuraldan kapatır ve nedenini söyler. Kılavuz'un kuşatmada işe yarar bir etkisi olur |
+| B4 | Bağlantı kopunca savaş baştan farklı oynanıyor | Kopma anına kadar oyuncunun komutları aynen; otomatik yetenek yalnız ondan sonraki tick'lerde |
+| B5 | `commanderBattle.ts:199` ve `:312` ölüm yolunu atlıyor | `fall()` kullanılır: patlama, hikâye ve intikam çalışır |
+| B6 | Gemi değiştirme | İlk seçimden sonra `SELECT_COMMANDER` sunucuda reddedilir (`COMMANDER_CHOSEN`) |
+| B7 | Galaksi okuması bütün ana üslerin belgesini çekiyor | Yalnız gereken alanlar SQL'de seçilir; önce ölç (1.000 üs), sonra düzelt |
+| B8 | Gemi filoyla gider ve döner | Sunucuda var; testle kilitle: 0 gemi sağ, ganimet yok, kapsül yok, gemi yine döner. Savaşta düşen gemi dönüş görevinde `hurt: true` taşır; galaksi trafiği ve üs bunu istemciye verir (duman ve yanık için). İnince kendiliğinden onarılır, bekleme yok (varsayım, owner'a söylenecek) |
+| B9 | Keşifte düşman gemisi gizli | `scout` ve casus sondası pistteki geminin gövdesini ve seviyesini verir; gemi seferdeyse vermez |
+| B10 | Diziliş | `commanderPlace` doğrulanır (şerit içinde, başka gemiyle çakışmaz); verilmezse çakışmayan varsayılan yer. Odak ve bina emri gemiyi de kabul eder |
+
+Kötü niyetli girdi ve yarış: iki eş zamanlı seçim, sefer + seçim, sefer + pist yıkma/taşıma, geri çağırma.
+
+## 14C. Denge
+
+Deneme kopyasında ölçüldü (3 filo × 16 diziliş × iki taraf, yalnız meydan). Yön veren kural: gemiden gemiye hasar üstün tarafta artar, zayıf tarafta azalır; Hisar'ın canı ve zırhı iner; Kılavuz'un ve Akıncı'nın hasarı biraz çıkar. Başlangıç noktası: üstün ×3, zayıf ×0,3, Hisar can ×0,75, zırh 8, şok ×0,8, Kılavuz hasar ×1,15 can ×1,1, Akıncı can ×1,1 hasar ×1,1.
+
+- Kabul: seviye 3, 5 ve 9'da her çift %58-67 (96 savaşlık örneğin payı); hiçbir gemi geminin olmadığı eşit filodan %15'ten fazla ek filo değerinde değil (bugün yaklaşık %15).
+- Karşı kuralı ekranda yazılı ve savaşta görünür (üstün vuruşun ayrı işareti). Yazılmayan kural yok sayılır.
+- Son ayar birleşik motorda benim tarafımdan yapılır; agent sayıları yalnız `COMMANDER_HULL_SPECS` ve tek tablo üzerinden okur.
+
+## 14D. Görünüm ve UX (350×812 önce, sonra masaüstü)
+
+- **Diziliş:** kendi gemi kart olarak şeritte, elle yerleştirilir (`commanderPlace` motorda var). Düşman gemisi keşifte, taraf seçiminde ve dizilişte pistinde görünür; adı, seviyesi ve kimi yendiği bir satır.
+- **Savaş:** mavi benim, kırmızı düşman; gövde rengi takımı bozmaz. Dönen halka kalkar. Kamera kendi gemini kadrajda tutar. Gemiye odak ve bina emri verilebilir.
+- **Yetenek düğmesi:** yeteneğin kendi ikonu ve adı; hazır, bekliyor (Türkçe "sn"), hedef yok, gemi düştü. Yazı taşmaz.
+- **Gemi ekranı:** bina bilgi ekranının kalitesinde sahne; yetenek ve kimi yendiği ilk ekranda; değişmeyen değer yeşil değil; çubuklar üç gemiye göre ölçekli; XP'nin nasıl kazanıldığı yazılı; Türkçe ondalık virgül. Seçim kalıcı: seçmeden önce tek onay, "sonra değiştiremezsin" açıkça yazılı.
+- **Üs:** duran geminin motoru kapalı, halka yok, gemi pistin içinde, pist okları kalkış yönünde.
+- **Galaksi:** etiket oyunun yazı tipinde ve gezegenin dışında; park hâlinde motor kapalı.
+- **Sefer ekranı:** gemi resimli kartla ilk sırada; toplam sayıya katılır; hiç gemi yokken kapalı.
+- **Dönüş:** filo ölürse gemi tek başına, duman ve yanık izleriyle uçar ve hasarlı iner (kargo roketi yolu, `HomewardShip`). 3 satırlık VFX briefi yazılır.
+- **Sonuç:** geminin kartı: sağ ya da hasarlı döndü, XP çubuğu, terfi hazırsa işareti.
+- **Korsan işareti (Faz 10'dan kalan):** ekran kenarındaki korsan işaretinin adı ve süresi sağ üstteki filo sayacının altında kalıyor (`blindspace-growth-b/out/yayin/3a-…png`); işaret oradan kaçar.
+- Altı dil, Wiki sayfası, modellerin savaş/üs/galaksi için küçük sürümü (≤ 120 KB).
+
+## 14E. Kabul (ben)
+
+Birleşik motorda denge ölçümü; üç gemiyle baştan sona oynama (seçim, sefer, meydan, kuşatma, yenilip tek başına dönme, zafer, terfi); savunan ekranları; 350 px ve masaüstü; bütün görüntüleri açma; tam test takımları bir kez; yayın provası yeniden (0291-0300, eski ve yeni API yan yana).
+
+## Yayın notu
+
+Owner büyük olasılıkla pazartesiyi beklemeyecek. Motor adı hafta ortasında değişirse haftalık meydan okuma iki motorla oynanır: yayın planına çözüm yazılır (o haftanın tablosu nasıl kapanır) ve owner'a söylenir.
+
+## 14A-14C uygulama planı (agent B, 2026-12-29)
+
+**14A, birleştirme.** `merge-tree` ile üç yollu birleşme scratchpad'de yapılır, fark çalışma ağacına yama olarak uygulanır (merge komutu yok). 21 çakışmada iki tarafın davranışı da kalır; `siege.ts`'te dalın kopyaladığı kod değil, bizim `openScout` / `openBattle` / `scoutBase` / `battleBase` yolları kalır ve gemiyi taşır. Migration `0300_v2_commander`, motor `v5.2`. Etkilenen: `missions.commander`, `v2_raids.commander`, `v2_raids.snapshot`, sonuç, tekrar, paylaşım, otomatik saldırı, korsan (`fieldOnly`), rövanş, hızlı baskın süresi, KM4 hedef kartı.
+
+**14B, kurallar.**
+- B1: `commanderHome(doc)` (`base2d/commander.ts`): kurulmuş pist + seçilmiş gövde + seferde değil. Pist şartını yalnız bu işlev ve `commandPadBuilt` bilir; sefer, savunma, sonda, galaksi, seçim bunlardan okur.
+- B2: XP seviye tavanında 0, altında bir sonraki seviyenin bedelinde durur.
+- B3: `commanderAbilityBlocked(state)` tek işlev: neden döner ya da null. Motor aynı kuralla komutu boş geçer (bekleme başlamaz), `validateBattle` yazılı komutu aynı kuralla süzemez (durumu yok), o yüzden sunucu savaşı yeniden oynarken boşa basışı görür ve saymaz; istemci düğmesi aynı işlevi okur.
+- B4: `autoCommander: boolean` yerine `autoCommanderFrom: tick`. Kopan savaşta son duyulan tick'ten sonrası, otomatik saldırıda 0. Geminin kendi seçtiği anlar baskının komutlarına yazılır; tekrar aynı komutları oynatır.
+- B5: gemi hasarı motorun kendi vuruş ve ölüm yolundan geçer. B6: `COMMANDER_CHOSEN`. B7: ölç, SQL'de alan seç, yine ölç. B8: `hurt` dönüş uçuşunda. B9: keşif ve sonda pistteki gemiyi gösterir. B10: yer denetimi ve çakışmayan varsayılan yer; emirler gemiyi tanır.
+
+**14C, sayılar.** `COMMANDER_HULL_SPECS` + yetenek/şok sayıları aynı tabloda; `COMMANDER_EDGE` gemiden gemiye her hasarda. `tools/commander-balance.ts`.
+
+**Kaçabilecek durumlar:** eski API'nin yazdığı baskında `commander` null; savaş sürerken motor adı değişir; pist yükseltme/yapım hâlindeyken gemi; pist depoya kalkarken gemi seferde; aynı anda iki seçim; geri çağrılan ve radyasyonda ölen filo; gemisiz savaşın bir bit bile değişmesi; gemi idx'i (`fleetIdx: -1`) kullanan bizim yeni kodlar (hikâye, otomatik diziliş, korsan sağ kalanları, intikam); savunan geminin XP'si (0).

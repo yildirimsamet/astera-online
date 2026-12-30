@@ -1,9 +1,10 @@
+import type { ReplayFrom } from './ReplayScreen.js';
 import { createContext, useContext, type ReactNode } from 'react';
 import { DEATH_STAR } from '@astera/rules';
 import { BASE_EMP_MINUTES, type CapsuleCounts, type StoredResource } from '@astera/rules/base2d';
-import type { ChallengePick } from '@astera/rules/siege2d';
+import type { ChallengePick, LessonId } from '@astera/rules/siege2d';
 import type { BattleShare } from '../api/battleShareSchemas.js';
-import type { ChallengeView, RaidView } from '../api/v2Schemas.js';
+import type { ChallengeView, RaidLogEntry, RaidView } from '../api/v2Schemas.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import type { ScoutTarget } from './ScoutScreen.js';
@@ -11,26 +12,34 @@ import type { VisitTarget } from './VisitScreen.js';
 
 /**
  * A battle with nothing at stake (C3): an attack on the week's challenge base, practice over it (on the phone alone), a
- * friendly battle over a clan mate's base, or the battle a dropped page comes back to.
+ * friendly battle over a clan mate's base, the battle a dropped page comes back to, or a teaching battle (on the phone alone).
  */
 export type MockFight =
   | { kind: 'CHALLENGE'; view: ChallengeView; pick: ChallengePick }
   | { kind: 'PRACTICE'; view: ChallengeView; pick: ChallengePick }
   | { kind: 'FRIENDLY'; playerId: string; name: string; capsules: CapsuleCounts }
-  | { kind: 'RESUME'; id: string };
+  | { kind: 'RESUME'; id: string }
+  | { kind: 'LESSON'; id: LessonId };
 
-/** Where the challenge screen opens: its attack side, or this or last week's list. */
-export type ChallengePage = 'ATTACK' | 'THIS' | 'LAST';
+/** Where the challenge screen opens: the teaching battles, the week's attack side, or this or last week's list. */
+export type ChallengePage = 'LESSONS' | 'ATTACK' | 'THIS' | 'LAST';
 
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
 export interface BaseGame {
   raids: readonly RaidView[];
-  /** Open the live raid for a fleet waiting over its target. */
+  /** Open the live raid for a fleet waiting over its target, or join the battle it fights alone. */
   attack: (raid: RaidView) => void;
   /** Turn a fleet in orbit home without a loss; `aborting` is the raid being turned. */
   abort: (raid: RaidView) => void;
   aborting: string | null;
-  watch: (raidId: string) => void;
+  /** `from`: at its start, or just before its breaking moment (v2 growth phase 5). */
+  watch: (raidId: string, from?: ReplayFrom) => void;
+  /** An attack the fleet made on its own whose result is not seen yet (owner 2026-12-26); test hosts may leave these out. */
+  fought?: RaidLogEntry | null;
+  /** Open the result of such an attack, by its raid; false when the log has none. */
+  seeResult?: (raidId: string) => Promise<boolean>;
+  /** Put the card of `fought` away unopened. */
+  putAway?: () => void;
   /** A battle with nothing at stake, over everything, and one of them watched again; test hosts may leave them out. */
   fight?: (battle: MockFight) => void;
   /** `back`: the page of the challenge screen it was chosen on, which it ends on. */
@@ -42,6 +51,8 @@ export interface BaseGame {
   toGalaxy: () => void;
   /** Leave the base for the galaxy and look at one world there; test hosts may leave it out. */
   showWorld?: (planetId: string) => void;
+  /** The same for one asteroid, its card open on Mine; test hosts may leave it out. */
+  showRock?: (asteroidId: string) => void;
   /** The base is where the commander stands (a page may lie over it). */
   onBase: boolean;
   /** A store's own page, on the base: what fills it and what it keeps. */

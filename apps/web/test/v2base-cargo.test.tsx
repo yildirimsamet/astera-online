@@ -86,7 +86,7 @@ describe('the Launch Pad and its cargo rocket', () => {
 describe('the result\'s report card (savaş kalbi §5.3)', () => {
   it('tells the attacker who hurt most, what its Shields stopped and the moment that decided it, in every language', () => {
     const outcome = outcomeOf({ stars: 1, percent: 40, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 0 });
-    const story = { top: { ship: 'SWARM' as const, amount: 1240 }, blocked: 7, deflected: 0, shrapnel: 0, moment: { tick: 14 * 30, team: 'ATTACK' as const, ship: 'SNIPER' as const, lost: 3, overload: true } };
+    const story = { top: { ship: 'SWARM' as const, amount: 1240 }, blocked: 7, deflected: 0, shrapnel: 0, moment: { tick: 14 * 30, team: 'ATTACK' as const, ship: 'SNIPER' as const, lost: 3, overload: true, by: null } };
     render(<RaidEnd outcome={outcome} fleet={[]} story={story} onDone={vi.fn()} />);
     const list = screen.getByRole('list', { name: i18n.t('base2.live.storyTitle') });
     const text = list.textContent;

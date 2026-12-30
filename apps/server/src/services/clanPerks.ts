@@ -1,21 +1,25 @@
-import { eq, sql, type SQL } from 'drizzle-orm';
-import { clanRefineryBonus } from '@astera/rules';
+import { and, eq, lt, sql, type SQL } from 'drizzle-orm';
+import { BASE_RULESET_VERSION, clanRefineryBonus } from '@astera/rules';
 import type { Queryable } from '../db/client.js';
-import { clans } from '../db/schema.js';
+import { clans, seasons } from '../db/schema.js';
 
 /**
  * KLAN PERKLERİ — the server's one read of the rung that sets them (F2, owner 2026-11-10;
  * the table itself is `@astera/rules` `clanPerks.ts`). Null for a clan of a season dealt
- * before the joint war, which keeps every old rule.
+ * before the joint war, which keeps every old rule. Null in a base galaxy too: its clans rise by full weeks
+ * (`services/v2/clanWeek.ts`), and there a level gives nothing of this ladder.
  */
 export async function clanLevelOf(db: Queryable, clanId: string): Promise<number | null> {
-  const [row] = await db.select({ level: clans.level }).from(clans).where(eq(clans.id, clanId));
+  const [row] = await db.select({ level: clans.level }).from(clans)
+    .innerJoin(seasons, eq(seasons.id, clans.seasonId))
+    .where(and(eq(clans.id, clanId), lt(seasons.rulesetVersion, BASE_RULESET_VERSION)));
   return row?.level ?? null;
 }
 
-/** The commander's clan level as a column of a read the caller already makes; null outside a levelled clan. */
+/** The commander's clan level as a column of a read the caller already makes; null outside a clan this ladder runs for. */
 export const clanLevelColumn = (playerId: SQL | string | null) =>
   sql<number | null>`(select c.level from clan_memberships me join clans c on c.id = me.clan_id
+    join seasons cs on cs.id = c.season_id and cs.ruleset_version < ${BASE_RULESET_VERSION}
     where me.player_id = ${playerId} and me.left_at is null limit 1)`;
 
 /** "Active" for the Ortak Ocak: gave a development or combat order in the last day (owner). */

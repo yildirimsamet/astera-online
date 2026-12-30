@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { applyHonorPodium } from '../services/honorPodium.js';
 import { readHonorBenefits } from '../services/honorBenefits.js';
 import { baseApplies, honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone, sightIsPublic } from '@astera/rules';
-import { neutralKm } from '@astera/rules/base2d';
 import type { FastifyInstance } from 'fastify';
 import {
   accounts,
@@ -35,6 +34,7 @@ import { galaxyFactsAt } from '../services/galaxyFacts.js';
 import { activeClanMembership } from '../services/clanCombat.js';
 import { GameError } from '../services/planet.js';
 import { moonsSeenBy, seasonHasMoons } from '../services/moon.js';
+import { piratesHere } from '../services/v2/pirates.js';
 
 /**
  * THE GALAXY, AS EVERYBODY SEES IT PLUS WHAT YOU HAVE EARNED.
@@ -173,6 +173,8 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
 
     return {
       ...(moonView ? { moons: moonView } : {}),
+      /** The pirate fleets standing in a base season's galaxy, never among the worlds. */
+      ...(onBase ? { pirates: await piratesHere(app.db, self.seasonId) } : {}),
       /** Radyasyon (plan F9): public, like the worlds — every commander flies through the same sky. */
       radiation,
       radiationModel,
@@ -381,8 +383,9 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
           };
         }
 
+        const { neutralKm, ...seen } = world;
         return {
-          ...world,
+          ...seen,
           intel: 'RESOLVED' as const,
           ...(parked.has(world.id) ? { commanderShip: parked.get(world.id) } : {}),
           isSelf: world.id === self.capitalPlanetId,
@@ -391,8 +394,8 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
           // Private ownership state: never attach this bit to somebody else's row.
           ...(mineSet.has(world.id) && faultyMine.has(world.id) ? { faulty: true } : {}),
           ...priorityFlag(world.id),
-          ...(onBase && world.controller.kind === 'NEUTRAL'
-            ? { neutralBase: { km: neutralKm(world.controller.tier), restUntil: neutralRests?.get(world.id) ?? null } }
+          ...(onBase && neutralKm !== undefined
+            ? { neutralBase: { km: neutralKm, restUntil: neutralRests?.get(world.id) ?? null } }
             : {}),
           // Present only where earned. Absent is not "unknown" — it is "you are
           // not looking at this planet".

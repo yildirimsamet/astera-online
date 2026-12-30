@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formationPlaces } from '@astera/rules/siege2d';
-import type { ArmyShip, BaseDoc } from '@astera/rules/base2d';
+import { opensRevenge, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { deferredPushes, missions, paidAlerts, planets, v2Bases, v2Raids } from '../src/db/schema.js';
 import { registerPushDevice, setPushTransport, type PushMessage } from '../src/services/notificationCenter.js';
 import { raidedMessage, raidedNightMessage } from '../src/services/v2/defenderPush.js';
@@ -39,6 +39,18 @@ describe('the words', () => {
     expect(raidedNightMessage('tr', { count: 3, alloy: 5000, crystal: 0, deuterium: 40 }, 'm', 'p')).toMatchObject({
       title: 'Gece üssüne 3 saldırı oldu', body: 'Toplam kaybın: 5.000 alaşım, 40 döteryum.',
     });
+  });
+
+  it('says that a revenge is open, for twelve hours at once and as a standing right in the morning (owner 2026-12-26)', () => {
+    const loss = { alloy: 0, crystal: 0, deuterium: 0 };
+    expect(raidedMessage('tr', { raider: 'Vega', ...loss, revenge: 'NOW' }, 'm', 'p').body).toBe('Kaynak kaybın yok. 12 saat içinde rövanş alabilirsin.');
+    expect(raidedMessage('tr', { raider: 'Vega', ...loss, revenge: 'STANDS' }, 'm', 'p').body).toBe('Kaynak kaybın yok. Rövanş hakkın duruyor.');
+    expect(raidedNightMessage('tr', { count: 2, ...loss, revenge: 'STANDS' }, 'm', 'p').body).toBe('Kaynak kaybın yok. Rövanş hakkın duruyor.');
+    for (const revenge of ['NOW', 'STANDS'] as const) {
+      const words = LOCALES.map((locale) => raidedMessage(locale, { raider: 'Vega', ...loss, revenge }, 'm', 'p').body.replace(raidedMessage(locale, { raider: 'Vega', ...loss }, 'm', 'p').body, '').trim());
+      expect(new Set(words).size, words.join(' | ')).toBe(LOCALES.length);
+      for (const said of words) expect(said).not.toMatch(/^$|[{}]|undefined/);
+    }
   });
 
   it('is written in every language, with no placeholder left in it', () => {
@@ -136,13 +148,14 @@ describe('the defender\'s pushes', () => {
     const loss = over.result!.defence!.lootLost;
     expect(heard()).toHaveLength(1);
     expect(heard()[0]).toMatchObject({ kind: 'raided', title: 'Raider üssüne saldırdı', data: { kind: 'raided', refId: over.missionId, planetId: (await t.row(def)).planetId } });
-    expect(heard()[0]!.body).toBe(raidedMessage('tr', { raider: 'Raider', alloy: loss.ALLOY, crystal: loss.CRYSTAL, deuterium: loss.DEUTERIUM }, 'm', 'p').body);
+    expect(heard()[0]!.body).toBe(raidedMessage('tr', { raider: 'Raider', alloy: loss.ALLOY, crystal: loss.CRYSTAL, deuterium: loss.DEUTERIUM, revenge: 'NOW' }, 'm', 'p').body);
     await t.tick();
     expect(heard()).toHaveLength(1);
   });
 
   it('says nothing about a fleet that turned home without a fight', async () => {
     await setUp(NOON);
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, autoAttack: false }) });
     const f = await fly();
     await orbitOf(f);
     await run(Date.parse(f.arriveAt) + 11 * MIN);
@@ -166,7 +179,8 @@ describe('the defender\'s pushes', () => {
     await at(Date.parse('2026-12-03T05:00:00.000Z'));
     expect(heard()).toHaveLength(1);
     const sum = (r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM') => first.result!.defence!.lootLost[r] + second.result!.defence!.lootLost[r];
-    const want = raidedNightMessage('tr', { count: 2, alloy: sum('ALLOY'), crystal: sum('CRYSTAL'), deuterium: sum('DEUTERIUM') }, 'm', 'p');
+    expect(opensRevenge(first.result), 'one of the two is enough').toBe(true);
+    const want = raidedNightMessage('tr', { count: 2, alloy: sum('ALLOY'), crystal: sum('CRYSTAL'), deuterium: sum('DEUTERIUM'), revenge: 'STANDS' }, 'm', 'p');
     expect(heard()[0]).toMatchObject({ kind: 'raided', title: want.title, body: want.body });
     await t.tick();
     expect(heard()).toHaveLength(1);
@@ -177,11 +191,26 @@ describe('the defender\'s pushes', () => {
     await fight(await orbitOf(await fly()));
     await at(Date.parse('2026-12-03T05:00:00.000Z'));
     expect(heard().map((m) => m.title)).toEqual(['Raider üssüne saldırdı']);
+    expect(heard()[0]!.body).toMatch(/Rövanş hakkın duruyor\.$/);
   });
 
   it('the same UTC hour is daytime for a phone further west', async () => {
     await setUp(new Date('2026-12-02T20:30:00.000Z'), -300);
     await fight(await orbitOf(await fly()));
     expect(heard()).toHaveLength(1);
+  });
+
+  it('says that a revenge is open only when the raid harmed the base and was no revenge itself (owner 2026-12-26)', async () => {
+    await setUp(NOON);
+    const over = await fight(await orbitOf(await fly()));
+    expect(opensRevenge(over.result)).toBe(true);
+    expect(heard().map((m) => m.body)).toEqual([expect.stringMatching(/ 12 saat içinde rövanş alabilirsin\.$/)]);
+    await again();
+    const raidId = await orbitOf(await fly());
+    await t.db.update(missions).set({ avengesRaidId: over.id }).where(eq(missions.status, 'in_flight'));
+    await t.setHome(def, { resources: { ALLOY: 400, CRYSTAL: 400 } });
+    expect(opensRevenge((await fight(raidId)).result)).toBe(true);
+    expect(heard()).toHaveLength(2);
+    expect(heard()[1]!.body).not.toMatch(/rövanş/i);
   });
 });

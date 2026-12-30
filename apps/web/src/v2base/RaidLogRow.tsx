@@ -6,7 +6,8 @@ import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { DefenceReport, costOf, total } from './DefenceReport.js';
 import { logOutcome } from './battleLog.js';
-import { raidShowsTrophies } from './raidModel.js';
+import { attackWon } from './outcome.js';
+import { raidShowsTrophies, turnedWhy } from './raidModel.js';
 
 /** One raid as both of its lists tell it: the base's battle log and Intel's Battles tab. */
 export function RaidLogRow({ entry: e, now, onWatch, onShowBase }: { entry: RaidLogEntry; now: number; onWatch: (id: string) => void; onShowBase?: ((planetId: string) => void) | undefined }) {
@@ -14,25 +15,31 @@ export function RaidLogRow({ entry: e, now, onWatch, onShowBase }: { entry: Raid
   // Turned home unfought (owner 2026-12-21): the target and why, nothing to watch.
   if (e.status === 'TURNED') return (
     <NewsRow glyph="attack" tone="info" age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) })}
-      {...(e.aborted ? { detail: t(`base2.raid.aborted.${e.aborted}`) } : {})}>
+      {...(e.aborted ? { detail: t(turnedWhy(e, e.aborted)) } : {})}>
       {t('base2.log.unfought', { name: e.opponent })}
     </NewsRow>
   );
   const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;
   const capsUsed = capsulesCount(e.result?.capsulesUsed);
-  const baseDetail = raidShowsTrophies(e)
+  const baseDetail = e.pirate === true ? t(attackWon(e.result) ? 'base2.pirate.logWon' : 'base2.pirate.logLost') : raidShowsTrophies(e)
     ? t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })
     : t('base2.log.outcomeNeutral', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0 });
+  const age = t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) });
   const line = capsUsed > 0 ? `${baseDetail} · ${t('base2.log.capsulesUsed', { count: capsUsed })}` : baseDetail;
   const defence = e.role === 'DEFENDER' ? e.result?.defence : undefined;
   const detail = defence ? <>{line}<DefenceReport report={defence} now={now} /></>
     : e.role === 'ATTACKER' ? <>{line}<AttackReport loot={e.result?.loot} lost={e.lost} /></> : line;
   const raider = e.role === 'DEFENDER' && onShowBase ? e.opponentPlanetId : null;
+  // While the raid may be avenged its key says so, and for how long (owner 2026-12-26); it leads to the same base.
+  const revengeMs = e.revengeUntil === undefined ? 0 : Date.parse(e.revengeUntil) - now;
+  const told = [age, ...(e.auto ? [t('base2.auto.mark')] : []), ...(e.revenge ? [t('base2.revenge.mark')] : [])].join(' · ');
   return (
     <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}
-      age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) })}
+      age={told}
       detail={detail}
-      {...(raider ? { tool: <GameButton size="sm" glyph="target" spoken={t('base2.log.toBaseSpoken', { name: e.opponent })} onPress={() => { onShowBase?.(raider); }}>{t('base2.log.toBase')}</GameButton> } : {})}
+      {...(raider ? { tool: revengeMs > 0
+        ? <GameButton tone="action" size="sm" glyph="attack" detail={countdown(revengeMs)} spoken={t('base2.revenge.takeSpoken', { name: e.opponent, time: countdown(revengeMs) })} onPress={() => { onShowBase?.(raider); }}>{t('base2.revenge.take')}</GameButton>
+        : <GameButton size="sm" glyph="target" spoken={t('base2.log.toBaseSpoken', { name: e.opponent })} onPress={() => { onShowBase?.(raider); }}>{t('base2.log.toBase')}</GameButton> } : {})}
       open={{ label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } }}>
       {t(e.role === 'ATTACKER' ? 'base2.log.attacked' : 'base2.log.defended', { name: e.opponent })}
     </NewsRow>

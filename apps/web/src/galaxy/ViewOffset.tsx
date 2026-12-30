@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { bottomCover, rightCover } from '../lib/cover.js';
+import { bottomCover, rightCover, topCover } from '../lib/cover.js';
 
 /** How much of the remaining gap one frame closes: a quarter-second glide, no bounce. */
 const EASE = 0.18;
@@ -18,9 +18,11 @@ const EASE = 0.18;
  * The pages are found in the DOM (both sheet kits mark `data-sheet-panel`), because they
  * are opened from the shell, from the galaxy and from inside other pages alike. Reads are
  * batched to one per animation frame. Cosmetic trials also reserve the bottom control
- * area, so the inspected world stays in the open part of a phone's sky.
+ * area, so the inspected world stays in the open part of a phone's sky; a pirate fleet's
+ * card does the same, since the fleet is wider than any one world. `overCard`: so does
+ * whichever card is open, for a subject that fills the width.
  */
-export function ViewOffset() {
+export function ViewOffset({ overCard = false }: { overCard?: boolean }) {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const gl = useThree((state) => state.gl);
@@ -36,12 +38,15 @@ export function ViewOffset() {
     const read = (): void => {
       frame = 0;
       const pages = document.querySelectorAll('[data-sheet-panel]');
-      const trialPanels = document.querySelectorAll('[data-cosmetic-trial]');
+      const trialPanels = document.querySelectorAll(overCard ? '[data-cosmetic-trial], .gk-focus' : '[data-cosmetic-trial], .gk-focus:has(.pirate-card__art)');
       // Nothing can cover the galaxy: no box to read, and no layout forced on every DOM change.
       const open = pages.length > 0 || trialPanels.length > 0;
       const canvas = open ? gl.domElement.getBoundingClientRect() : null;
       const next = canvas ? rightCover(canvas, [...pages].map((panel) => panel.getBoundingClientRect())) : 0;
-      const nextBottom = canvas ? bottomCover(canvas, [...trialPanels].map((panel) => panel.getBoundingClientRect())) : 0;
+      const covered = canvas ? bottomCover(canvas, [...trialPanels].map((panel) => panel.getBoundingClientRect())) : 0;
+      // A subject that fills the width stands in the middle between the marks at the top and the card.
+      const marks = canvas && overCard && covered > 0 ? document.querySelector("[data-hud-tour='status']") : null;
+      const nextBottom = canvas && marks ? covered - topCover(canvas, marks.getBoundingClientRect()) : covered;
       if (next !== target.current || nextBottom !== bottomTarget.current) {
         target.current = next;
         bottomTarget.current = nextBottom;
@@ -60,7 +65,7 @@ export function ViewOffset() {
       window.removeEventListener('resize', schedule);
       if (frame !== 0) cancelAnimationFrame(frame);
     };
-  }, [gl, invalidate]);
+  }, [gl, invalidate, overCard]);
 
   useFrame(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;

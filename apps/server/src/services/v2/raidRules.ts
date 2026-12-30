@@ -1,8 +1,9 @@
-import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
-import { EARLY_QUIT, PAIR_RAIDS, belowReach, pairOpensAt, settleDoc } from '@astera/rules/base2d';
+import { and, asc, count, desc, eq, gt, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { EARLY_QUIT, PAIR_RAIDS, QUICK_RAIDS, REVENGE_MS, asBaseNeutralTier, belowReach, neutralKm, neutralOpenTo, opensRevenge, pairOpensAt, quickRaidsLeft, settleDoc } from '@astera/rules/base2d';
 import { FRIENDLY } from '@astera/rules/siege2d';
 import type { Queryable, Tx } from '../../db/client.js';
-import { clanMemberships, missions, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { clanMemberships, missions, neutralPlanetState, planets, v2Bases, v2MockBattles, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { assertNoCeasefire } from '../clanCombat.js';
 import { GameError } from '../planet.js';
 
@@ -50,6 +51,36 @@ async function assertPairOpen(tx: Tx, attackerId: string, defenderId: string, no
   if (until !== null) throw new GameError('TARGET_RAID_LIMIT', 'That player was raided enough for today', 409, { until: new Date(until).toISOString() });
 }
 
+/** How many of a commander's quick first raids are left (`QUICK_RAIDS`): battles over a base count, a pirate fleet's or a fleet that turned back does not. */
+export async function quickRaidsOf(q: Queryable, accountId: string): Promise<number> {
+  const fought = await q.select({ id: v2Raids.id }).from(v2Raids)
+    .innerJoin(missions, eq(missions.id, v2Raids.missionId)).innerJoin(planets, eq(planets.id, missions.targetPlanetId))
+    .where(and(eq(v2Raids.attackerAccountId, accountId), eq(v2Raids.status, 'RESOLVED'), ne(planets.kind, 'PIRATE'))).limit(QUICK_RAIDS.count);
+  return quickRaidsLeft(fought.length);
+}
+
+/**
+ * THE REAL REVENGE (owner 2026-12-26). Each raid that harmed this commander in the last twelve hours opens its raider to them
+ * once, the one that ends first in front. Nothing is stored but which raid an attack avenges: a right is taken while that
+ * fleet is out and spent by its battle, so a fleet that turned back, whoever turned it, gives it back. A revenge opens none.
+ */
+export async function openRevenges(q: Queryable, meAccount: string, now: Date): Promise<{ raidId: string; raider: string; until: Date }[]> {
+  const avenging = alias(missions, 'avenging');
+  const avenged = alias(v2Raids, 'avenged');
+  const rows = await q.select({ raidId: v2Raids.id, raider: v2Raids.attackerAccountId, at: v2Raids.resolvedAt, result: v2Raids.result }).from(v2Raids)
+    .innerJoin(missions, eq(missions.id, v2Raids.missionId))
+    .where(and(
+      eq(v2Raids.defenderAccountId, meAccount), eq(v2Raids.status, 'RESOLVED'), gt(v2Raids.resolvedAt, new Date(now.getTime() - REVENGE_MS)), isNull(missions.avengesRaidId),
+      notExists(q.select({ id: avenging.id }).from(avenging).leftJoin(avenged, eq(avenged.missionId, avenging.id))
+        .where(and(eq(avenging.avengesRaidId, v2Raids.id), or(and(eq(avenging.status, 'in_flight'), isNull(avenging.recalledAt)), eq(avenged.status, 'RESOLVED'))))),
+    ))
+    .orderBy(asc(v2Raids.resolvedAt));
+  return rows.flatMap(({ raidId, raider, at, result }) => (at && opensRevenge(result) ? [{ raidId, raider, until: new Date(at.getTime() + REVENGE_MS) }] : []));
+}
+/** The raid a fleet sent at that commander now would avenge; null when none is open. */
+export const openRevenge = async (q: Queryable, meAccount: string, themAccount: string, now: Date): Promise<string | null> =>
+  (await openRevenges(q, meAccount, now)).find((r) => r.raider === themAccount)?.raidId ?? null;
+
 /** Both worlds' commanders are in one clan now: clan mates do not raid each other (owner 2026-12-22). */
 export async function clanMates(q: Queryable, onePlanetId: string, otherPlanetId: string): Promise<boolean> {
   const [shared] = await q.select({ clanId: clanMemberships.clanId }).from(planets)
@@ -75,14 +106,17 @@ export async function assertNoFriendly(tx: Tx, attackerId: string, defenderId: s
   if (last?.at) throw new GameError('TARGET_FRIENDLY', 'You fought a friendly battle there today', 409, { until: new Date(last.at.getTime() + FRIENDLY_BLOCK_MS).toISOString() });
 }
 
-/** The launch's own gate: both worlds are locked by the caller. */
+/**
+ * The launch's own gate: both worlds are locked by the caller. A fleet (`revenge`) goes past the target's shield and level
+ * while its commander has a right to a revenge there; a weapon never does. Returns the raid it avenges.
+ */
 export async function assertBaseRaid(
   tx: Tx,
   originPlanetId: string,
   targetPlanetId: string,
   now: Date,
-  opts: { allowNeutral?: boolean } = {},
-): Promise<void> {
+  opts: { allowNeutral?: boolean; revenge?: boolean } = {},
+): Promise<string | null> {
   const rows = await tx.select().from(v2Bases).where(inArray(v2Bases.planetId, [originPlanetId, targetPlanetId]));
   const me = rows.find((r) => r.planetId === originPlanetId);
   const them = rows.find((r) => r.planetId === targetPlanetId);
@@ -94,18 +128,24 @@ export async function assertBaseRaid(
     if (await clanMates(tx, originPlanetId, targetPlanetId)) throw new GameError('TARGET_CLANMATE', 'That commander is in your clan', 409);
     await assertNotLatelyMates(tx, originPlanetId, targetPlanetId, now);
     await assertNoFriendly(tx, me.accountId, them.accountId, now);
-    const block = raidBlock(me, them, now);
+    const avenges = opts.revenge === true ? await openRevenge(tx, me.accountId, them.accountId, now) : null;
+    const block = avenges === null ? raidBlock(me, them, now) : null;
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
     await assertPairOpen(tx, me.accountId, them.accountId, now);
-    return;
+    return avenges;
   }
   if (opts.allowNeutral === false) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
-  const [target] = await tx.select({ kind: planets.kind }).from(planets).where(eq(planets.id, targetPlanetId));
+  const [target] = await tx.select({ kind: planets.kind, tier: neutralPlanetState.tier }).from(planets)
+    .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id)).where(eq(planets.id, targetPlanetId));
+  // Whether the pirates are there, and still will be, is asked once the flight is timed (`assertPiratesStay`).
+  if (target?.kind === 'PIRATE') return null;
   if (target?.kind !== 'NEUTRAL') throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
+  if (!neutralOpenTo(neutralKm(asBaseNeutralTier(target.tier)), me.km)) throw new GameError(REFUSED.LOW, 'That base cannot be raided now', 409);
   const [neutral] = await tx.select({ restUntil: v2NeutralBases.restUntil }).from(v2NeutralBases).where(eq(v2NeutralBases.planetId, targetPlanetId));
   if (neutral?.restUntil !== null && neutral !== undefined && neutral.restUntil > now) {
     throw new GameError('TARGET_RESTING', 'That neutral base is recovering', 409, { until: neutral.restUntil.toISOString() });
   }
+  return null;
 }
 
 /**

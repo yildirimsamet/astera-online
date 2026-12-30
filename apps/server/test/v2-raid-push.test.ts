@@ -55,7 +55,8 @@ describe('raid orbit pushes', () => {
     for (const [i, who] of [atk, def].entries()) {
       await who.call('GET', '/api/v2/base');
       await t.db.update(planets).set({ x: i * 1000, y: 0, z: 0 }).where(eq(planets.id, (await t.row(who)).planetId));
-      await t.setHome(who, { army: SWARM2, resources: { DEUTERIUM: 100 } });
+      // These two pushes are the ones of a fleet that waits for its order; auto attack has its own (`v2-auto-attack.test.ts`).
+      await t.setHome(who, { doc: (doc) => ({ ...doc, autoAttack: false }), army: SWARM2, resources: { DEUTERIUM: 100 } });
     }
     await registerPushDevice(t.db, atk.id, 'atk-phone', 'android', 'tr', t.clock, 0);
     await registerPushDevice(t.db, def.id, 'def-phone', 'android', 'tr', t.clock, 0);

@@ -37,6 +37,7 @@ export const KIT_MODELS: Readonly<Record<BaseItemType, readonly KitModel[]>> = {
   MODULE_WORKSHOP: one('WEAPONS_WORKSHOP', W('bld-pod-silo-08')),
   // Until its own painting lands (PROMPT_UI-style prompt given 2026-12-05): the Synty landing pad the Clan Hangar wears.
   LAUNCH_PAD: one('CLAN_HANGAR', W('bld-corp-landingpad-02')),
+  COMMAND_PAD: one('CLAN_HANGAR', W('bld-corp-landingpad-02')),
   ENERGY_WALL: one('ENERGY_WALL', W('bld-platform-barrier-pillar-01')),
   BASTION: [
     { node: 'BASTION_1', from: 0, source: S('prop-turret-base-single-01') },

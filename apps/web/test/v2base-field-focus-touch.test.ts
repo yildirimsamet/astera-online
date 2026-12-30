@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { tapBattle } from '../src/v2base/battleTouch.js';
 import { chosenRings, targetMarks } from '../src/v2base/battleView.js';
-import { fieldPick } from '../src/v2base/BattleHud.js';
+import { battlePick, fieldPick } from '../src/v2base/BattleHud.js';
 import i18n from '../src/i18n/index.js';
 import { refusalKey } from '../src/v2base/names.js';
 import {
@@ -212,5 +212,21 @@ describe('the field says what a finger does there (W3)', () => {
     expect(fieldPick(s, t)).toMatch(/sn/);
     s.commands.push({ tick: 0, ships: [0], foes: [0] }, { tick: 0, ships: [0], foes: [0] });
     expect(fieldPick(s, t)).toMatch(/kendi/i);
+  });
+
+  /** Owner's review 2026-12-28: every battle says it, a raid, practice and a chapter alike. */
+  it('in the siege it says that a finger sends the chosen at a building, and nothing while none is chosen', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: [...sampleShips('BULWARK', 3, 6)], capsules: {} });
+    commitPlan(s);
+    beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
+    wait(s, 0.5);
+    expect(battlePick(s, t)).toBe(fieldPick(s, t));
+    for (let i = 0; i < 120 * 30 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
+    expect(s.battle!.phase).toBe('SIEGE');
+    s.chosen = [];
+    expect(battlePick(s, t)).toBeNull();
+    const own = s.battle!.siege.units.find((u) => u.alive && u.team === 'ATTACK')!;
+    chooseType(s, own.ship);
+    expect(battlePick(s, t)).toBe(t('base2.battle.chosen', { name: t(`base2.ships.${own.ship}`), count: s.chosen.length }));
   });
 });

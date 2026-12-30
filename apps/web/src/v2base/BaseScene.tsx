@@ -3,7 +3,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, typ
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
-import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
+import { FramePace } from '../lib/FramePace.js';
+import { useRenderPreset } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import { AfterOpening, SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sceneReady.js';
 import { texturesOf } from './warm.js';
@@ -71,6 +72,8 @@ interface Props {
   pose?: Pose | undefined;
   /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
   reach?: number;
+  /** Where the land stands (x, z): moved under a battle that has no base behind its field (`landOf`). */
+  landAt?: readonly [number, number] | undefined;
   /** Told, when a turn is let go, whether the base is turned away from its first facing. */
   turned?: (away: boolean) => void;
   /** A new number turns the view back round to the base's first facing (the compass). */
@@ -91,9 +94,8 @@ installModelPictures();
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, playful = true, children, onWarm, film = false }: Props) {
-  const quality = useRenderQuality();
-  const preset = QUALITY_PRESETS[quality];
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, landAt, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, playful = true, children, onWarm, film = false }: Props) {
+  const preset = useRenderPreset();
   const dprCap = useScaledDprCap(preset.dprCap);
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
@@ -141,14 +143,17 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       <CameraRig focus={focus} hands={hand} awake={awake} still={film} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {onWarm && <SceneShaders onWarm={onWarm} patient={film} />}
+      {!film && <AfterOpening><FramePace surface={reach === undefined ? 'base' : 'battle'} active={awake} /></AfterOpening>}
       {/* A bright clear light: a warm sun from the upper left, the blue sky and the navy ground filling its shadows. */}
       <hemisphereLight args={['#d3def5', '#8f9fb8', 1.65]} />
       <Sun />
       <SkyStars />
       {/* One land for the base and its battles (owner 2026-12-25): the four grounds round the deck are where fleets land. */}
-      <Suspense fallback={<ScenePending />}><MoonLand still={reach !== undefined} toys={toys} /></Suspense>
-      <Suspense fallback={<ScenePending />}><DeckFloor /></Suspense>
-      <EdgeLamps />
+      <group position={[landAt?.[0] ?? 0, 0, landAt?.[1] ?? 0]}>
+        <Suspense fallback={<ScenePending />}><MoonLand still={reach !== undefined} toys={toys} /></Suspense>
+        <Suspense fallback={<ScenePending />}><DeckFloor /></Suspense>
+        <EdgeLamps />
+      </group>
       <Conduits items={items} live={live} />
       {grid !== undefined && <HomeGrid items={items} held={held} shown={grid} />}
       <Slabs items={models} />

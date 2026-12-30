@@ -36,6 +36,8 @@ export function analyticsCommand(path: string): string | null {
   if (/^\/api\/starter\/(?:fleet|mining\/runs)\/(?:[a-f0-9-]{36}|:id)\/recall$/.test(path)) return 'recall';
   if (/^\/api\/starter\/orders\/(?:[a-f0-9-]{36}|:id)\/cancel$/.test(path)) return 'cancel_build';
   if (/^\/api\/unknown-signals\/(?:[a-f0-9-]{36}|:signalId)\/dispatch$/.test(path)) return 'unknown_signal';
+  if (/^\/api\/v2\/signals\/(?:[a-f0-9-]{36}|:id)\/launch$/.test(path)) return 'unknown_signal';
+  if (/^\/api\/v2\/signals\/(?:[a-f0-9-]{36}|:id)\/recall$/.test(path)) return 'recall';
   return null;
 }
 

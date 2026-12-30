@@ -33,13 +33,16 @@ export interface BattleResultRow {
  */
 export interface BattleResultShip { art: string; label: string; used: number; lost: number; best?: boolean; onOpen?: () => void }
 
+/** A story line that opens what it tells: the line on the left, what a press does on the right; `strong`, it stands out. */
+export interface StoryKey { text: string; label: string; strong: boolean; onPress: () => void }
+
 export interface BattleResultProps {
   tone: 'win' | 'loss';
   title: string;
-  /** Earned stars, 0–3. */
-  stars: number;
+  /** Earned stars, 0–3; none given, a battle that has none (a pirate fleet's) shows no row of them. */
+  stars?: number;
   /** The stars read aloud ("3 yıldızdan 2"). */
-  starsLabel: string;
+  starsLabel?: string;
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
@@ -51,11 +54,12 @@ export interface BattleResultProps {
   note?: string;
   /** `back`, how many came through; `hint` says what a press on a card does. */
   ships?: { title: string; back?: string; hint?: string; list: readonly BattleResultShip[] };
-  /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
-  story?: { title: string; lines: readonly string[] };
+  /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card); a line may be a key to what it tells. */
+  story?: { title: string; lines: readonly (string | StoryKey)[] };
   /** One offer over the way home (the comeback bonus ad, owner 2026-12-19). */
   offer?: ReactNode;
-  action: { label: string; onPress: () => void };
+  /** The key the player most likely wants next: home, unless it says otherwise. */
+  action: { label: string; glyph?: GlyphId; onPress: () => void };
 }
 
 /**
@@ -65,7 +69,7 @@ export interface BattleResultProps {
  * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17).
  */
 export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, aside, note, ships, story, offer, action }: BattleResultProps) {
-  const earned = Math.max(0, Math.min(3, Math.round(stars)));
+  const earned = Math.max(0, Math.min(3, Math.round(stars ?? 0)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   const chips = rows.filter((r) => r.of === undefined);
   const bars = rows.filter((r) => r.of !== undefined);
@@ -83,14 +87,14 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
       <div className="gk-result__panel">
         <div className="gk-result__body">
         <h2 className="gk-result__title gk-display">{title}</h2>
-        <div className="gk-result__stars" role="img" aria-label={starsLabel}>
+        {stars !== undefined && <div className="gk-result__stars" role="img" aria-label={starsLabel}>
           {[0, 1, 2].map((i) => (
             <span key={i} className="gk-result__star" data-earned={i < earned}>
               <img src={V2_ART.starEmpty} alt="" draggable={false} />
               {i < earned && <img className="gk-result__won" src={V2_ART.star} alt="" draggable={false} style={{ animationDelay: `${String(250 + i * STAR_STEP_MS)}ms` }} />}
             </span>
           ))}
-        </div>
+        </div>}
         {(figure || chips.length > 0) && (
           <div className="gk-result__line">
             {aside === undefined ? figure : <WarnPress label={detail ?? title} text={aside}>{figure}</WarnPress>}
@@ -129,14 +133,20 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
           <div className="gk-result__story">
             <span className="gk-label">{story.title}</span>
             <ul aria-label={story.title}>
-              {story.lines.map((l) => <li key={l}>{l}</li>)}
+              {story.lines.map((l) => (typeof l === 'string' ? <li key={l}>{l}</li> : (
+                <li key={l.text} className="gk-result__keyline">
+                  <button type="button" data-strong={l.strong || undefined} aria-label={`${l.label}: ${l.text}`} onClick={() => { playSound('tap'); haptic('tap'); l.onPress(); }}>
+                    <span>{l.text}</span><b>{l.label}<Glyph id="play" /></b>
+                  </button>
+                </li>
+              )))}
             </ul>
           </div>
         )}
         </div>
         <div className="gk-result__foot">
           {offer}
-          <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
+          <GameButton tone="action" heavy glyph={action.glyph ?? 'home'} wide onPress={action.onPress}>{action.label}</GameButton>
         </div>
       </div>
       </section>

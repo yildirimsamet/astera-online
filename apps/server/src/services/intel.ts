@@ -118,6 +118,7 @@ import { assertClanHostilityAllowed, lockClanPlayers } from './clanCombat.js';
 import { moonRarityOf, moonWatchStatus, probeMoon, seasonHasMoons, type MoonWatchStatus } from './moon.js';
 import { probeBatteryAt, shootDownProbe } from './probeDefence.js';
 import { probeBase, topLevel } from './v2/base.js';
+import { tellClanOfDeed } from './v2/deeds.js';
 
 /* ── satellite levels ───────────────────────────────────────── */
 
@@ -665,6 +666,8 @@ export async function launchProbe(
     if (target.seasonId !== origin.seasonId) {
       throw new GameError('CROSS_SEASON', 'That planet is in another galaxy');
     }
+    // A pirate fleet hides nothing: there is nothing to probe.
+    if (target.kind === 'PIRATE') throw new GameError('NOT_A_TARGET', 'There is nothing to probe there', 409);
     if (target.vacationUntil && target.vacationUntil > origin.now) throw new GameError('TARGET_VACATION', 'That commander is on vacation.', 409);
     if (target.controllerPlayerId) {
       await assertCommanderStaying(tx, target.controllerPlayerId);
@@ -766,6 +769,7 @@ export async function launchProbe(
       refId: mission!.id,
       resolveAt: arriveAt,
     });
+    if (baseApplies(origin.rulesetVersion)) await tellClanOfDeed(tx, origin.playerId);
 
     /*
       A BATTERY'S SHOT, OUT ON THE APPROACH (owner playtests, 2026-11-24/25). A held world whose
@@ -1167,10 +1171,12 @@ async function writeLook(
   if (target.kind === 'NEUTRAL') {
     const [state] = await tx.select({ tier: neutralPlanetState.tier }).from(neutralPlanetState)
       .where(eq(neutralPlanetState.planetId, target.id));
-    if (!state || (state.tier !== 1 && state.tier !== 2 && state.tier !== 3)) {
+    // A KM 1 abandoned base (tier 0, owner 2026-12-26) stands only on a base server, whose reading is the base itself (`probeBase` below).
+    const tier = state?.tier === 0 ? 1 : state?.tier;
+    if (tier !== 1 && tier !== 2 && tier !== 3) {
       throw new Error('neutral probe target lost its valid tier');
     }
-    uncappedLoot = scaleNeutralDeuteriumLoot(uncappedLoot, state.tier);
+    uncappedLoot = scaleNeutralDeuteriumLoot(uncappedLoot, tier);
   }
   const raidable = uncappedLoot.alloy + uncappedLoot.crystal + uncappedLoot.deuterium;
   // A raid stood over what a probe estimates (owner 2026-12-26): its bands are closed on the count.

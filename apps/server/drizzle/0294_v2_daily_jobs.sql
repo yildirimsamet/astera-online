@@ -1,0 +1,1 @@
+ALTER TABLE "daily_quest_claims" ADD COLUMN "deuterium" real DEFAULT 0 NOT NULL;

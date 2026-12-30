@@ -25,6 +25,8 @@ export type GemCreditReason =
   | 'REFERRAL'
   | 'REFERRAL_FRIEND'
   | 'CHALLENGE'
+  | 'LESSON'
+  | 'CLAN_WEEK'
   | 'BATTLE_SHARE'
   | 'ADMIN_GRANT';
 

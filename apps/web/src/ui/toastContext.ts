@@ -9,5 +9,7 @@ import { createContext } from 'react';
  * re-runs this file, so the context the provider and its consumers share stays one object.
  */
 export type ToastTone = 'info' | 'warn' | 'error';
-export const ToastContext = createContext<((text: string, tone?: ToastTone) => void) | null>(null);
+/** Says one line. `onPress`: where a tap on it leads. What it returns takes the line back, said or still waiting. */
+export type SayToast = (text: string, tone?: ToastTone, more?: { long?: boolean; onPress?: (() => void) | undefined }) => () => void;
+export const ToastContext = createContext<SayToast | null>(null);
 export const ToastSilenceContext = createContext<((keepErrors?: boolean) => () => void) | null>(null);

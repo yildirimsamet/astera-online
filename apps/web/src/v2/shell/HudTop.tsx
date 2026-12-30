@@ -28,7 +28,7 @@ import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 import { STORE, baseStock } from '../../v2base/hudModel.js';
 import { useLandedGems } from '../../v2base/gemsLanding.js';
 import { useBaseHud } from '../../v2base/useBaseHud.js';
-import { orbitCall } from '../../v2base/OrbitCall.js';
+import { FoughtCall, orbitCall } from '../../v2base/OrbitCall.js';
 import { raidStatus } from '../../v2base/raidModel.js';
 import { StatusLine } from '../hud/StatusLine.js';
 import { TopBar, type CollectionTransfer, type TopBarProps } from '../hud/TopBar.js';
@@ -200,7 +200,10 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
   const entries = nowEntries(timers).filter((entry) => called === undefined || entry.kind !== 'raid' || entry.raid.view.id !== called);
   // On the base the line's own fleet can be sent in from the line; the galaxy has its card for that (`OrbitCall`).
   const head = entries[0];
-  const waitingRaid = onBase && game && head?.kind === 'raid' && raidStatus(head.raid.view, now).canAttack ? head.raid.view : null;
+  const over = onBase && game && head?.kind === 'raid' ? { view: head.raid.view, ...raidStatus(head.raid.view, now) } : null;
+  const waitingRaid = over && (over.canAttack || over.canJoin) ? over : null;
+  /** The result of an attack made alone stands in the same place on the base; the galaxy has it at its foot. */
+  const fought = onBase && game?.fought && !game.tutorialLocked && !game.handsOn ? game.fought : null;
   // An enemy fighting over the base is watched from the line there (owner 2026-12-25: the base says it nowhere else).
   const overBase = onBase && game && head?.kind === 'raid' && head.raid.view.role === 'DEFENDER' && head.raid.phase === 'FIGHTING' ? head.raid.view : null;
   // The sheet under the line lists the whole work queue (owner, 2026-10-06).
@@ -246,8 +249,13 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
           }}
           onClose={() => { onNow(false); }}
           onFocus={onFocusCraft}
-          {...(waitingRaid ? { call: { label: t('base2.live.attack'), onPress: () => { game?.attack(waitingRaid); } } } : overBase ? { call: { label: t('base2.log.watch'), onPress: () => { game?.watch(overBase.id); }, watch: true } } : {})}
+          {...(waitingRaid ? { call: { label: t(waitingRaid.canJoin ? 'base2.auto.join' : 'base2.live.attack'), onPress: () => { game?.attack(waitingRaid.view); } } } : overBase ? { call: { label: t('base2.log.watch'), onPress: () => { game?.watch(overBase.id); }, watch: true } } : {})}
         />
+        {fought && (
+          <div data-fought="" className="pointer-events-auto px-[var(--gk-gutter)] pt-1 pb-2">
+            <FoughtCall key={fought.id} entry={fought} onOpen={() => { void game?.seeResult?.(fought.id); }} onClose={() => { game?.putAway?.(); }} />
+          </div>
+        )}
         <div ref={badges} data-hud-badges="" className="gk-hudcol absolute left-0 top-full">
           <StatusLine
             now={now}

@@ -1,8 +1,11 @@
+import { useRef } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Api } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
+import { serverNow } from '../lib/clock.js';
+import { roomOf } from './hudModel.js';
 
 /** An answer replaces what the phone holds unless the phone already holds a later version of the same base. */
 export const newer = (held: BaseViewWire | undefined, incoming: BaseViewWire): boolean =>
@@ -42,4 +45,15 @@ export function useV2Base(enabled = true) {
   const api = useApi();
   const client = useQueryClient();
   return useQuery({ ...v2BaseQuery(api, client), enabled });
+}
+
+/**
+ * What the stores had room for before a battle's loot could come in. From `sealed` on the last answer stays: the base read
+ * after that may hold the loot already, and its room would be taken off a second time (2026-12-29).
+ */
+export function useRoomBefore(sealed: boolean): ReturnType<typeof roomOf> | undefined {
+  const base = useV2Base().data;
+  const room = useRef<ReturnType<typeof roomOf>>(undefined);
+  if (base && !sealed) room.current = roomOf(base, serverNow());
+  return room.current;
 }

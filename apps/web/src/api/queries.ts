@@ -764,7 +764,7 @@ export function useDailyQuests(enabled = true) {
   return useQuery({
     queryKey: keys.dailyQuests, queryFn: api.dailyQuests, ...READ, enabled, retry: false,
     // The galaxy's daily key lives on this read, so the new day arrives by itself, just past the reset.
-    refetchInterval: (query) => dailyRefetchDelay(query.state.data?.resetsAt, Date.now()),
+    refetchInterval: (query) => dailyRefetchDelay(query.state.data?.resetsAt, serverNow()),
   });
 }
 
@@ -805,6 +805,7 @@ export function useClaimDailyQuest() {
   const api = useApi();
   const client = useQueryClient();
   const { capitalPlanetId } = useWorld();
+  const baseGame = useBaseGame() !== null;
   const invalidate = useInvalidator();
   const apply = useApplyPlanet();
   const lane = usePlanetMutationLane(capitalPlanetId);
@@ -814,8 +815,10 @@ export function useClaimDailyQuest() {
     onSuccess: async (result) => {
       await Promise.all([apply(result.planet), client.cancelQueries({ queryKey: keys.dailyQuests })]);
       client.setQueryData(keys.dailyQuests, result.quests);
-      invalidate(keys.leaderboard, keys.galaxy);
+      if (baseGame) invalidate(keys.v2Base); else invalidate(keys.leaderboard, keys.galaxy);
     },
+    // Taken on another screen, or its day is over: the list says how it stands.
+    onError: () => { if (baseGame) invalidate(keys.dailyQuests); },
     onSettled: (_data, _error, _id, turn) => { lane.leave(turn); },
   });
 }
@@ -965,8 +968,14 @@ export function useGoalRewardsWaiting(): number {
  * counted by two neighbouring keys.
  */
 export function useRewardsWaiting(): number {
+  return useGoalRewardsWaiting() + (useDailyQuests().data?.claimable ?? 0) + (useReferrals().data?.claimable ?? 0);
+}
+
+/** What the galaxy's gift counts: all of it on the base game, all but the daily purses where those have their own key. */
+export function useGiftWaiting(): number {
   const baseGame = useBaseGame() !== null;
-  return useGoalRewardsWaiting() + (useDailyQuests(!baseGame).data?.claimable ?? 0) + (useReferrals().data?.claimable ?? 0);
+  const daily = useDailyQuests().data?.claimable ?? 0;
+  return useRewardsWaiting() - (baseGame ? 0 : daily);
 }
 
 /** Opens the next box; the store it fell into (the ship's or the capital's) is read again. */
@@ -1036,9 +1045,9 @@ export function useMonuments(enabled = true) {
   return result;
 }
 
-export function useUnknownSignals() {
+export function useUnknownSignals(enabled = true) {
   const api = useApi();
-  const result = useQuery({ queryKey: keys.unknownSignals, queryFn: ({ signal }) => api.unknownSignals({ signal }), ...READ, refetchInterval: safetyNetMs });
+  const result = useQuery({ queryKey: keys.unknownSignals, queryFn: ({ signal }) => api.unknownSignals({ signal }), ...READ, refetchInterval: safetyNetMs, enabled });
   const moments = useMemo(() => (result.data?.signals ?? []).flatMap(signal =>
     signal.status === 'open' ? [signal.expiresAt.getTime()]
       : signal.status === 'outbound' && signal.arriveAt ? [signal.arriveAt.getTime()]
@@ -1061,6 +1070,31 @@ export function useUnknownSignalActions() {
 export function useUnknownSignalDetail(id: string | null, enabled = true) {
   const api = useApi();
   return useQuery({ queryKey: [...keys.unknownSignals, id], queryFn: ({ signal }) => api.unknownSignal(id!, { signal }), enabled: enabled && id !== null, ...READ });
+}
+
+/** The base game's own signals (owner 2026-12-26). `retry: false`: a server from before them answers 404, and there are none. */
+export function useBaseSignals(enabled = true) {
+  const api = useApi();
+  const result = useQuery({ queryKey: BASE_SIGNALS, queryFn: () => api.baseSignals(), ...READ, retry: false, enabled, refetchInterval: (query) => (query.state.status === 'error' ? false : safetyNetMs()) });
+  const moments = useMemo(() => (result.data?.signals ?? []).flatMap((signal) => {
+    const next = signal.status === 'open' ? signal.expiresAt : signal.status === 'outbound' ? signal.arriveAt : signal.returnAt;
+    return next ? [next.getTime()] : [];
+  }).sort((a, b) => a - b), [result.data]);
+  useRefetchOnArrival(moments, SIGNAL_READS);
+  return result;
+}
+const BASE_SIGNALS = [...keys.unknownSignals, 'base'] as const;
+const SIGNAL_READS = [keys.unknownSignals, keys.pending, keys.planet, keys.planets, keys.notifications, keys.v2Base];
+
+export function useBaseSignalActions() {
+  const api = useApi();
+  const invalidate = useInvalidator();
+  // Refused too: whatever took the Prospector or the signal is what the screen should show.
+  const onSettled = () => { invalidate(...SIGNAL_READS); };
+  return {
+    send: useMutation({ mutationFn: (id: string) => api.launchBaseSignal(id), onSettled }),
+    recall: useMutation({ mutationFn: (id: string) => api.recallBaseSignal(id), onSettled }),
+  };
 }
 
 export function useNewcomerScenario(enabled = true) {
@@ -2739,15 +2773,16 @@ export function useRecallFlight() {
   const api = useApi();
   const invalidate = useInvalidator();
   return useMutation({
-    mutationFn: async ({ missionId, pirate, monument, trade, unknownSignal }: FlightRecallInput) => {
+    mutationFn: async ({ missionId, pirate, monument, trade, unknownSignal, baseSignal }: FlightRecallInput) => {
+      if (baseSignal) return api.recallBaseSignal(missionId);
       if (unknownSignal) return api.recallUnknownSignal(missionId);
       if (trade) return api.recallTrade(missionId);
       if (monument) return api.recallMonumentFlight(missionId);
       return pirate === true ? api.recallPirateRaid(missionId) : api.recallFlight(missionId);
     },
-    onSuccess: (_result, { pirate, monument, trade, unknownSignal }) => {
+    onSuccess: (_result, { pirate, monument, trade, unknownSignal, baseSignal }) => {
       invalidate(keys.pending, keys.planet, keys.planets, ...(pirate === true ? [keys.pirates] : []),
-        ...(unknownSignal ? [keys.unknownSignals] : []),
+        ...(unknownSignal || baseSignal ? [keys.unknownSignals] : []),
         ...(trade ? [keys.traffic, keys.notifications] : []),
         ...(monument ? [keys.monuments, keys.galaxy, keys.traffic, keys.notifications, keys.reports, keys.clanWar, keys.season] : []));
     },
@@ -2797,21 +2832,22 @@ export function useLaunch() {
   return useMutation({
     meta: lane.meta,
     mutationFn: (
-      { targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, originBody, targetBody, capsules = [], expectedHonorTier }:
+      { targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, originBody, targetBody, capsules = [], expectedHonorTier, includeCommander }:
       {
         targetPlanetId: string; fleet: Fleet; acknowledgeShieldLoss?: boolean; pace?: MissionPace;
         acknowledgeRadiation?: boolean; admiral?: boolean; originBody?: WorldBody; targetBody?: WorldBody;
         /** Sentez capsules (v1) or battle capsule counts (v2) carried with this raid. */
         capsules?: readonly CapsuleIdView[] | CapsuleCounts;
         expectedHonorTier?: HonorBenefitTier;
+        includeCommander?: boolean;
       },
       context,
     ) => {
       const planetId = planetMutationOrigin(context);
       const bodies = originBody || targetBody ? { originBody, targetBody } : undefined;
       return planetId
-        ? api.launch(planetId, targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier)
-        : api.launch(targetPlanetId, fleet, undefined, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier);
+        ? api.launch(planetId, targetPlanetId, fleet, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier, includeCommander)
+        : api.launch(targetPlanetId, fleet, undefined, acknowledgeShieldLoss, pace, acknowledgeRadiation, admiral, bodies, capsules, expectedHonorTier, includeCommander);
     },
     onMutate: lane.enter,
     onSuccess: async (result, { targetPlanetId }) => {

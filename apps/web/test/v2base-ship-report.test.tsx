@@ -27,7 +27,7 @@ describe('a ship type\'s lines', () => {
 });
 
 describe('the report from the battle\'s end', () => {
-  const end = () => render(<RaidEnd outcome={{ win: true, stars: 2, percent: 70, loot: [], trophies: 0, quit: false }} trophies={false} deeds={deeds}
+  const end = () => render(<RaidEnd outcome={{ win: true, stars: 2, percent: 70, loot: [], trophies: 0, quit: false, fieldOnly: false }} trophies={false} deeds={deeds}
     fleet={[{ ship: 'SWARM', used: 18, lost: 8 }, { ship: 'SNIPER', used: 4, lost: 0 }, { ship: 'REPAIR', used: 2, lost: 0 }]} onDone={() => undefined} />);
 
   it('marks the type that did the most harm, and opens a type\'s report from its card', () => {

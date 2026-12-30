@@ -298,10 +298,10 @@ export const vocabulary = {
     },
     SWARM: {
       name: "Enjambre",
-      tag: "Cinco drones rápidos",
-      role: "Un Enjambre es un grupo de cinco drones rápidos que cargan contra el enemigo más cercano.",
+      tag: "Tres drones rápidos",
+      role: "Un Enjambre es un grupo de tres drones rápidos que cargan contra el enemigo más cercano.",
       pitch: "Muchos golpes pequeños abruman a una nave sola. El daño de área alcanza a varios drones a la vez.",
-      detail: "Un Enjambre ocupa cinco espacios del Hangar, uno por dron. Cada dron cae rápido; los Bombarderos y las torretas Espina los reducen. Los drones perdidos cuentan como daño al grupo.",
+      detail: "Un Enjambre ocupa 4 espacios del Hangar. Cada dron cae rápido; los Bombarderos y las torretas Espina los reducen. Los drones perdidos cuentan como daño al grupo.",
     },
     BULWARK: {
       name: "Baluarte",
@@ -709,7 +709,7 @@ export const notifications = {
   pirateHomeBare: 'Regreso de los piratas · {{count}} naves',
   pirateHomeTowed_looted: 'Regreso de los piratas · {{count}} naves · +{{amount}} saqueado · {{hull}} capturado',
   pirateHomeTowed_empty: 'Regreso de los piratas · {{count}} naves · {{hull}} capturados',
-  fleetFrom: ' de {{origin}}',
+  fleetFrom: ' (objetivo: {{origin}})',
   probeLost: 'Su sonda se perdió · ese vuelo no se pudo completar',
   recalled: '{{count}} nave regresada · ese vuelo no pudo completarse',
   miningRecalledHome: '{{count}} Inicio de prospectores · recuperación completa',

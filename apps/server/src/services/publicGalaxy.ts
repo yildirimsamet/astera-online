@@ -1,5 +1,5 @@
 import { accountCosmeticEquipment } from './cosmeticEquipment.js';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import {
   SATELLITE_IDS,
   alloyRate,
@@ -20,6 +20,7 @@ import {
   clanTagTier,
   type ClanTagTier,
 } from '@astera/rules';
+import { asBaseNeutralTier, neutralKm } from '@astera/rules/base2d';
 import type { Queryable } from '../db/client.js';
 import {
   accounts,
@@ -117,6 +118,8 @@ export interface PublicWorld {
     claimPriorityUntil: Date | null;
     nextReinforcementAt: Date | null;
   };
+  /** An abandoned base's Command Center on a base server; the galaxy route sends it as `neutralBase.km`. */
+  neutralKm?: number;
   /** `tier` (F2): the tag's colour by clan level — public as the tag is; never the level itself. */
   clan?: { id: string; name: string; tag: string; tier: ClanTagTier | null };
   /** Only the public podium; lower exact ranks stay on the leaderboard surface. */
@@ -250,8 +253,9 @@ export async function publicWorlds(
     .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
     .leftJoin(v2Bases, eq(v2Bases.planetId, planets.id))
     // The whole galaxy leaves out bases in Silent Space (owner 2026-12-09); a named world (a probe's look) still reads.
+    // A pirate fleet's world is never in the list: an installed client that does not know its kind cannot read the galaxy (`piratesHere`).
     .where(planetIds === undefined
-      ? and(eq(planets.seasonId, seasonId), isNull(v2Bases.silentSince))
+      ? and(eq(planets.seasonId, seasonId), isNull(v2Bases.silentSince), ne(planets.kind, 'PIRATE'))
       : and(eq(planets.seasonId, seasonId), inArray(planets.id, [...planetIds])))
     // One order on every replica and cache refill, wherever an update left the row.
     .orderBy(asc(planets.slotIndex), asc(planets.id));
@@ -300,12 +304,15 @@ export async function publicWorlds(
       )
     : await dominionPodium(db, seasonId, new Set());
 
-  return rows.map((r) => {
+  return rows.flatMap((r) => {
+    const { kind } = r.planet;
+    if (kind === 'PIRATE') return [];
     const core = levels.get(`${r.planet.id}:CORE`) ?? 0;
     const refinery = levels.get(`${r.planet.id}:REFINERY`) ?? 0;
     const extractor = levels.get(`${r.planet.id}:EXTRACTOR`) ?? 0;
     const vault = levels.get(`${r.planet.id}:VAULT`) ?? 0;
-    const tier = (r.neutral?.tier ?? 1) as 1 | 2 | 3;
+    // Every client reads tiers 1–3 only: a KM 1 base (tier 0, owner 2026-12-26) goes out as 1, its real level in `neutralKm`.
+    const tier = Math.max(1, r.neutral?.tier ?? 1) as 1 | 2 | 3;
     const controller = r.planet.kind === 'NEUTRAL'
       ? { kind: 'NEUTRAL' as const, tier }
       : {
@@ -345,7 +352,7 @@ export async function publicWorlds(
     const skin = r.planet.controllerPlayerId && r.planet.equippedSkinId
       ? planetSkinById(r.planet.equippedSkinId)
       : null;
-    return {
+    return [{
       id: r.planet.id,
       ...(r.ownerAccountId && cosmeticEquipment.get(r.ownerAccountId)?.RING
         ? { ringId: cosmeticEquipment.get(r.ownerAccountId)!.RING } : {}),
@@ -355,7 +362,7 @@ export async function publicWorlds(
       name: r.planet.name,
       owner: r.ownerName ?? `Neutral T${String(tier)}`,
       ...(controller.kind === 'PLAYER' && r.ownerCountry ? { country: r.ownerCountry } : {}),
-      kind: r.planet.kind,
+      kind,
       controller,
       position: { x: r.planet.x, y: r.planet.y, z: r.planet.z },
       coreTier: coreTier(core),
@@ -373,6 +380,7 @@ export async function publicWorlds(
       ...(r.planet.controllerPlayerId && dominionRanks.has(r.planet.controllerPlayerId)
         ? { dominionRank: dominionRanks.get(r.planet.controllerPlayerId)! }
         : {}),
+      ...(r.planet.kind === 'NEUTRAL' ? { neutralKm: neutralKm(asBaseNeutralTier(r.neutral?.tier)) } : {}),
       ...(r.planet.kind === 'NEUTRAL' && r.neutral
         ? {
             neutral: {
@@ -394,6 +402,6 @@ export async function publicWorlds(
             },
           }
         : {}),
-    };
+    }];
   });
 }

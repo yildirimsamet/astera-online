@@ -56,6 +56,10 @@ describe('a world\'s own name', () => {
     render(<GalaxyPlanetName node={node({ name: 'Thistle-263' })} />);
     expect(screen.getByText('Thistle-263')).toHaveAttribute('lang', 'en');
   });
+  it('is not when the base is abandoned: that name is in the reader\'s own language', () => {
+    render(<GalaxyPlanetName node={node({ kind: 'NEUTRAL', name: 'Terk edilmiş üs 313' })} />);
+    expect(screen.getByText('Terk edilmiş üs 313')).not.toHaveAttribute('lang');
+  });
 });
 
 /** Owner 2026-12-22, D1-3: the base game has no capitals, colonies or neutral tiers; the name under it says what it is. */

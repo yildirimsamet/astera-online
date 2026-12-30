@@ -56,7 +56,7 @@ describe('v1 write routes in v2 mode', () => {
     expect(await wallet()).toEqual(before);
   });
 
-  it('closes the v1 economy, clan war/support/aid, vacation, closed events, daily quests and brand recall writes', () => {
+  it('closes the v1 economy, clan war/support/aid, vacation, closed events and brand recall writes', () => {
     const closed = new Set(V1_ONLY_WRITES.map((route) => `${route.method} ${route.url}`));
     for (const route of [
       'POST /api/planet/upgrade', 'POST /api/planets/:planetId/upgrade', 'POST /api/planet/build', 'POST /api/planets/:planetId/build',
@@ -76,15 +76,13 @@ describe('v1 write routes in v2 mode', () => {
       'POST /api/intergalactic-convoy/launch',
       'POST /api/unknown-signals/:signalId/dispatch', 'POST /api/unknown-signals/:signalId/recall', 'POST /api/dev/unknown-signal',
       'POST /api/newcomer-scenario/start', 'POST /api/newcomer-scenario/complete', 'POST /api/newcomer-scenario/dismiss',
-      'POST /api/daily-quests/claim', 'POST /api/session/brand-recall',
+      'POST /api/session/brand-recall',
     ]) expect(closed, route).toContain(route);
+    // v2's own three jobs pay through it (owner 2026-12-26, `v2-daily.test.ts`).
+    expect(closed).not.toContain('POST /api/daily-quests/claim');
   });
 
-  it('returns closed/empty views for daily quests, brand recall and v1 season features in v2, and never enrolls brand recall on v2 signup', async () => {
-    const dq = await me.call('GET', '/api/daily-quests');
-    expect(dq.statusCode, dq.body).toBe(200);
-    expect(dq.json()).toMatchObject({ quests: [], claimable: 0 });
-
+  it('returns closed/empty views for brand recall and v1 season features in v2, and never enrolls brand recall on v2 signup', async () => {
     const br = await me.call('GET', '/api/session/brand-recall');
     expect(br.statusCode, br.body).toBe(200);
     expect(br.json()).toMatchObject({ eligible: false, completed: false });
@@ -172,9 +170,9 @@ describe('v1 write routes in v2 mode', () => {
     expect(await t.db.select().from(honorSeasons).where(eq(honorSeasons.seasonId, v2Season.id))).toHaveLength(0);
     const evs = await t.db.select({ kind: scheduledEvents.kind }).from(scheduledEvents).where(eq(scheduledEvents.seasonId, v2Season.id));
     expect(evs.map((e) => e.kind)).toEqual(['asteroid_hour']);
-    // 26 dynamic neutrals opened immediately
+    // 41 dynamic neutrals opened immediately, the 15 KM 1 ones among them (owner 2026-12-26)
     const neutrals = await t.db.select().from(planets).where(and(eq(planets.seasonId, v2Season.id), eq(planets.kind, 'NEUTRAL')));
-    expect(neutrals).toHaveLength(26);
+    expect(neutrals).toHaveLength(41);
     // Existing account can immediately seat cleanly into the new v2 galaxy without 23505 collision
     const meRes = await me.call('GET', '/api/auth/me');
     expect(meRes.statusCode, meRes.body).toBe(200);

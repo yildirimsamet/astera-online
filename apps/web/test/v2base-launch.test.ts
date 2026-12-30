@@ -52,6 +52,17 @@ describe('v2 launch plan', () => {
     }
   });
 
+  /** Owner 2026-12-26: a commander's first three raids on abandoned bases, by the rule the server flies by (`raidMinutes`). */
+  it('a quick raid is there in a minute at one speed only, for the fuel of its distance', () => {
+    const usual = plan({ SWARM: 10, SNIPER: 4 });
+    const quick = plan({ SWARM: 10, SNIPER: 4 }, 1.5, { quickRaids: 1 });
+    expect(quick).toMatchObject({ minutes: 1, pace: 1, paces: [1], fuel: usual.fuel, quick: true });
+    expect(plan({ SWARM: 10, SNIPER: 4 }, 1.5, { quickRaids: 0 })).toEqual(plan({ SWARM: 10, SNIPER: 4 }, 1.5));
+    expect(usual.quick).toBe(false);
+    // Nothing chosen flies nowhere.
+    expect(plan({}, 1, { quickRaids: 2 })).toMatchObject({ minutes: 0, quick: false });
+  });
+
   it('says why it cannot go: nothing chosen, no bay, no fuel', () => {
     expect(plan({}).refusal).toBe('EMPTY');
     expect(plan({ SWARM: 1 }, 1, { baysFree: 0 }).refusal).toBe('NO_BAY');

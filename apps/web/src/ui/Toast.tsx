@@ -4,7 +4,7 @@ import { Banner, RoundButton, type GlyphId } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { describeError } from '../i18n/errors.js';
-import { ToastContext, ToastSilenceContext, type ToastTone } from './toastContext.js';
+import { ToastContext, ToastSilenceContext, type SayToast, type ToastTone } from './toastContext.js';
 
 /** News; a "done, but" to read (the store kept some back); a refusal, or a threat. */
 type Tone = ToastTone;
@@ -19,6 +19,9 @@ interface Message {
   id: number;
   text: string;
   tone: Tone;
+  /** Held as long as a refusal: names and figures take their time to read. */
+  long: boolean;
+  onPress?: (() => void) | undefined;
 }
 
 
@@ -75,16 +78,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   const message = queue[0] ?? null;
 
-  const say = useCallback((text: string, tone: Tone = 'info') => {
-    if (quiet.current > 0 || (tone !== 'error' && quietInfo.current > 0)) return;
+  const say = useCallback<SayToast>((text, tone = 'info', more) => {
+    if (quiet.current > 0 || (tone !== 'error' && quietInfo.current > 0)) return () => undefined;
     sequence += 1;
-    setQueue((current) => [...current, { id: sequence, text, tone }]);
+    const id = sequence;
+    setQueue((current) => [...current, { id, text, tone, long: more?.long ?? false, onPress: more?.onPress }]);
+    return () => { setQueue((current) => (current.some((m) => m.id === id) ? current.filter((m) => m.id !== id) : current)); };
   }, []);
 
   const head = message?.id;
   const tone = message?.tone;
   // A warning asks to be read as a refusal does: it holds as long, and is felt in the hand.
-  const dwell = tone === undefined || tone === 'info' ? DWELL_MS : ERROR_DWELL_MS;
+  const dwell = !message?.long && (tone === undefined || tone === 'info') ? DWELL_MS : ERROR_DWELL_MS;
   useEffect(() => {
     if (head === undefined || tone === undefined) return;
     playSound(tone === 'error' ? 'alert' : 'confirm');
@@ -132,7 +137,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               tone={FACE[message.tone].tone}
               glyph={FACE[message.tone].glyph}
               role={message.tone === 'error' ? 'alert' : null}
-              title={message.text}
+              title={message.onPress ? <button type="button" className="gk-banner__press" onClick={() => { setQueue((current) => current.slice(1)); message.onPress?.(); }}>{message.text}</button> : message.text}
               action={<RoundButton small glyph="close" label={t('toast.dismiss')} onPress={() => { setQueue((current) => current.slice(1)); }} />}
             />
           </div>
@@ -142,7 +147,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useToast(): (text: string, tone?: Tone) => void {
+export function useToast(): SayToast {
   const say = useContext(ToastContext);
   if (!say) throw new Error('useToast called outside ToastProvider');
   return say;

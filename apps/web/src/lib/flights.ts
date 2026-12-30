@@ -12,6 +12,9 @@ import { serverNow } from './clock.js';
 
 export type FlightFocus = CraftFocus | Extract<Focus, { kind: 'contact' | 'monument' | 'asteroid' }>;
 
+/** A base sends its Prospector to a signal (owner 2026-12-26); the old game a warship and a Courier. */
+const minerAtSignal = (thread: PendingThread): boolean => (thread.fleet?.PROSPECTOR ?? 0) > 0;
+
 /** Keep every flight surface on the same native recall lane without generating writes during render. */
 export function flightRecallInput(thread: PendingThread, now = serverNow()): FlightRecallInput | undefined {
   if (thread.recallable !== true || thread.id === undefined || thread.kind === 'incoming'
@@ -21,7 +24,7 @@ export function flightRecallInput(thread: PendingThread, now = serverNow()): Fli
     return { missionId: thread.id, monument: true };
   }
   if (thread.kind === 'trade') return { missionId: thread.id, trade: true };
-  if (thread.kind === 'unknown_signal') return { missionId: thread.id, unknownSignal: true };
+  if (thread.kind === 'unknown_signal') return { missionId: thread.id, ...(minerAtSignal(thread) ? { baseSignal: true } : { unknownSignal: true }) };
   return { missionId: thread.id, ...(thread.kind === 'pirate' ? { pirate: true } : {}) };
 }
 
@@ -102,7 +105,10 @@ export const rocketAlone = (thread: PendingThread): boolean =>
 
 export const flightTitle = (thread: PendingThread): string => {
   const moonSuffix = thread.targetBody === 'MOON' ? ` · ${moonT('body.MOON')}` : '';
-  if (thread.kind === 'unknown_signal') return i18n.t(thread.leg === 'return' ? 'unknownSignal.flightHome' : 'unknownSignal.flightOut');
+  if (thread.kind === 'unknown_signal') {
+    if (minerAtSignal(thread)) return i18n.t(thread.leg === 'return' ? 'base2.signal.flightHome' : 'base2.signal.flightOut');
+    return i18n.t(thread.leg === 'return' ? 'unknownSignal.flightHome' : 'unknownSignal.flightOut');
+  }
   if (thread.kind === 'radiation_bomb') return `${i18n.t('planet.radiationBomb.title')} · L${String(thread.radiationBombLevel ?? 1)} → ${thread.monumentOrdinal
     ? monumentName(thread.monumentOrdinal) : thread.targetName}${moonSuffix}`;
   if (thread.monumentOrdinal !== undefined) {
@@ -190,8 +196,10 @@ export const runArrival = (run: MiningRun): number =>
 export const arrivalOf = (thread: PendingThread): number => thread.arriveAt.getTime();
 
 /** F25: the commander ship flying with a wave of yours, for the line under its row; null without one. */
-export function escortLine(thread: Pick<PendingThread, 'admiral'>): string | null {
+export function escortLine(thread: Pick<PendingThread, 'admiral'>, v2 = false): string | null {
   if (!thread.admiral) return null;
   const c = arenaCopy();
-  return i18n.t('pendingStrip.escorted', { ship: c.classes[thread.admiral.ship].name, level: c.level(thread.admiral.level) });
+  const hullKey = thread.admiral.ship === 'akinci' ? 'AKINCI' : thread.admiral.ship === 'muhafiz' ? 'HISAR' : 'KILAVUZ';
+  const ship = v2 ? i18n.t(`base2.commander.hulls.${hullKey}.name`) : c.classes[thread.admiral.ship].name;
+  return i18n.t('pendingStrip.escorted', { ship, level: c.level(thread.admiral.level) });
 }

@@ -5,8 +5,9 @@ import {
 } from '../src/base2d/index.js';
 import {
   CHALLENGE, CHALLENGE_IDS, battleResult, challengeFleet, challengeGems, challengeOf, challengeSetup, challengeWeek, challengeWindow, compareChallenge, createBattle,
-  formationPlaces, stepBattle, type BaseSide, type ChallengeId, type ChallengePick, type ChallengeScore, type ChallengeSetup,
+  stepBattle, type BaseSide, type ChallengeId, type ChallengePick, type ChallengeScore, type ChallengeSetup,
 } from '../src/siege2d/index.js';
+import { homeLine } from './homeLine.js';
 
 /**
  * THE WEEKLY CHALLENGE (C1). Every commander fights the same base with a loaned fleet; these are the pure rules: when a
@@ -177,31 +178,34 @@ describe('ranking and reward', () => {
   });
 });
 
-/** Fleets `tools/challenge-difficulty.ts` found: two plans that take a base whole, and the best single type, which does not. */
+/**
+ * Fleets `tools/challenge-difficulty.ts` found: two plans that take a base whole, and the best single type, which does not.
+ * Found anew for ten bases on engine v5.1 (2026-12-29), whose guns are a little stronger.
+ */
 describe('every base has two answers, and no single type is one', () => {
   type Plan = readonly [side: BaseSide, pick: ChallengePick];
   const FOUGHT: Readonly<Record<ChallengeId, { wins: Readonly<Record<string, Plan>>; alone: Plan }>> = {
-    OPEN_GATE: { wins: { hunters: ['E', { SHIELD: 3, HUNTER: 15 }], shells: ['W', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['N', { SNIPER: 20 }] },
-    GUN_LINE: { wins: { rush: ['N', { GUARDIAN: 3, HUNTER: 15 }], duel: ['S', { SHIELD: 3, SNIPER: 15 }] }, alone: ['S', { GUARDIAN: 12 }] },
-    SWARM_NEST: { wins: { shells: ['S', { BULWARK: 3, BOMBER: 9, VORTEX: 1, REPAIR: 2 }], wall: ['S', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { SHIELD: 12 }] },
+    OPEN_GATE: { wins: { hunters: ['S', { SHIELD: 3, HUNTER: 15 }], shells: ['N', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['E', { HUNTER: 20 }] },
+    GUN_LINE: { wins: { rush: ['E', { GUARDIAN: 8, HUNTER: 6 }], duel: ['S', { SHIELD: 3, SNIPER: 15 }] }, alone: ['E', { GUARDIAN: 12 }] },
+    SWARM_NEST: { wins: { shells: ['S', { SHIELD: 6, BOMBER: 10 }], wall: ['S', { SHIELD: 8, BOMBER: 6 }] }, alone: ['W', { BULWARK: 12 }] },
     IRON_WALL: { wins: { snipers: ['E', { BULWARK: 3, SNIPER: 15 }], wall: ['S', { BULWARK: 6, SNIPER: 10 }] }, alone: ['E', { SNIPER: 20 }] },
-    BUNKER: { wins: { lances: ['N', { SHIELD: 4, LANCER: 8 }], shells: ['N', { BOMBER: 10, LANCER: 2, EMP: 2, REPAIR: 2 }] }, alone: ['W', { EMP: 12 }] },
+    BUNKER: { wins: { wall: ['E', { SHIELD: 3, BOMBER: 8, EMP: 2, REPAIR: 2 }], shells: ['E', { BOMBER: 10, LANCER: 2, EMP: 2, REPAIR: 2 }] }, alone: ['S', { EMP: 12 }] },
     MINEFIELD: { wins: { snipers: ['S', { BULWARK: 3, SNIPER: 15 }], mix: ['S', { SWARM: 3, BULWARK: 2, MIRROR: 3, SNIPER: 3, REPAIR: 2 }] }, alone: ['W', { SWARM: 15 }] },
-    WIDE_CITY: { wins: { hunters: ['N', { GUARDIAN: 6, HUNTER: 10 }], mirrors: ['N', { SWARM: 4, MIRROR: 7 }] }, alone: ['W', { HUNTER: 20 }] },
-    LAST_STAND: { wins: { wall: ['S', { BULWARK: 6, SNIPER: 10 }], snipers: ['S', { GUARDIAN: 3, SNIPER: 15 }] }, alone: ['S', { GUARDIAN: 12 }] },
+    WIDE_CITY: { wins: { hunters: ['N', { GUARDIAN: 8, HUNTER: 6 }], mirrors: ['N', { SWARM: 4, MIRROR: 7 }] }, alone: ['W', { SWARM: 15 }] },
+    LAST_STAND: { wins: { snipers: ['S', { BULWARK: 2, SNIPER: 10, EMP: 4 }], hooks: ['N', { GUARDIAN: 1, SNIPER: 8, HOOK: 4, EMP: 2 }] }, alone: ['W', { EMP: 12 }] },
     BACK_DOOR: { wins: { snipers: ['S', { MIRROR: 3, SNIPER: 14 }], drones: ['S', { SWARM: 7, MIRROR: 5 }] }, alone: ['E', { SWARM: 15 }] },
-    SHELL_STORM: { wins: { hunters: ['N', { SHIELD: 3, HUNTER: 15 }], domes: ['E', { GUARDIAN: 8, HUNTER: 6 }] }, alone: ['N', { GUARDIAN: 12 }] },
+    SHELL_STORM: { wins: { hunters: ['N', { GUARDIAN: 3, HUNTER: 15 }], shields: ['N', { SHIELD: 2, HUNTER: 16 }] }, alone: ['N', { GUARDIAN: 12 }] },
     LIGHT_FLEET: { wins: { hunters: ['W', { HUNTER: 15, REPAIR: 3 }], shells: ['W', { BOMBER: 15, REPAIR: 3 }] }, alone: ['W', { BOMBER: 20 }] },
-    UNDER_DOMES: { wins: { drones: ['E', { SWARM: 11, REPAIR: 3 }], hunters: ['S', { HUNTER: 15, REPAIR: 3 }] }, alone: ['S', { HOOK: 12 }] },
+    UNDER_DOMES: { wins: { drones: ['W', { SWARM: 10, REPAIR: 4 }], hunters: ['S', { HUNTER: 10, REPAIR: 6 }] }, alone: ['S', { HUNTER: 20 }] },
     HIDDEN_FIRE: { wins: { snipers: ['E', { SHIELD: 3, SNIPER: 15 }], shells: ['E', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['W', { SNIPER: 20 }] },
-    TWIN_FORTS: { wins: { hunters: ['W', { SHIELD: 3, HUNTER: 15 }], wall: ['N', { SHIELD: 6, HUNTER: 10 }] }, alone: ['E', { HUNTER: 20 }] },
-    NIGHT_WATCH: { wins: { drones: ['N', { GUARDIAN: 4, SWARM: 10 }], hunters: ['S', { GUARDIAN: 3, HUNTER: 15 }] }, alone: ['S', { SWARM: 15 }] },
+    TWIN_FORTS: { wins: { hunters: ['N', { SHIELD: 4, HUNTER: 13 }], mix: ['E', { SHIELD: 3, HUNTER: 9, VORTEX: 1, LANCER: 2 }] }, alone: ['S', { HUNTER: 20 }] },
+    NIGHT_WATCH: { wins: { drones: ['S', { GUARDIAN: 4, SWARM: 10 }], hunters: ['N', { GUARDIAN: 6, HUNTER: 10 }] }, alone: ['S', { SWARM: 15 }] },
     STORM_EYE: { wins: { shells: ['N', { SHIELD: 3, BOMBER: 10, EMP: 3 }], wall: ['E', { SHIELD: 8, BOMBER: 6 }] }, alone: ['E', { BOMBER: 20 }] },
   };
   const starsOf = (id: ChallengeId, [side, pick]: Plan): number => {
     const setup = challengeSetup(id), made = challengeFleet(setup, pick);
     if (!made.ok) throw new Error(`${id}: ${made.code}`);
-    const b = createBattle({ ...setup, fleet: made.fleet, plan: { side, places: formationPlaces(made.fleet, 'STANDARD', 'ATTACK') } });
+    const b = createBattle({ ...setup, fleet: made.fleet, plan: { side, places: homeLine(made.fleet) } });
     while (!b.finished) stepBattle(b);
     return battleResult(b).stars;
   };

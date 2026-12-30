@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseCommand, BaseDoc } from '@astera/rules/base2d';
 import { Banner, CostLine, GameButton, SectionTag, SiteRow } from '../game-ui/index.js';
@@ -9,6 +10,7 @@ import { jobsOf, suggestionsOf } from './buildersModel.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { itemKey } from './names.js';
+import { useRunDown } from './useRunDown.js';
 
 /**
  * THE BUILDERS (docs/v2-ux-karsilastirma-2026-12-03.md, rows 6 and 8): what each drone is working on and
@@ -37,9 +39,8 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
         <div className="grid gap-1.5">
           {jobs.length === 0 && <Banner tone="info" glyph="repair" title={t('base2.builder.allIdle')} />}
           {jobs.map((j) => (
-            <SiteRow key={j.id} art={itemArt(j.type)} title={name(j.type)}
+            <JobRow key={j.id} id={j.id} endsAt={j.endsAt} totalMs={j.totalMs} now={now} art={itemArt(j.type)} title={name(j.type)}
               sub={j.toLevel > 1 ? t('base2.builder.to', { from: j.toLevel - 1, to: j.toLevel }) : t(j.toLevel === 1 ? 'base2.builder.first' : 'base2.card.clearing')}
-              progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(timeLeft(j.endsAt - now))}
               action={j.toLevel > 0 ? (
                 <span className="gk-srow__acts">
                 <SpeedupAd target={{ targetKind: 'building', buildingId: j.id }} endsAt={j.endsAt} now={now} />
@@ -66,4 +67,10 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
       </div>
     </Sheet>
   );
+}
+
+/** A drone's job, its clock running down when help or a film takes time off it. */
+function JobRow({ id, endsAt, totalMs, now, ...row }: Omit<ComponentProps<typeof SiteRow>, 'progress' | 'time'> & { id: string; endsAt: number; totalMs: number; now: number }) {
+  const left = (useRunDown(id, endsAt) ?? endsAt) - now;
+  return <SiteRow {...row} progress={totalMs > 0 ? 1 - left / totalMs : 0} time={countdown(timeLeft(left))} />;
 }

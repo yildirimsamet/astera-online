@@ -1,8 +1,10 @@
 import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
 import type { CapsuleCounts, CapsuleType } from '../base2d/capsules.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
+import type { CommanderHull } from '../base2d/commander.js';
 import type { ShipType } from '../base2d/ships.js';
 import type { SiegeBoosts } from '../base2d/tech.js';
+import type { SiegeCommanderRuntime } from './commanderBattle.js';
 import type { CapsuleDrop, PlannedDrop } from './drops.js';
 
 /**
@@ -40,7 +42,7 @@ export interface SiegeBuilding {
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
   locked: number;
   slowed: number;
-  /** A Hook's cable on it (`CABLE`): till that tick it can fire at nothing but that ship. */
+  /** A Hook's cable or Hisar's Aegis Wall pin on it: till that tick it can fire at nothing but `by`. */
   held: { by: number; until: number } | null;
 }
 
@@ -61,8 +63,10 @@ export interface SiegeUnit {
   team: SiegeTeam;
   ship: ShipType;
   level: number;
-  /** Which drop put it here (0, 1, …): a Swarm's drones share one. */
+  /** Which drop put it here (0, 1, …): a Swarm's drones share one; −1 for Commander Ship. */
   drop: number;
+  /** Present when this unit is a Commander Ship (first-class discriminant, excluded from regular fleet losses). */
+  commander?: CommanderHull;
   x: number;
   y: number;
   hp: number;
@@ -139,6 +143,8 @@ export interface SiegeUnit {
   tetherPct: number; evadeAt: number; dash: number; avengePct: number; grief: number; mourned: boolean;
   /** Its last blow's Ricochet, building to building (the picture's to tell). */
   hop: { tick: number; from: number; to: number } | null;
+  /** The gun or trap of the base (its id) that hurt its hull last, through a Tether too; null: none has (the picture's to tell). */
+  struckBy: string | null;
   /** A Mirror's last shot sent back, and the gun it went to; a Colossus's last sweep and its heading (the picture's to tell). */
   sentBack: { tick: number; to: number } | null;
   swept: { tick: number; face: number } | null;
@@ -201,4 +207,6 @@ export interface SiegeState {
   /** Fields made stale by a fall, rebuilt a few a tick (`rebuildsLeft`) so one fall never stalls a frame. */
   stale: Set<string>;
   rebuildsLeft: number;
+  /** Attacking Commander Ship runtime state carried from Meydan; absent/null when none. */
+  commanderRuntime?: SiegeCommanderRuntime | null;
 }

@@ -18,6 +18,9 @@ const THIRD_PERSON = new Set<string>([
   'academy.steps.thorn',
   // "Sie fliegt …": the cargo rocket (die Frachtrakete), English "It flies with every raid".
   'base2.info.notes.padCarries',
+  // "Sie sind weg …": the pirates, English "They leave before you arrive".
+  'base2.launch.LEAVES_FIRST',
+  'base2.pirate.tooLate',
   'clan.aid.noRecipientHint',
   'clan.members.removeConfirmBody',
   'clan.members.transferConfirmBody',

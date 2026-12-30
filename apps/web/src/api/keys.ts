@@ -28,6 +28,10 @@ export const keys = {
   v2RaidComeback: (id: string) => ['v2', 'raids', id, 'comeback'] as const,
   /** The week's challenge: one read for its button, its screen and the champions' marks. */
   v2Challenge: ['v2', 'challenge'],
+  /** The teaching battles and what waits for them (v2 growth phase 11). */
+  v2Lessons: ['v2', 'lessons'],
+  v2ClanHelp: ['v2', 'clan-help'],
+  v2ClanWeek: ['v2', 'clan-week'],
   v2ChallengeTop: (week: number) => ['v2', 'challenge-top', week] as const,
   v2FriendlyLog: ['v2', 'friendly-log'],
   season: ['season'],

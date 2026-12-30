@@ -7,6 +7,7 @@ import {
 import { roomOf } from '../src/siege2d/ways.js';
 import { SHIPS, SHIP_TYPES, type ShipType } from '../src/base2d/ships.js';
 import { CAPSULE_TYPES, levelsOf, limitAt } from '../src/base2d/index.js';
+import { homeLine } from './homeLine.js';
 
 /** The most room any base's hangars ever hold: every one it may have, at its Command Center's top level. */
 const FULL_ROOM = Math.max(...Array.from({ length: 10 }, (_, i) => i + 1)
@@ -190,7 +191,7 @@ describe('on from where it stands (owner 2026-12-17: the siege begins as the fie
   it('flying on to the base, no two ships fly inside one another: a ship passing another moves round it within a second', () => {
     const fleet = [...sampleShips('SHIELD', 3, 3), ...sampleShips('SNIPER', 3, 6), ...sampleShips('BOMBER', 3, 3), ...sampleShips('HUNTER', 3, 4), ...sampleShips('SWARM', 3, 4)];
     for (const side of ['S', 'W'] as const) {
-      const b = runTo(battle({ fleet, side }), 'SIEGE');
+      const b = runTo(createBattle({ layout: sampleKm5Base(), seed: 9, fleet, plan: { side, places: homeLine(fleet) }, held: [], formation: 'STANDARD' }), 'SIEGE');
       const off = (u: SiegeUnit): boolean => u.alive && (u.x < 0 || u.y < 0 || u.x >= SIEGE.size || u.y >= SIEGE.size);
       const run = new Map<string, number>();
       const piled = new Set<string>();
@@ -546,6 +547,14 @@ describe('a full fleet always has a line-up (R2 S3)', () => {
       const na = Math.floor((FULL_ROOM * share) / SHIPS[a].housing), nb = Math.floor((FULL_ROOM - na * SHIPS[a].housing) / SHIPS[b].housing);
       const fleet = [...sampleShips(a, 1, na), ...sampleShips(b, 1, nb)];
       expect(validatePlan({ side: 'S', places: packedPlaces(fleet) }, fleet), `${a}×${String(na)} ${b}×${String(nb)}`).toBeNull();
+    }
+  });
+  /** The fleet that attacks on its own (owner 2026-12-26) has nobody to correct its places. */
+  it('the ready line-up of any full fleet of two kinds is a plan the battle takes', () => {
+    for (const a of SHIP_TYPES) for (const b of SHIP_TYPES) for (const share of [0.25, 0.5, 0.75]) {
+      const na = Math.floor((FULL_ROOM * share) / SHIPS[a].housing), nb = Math.floor((FULL_ROOM - na * SHIPS[a].housing) / SHIPS[b].housing);
+      const fleet = [...sampleShips(a, 1, na), ...sampleShips(b, 1, nb)];
+      expect(validatePlan({ side: 'S', places: formationPlaces(fleet, 'STANDARD', 'ATTACK') }, fleet), `${a}×${String(na)} ${b}×${String(nb)}`).toBeNull();
     }
   });
 });

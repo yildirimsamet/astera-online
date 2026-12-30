@@ -12,36 +12,66 @@ import { templateBase, topLevelAt } from './templates.js';
 /**
  * NEUTRAL READY BASES (PvE, G4). Every neutral world in a base season carries a deterministic
  * template base seeded by its planet id, garrisoned at 35 % of its Fleet Hangar capacity and
- * stocked by its tier. After a battle with >= 1 star the world rests for 12 h before it can be
- * raided again; every haul is paid in full, however many came before it (owner 2026-12-27).
+ * stocked by its tier. After a battle with >= 1 star the world rests before it can be raided again
+ * (`neutralRestMs`); every haul is paid in full, however many came before it (owner 2026-12-27).
  */
 export const NEUTRAL_REST_MS = 12 * 3_600_000;
+
+/** An abandoned base's tier on a base server: 0 is KM 1 (owner 2026-12-26). The season game knows 1–3 only, and so does the wire. */
+export type BaseNeutralTier = 0 | NeutralTier;
+
+/** The tier as the database holds it. A world without one is a KM 2 base. */
+export const asBaseNeutralTier = (stored: number | null | undefined): BaseNeutralTier =>
+  (stored === 0 || stored === 2 || stored === 3 ? stored : 1);
 
 /**
  * v2 neutral tiers (owner 2026-12-20): T1 = KM 2 (newcomer friendly), T2 = KM 5, T3 = KM 7. What their stores hold grows
  * with them (owner 2026-12-22: "Kademeli yap"; before, a KM 2 base held as much as a KM 5 one). T1 also feeds KM 4,
  * which does not yet beat a KM 5 base; the deuterium pays a raid's fuel and a little over.
+ * T0 = KM 1 (owner 2026-12-26): a new commander's first raid. It fills a level 1 cargo rocket, and opens again after two hours.
  */
-const TIERS: Readonly<Record<NeutralTier, { km: number; stores: Readonly<Record<StoredResource, number>> }>> = {
+const TIERS: Readonly<Record<BaseNeutralTier, { km: number; restMs?: number; stores: Readonly<Record<StoredResource, number>> }>> = {
+  0: { km: 1, restMs: 2 * 3_600_000, stores: { ALLOY: 2_500, CRYSTAL: 2_500, DEUTERIUM: 40 } },
   1: { km: 2, stores: { ALLOY: 40_000, CRYSTAL: 40_000, DEUTERIUM: 200 } },
   2: { km: 5, stores: { ALLOY: 100_000, CRYSTAL: 100_000, DEUTERIUM: 300 } },
   3: { km: 7, stores: { ALLOY: 180_000, CRYSTAL: 180_000, DEUTERIUM: 500 } },
 };
 
-/** Dynamic v2 neutral scaling (owner 2026-12-20): mirrors v1's 26 opening up to 130 cap by galaxy population. */
+/** How long an abandoned base rests after a raid that took a star. */
+export const neutralRestMs = (tier: BaseNeutralTier): number => TIERS[tier].restMs ?? NEUTRAL_REST_MS;
+
+/** Who may raid an abandoned base: a KM 1 one is for KM 1 and KM 2 commanders, the others for everyone (owner 2026-12-26). */
+const SMALLEST_FOR_KM = 2;
+export const neutralOpenTo = (km: number, attackerKm: number): boolean => km > TIERS[0].km || attackerKm <= SMALLEST_FOR_KM;
+
+/**
+ * THE FIRST RAIDS FLY FAST (owner 2026-12-26). Until a commander has fought this many battles, a fleet sent at full speed
+ * at an abandoned base is there in a minute, and home in another. Over a player's base the usual time holds: its owner's
+ * warning must not shrink to a minute. The fuel is the distance's, as ever.
+ */
+export const QUICK_RAIDS = { count: 3, minutes: 1 } as const;
+export const quickRaidsLeft = (fought: number): number => Math.max(0, QUICK_RAIDS.count - fought);
+/** One way of a raid's flight, from the `minutes` its ships would need: what the sheet shows and what the server flies. */
+export const raidMinutes = (minutes: number, raid: { neutral: boolean; pace: number; left: number }): number =>
+  (raid.neutral && raid.pace === 1 && raid.left > 0 ? Math.min(minutes, QUICK_RAIDS.minutes) : minutes);
+
+/**
+ * Dynamic v2 neutral scaling (owner 2026-12-20): mirrors v1's 26 opening up to 130 cap by galaxy population, with 15 to 40
+ * KM 1 bases beside them (owner 2026-12-26).
+ */
 export const V2_NEUTRAL_OPENING = {
-  initial: { 1: 15, 2: 8, 3: 3 } as Readonly<Record<NeutralTier, number>>,
-  cap: { 1: 76, 2: 38, 3: 16 } as Readonly<Record<NeutralTier, number>>,
-  perPlayer: { 1: 0.25, 2: 0.12, 3: 0.05 } as Readonly<Record<NeutralTier, number>>,
+  initial: { 0: 15, 1: 15, 2: 8, 3: 3 } as Readonly<Record<BaseNeutralTier, number>>,
+  cap: { 0: 40, 1: 76, 2: 38, 3: 16 } as Readonly<Record<BaseNeutralTier, number>>,
+  perPlayer: { 0: 0.15, 1: 0.25, 2: 0.12, 3: 0.05 } as Readonly<Record<BaseNeutralTier, number>>,
 } as const;
 
-export function v2NeutralDemand(playerCount: number): Record<NeutralTier, number> {
+export function v2NeutralDemand(playerCount: number): Record<BaseNeutralTier, number> {
   const n = Math.max(0, Math.floor(playerCount));
-  const target = (tier: NeutralTier): number => Math.min(
+  const target = (tier: BaseNeutralTier): number => Math.min(
     V2_NEUTRAL_OPENING.cap[tier],
     Math.max(V2_NEUTRAL_OPENING.initial[tier], Math.ceil(n * V2_NEUTRAL_OPENING.perPlayer[tier])),
   );
-  return { 1: target(1), 2: target(2), 3: target(3) };
+  return { 0: target(0), 1: target(1), 2: target(2), 3: target(3) };
 }
 const GARRISON_FILL = 0.35;
 const VISIBLE_GUNS: ReadonlySet<string> = new Set(
@@ -50,14 +80,15 @@ const VISIBLE_GUNS: ReadonlySet<string> = new Set(
 
 /**
  * The number an abandoned base is called by (owner 2026-12-22, D11-1), from the name the server stores ("Neutral T1-07"):
- * one of its own in the galaxy, whatever its tier. Null for any other name.
+ * one of its own in the galaxy, whatever its tier. Null for any other name. A KM 1 base is stored as "Neutral T1-101" and up
+ * (owner 2026-12-26): past the 76 of T1, so its number is free, and an installed older client can read it.
  */
 export function neutralNumber(name: string): number | null {
   const [, tier, ordinal] = /^Neutral T([1-3])-(\d+)$/.exec(name) ?? [];
   return tier === undefined ? null : (Number(ordinal) - 1) * 3 + Number(tier);
 }
 
-export function neutralKm(tier: NeutralTier): number {
+export function neutralKm(tier: BaseNeutralTier): number {
   return TIERS[tier].km;
 }
 
@@ -71,7 +102,7 @@ export function neutralSeed(planetId: string): number {
   return h >>> 0;
 }
 
-export function neutralLayout(tier: NeutralTier, planetId: string): LayoutItem[] {
+export function neutralLayout(tier: BaseNeutralTier, planetId: string): LayoutItem[] {
   return templateBase(neutralKm(tier), neutralSeed(planetId));
 }
 
@@ -87,18 +118,10 @@ function shipLevelAtKm(ship: ShipType, km: number): number {
 const unlocked = (ship: ShipType, km: number): boolean => SHIPS[ship].unlockKm <= km;
 
 /**
- * Garrison for a neutral base: ships unlocked at `km` at Research Lab max levels, filling 35 % of
- * the template's FLEET_HANGAR capacity (including HUNTER from KM 4, GUARDIAN from KM 5, LANCER from
- * KM 6, HOOK in its place on half of them from KM 7), split over the hangars the same way `defenders()` splits a home fleet.
+ * A fleet of `budget` hangar room: ships unlocked at `km` at Research Lab max levels (HUNTER from KM 4, GUARDIAN from KM 5,
+ * LANCER from KM 6, HOOK in its place on half of them from KM 7), the largest first.
  */
-export function neutralFleet(km: number, seed: number, existingLayout?: readonly LayoutItem[]): Held[] {
-  const layout = existingLayout ?? templateBase(km, seed);
-  const hangars: BaseBuilding[] = layout
-    .filter((i): i is Extract<LayoutItem, { kind: 'BUILDING' }> => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR' && i.level > 0)
-    .map((b) => ({ id: b.id, type: b.type, level: b.level }));
-  if (hangars.length === 0) return [];
-
-  const budget = Math.floor(armyCapacity(hangars) * GARRISON_FILL);
+export function mixedFleet(km: number, seed: number, budget: number): ArmyShip[] {
   const shares: Partial<Record<ShipType, number>> = {};
   const addShare = (ship: ShipType, pct: number) => { shares[ship] = (shares[ship] ?? 0) + pct; };
   addShare(unlocked('SHIELD', km) ? 'SHIELD' : 'SWARM', 25);
@@ -133,8 +156,23 @@ export function neutralFleet(km: number, seed: number, existingLayout?: readonly
   if (unlocked('SNIPER', km) && remaining >= SHIPS.SNIPER.housing) {
     push('SNIPER', Math.floor(remaining / SHIPS.SNIPER.housing));
   }
+  return ships.sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
+}
 
-  const fit = ships.sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
+/**
+ * Garrison for a neutral base: a `mixedFleet` filling 35 % of the template's FLEET_HANGAR capacity,
+ * split over the hangars the same way `defenders()` splits a home fleet. A KM 1 base is kept by one Swarm: it is a new
+ * commander's first raid, and with two the guns of engine v5.1 sent some of the tutorial's fleets home without a star (2026-12-29).
+ */
+export function neutralFleet(km: number, seed: number, existingLayout?: readonly LayoutItem[]): Held[] {
+  const layout = existingLayout ?? templateBase(km, seed);
+  const hangars: BaseBuilding[] = layout
+    .filter((i): i is Extract<LayoutItem, { kind: 'BUILDING' }> => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR' && i.level > 0)
+    .map((b) => ({ id: b.id, type: b.type, level: b.level }));
+  if (hangars.length === 0) return [];
+
+  const room = km === 1 ? SHIPS.SWARM.housing : Math.floor(armyCapacity(hangars) * GARRISON_FILL);
+  const fit = mixedFleet(km, seed, room);
   return hangars
     .map((h, i): Held => ({ buildingId: h.id, ships: fit.filter((_, k) => k % hangars.length === i) }))
     .filter((h) => h.ships.length > 0);

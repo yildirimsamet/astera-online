@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, ccBlockers, collectorResource, layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
+import { applyCommand, autoAttacks, ccBlockers, fleetAttacksAlone, collectorResource, layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7, EN-21). One command table for the base: the server applies it
@@ -35,6 +35,26 @@ describe('base2d commands', () => {
     expect(a.doc.econ).toEqual(base().econ);
     const b = applyCommand(a.doc, { kind: 'TUTORIAL', marks: { practiced: true, collected: false } }, T0);
     expect(b.ok && b.doc.tutorial).toEqual({ collected: true, practiced: true });
+  });
+
+  /** Owner 2026-12-26: a fleet nobody commands within its ten minutes attacks on its own, unless its commander turned that off. */
+  it('auto attack is on until it is turned off, and only that changes on the base', () => {
+    expect(base()).not.toHaveProperty('autoAttack');
+    expect(autoAttacks(base())).toBe(true);
+    const off = applyCommand(base(), { kind: 'AUTO_ATTACK', on: false }, T0);
+    if (!off.ok) throw new Error('refused');
+    expect(autoAttacks(off.doc)).toBe(false);
+    expect(off.doc).toEqual({ ...base(), autoAttack: false });
+    expect(autoAttacks(settleDoc(off.doc, T0 + 86_400_000)), 'it stays as set').toBe(false);
+    const on = applyCommand(off.doc, { kind: 'AUTO_ATTACK', on: true }, T0);
+    expect(on.ok && autoAttacks(on.doc)).toBe(true);
+  });
+
+  /** Release rehearsal 2026-12-29: a launch writes the setting down, so a fleet out without one left before there was a switch. */
+  it('a fleet already out attacks on its own only where the setting is written down', () => {
+    expect(fleetAttacksAlone(base())).toBe(false);
+    expect(fleetAttacksAlone({ autoAttack: false })).toBe(false);
+    expect(fleetAttacksAlone({ autoAttack: true })).toBe(true);
   });
 
   it('places a new thing and starts its first level', () => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FieldEvent } from '@astera/rules/siege2d';
 import type { TFunction } from 'i18next';
 import { deedsOf, newTally, storyOf, tallyField } from '../src/v2base/fieldStory.js';
+import i18n from '../src/i18n/index.js';
+import { momentWords } from '../src/v2base/momentWords.js';
 import { storyLines } from '../src/v2base/RaidEnd.js';
 
 /**
@@ -29,6 +31,18 @@ function run(steps: [number, FieldEvent[]][], list: Parameters<typeof tallyField
 }
 
 describe('v2 battle report card', () => {
+  it('tells the Commander Ship by its own name, never by the ship it borrows its moves from (phase 14)', () => {
+    const list = [...ships, { idx: 7, ship: 'SHREDDER' as const, commander: 'KILAVUZ' as const, team: 'ATTACK' as const, fleetIdx: -1, alive: true }];
+    const t = run([[10, [{ kind: 'HIT', by: 7, to: 3, amount: 90 }, { kind: 'DOWN', to: 3 }]], [12, [{ kind: 'HIT', by: 7, to: 4, amount: 90 }, { kind: 'DOWN', to: 4 }]]], list);
+    const fallen = run([[10, [{ kind: 'HIT', by: 3, to: 7, amount: 90 }, { kind: 'DOWN', to: 7 }]]], list).downs[0];
+    expect(fallen).toMatchObject({ ship: 'KILAVUZ' });
+    const story = storyOf(t, 'ATTACK');
+    expect(story.top).toEqual({ ship: 'KILAVUZ', amount: 180 });
+    expect(story.moment).toMatchObject({ by: 'KILAVUZ' });
+    expect(storyLines(story, 'ATTACK', i18n.t).join()).toContain(i18n.t('base2.commander.hulls.KILAVUZ.name'));
+    expect(momentWords(story.moment!, 'ATTACK', i18n.t)).toContain(i18n.t('base2.commander.hulls.KILAVUZ.name'));
+  });
+
   it('names the ship type that did a side the most harm, with how much', () => {
     const t = run([
       [10, [{ kind: 'HIT', by: 0, to: 3, amount: 40 }, { kind: 'HIT', by: 1, to: 3, amount: 25 }]],
@@ -52,7 +66,7 @@ describe('v2 battle report card', () => {
       [450, [{ kind: 'DOWN', to: 4 }]],
       [500, [{ kind: 'DOWN', to: 5 }]],
     ]);
-    expect(storyOf(t, 'ATTACK').moment).toEqual({ tick: 420, team: 'DEFENSE', ship: 'SNIPER', lost: 3, overload: true });
+    expect(storyOf(t, 'ATTACK').moment).toMatchObject({ tick: 420, team: 'DEFENSE', ship: 'SNIPER', lost: 3, overload: true });
   });
 
   it('a lone loss decides nothing; a battle with no events has an empty card', () => {
@@ -64,7 +78,31 @@ describe('v2 battle report card', () => {
     const t = run([[0, [{ kind: 'OVERLOAD', to: 2 }]], [300, [{ kind: 'DOWN', to: 0 }]], [500, [{ kind: 'DOWN', to: 1 }]]]);
     expect(storyOf(t, 'ATTACK').moment).toBeNull();
     const u = run([[0, [{ kind: 'OVERLOAD', to: 6 }]], [300, [{ kind: 'DOWN', to: 3 }, { kind: 'DOWN', to: 4 }]]]);
-    expect(storyOf(u, 'ATTACK').moment).toEqual({ tick: 300, team: 'DEFENSE', ship: 'SNIPER', lost: 2, overload: false });
+    expect(storyOf(u, 'ATTACK').moment).toMatchObject({ tick: 300, team: 'DEFENSE', ship: 'SNIPER', lost: 2, overload: false });
+  });
+
+  /** v5.0: harm comes by ways that are not a gun's own shot at the ship that falls. */
+  const fell = (events: FieldEvent[][]) => run(events.map((e, i) => [100 + i, e]), [...ships, { idx: 7, ship: 'MIRROR', team: 'DEFENSE', fleetIdx: 7, alive: true }, { idx: 8, ship: 'LANCER', team: 'DEFENSE', fleetIdx: 8, alive: true }]).downs.map((d) => d.by);
+
+  it('a shot a Mirror sent back is the Mirror’s', () => {
+    expect(fell([[{ kind: 'REFLECT', by: 7, to: 0, flight: 3 }], [{ kind: 'HIT', by: 7, to: 0, amount: 50 }, { kind: 'DOWN', to: 0 }]])).toEqual([{ type: 'MIRROR', id: 7 }]);
+  });
+
+  it('a ship felled by the harm of the one it is tethered to was felled by who struck that one', () => {
+    // 3 struck ship 1 long ago; now 8 strikes ship 0, and the share of it fells ship 1
+    expect(fell([[{ kind: 'HIT', by: 3, to: 1, amount: 5 }], [{ kind: 'HIT', by: 8, to: 0, amount: 90 }, { kind: 'TETHER', from: 0, to: 1, amount: 30 }, { kind: 'DOWN', to: 1 }]])).toEqual([{ type: 'LANCER', id: 8 }]);
+    // struck itself in the same instant, its own shooter is the one
+    expect(fell([[{ kind: 'HIT', by: 3, to: 1, amount: 60 }, { kind: 'HIT', by: 8, to: 0, amount: 90 }, { kind: 'TETHER', from: 0, to: 1, amount: 30 }, { kind: 'DOWN', to: 1 }]])).toEqual([{ type: 'SNIPER', id: 3 }]);
+  });
+
+  it('a hit a plate swallowed fells nobody', () => {
+    expect(fell([[{ kind: 'HIT', by: 8, to: 0, amount: 90 }, { kind: 'PLATE', by: 3, to: 0, left: 0 }, { kind: 'DOWN', to: 0 }]])).toEqual([{ type: 'LANCER', id: 8 }]);
+  });
+
+  it('a Swarm of three drones, all down, is one ship lost', () => {
+    const drones = [1, 2, 3].map((idx) => ({ idx, ship: 'SWARM' as const, team: 'DEFENSE' as const, fleetIdx: 0, alive: true }));
+    const t = run([[30, [{ kind: 'DOWN', to: 1 }]], [40, [{ kind: 'DOWN', to: 2 }]], [50, [{ kind: 'DOWN', to: 3 }]]], [ships[0]!, ...drones]);
+    expect(t.downs).toHaveLength(1);
   });
 
   /** D2-2 (owner 2026-12-22): "The enemy lost 6 Swarm" was one Swarm of five craft, a Bulwark and a Sniper. */
@@ -78,13 +116,13 @@ describe('v2 battle report card', () => {
 
   it('counts ships as their cards do, a Swarm once with its last craft, and names no type when several fell', () => {
     const t = run([[100, down(1, 2)], [110, down(3, 6)], [120, down(4, 5)], [130, down(7)]], mixed);
-    expect(storyOf(t, 'ATTACK').moment).toEqual({ tick: 110, team: 'DEFENSE', ship: null, lost: 3, overload: false });
+    expect(storyOf(t, 'ATTACK').moment).toMatchObject({ tick: 110, team: 'DEFENSE', ship: null, lost: 3, overload: false });
     expect(storyOf(run([[100, down(1, 2, 3, 4)], [110, down(6)]], mixed), 'ATTACK').moment, 'a Swarm still flying is not lost').toBeNull();
   });
 
   it('writes "ships" for a mixed loss and the type’s name for one of its own', () => {
     const t = ((key: string, v?: Record<string, unknown>) => (key.startsWith('base2.live.storyKilled') || key.startsWith('base2.live.storyLost') ? `${key} ${String(v?.count)} ${String(v?.ship)}` : key)) as unknown as TFunction;
-    const line = (ship: 'SNIPER' | null) => storyLines({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: { tick: 30, team: 'DEFENSE', ship, lost: 3, overload: false } }, 'ATTACK', t);
+    const line = (ship: 'SNIPER' | null) => storyLines({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: { tick: 30, team: 'DEFENSE', ship, lost: 3, overload: false, by: null } }, 'ATTACK', t);
     expect(line(null)).toEqual(['base2.live.storyKilled 3 base2.live.storyShips']);
     expect(line('SNIPER')).toEqual(['base2.live.storyKilled 3 base2.ships.SNIPER']);
   });

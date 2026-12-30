@@ -1,8 +1,8 @@
 import type { ShipSkinId } from '@astera/rules';
-import type { ShipType } from '@astera/rules/base2d';
+import type { CommanderHull, ShipType } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from './kitModels.js';
-import { TEAM_MARK, shipLook } from './shipLook.js';
+import { TEAM_MARK, unitLook } from './shipLook.js';
 import { SHIP_H } from './siegeFx.js';
 
 /**
@@ -66,19 +66,36 @@ export const RAGE_JET = '#ff4a9a';
  */
 const CHARGED = 1.55;
 
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean; charged?: boolean }, yaw: number, pace: number, seconds: number, skin?: ShipSkinId | null): Jet[] {
+/** Commander flagship engine nozzles (read off each polished stern, in normalized hull units). */
+const COMMANDER_NOZZLES: Readonly<Record<CommanderHull, Nozzles>> = {
+  AKINCI: { side: [-0.14, 0.14], back: 0.44, wide: 0.14 },
+  HISAR: { side: [-0.22, -0.08, 0.08, 0.22], back: 0.46, wide: 0.10 },
+  KILAVUZ: { side: [-0.15, 0, 0.15], back: 0.45, wide: 0.11 },
+};
+const COMMANDER_JET_COLOR: Readonly<Record<CommanderHull, string>> = {
+  AKINCI: '#ffae42',
+  HISAR: '#52c8ff',
+  KILAVUZ: '#b48cff',
+};
+
+export function jetsOf(u: { idx: number; ship: ShipType; commander?: CommanderHull | undefined; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean; charged?: boolean }, yaw: number, pace: number, seconds: number, skin?: ShipSkinId | null): Jet[] {
   if (u.faded) return [];
-  const n = (skin ? SKIN_NOZZLES[skin] : undefined) ?? NOZZLES[u.ship];
-  const size = shipLook(u.ship);
+  const n = u.commander ? COMMANDER_NOZZLES[u.commander] : ((skin ? SKIN_NOZZLES[skin] : undefined) ?? NOZZLES[u.ship]);
+  const size = unitLook(u);
   const fx = Math.sin(yaw), fy = Math.cos(yaw);
   const push = Math.min(1, pace / 2.4);
+  const color = u.raged === true
+    ? RAGE_JET
+    : u.commander
+      ? (u.team === 'DEFENSE' ? '#ff7a52' : COMMANDER_JET_COLOR[u.commander])
+      : u.team ? TEAM_MARK[u.team] : driveOf(u.ship);
   return n.side.map((side, i) => {
     const t = seconds * JET_FLICKER_RATE + u.idx * 2.1 + i * 4.7;
     const flicker = 1 + 0.13 * Math.sin(t) + 0.09 * Math.sin(t * 2.37 + 1);
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
       dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker * (u.charged === true ? CHARGED : 1), width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
-      color: u.raged === true ? RAGE_JET : u.team ? TEAM_MARK[u.team] : driveOf(u.ship),
+      color,
     };
   });
 }

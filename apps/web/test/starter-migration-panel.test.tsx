@@ -25,7 +25,7 @@ const LOOP: VesselProgress = {
 
 const view = (over: Partial<Record<keyof MigrationView, unknown>> = {}) => ({
   block: null,
-  target: { shard: 'EU-1', name: 'Vantage', seasonEndsAt: '2027-01-01T00:00:00.000Z' },
+  target: { shard: 'EU-1', name: 'Vantage', seasonEndsAt: new Date(Date.now() + 60 * 86_400_000).toISOString() },
   cargo: { alloy: 2000, crystal: 300, deuterium: 50, fleet: { DART: 6 } },
   fill: { alloy: 1, crystal: 0.3, deuterium: 1, ships: 1 },
   full: false,

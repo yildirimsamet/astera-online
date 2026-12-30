@@ -156,7 +156,7 @@ export async function ownedPlanet(
     .from(planets)
     .where(and(eq(planets.id, planetId), eq(planets.controllerPlayerId, commander.playerId)))
     .limit(1);
-  if (!world || world.kind === 'NEUTRAL') {
+  if (!world || world.kind === 'NEUTRAL' || world.kind === 'PIRATE') {
     throw new GameError('PLANET_NOT_OWNED', 'You do not control that world', 403);
   }
   if (world.seasonId !== commander.seasonId) {

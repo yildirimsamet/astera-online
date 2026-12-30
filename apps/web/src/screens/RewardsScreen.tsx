@@ -70,20 +70,21 @@ export type RewardsTab = 'daily' | 'goals' | 'friends';
  * THE REWARDS SHEET IN TWO TABS (owner, 2026-11-24): Daily holds the day's quests, Goals the standing milestone
  * ladders and the commander's seven boxes. The daily list has its own key on the galaxy and opens there; every
  * other way in lands on the goals, as the sheet always did. Each tab carries the count of what waits behind it.
- * v2 has no daily list; Friends stands beside the goals where the server has invites open (owner 2026-12-23), and
+ * On v2 the day's three jobs stand there (owner 2026-12-26), without a key of their own: the tab opens first when a reward
+ * waits in it and no goal does. Friends stands beside the goals where the server has invites open (owner 2026-12-23), and
  * opens first when the only reward waiting is there. With the goals alone there are no tabs at all.
  */
 export function RewardsScreen({ commander, onGo, initialTab }: { commander: string; onGo?: (gate: RewardGate) => void; initialTab?: RewardsTab }) {
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
-  const daily = useDailyQuests(!baseGame).data;
+  const daily = useDailyQuests().data;
   const goalsWaiting = useGoalRewardsWaiting();
   const invitesOpen = useInvitesOpen();
   const invitesWaiting = useReferrals().data?.claimable ?? 0;
-  const [picked, setTab] = useState<RewardsTab>(initialTab ?? (goalsWaiting === 0 && invitesWaiting > 0 ? 'friends' : 'goals'));
+  const [picked, setTab] = useState<RewardsTab>(initialTab ?? (goalsWaiting > 0 ? 'goals' : baseGame && daily && daily.claimable > 0 ? 'daily' : invitesWaiting > 0 ? 'friends' : 'goals'));
   const [granted, setGranted] = useState<InviteClaim['granted'] | null>(null);
   const tabs = [
-    ...(!baseGame && daily && daily.quests.length > 0 ? [{ id: 'daily' as const, label: t('rewards.tabs.daily'), badge: daily.claimable }] : []),
+    ...(daily && daily.quests.length > 0 ? [{ id: 'daily' as const, label: t('rewards.tabs.daily'), badge: daily.claimable }] : []),
     { id: 'goals' as const, label: t('rewards.tabs.goals'), badge: goalsWaiting },
     ...(invitesOpen ? [{ id: 'friends' as const, label: t('invite.tab'), badge: invitesWaiting }] : []),
   ];

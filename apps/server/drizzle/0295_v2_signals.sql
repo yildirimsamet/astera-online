@@ -1,0 +1,1 @@
+ALTER TABLE "unknown_signals" ADD COLUMN "content" jsonb;

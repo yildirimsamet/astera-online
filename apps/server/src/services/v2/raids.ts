@@ -2,9 +2,9 @@ import { randomInt } from 'node:crypto';
 import { captureException } from '@sentry/node';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import type { NeutralTier, ShipCosmeticEquipment } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
-import { capsulesAfter } from '@astera/rules/siege2d';
+import type { ShipCosmeticEquipment } from '@astera/rules';
+import { ORBIT_MS, SHIP_TYPES, asBaseNeutralTier, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type BaseNeutralTier, type CapsuleCounts } from '@astera/rules/base2d';
+import { capsulesAfter, type BattleCommander } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -15,15 +15,17 @@ import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
 import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
 import { docOf, lockBases, type BaseRow } from './base.js';
-import { CALL_OFF_MS, SCOUT_MS, SILENCE_MS, battleOver } from './battleClock.js';
+import { CALL_OFF_MS, SCOUT_MS, SILENCE_MS, aloneSince, battleOver } from './battleClock.js';
 import { flyHome } from './homecoming.js';
-import { OVER_TARGET, clanMates, dayFights, protectedAt } from './raidRules.js';
+import { lockPirates, type PirateRow } from './pirates.js';
+import { OVER_TARGET, clanMates, dayFights, openRevenges, protectedAt } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
+import { orbitOver, scoutOver } from './siege.js';
 import { armyOf, readHome } from './world.js';
 
 /**
  * RAIDS OVER THEIR TARGET (owner 2026-12-03; notebook §11 G2). The flights are the galaxy's own missions; this is
- * what happens between them: the fleet waits in orbit, its commander looks and fights, or it flies home whole. A raid
+ * what happens between them: the fleet waits in orbit, its commander looks and fights, or it attacks on its own or flies home whole. A raid
  * row moves on when its time is due — from a read and from the worker's sweep alike. Locks: both worlds, both base
  * rows (or attacker base + neutral base row), then the raid row.
  */
@@ -38,8 +40,10 @@ export interface RaidView {
   /** The world it is over. */
   planetId: string;
   opponent: string;
-  /** Present and true when the target is an abandoned neutral base (G4). */
+  /** Present and true when the target is nobody's: an abandoned neutral base (G4) or a pirate fleet. */
   neutral?: boolean;
+  /** A pirate fleet: a battle on the field alone. An older client reads it as another ownerless target. */
+  pirate?: true;
   arrivesAt: string;
   orbitExpiresAt: string;
   /** Someone else is fighting over this base: the clock stands still until they are done. */
@@ -47,10 +51,16 @@ export interface RaidView {
   aborted: string | null;
   /** The fight's outcome once it is resolved (both sides see the report). */
   result: V2RaidResult | null;
+  /** The fleet attacked on its own (owner 2026-12-26): the attacker's to know, never the defender's. */
+  auto?: true;
+  /** The attacker takes revenge for a raid (owner 2026-12-26): both of them know, nobody else. */
+  revenge?: true;
   /** The attacker's own ships; a defender is not told what is coming. */
   fleet?: ArmyShip[];
   /** The attacker's carried battle capsules; a defender is not told before the fight (G7). */
   capsules?: CapsuleCounts;
+  /** The attacker's Commander Ship flying with this raid; hidden from defender until battle. */
+  commander?: BattleCommander;
   /** Each side's ship skins, as its commander owns and wears them (owner 2026-12-16): on one raid, never in a list. */
   skins?: RaidSkins;
 }
@@ -74,8 +84,10 @@ const seenRaids = (q: Queryable) => q.select({
   defender: defenderAccount.displayName,
   planetId: missions.targetPlanetId,
   originPlanetId: missions.originPlanetId,
+  avengesRaidId: missions.avengesRaidId,
   attackerPlanetId: attackerBase.planetId,
   planetName: targetPlanet.name,
+  planetKind: targetPlanet.kind,
   fightingId: defenderBase.underAttackRaidId,
   neutralFightingId: neutralBase.underAttackRaidId,
 })
@@ -88,6 +100,13 @@ const seenRaids = (q: Queryable) => q.select({
   .leftJoin(attackerBase, eq(attackerBase.accountId, v2Raids.attackerAccountId))
   .leftJoin(neutralBase, eq(neutralBase.planetId, missions.targetPlanetId));
 
+/** How the raid ended, as this side may know it: the attacker's rocket is not the defender's to measure. */
+export function resultFor(raid: RaidRow, viewer: string): V2RaidResult | null {
+  if (!raid.resolvedAt || !raid.result) return null;
+  const { hold, ...told } = raid.result;
+  return hold && raid.attackerAccountId === viewer ? raid.result : told;
+}
+
 function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: string): RaidView {
   const { raid } = row;
   const neutral = raid.defenderAccountId === null;
@@ -98,12 +117,16 @@ function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: stri
     planetId: row.planetId,
     opponent: attacker ? (neutral ? row.planetName : (row.defender ?? row.planetName)) : row.attacker,
     ...(neutral ? { neutral: true } : {}),
+    ...(row.planetKind === 'PIRATE' ? { pirate: true as const } : {}),
     arrivesAt: raid.arrivesAt.toISOString(), orbitExpiresAt: raid.orbitExpiresAt.toISOString(),
     busy: fightingId !== null && fightingId !== raid.id,
     aborted: raid.result?.aborted ?? null,
-    result: raid.resolvedAt ? raid.result : null,
+    result: resultFor(raid, viewer),
+    ...(attacker && raid.auto ? { auto: true as const } : {}),
+    ...(row.avengesRaidId !== null ? { revenge: true as const } : {}),
     ...(attacker ? { fleet: raid.fleet } : {}),
     ...(attacker && raid.capsules && Object.values(raid.capsules).some((n) => n > 0) ? { capsules: raid.capsules } : {}),
+    ...(attacker && raid.commander ? { commander: raid.commander } : {}),
   };
 }
 
@@ -112,8 +135,6 @@ export async function raidView(q: Queryable, raidId: string, viewer: string): Pr
   if (!row) throw new GameError('NOT_FOUND', 'No such raid', 404);
   return { ...viewOf(row, viewer), skins: await raidSkins(q, row.raid) };
 }
-
-const toTier = (raw: number | null | undefined): NeutralTier => (raw === 2 ? 2 : raw === 3 ? 3 : 1);
 
 async function lockNeutralRow(tx: Tx, planetId: string, now: Date): Promise<NeutralBaseRow> {
   await tx.insert(v2NeutralBases).values({ planetId, updatedAt: now }).onConflictDoNothing({ target: v2NeutralBases.planetId });
@@ -124,8 +145,8 @@ async function lockNeutralRow(tx: Tx, planetId: string, now: Date): Promise<Neut
 
 /**
  * AN ATTACK REACHES A WORLD THAT CARRIES A BASE (or a neutral ready base): the fleet takes up orbit over it, still a
- * flight of the galaxy, or turns straight home from a base that has come under a shield or is resting. True when this
- * arrival was one of these.
+ * flight of the galaxy, or turns straight home from a base that has come under a shield (never a revenge, owner 2026-12-26)
+ * or is resting. True when this arrival was one of these.
  */
 export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise<boolean> {
   const [mission] = await tx.select().from(missions).where(and(eq(missions.id, missionId), eq(missions.status, 'in_flight'), eq(missions.kind, 'attack'), lte(missions.arriveAt, dueAt)));
@@ -150,10 +171,12 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
     const doc = settleDoc(docOf(atk), at.getTime());
     const [raid] = await tx.insert(v2Raids).values({
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}),
+      ...(mission.commander ? { commander: mission.commander } : {}),
+      arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
     }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
     if (raid) {
-      if (protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
+      if (protectedAt(def, at) && mission.avengesRaidId === null) await turnHome(tx, raid, at, 'SHIELDED');
       else if (await clanMates(tx, atk.planetId, def.planetId)) await turnHome(tx, raid, at, 'CLANMATE');
     }
     if (raid) {
@@ -164,21 +187,25 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   }
 
   const [target] = await tx.select({ id: planets.id, kind: planets.kind }).from(planets).where(eq(planets.id, mission.targetPlanetId));
-  if (target?.kind !== 'NEUTRAL') return false;
+  if (target?.kind !== 'NEUTRAL' && target?.kind !== 'PIRATE') return false;
   const worldIds = [mission.originPlanetId, mission.targetPlanetId].sort();
   for (const id of worldIds) await tx.select({ id: planets.id }).from(planets).where(eq(planets.id, id)).for('update');
   const originAccountId = pair.find((p) => p.planetId === mission.originPlanetId)!.accountId;
   const [atkRaw] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, originAccountId)).for('update');
   if (!atkRaw) return false;
   const atk: BaseRow = { ...atkRaw, home: await readHome(tx, atkRaw.planetId) };
-  const neutral = await lockNeutralRow(tx, mission.targetPlanetId, at);
+  const closed = target.kind === 'PIRATE'
+    ? (await lockPirates(tx, target.id)).status !== 'HERE'
+    : ((await lockNeutralRow(tx, target.id, at)).restUntil ?? at) > at;
   // Only read: the army as it stands now, its parts frozen on (C1). Saving is the next real write's (settleRow books debris gems; B-04).
   const doc = settleDoc(docOf(atk), at.getTime());
   const [raid] = await tx.insert(v2Raids).values({
     missionId, attackerAccountId: atk.accountId, defenderAccountId: null, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-    fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+    fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}),
+    ...(mission.commander ? { commander: mission.commander } : {}),
+    arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
   }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
-  if (raid && neutral.restUntil !== null && neutral.restUntil > at) await turnHome(tx, raid, at, 'RESTING');
+  if (raid && closed) await turnHome(tx, raid, at, 'RESTING');
   if (raid) {
     await publishShard(tx, mission.seasonId, 'arrival');
     await publish(tx, atk.home.playerId, 'raid');
@@ -203,19 +230,26 @@ export async function turnHome(tx: Tx, raid: RaidRow, at: Date, aborted: NonNull
   return next;
 }
 
-/** A base has come under a shield or a neutral base has entered rest: every fleet waiting over it or flying at it turns home, nothing lost. */
+/** The flight that brought this raid takes revenge for another. */
+export async function avenges(q: Queryable, raid: Pick<RaidRow, 'missionId'>): Promise<boolean> {
+  const [flight] = await q.select({ raidId: missions.avengesRaidId }).from(missions).where(eq(missions.id, raid.missionId));
+  return (flight?.raidId ?? null) !== null;
+}
+
+/** A base has come under a shield or a neutral base has entered rest: every fleet waiting over it or flying at it turns home, nothing lost; a shield does not turn a revenge. */
 export async function clearTheSky(
   tx: Tx,
   targetPlanetId: string,
   now: Date,
   aborted: NonNullable<V2RaidResult['aborted']> = 'SHIELDED',
 ): Promise<void> {
+  const stopped = aborted === 'SHIELDED' ? isNull(missions.avengesRaidId) : undefined;
   const waiting = await tx.select({ raid: v2Raids }).from(v2Raids)
     .innerJoin(missions, eq(missions.id, v2Raids.missionId))
-    .where(and(eq(missions.targetPlanetId, targetPlanetId), eq(v2Raids.status, 'ORBIT_READY')));
+    .where(and(eq(missions.targetPlanetId, targetPlanetId), eq(v2Raids.status, 'ORBIT_READY'), stopped));
   for (const { raid } of waiting) await turnHome(tx, raid, now, aborted);
   const flying = await tx.select().from(missions).where(and(eq(missions.targetPlanetId, targetPlanetId), eq(missions.kind, 'attack'),
-    eq(missions.status, 'in_flight'), isNull(missions.recalledAt), gt(missions.arriveAt, now))).for('update');
+    eq(missions.status, 'in_flight'), isNull(missions.recalledAt), gt(missions.arriveAt, now), stopped)).for('update');
   for (const mission of flying) {
     await turnMissionHome(tx, mission, now);
     await publish(tx, mission.ownerPlayerId, 'raid');
@@ -226,17 +260,19 @@ export interface NeutralTarget {
   kind: 'NEUTRAL';
   planetId: string;
   planetName: string;
-  tier: NeutralTier;
+  tier: BaseNeutralTier;
   row: NeutralBaseRow;
 }
-export type LockedTarget = { kind: 'PLAYER'; base: BaseRow } | NeutralTarget;
+/** A pirate fleet (`pirates.ts`). One attacker at a time flies at a world, so nobody ever waits for another over it. */
+export interface PirateTarget { kind: 'PIRATE'; planetId: string; fleet: PirateRow }
+export type LockedTarget = { kind: 'PLAYER'; base: BaseRow } | NeutralTarget | PirateTarget;
 export interface LockedRaid { raid: RaidRow; atk: BaseRow; target: LockedTarget }
 
 export const targetPlanetIdOf = (target: LockedTarget): string =>
   target.kind === 'PLAYER' ? target.base.planetId : target.planetId;
 
 export const underAttackIdOf = (target: LockedTarget): string | null =>
-  target.kind === 'PLAYER' ? target.base.underAttackRaidId : target.row.underAttackRaidId;
+  target.kind === 'PLAYER' ? target.base.underAttackRaidId : target.kind === 'NEUTRAL' ? target.row.underAttackRaidId : null;
 
 /** Lock a raid with both its worlds and base rows (or neutral row), moved on through every transition already due. */
 export async function lockRaid(tx: Tx, raidId: string, now: Date): Promise<LockedRaid | null> {
@@ -266,26 +302,26 @@ async function lockRows(tx: Tx, raidId: string, now: Date): Promise<LockedRaid |
   const [atkRaw] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, seen.raid.attackerAccountId)).for('update');
   if (!atkRaw) return null;
   const atk: BaseRow = { ...atkRaw, home: await readHome(tx, atkRaw.planetId) };
-  const neutralRow = await lockNeutralRow(tx, seen.targetPlanetId, now);
-  const [world] = await tx.select({ name: planets.name, tier: neutralPlanetState.tier }).from(planets)
+  const [world] = await tx.select({ kind: planets.kind, name: planets.name, tier: neutralPlanetState.tier }).from(planets)
     .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
     .where(eq(planets.id, seen.targetPlanetId));
+  if (!world) return null;
+  const planetId = seen.targetPlanetId;
+  const target: LockedTarget = world.kind === 'PIRATE'
+    ? { kind: 'PIRATE', planetId, fleet: await lockPirates(tx, planetId) }
+    : { kind: 'NEUTRAL', planetId, planetName: world.name, tier: asBaseNeutralTier(world.tier), row: await lockNeutralRow(tx, planetId, now) };
   const [raid] = await tx.select().from(v2Raids).where(eq(v2Raids.id, raidId)).for('update');
-  if (!raid || !world) return null;
-  const target: NeutralTarget = { kind: 'NEUTRAL', planetId: seen.targetPlanetId, planetName: world.name, tier: toTier(world.tier), row: neutralRow };
+  if (!raid) return null;
   return { raid, atk, target };
 }
 
 async function advance(tx: Tx, locked: LockedRaid, now: Date): Promise<RaidRow> {
   const { raid, target } = locked;
-  if (raid.status === 'ORBIT_READY' && raid.orbitExpiresAt <= now && underAttackIdOf(target) === null) return turnHome(tx, raid, raid.orbitExpiresAt, 'EXPIRED');
+  if (raid.status === 'ORBIT_READY' && raid.orbitExpiresAt <= now && underAttackIdOf(target) === null) return orbitOver(tx, locked, now);
   if (raid.status === 'SCOUTING' && raid.scoutedAt && raid.scoutedAt.getTime() + SCOUT_MS <= now.getTime()) {
-    const end = new Date(raid.scoutedAt.getTime() + SCOUT_MS);
-    await freeDefender(tx, raid, target, end);
-    await keepLook(tx, raid, end);
-    return turnHome(tx, raid, end, 'EXPIRED');
+    return scoutOver(tx, locked, new Date(raid.scoutedAt.getTime() + SCOUT_MS), now);
   }
-  if (raid.status === 'ACTIVE' && battleOver(raid, now)) return resolveRaid(tx, locked, now, null);
+  if (raid.status === 'ACTIVE' && battleOver(raid, now)) return resolveRaid(tx, locked, now, null, aloneSince(raid));
   return raid;
 }
 
@@ -293,7 +329,9 @@ async function advance(tx: Tx, locked: LockedRaid, now: Date): Promise<RaidRow> 
  * The raid saw the base: its commander keeps the look (owner 2026-12-26, `recordRaidLook`). It stands on a savepoint of its
  * own: a look that fails is reported and never holds the raid up (owner 2026-12-22).
  */
-export async function keepLook(tx: Tx, raid: RaidRow, at: Date): Promise<void> {
+export async function keepLook(tx: Tx, { raid, target }: Pick<LockedRaid, 'raid' | 'target'>, at: Date): Promise<void> {
+  // A pirate fleet has no secrets and is gone tomorrow: there is nothing to keep.
+  if (target.kind === 'PIRATE') return;
   try {
     await tx.transaction((look) => recordRaidLook(look, raid.missionId, at));
   } catch (error) {
@@ -303,6 +341,7 @@ export async function keepLook(tx: Tx, raid: RaidRow, at: Date): Promise<void> {
 
 /** The base is free again (it was locked from the scout on); the fleets still waiting over it get back the time they stood still. */
 export async function freeDefender(tx: Tx, raid: RaidRow, target: LockedTarget, at: Date): Promise<void> {
+  if (target.kind === 'PIRATE') return;
   if (target.kind === 'PLAYER') {
     await tx.update(v2Bases).set({ underAttackRaidId: null }).where(and(eq(v2Bases.accountId, target.base.accountId), eq(v2Bases.underAttackRaidId, raid.id)));
   } else {
@@ -397,7 +436,7 @@ export async function abortRaid(db: Db, accountId: string, raidId: string, clock
     if (raid.status !== 'ORBIT_READY' && raid.status !== 'SCOUTING') throw new GameError('TOO_LATE', 'This raid can no longer turn back', 409);
     if (raid.status === 'SCOUTING') {
       await freeDefender(tx, raid, target, now);
-      await keepLook(tx, raid, now);
+      await keepLook(tx, locked, now);
     }
     await turnHome(tx, raid, now, 'RECALLED');
     return raidView(tx, raidId, accountId);
@@ -410,6 +449,8 @@ export interface RaidLogEntry extends Omit<RaidView, 'fleet'> {
   opponentPlanetId: string | null;
   /** The attacker's own ships that did not come out of the battle, by type. */
   lost?: ShipCounts;
+  /** On the raided commander's own row: until when a fleet of theirs goes past this raider's shield and level (`openRevenges`). */
+  revengeUntil?: string;
 }
 type ShipCounts = Partial<Record<ArmyShip['ship'], number>>;
 function shipsLost(raid: RaidRow): ShipCounts {
@@ -425,16 +466,22 @@ export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<
   await settleMyRaids(db, accountId, clock);
   // An unfought raid (turned home) is the attacker's alone: the defender never fought it (owner 2026-12-21).
   const mine = and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId)));
+  const now = clock.now();
+  const rights = new Map((await openRevenges(db, accountId, now)).map((r) => [r.raidId, r.until]));
   const newest = db.select({ id: v2Raids.id }).from(v2Raids).where(mine).orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
-  // The day's own attacks stay past that: the galaxy counts them for the attack key.
-  const rows = await seenRaids(db).where(and(mine, or(inArray(v2Raids.id, newest), dayFights(accountId, clock.now())))).orderBy(desc(v2Raids.resolvedAt));
-  return rows.map((r) => {
+  // The day's own attacks stay past that: the galaxy counts them for the attack key. So do the raids a revenge is open for.
+  const rows = await seenRaids(db).where(and(mine, or(inArray(v2Raids.id, newest), dayFights(accountId, now), inArray(v2Raids.id, [...rights.keys()])))).orderBy(desc(v2Raids.resolvedAt));
+  return Promise.all(rows.map(async (r) => {
     const { fleet: _fleet, ...view } = viewOf(r, accountId);
     const attacker = view.role === 'ATTACKER';
+    const opponentPlanetId = attacker ? r.planetId : r.attackerPlanetId === r.originPlanetId ? r.originPlanetId : null;
+    const right = rights.get(r.raid.id);
+    // Only where it can be used: a base that still stands there, of somebody who is no clan mate now.
+    const revengeUntil = right && opponentPlanetId !== null && !await clanMates(db, r.planetId, opponentPlanetId) ? right.toISOString() : null;
     return {
-      ...view, resolvedAt: r.raid.resolvedAt!.toISOString(),
-      opponentPlanetId: attacker ? r.planetId : r.attackerPlanetId === r.originPlanetId ? r.originPlanetId : null,
+      ...view, resolvedAt: r.raid.resolvedAt!.toISOString(), opponentPlanetId,
       ...(attacker && view.status === 'RESOLVED' ? { lost: shipsLost(r.raid) } : {}),
+      ...(revengeUntil !== null ? { revengeUntil } : {}),
     };
-  });
+  }));
 }

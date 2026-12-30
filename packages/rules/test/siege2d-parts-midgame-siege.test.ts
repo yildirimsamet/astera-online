@@ -129,3 +129,60 @@ describe('what the field spent stays spent at the base', () => {
     expect(b.siege.units[0]).toMatchObject({ plates: 1, evadeAt: 0, grief: 2 });
   });
 });
+
+/** The breaking moment names what felled the ship (owner 2026-12-26), so the engine tells it: nobody can work it out from outside. */
+describe('what struck a ship last', () => {
+  const GUNS: SiegeLayoutItem[] = [...BASE, at('gun', 'BASTION', 20, 20, 8), at('mortar', 'MORTAR', 16, 20, 5)];
+  const over = (parts: (ModuleId | undefined)[], ship: ShipType = 'SNIPER'): SiegeState => {
+    const s = createSiege({ layout: GUNS, seed: 1 });
+    for (const id of parts) deployShip(s, { ship, level: 1, x: 23, y: 25, ...worn(id) });
+    for (const u of s.units) { u.x = 23 + 0.4 * u.idx; u.y = 25; }
+    return s;
+  };
+
+  it('is the gun or the trap that hurt its hull, and nothing before one has', () => {
+    const s = createSiege({ layout: [...GUNS, { id: 'mine', kind: 'TRAP', type: 'PLASMA_MINE', level: 1, x: 23, y: 25 }], seed: 1 });
+    deployShip(s, { ship: 'BULWARK', level: 1, x: 23.5, y: 25.5 });
+    expect(s.units[0]!.struckBy).toBeNull();
+    s.buildings.forEach((b) => { b.isDefense = false; });
+    stepSiege(s);
+    expect(s.units[0]!.struckBy).toBe('mine');
+    const g = over([undefined], 'BULWARK');
+    g.buildings.find((b) => b.id === 'mortar')!.isDefense = false;
+    steps(g, 1);
+    expect(g.units[0]!.struckBy).toBe('gun');
+  });
+
+  it('is not a gun whose hit a plate swallowed', () => {
+    const { s, u } = siege('SNIPER', 'REACTIVE_PLATES');
+    hurtUnit(u, 50, s.units, 'gun');
+    expect(u.struckBy).toBeNull();
+    u.plates = 0;
+    hurtUnit(u, 50, s.units, 'mine');
+    expect(u.struckBy).toBe('mine');
+  });
+
+  it('is the gun that hurt the ship it is tethered to, when the share of that fells it', () => {
+    const { s, u } = siege('BULWARK', 'TETHER');
+    deployShip(s, { ship: 'BULWARK', level: 1, x: 13.5, y: 20, ...worn('TETHER') });
+    const v = s.units[1]!;
+    v.x = u.x + 1; v.y = u.y; v.hp = 1;
+    hurtUnit(v, 0.5, [], 'mortar');
+    hurtUnit(u, 100, s.units, 'gun');
+    expect(v).toMatchObject({ alive: false, struckBy: 'gun' });
+  });
+
+  it('a burst tells it of every ship it reaches', () => {
+    const s = over([undefined, undefined, undefined], 'SNIPER');
+    s.buildings.find((b) => b.id === 'gun')!.isDefense = false;
+    steps(s, 6);
+    expect(s.units.map((u) => u.struckBy)).toEqual(['mortar', 'mortar', 'mortar']);
+  });
+
+  it('a ship a Pulse Spring throws off was struck by it', () => {
+    const s = createSiege({ layout: [{ id: 'spring', kind: 'TRAP', type: 'PULSE_SPRING', level: 1, x: 20, y: 20 }], seed: 1 });
+    deployShip(s, { ship: 'SNIPER', level: 1, x: 20.5, y: 20.5 });
+    stepSiege(s);
+    expect(s.units[0]).toMatchObject({ alive: false, struckBy: 'spring' });
+  });
+});

@@ -2,7 +2,7 @@ import { COMMUNITY_POLICY_VERSION } from '@astera/rules';
 import { starterBase } from '@astera/rules/base2d';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Api } from '../src/api/client.js';
@@ -10,6 +10,7 @@ import { ApiProvider } from '../src/api/context.js';
 import { keys } from '../src/api/keys.js';
 import i18n from '../src/i18n/index.js';
 import { ClanScreen } from '../src/screens/ClanScreen.js';
+import { ToastProvider } from '../src/ui/Toast.js';
 import type { ClanHome } from '../src/api/schemas.js';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
@@ -93,6 +94,8 @@ function show(home: ClanHome, accepted = true, arena?: { credential: () => Promi
   const api = new Api({ fetch: vi.fn() as unknown as typeof globalThis.fetch });
   vi.spyOn(api, 'clanSuggestion').mockResolvedValue({ clan: suggestion });
   vi.spyOn(api, 'clanHome').mockResolvedValue(home);
+  vi.spyOn(api, 'v2ClanHelp').mockResolvedValue({ left: 10, max: 10, resetsAt: later.getTime(), opensAt: null, rows: [{ name: 'Ada', building: 'BASTION', level: 8, endsAt: later.getTime() }] });
+  vi.spyOn(api, 'v2ClanWeek').mockResolvedValue({ here: null, owed: [] });
   vi.spyOn(api, 'clans').mockResolvedValue(directory);
   vi.spyOn(api, 'clanDepot').mockResolvedValue({
     resources: { alloy: 120, crystal: 40, deuterium: 5 },
@@ -202,7 +205,7 @@ function show(home: ClanHome, accepted = true, arena?: { credential: () => Promi
     ],
   });
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}><ApiProvider api={api}><BaseGameContext.Provider value={base ? BASE_GAME : null}>{children}</BaseGameContext.Provider></ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><BaseGameContext.Provider value={base ? BASE_GAME : null}>{children}</BaseGameContext.Provider></ToastProvider></ApiProvider></QueryClientProvider>
   );
   render(<Wrapper><ClanScreen {...(arena ? { arena } : {})} /></Wrapper>);
   return { api, client };
@@ -468,6 +471,25 @@ describe('clan command surface', () => {
     await waitFor(() => { expect(disband).toHaveBeenCalledWith(true); });
   });
 
+  it('disbands at once in the base game, which has no treasury to wait for or to burn', async () => {
+    const { api } = show({ ...member, clan: { ...member.clan, mature: true, matureAt: now } }, true, undefined, null,
+      baseViewSchema.parse({ km: 5, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'planet-me', version: 1, serverNow: now.getTime(), doc: starterBase(now.getTime()) }));
+    const war = vi.spyOn(api, 'clanWar');
+    const disband = vi.spyOn(api, 'disbandClan').mockResolvedValue({ disbanded: true, lockedUntil: later });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Members' }));
+    await user.click(screen.getByRole('button', { name: 'Disband clan' }));
+    const asked = screen.getByRole('complementary', { name: 'Disband this clan for everyone?' });
+    expect(asked).toHaveTextContent('Membership, applications and clan chat close now.');
+    expect(asked.textContent).not.toMatch(/treasury|burn|alloy|crystal|deuterium/iu);
+    const hold = screen.getByRole('button', { name: /Yes, disband clan/ });
+    expect(hold).toBeEnabled();
+    fireEvent.keyDown(hold, { key: 'Enter' });
+    fireEvent.keyDown(hold, { key: 'Enter' });
+    await waitFor(() => { expect(disband).toHaveBeenCalledWith(false); });
+    expect(war).not.toHaveBeenCalled();
+  });
+
   it('keeps a maximum-length clan identity readable on a phone-sized header', () => {
     const name = 'ABCDEFGHIJKLMNOPQRSTUVWX';
     show({ ...member, clan: { ...member.clan, name } });
@@ -664,6 +686,17 @@ describe('the clanless clan screen is three pages', () => {
   });
 
   /** Owner 2026-12-22: the button stayed shut with every condition met. The page asked the server once; the base goes on earning. */
+  it('on a base, a member finds the clan’s upgrades to help first of all; the old galaxy has none', async () => {
+    const view = baseViewSchema.parse({ km: 5, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'planet-me', version: 1, serverNow: now.getTime(), doc: starterBase(now.getTime()) });
+    show(member, true, undefined, null, view);
+    const press = await screen.findByRole('button', { name: i18n.t('clan.help.all', { count: 1 }) });
+    expect(press.closest('.gk-clan__parts')!.firstElementChild!.contains(press)).toBe(true);
+    cleanup();
+    show(member);
+    await screen.findByText(i18n.t('clan.seats.heading'));
+    expect(screen.queryByText(i18n.t('clan.help.title'))).toBeNull();
+  });
+
   it('on a base, opens the form the moment the base holds the price and its Command Center is high enough', async () => {
     const T0 = Date.now();
     const holding = (alloy: number, level: number) => {

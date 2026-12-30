@@ -20,10 +20,10 @@ describe('the sensor buildings on the base', () => {
     }
   });
 
-  it('the Radar Station’s card gives its reach, and the level that tells a fleet’s size and origin', () => {
+  it('the Radar Station’s card gives its reach, and the level that tells a fleet’s size and origin, and a signal’s kind and amount', () => {
     const three = infoOf('RADAR_STATION', 3);
     expect(three.stats.find((s) => s.id === 'radarRange')).toMatchObject({ now: radarRange(3), next: radarRange(4) });
-    expect(three.notes.map((n) => n.key)).toEqual(['radarWarns', 'radarSize', 'radarOrigin']);
+    expect(three.notes.map((n) => n.key)).toEqual(['radarWarns', 'radarSize', 'radarOrigin', 'signalFound', 'signalKind', 'signalAmount']);
     expect(three.notes.find((n) => n.key === 'radarSize')?.level).toBe(4);
     expect(infoOf('RADAR_STATION', 5).notes.every((n) => n.level === undefined)).toBe(true);
   });

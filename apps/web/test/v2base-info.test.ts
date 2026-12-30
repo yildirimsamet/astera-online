@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAPSULES, COC_BUILDINGS, COC_TRAPS, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
+  CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
 } from '@astera/rules/base2d';
 import { SIEGE, createSiege, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
@@ -73,6 +73,11 @@ describe('v2 building info', () => {
       expect(u.more).toBeGreaterThan(0);
     }
     expect(infoOf('BASTION', 1).unlocks).toEqual([]);
+    // The three Commander Ships come together, with the runway they stand on (owner 2026-12-29).
+    for (let km = 1; km < levelsOf('COMMAND_CENTER').length; km++) {
+      expect(infoOf('COMMAND_CENTER', km).unlocks.filter((u) => u.kind === 'COMMANDER'), `KM ${String(km + 1)}`)
+        .toEqual(km + 1 === COMMAND_PAD_SPEC.km ? COMMANDER_HULLS.map((hull) => ({ kind: 'COMMANDER', hull })) : []);
+    }
   });
 
   /** Owner 2026-12-22 (D1-1): a level that costs hours says what it is for, before it is paid. */

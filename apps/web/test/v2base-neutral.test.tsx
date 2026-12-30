@@ -11,13 +11,14 @@ import { galaxySchema, type GalaxyPlanet } from '../src/api/schemas.js';
 import { raidViewSchema, replaySchema, type RaidLogEntry, type RaidView, type ReplayView } from '../src/api/v2Schemas.js';
 import { PlanetFocus } from '../src/galaxy/FocusPanel.js';
 import i18n from '../src/i18n/index.js';
+import { LANGUAGES } from '../src/i18n/languages.js';
 import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
 import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
 import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
 import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
 import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
 import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
-import { countdown } from '../src/lib/time.js';
+import { countdown, duration } from '../src/lib/time.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 import { BattleLogSheet } from '../src/v2base/BattleLogSheet.js';
@@ -135,6 +136,17 @@ describe('neutral ready base schemas and model helpers', () => {
 });
 
 describe('neutral ready base UI surfaces', () => {
+  it('says on the world\'s own file the minute a quick first raid takes, as the launch sheet does', () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    queries.setQueryData(keys.v2Base, { quickRaids: 2 });
+    wrap(
+      <PlanetFocus target={neutralTarget({ position: { x: 2_500, y: 0, z: 0 } })} planet={planetView({ fleet: { SWARM: 3 } })} intel={undefined} reports={[]} rivalSlot={null} now={NOW}
+        open onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />,
+      { queries },
+    );
+    expect(screen.getByText(i18n.t('dossier.page.flight', { time: duration(1) }))).toBeInTheDocument();
+  });
+
   it('shows KM summary and unlocked Probe + Attack on a ready neutral planet card, and locks Attack with countdown while resting', () => {
     const ready = neutralTarget();
     const { rerender } = wrap(
@@ -217,11 +229,44 @@ describe('neutral ready base UI surfaces', () => {
     const low = wrap(focus(2));
     const locked = document.querySelector<HTMLButtonElement>('[data-attack]');
     expect(locked?.disabled).toBe(true);
-    expect(locked?.textContent).toContain(i18n.t('base2.refuse.TARGET_LOW'));
+    expect(locked?.textContent).toContain(i18n.t('base2.galaxy.block.LOW'));
+    expect(locked).toHaveAccessibleName(i18n.t('base2.refuse.TARGET_LOW'));
     expect(locked?.textContent).not.toContain(i18n.t('focus.planet.attackShort'));
     low.unmount();
     wrap(focus(3));
     expect(document.querySelector<HTMLButtonElement>('[data-attack]')?.disabled).toBe(false);
+  });
+
+  /** Owner 2026-12-26: a KM 1 abandoned base is for KM 1 and KM 2 commanders; the others stay open to everyone. */
+  it('greys the attack key over a KM 1 abandoned base from KM 3 on, with the reason', () => {
+    const attack = (km: number, own: number) => {
+      const view = wrap(<PlanetFocus target={neutralTarget({ neutralBase: { km, restUntil: null } })}
+        planet={planetView({ buildings: { ...planetView().buildings, CORE: own } })} intel={undefined} reports={[]} rivalSlot={null}
+        now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />);
+      const key = document.querySelector<HTMLButtonElement>('[data-attack]');
+      const seen = { shut: key?.disabled, says: key?.textContent, spoken: key?.getAttribute('aria-label') };
+      view.unmount();
+      return seen;
+    };
+    expect(attack(1, 3)).toEqual({ shut: true, says: i18n.t('base2.galaxy.block.LOW'), spoken: i18n.t('base2.refuse.TARGET_LOW') });
+    expect(attack(1, 2).shut).toBe(false);
+    expect(attack(1, 1).shut).toBe(false);
+    expect(attack(2, 9).shut).toBe(false);
+  });
+
+  /** At 350 px the key holds two lines of about twelve letters; the whole sentence took four (2026-12-26). */
+  it('says it short on the key in every language, and the whole sentence to a screen reader', async () => {
+    for (const language of LANGUAGES) {
+      await i18n.changeLanguage(language);
+      const view = wrap(<PlanetFocus target={neutralTarget({ neutralBase: { km: 1, restUntil: null } })}
+        planet={planetView({ buildings: { ...planetView().buildings, CORE: 3 } })} intel={undefined} reports={[]} rivalSlot={null}
+        now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />);
+      const key = document.querySelector<HTMLButtonElement>('[data-attack]');
+      expect(key?.textContent.length, language).toBeLessThanOrEqual(24);
+      expect(key, language).toHaveAccessibleName(i18n.t('base2.refuse.TARGET_LOW'));
+      view.unmount();
+    }
+    await i18n.changeLanguage('en');
   });
 
   /** Owner 2026-12-22: three fights with one player in a day; the key says so and when it opens again. */
@@ -284,10 +329,12 @@ describe('neutral ready base UI surfaces', () => {
 
   it('shows the world name (not a commander) on RaidSheet and OrbitCall', () => {
     wrap(<RaidSheet raid={neutralRaid()} now={NOW} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />);
+    // Its name is in the reader's language already: marked English, Turkish capitals would lose their dots.
+    expect(document.querySelector('.gk-sheet__title')).not.toHaveAttribute('lang');
     expect(screen.getByText('Kestrel-4')).toBeInTheDocument();
     expect(screen.getByText(i18n.t('base2.raid.title'))).toBeInTheDocument();
 
-    wrap(<OrbitCall raid={neutralRaid()} world="Kestrel-4" now={NOW} onAttack={vi.fn()} onLook={vi.fn()} />);
+    wrap(<OrbitCall auto raid={neutralRaid()} world="Kestrel-4" now={NOW} onAttack={vi.fn()} onLook={vi.fn()} />);
     expect(screen.queryByText('Kestrel-4 · Kestrel-4')).toBeNull();
   });
 

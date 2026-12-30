@@ -535,7 +535,9 @@ function Event({
   const line = describeNotification(event, now);
   if (!line) return null;
   const family = signalFamily(event);
-  const destination = supportLostWithColony(event) ? undefined : DESTINATION[event.kind];
+  // The base game's signal is over the moment its find is news: there is nothing left to open.
+  const spent = event.kind === 'unknown_signal_result' && z.object({ find: z.object({}) }).safeParse(event.payload).success;
+  const destination = spent || supportLostWithColony(event) ? undefined : DESTINATION[event.kind];
   const age = staleness((now - event.at.getTime()) / 60_000);
   const subject = notificationIdentity(event);
 

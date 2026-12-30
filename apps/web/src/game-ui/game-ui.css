@@ -4467,6 +4467,11 @@ textarea.gk-field__input {
   line-height: 1.35;
 }
 .gk-banner--good { --tone: var(--gk-good); }
+/* a line that leads somewhere: the whole banner takes the tap, under its own key */
+.gk-banner:has(.gk-banner__press) { position: relative; }
+.gk-banner__press { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.gk-banner__press::after { content: ''; position: absolute; inset: 0; }
+.gk-banner:has(.gk-banner__press) > :last-child { position: relative; z-index: 1; }
 .gk-banner--warn { --tone: var(--gk-warn); }
 .gk-banner--hostile { --tone: var(--gk-hostile); }
 .gk-banner--strip {
@@ -17567,6 +17572,8 @@ html[data-hud-stage="2"] [data-dock] {
 [data-now-float]:has(> [data-now-line]) { padding-top: 0; margin-top: -3px; padding-bottom: 2px; }
 /* O11/ek-11: on the galaxy the left pills stand as tall as the right tallies, so their tops and bottoms meet one line. */
 .gk-hudcol .gk-status { height: 25px; border-radius: 14px; }
+/* A battle that waits behind a selection hangs its chip at the top of this corner: the signs step under it. */
+:root:has([data-slot-pill]) [data-hud-tour='status'] { padding-top: 46px; }
 
 /* ── O13 (owner 2026-11-17): a bled sheet's own content keeps the sheet's gutter (the Base switch spans the bleed) ── */
 .gk-sheet__pad { padding: 0 var(--gk-gutter); }
@@ -18436,6 +18443,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__foot { padding: 8px 6px 6px; border-top: 1px solid var(--gk-glass-edge); }
 .gk-result__title {
   margin: 0;
+  text-align: center;
   font-size: var(--gk-t-hero);
   line-height: 1;
   letter-spacing: 0.04em;
@@ -18450,7 +18458,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__star img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .gk-result__won { transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 /* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
-.gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
+.gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); text-align: center; text-wrap: balance; }
 /* How it went on one line: the destruction and the trophies. */
 .gk-result__line { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 14px; width: 100%; }
 .gk-result__rows { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin: 0; padding: 0; list-style: none; }
@@ -18540,7 +18548,7 @@ html[data-hud-stage="2"] [data-dock] {
   -webkit-text-stroke: 3px var(--gk-outline);
   paint-order: stroke fill;
 }
-.gk-acts__note { margin: 0; padding: 1px 7px; border-radius: var(--gk-r-sm); font-size: var(--gk-t-floor); color: var(--gk-ink); background: var(--gk-tag-smoke); }
+.gk-acts__note { margin: 0; padding: 1px 7px; text-align: center; border-radius: var(--gk-r-sm); font-size: var(--gk-t-floor); color: var(--gk-ink); background: var(--gk-tag-smoke); }
 .gk-acts__clock { display: flex; align-items: center; gap: 6px; padding: 2px 7px; border-radius: var(--gk-r-sm); font-size: var(--gk-t-small); color: var(--gk-ink); background: var(--gk-tag-smoke); }
 .gk-acts__bar { display: block; width: 116px; height: 7px; border-radius: 2px; overflow: hidden; background: var(--gk-outline); }
 .gk-acts__bar::before { content: ''; display: block; width: var(--done); height: 100%; background: linear-gradient(180deg, var(--gk-good-hi), var(--gk-good)); transition: width 1s linear; }
@@ -18808,6 +18816,17 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skill:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 3px; }
 .gk-skill[data-spent='true'] .gk-skill__orb { filter: grayscale(1) brightness(0.55); }
 .gk-skill[data-spent='true'] .gk-skill__count { color: var(--gk-deck-spent); }
+.gk-hero-skill { flex: none; }
+.gk-hero-skill[data-spent='true'] .gk-skill__orb { filter: none; }
+.gk-hero-skill__orb { position: relative; display: grid; place-items: center; }
+.gk-hero-skill__art { position: relative; z-index: 0; width: 76%; height: 76%; }
+.gk-hero-skill[data-alive='true'][data-ready='false'] .gk-hero-skill__art { filter: grayscale(0.35) brightness(0.78); }
+.gk-hero-skill[data-alive='false'] .gk-hero-skill__art { filter: grayscale(1) brightness(0.42); }
+.gk-hero-skill__ring { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.gk-hero-skill__sigil { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-size: var(--gk-t-body); line-height: 1; color: var(--gk-ink); background: rgba(6, 12, 22, 0.38); border-radius: 50%; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+.gk-hero-skill[data-ready='true'] .gk-skill__orb { outline: 2px solid var(--skill); outline-offset: 2px; }
+.gk-hero-skill[data-active='true'] .gk-skill__orb { outline: 2px solid var(--gk-ink); outline-offset: 1px; }
+.gk-hero-skill:disabled { cursor: default; }
 
 /* The power taken along, in the attack sheet: orb, name over what it does, and the count. */
 .gk-skillpick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 6px 6px 6px 7px; }
@@ -18909,6 +18928,14 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__story { display: grid; gap: 3px; width: 100%; }
 .gk-result__story ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .gk-result__story li { padding: 3px 8px; border-left: 2px solid var(--gk-metal-edge); background: color-mix(in srgb, var(--gk-steel-lo) 70%, transparent); font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
+.gk-result__story li.gk-result__keyline { padding: 0; border: 0; background: none; }
+.gk-result__keyline button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--gk-hit); padding: 4px 6px 4px 8px; border: 0; border-left: 2px solid var(--gk-metal-edge); background: color-mix(in srgb, var(--gk-steel-lo) 70%, transparent); color: var(--gk-ink); font: inherit; line-height: 1.3; text-align: start; cursor: pointer; transition: transform var(--gk-press) var(--gk-ease); }
+.gk-result__keyline button:active { transform: scale(0.98); }
+.gk-result__keyline button:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
+.gk-result__keyline b { display: flex; align-items: center; gap: 3px; flex: none; color: var(--gk-ink-2); }
+.gk-result__keyline .gk-glyph { width: 12px; height: 12px; }
+.gk-result__keyline button[data-strong] { border: 1px solid var(--gk-action); border-left-width: 3px; background: color-mix(in srgb, var(--gk-action) 16%, var(--gk-steel-lo)); }
+.gk-result__keyline button[data-strong] b { color: var(--gk-action-hi); }
 .gk-result__used { position: absolute; top: 0; left: 3px; font-size: var(--gk-t-small); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .gk-result__lost { position: absolute; right: 3px; bottom: 0; font-size: var(--gk-t-small); color: var(--gk-hostile-hi); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 
@@ -20471,3 +20498,312 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 /* What a place pays, in the gem's own colour (`GemPrize`). */
 .gk-gemprize { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 4px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-md); background: var(--gk-deck-ink); font-size: var(--gk-t-lead); font-weight: 700; line-height: 1.3; white-space: nowrap; color: var(--gk-gem); }
 .gk-gemprize img { width: 17px; height: 17px; object-fit: contain; }
+
+/* ── THE NEXT GOAL (owner 2026-12-26) ──
+   The corner keys' own dark plate, drawn wide: it stands between Army and Build and is made of the same metal. */
+.gk-goal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 13px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 5px 8px 6px 7px;
+  text-align: start;
+  color: var(--gk-ink);
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/key-square.webp') 121 117 fill / 12px stretch;
+  filter: drop-shadow(0 3px 2px var(--gk-metal-shadow));
+  touch-action: manipulation;
+  transition: transform var(--gk-press) linear, filter var(--gk-press) linear;
+}
+.gk-goal:active:not([data-stamped]) { transform: translateY(3px); filter: none; }
+.gk-goal:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
+.gk-goal[data-tone='action']::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid transparent; border-image: url('/assets/v2base/kit/tile-on.webp') 121 109 / 11px stretch; }
+/* An attack on the base wears the hostile strip with its red bar, cut as a hostile banner is (owner 2026-12-26). */
+.gk-goal[data-tone='hostile'] { padding-left: 15px; border-image: url('/assets/v2base/kit/banner-hostile.webp') 57 70 fill / 24px 14px stretch; }
+.gk-goal__art { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 2px 0 var(--gk-outline)); }
+.gk-goal__words { display: grid; min-width: 0; }
+.gk-goal__tag { overflow: hidden; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); font-size: var(--gk-t-tag); line-height: 1.05; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis; color: var(--gk-self); }
+.gk-goal[data-tone='action'] .gk-goal__tag { color: var(--gk-action); }
+.gk-goal[data-tone='hostile'] :is(.gk-goal__tag, .gk-goal__go) { color: var(--gk-hostile-hi); }
+.gk-goal__title { display: -webkit-box; overflow: hidden; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); font-size: var(--gk-t-body); line-height: 1.05; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.gk-goal__line { display: flex; align-items: center; gap: 2px 7px; min-width: 0; margin-top: -1px; padding-top: 2px; overflow: hidden; font-size: var(--gk-t-floor); font-stretch: var(--gk-display-stretch); line-height: 1.15; white-space: nowrap; color: var(--gk-ink-2); }
+/* Two facts in one line's place: they break between each other, not inside one. */
+.gk-goal__two { min-width: 0; white-space: normal; word-break: keep-all; }
+.gk-goal__part { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--gk-ink); }
+.gk-goal__part img { width: 13px; height: 13px; object-fit: contain; }
+.gk-goal__part b { font-weight: 700; color: var(--gk-hostile-hi); }
+.gk-goal__go { display: grid; place-items: center; color: var(--gk-self); }
+.gk-goal__go .gk-glyph { width: 13px; height: 13px; }
+.gk-goal[data-tone='action'] .gk-goal__go { color: var(--gk-action); }
+.gk-goal__fill { position: absolute; right: 11px; bottom: 4px; left: 11px; height: 2px; background: var(--gk-outline); }
+.gk-goal__fill::before { content: ''; display: block; width: var(--done); height: 100%; background: var(--gk-self); transition: width 1s linear; }
+/* A reward shut in its pod knocks now and then: a still thing that is not empty. */
+.gk-goal[data-tone='action']:not([data-stamped]) .gk-goal__art { animation: gk-goal-knock 4.2s linear 1.2s infinite; }
+@keyframes gk-goal-knock {
+  0%, 11%, 100% { transform: none; }
+  2% { transform: rotate(-7deg); }
+  4% { transform: rotate(6deg) translateY(-1px); }
+  6% { transform: rotate(-4deg); }
+  8% { transform: rotate(2deg); }
+}
+/* The seal: the kit's steel ring dropped on the plate. It strikes at 170 ms (`GOAL_STAMP_HIT_MS`), the plate gives under it. */
+.gk-goal[data-stamped] { animation: gk-goal-struck 260ms var(--gk-ease) 170ms; }
+.gk-goal[data-stamped] > :not(.gk-goal__stamp) { opacity: 0.5; transition: opacity 90ms linear 170ms; }
+@keyframes gk-goal-struck { 0% { transform: translateY(4px) scale(0.985); } 45% { transform: translateY(-1px); } 100% { transform: none; } }
+.gk-goal__stamp { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 -26px; background: url('/assets/v2base/kit/key-round.webp') center / contain no-repeat; color: var(--gk-good); transform: rotate(-9deg); animation: gk-goal-seal 170ms cubic-bezier(0.7, 0, 1, 0.6) backwards; }
+.gk-goal__stamp .gk-glyph { width: 27px; height: 27px; }
+@keyframes gk-goal-seal { from { opacity: 0; transform: translateY(-26px) rotate(-22deg) scale(2); } 45% { opacity: 1; } }
+
+/* ── Clan help (v2 growth phase 12): mates' upgrades, and the rows that go one after another at the press. ── */
+.gk-help { gap: var(--gk-s2); }
+.gk-help__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.gk-help__row { display: grid; grid-template-rows: 1fr; padding-bottom: 6px; }
+.gk-help__plate { display: flex; align-items: center; gap: var(--gk-s2); min-width: 0; min-height: 0; padding: 4px 10px 4px 4px; overflow: hidden; }
+.gk-help__plate img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.gk-help__words { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.gk-help__name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-body); font-weight: 700; color: var(--gk-ink); }
+.gk-help__time { flex: none; font-size: var(--gk-t-small); color: var(--gk-ink); }
+.gk-help__note { display: grid; gap: 2px; margin: 0; padding: var(--gk-s2) var(--gk-s3); font-size: var(--gk-t-body); }
+.gk-help__note .gk-help__name { white-space: normal; }
+.gk-help [role='status']:empty { display: none; }
+/* Handed over: the plate slides off to the mate's side, then its room closes. One row 80 ms after the other (`TURN_MS`). */
+.gk-help__row[data-going] { animation: gk-help-close 120ms ease-out calc(var(--turn) * 80ms + 140ms) both; }
+.gk-help__row[data-going] .gk-help__plate { animation: gk-help-go 160ms ease-out calc(var(--turn) * 80ms) both; }
+@keyframes gk-help-go { to { transform: translateX(60%); opacity: 0; } }
+@keyframes gk-help-close { from { grid-template-rows: 1fr; padding-bottom: 6px; } to { grid-template-rows: 0fr; padding-bottom: 0; } }
+
+/* ── The clan's week (v2 growth phase 13): one bar of four quarters over its four pods, what fills it, who did what ── */
+.gk-week { gap: var(--gk-s2); }
+.gk-week__pool { display: grid; gap: var(--gk-s2); padding: var(--gk-s3); }
+.gk-week__pool > p { margin: 0; }
+.gk-week__level { display: flex; align-items: center; gap: var(--gk-s2); min-width: 0; }
+.gk-week__level > .gk-insignia { flex: none; }
+.gk-week__words { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.gk-week__words b { font-size: var(--gk-t-body); color: var(--gk-ink); }
+.gk-week__sum { display: flex; align-items: baseline; gap: 4px; flex: none; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-week__sum b { font-size: var(--gk-t-head); line-height: 1; color: var(--gk-self); }
+.gk-week__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.gk-week__steps li { display: grid; gap: 4px; min-width: 0; }
+.gk-week__bar { height: 9px; overflow: hidden; border: 1px solid var(--gk-glass-edge); background: var(--gk-metal-shadow); }
+.gk-week__bar i { display: block; height: 100%; background: var(--gk-self); transform: scaleX(var(--fill)); transform-origin: left; }
+.gk-week__steps li[data-full] .gk-week__bar i { background: var(--gk-good); }
+.gk-week__steps button { position: relative; display: grid; justify-items: center; gap: 0; min-height: var(--gk-hit); padding: 2px 0 4px; border: 1px solid transparent; border-radius: var(--gk-r-sm); background: none; color: var(--gk-ink-2); font-size: var(--gk-t-small); }
+.gk-week__steps button[aria-pressed='true'] { border-color: var(--gk-self); background: color-mix(in srgb, var(--gk-self) 9%, transparent); color: var(--gk-ink); }
+.gk-week__steps button img { width: 48px; height: 48px; object-fit: contain; filter: grayscale(0.75) brightness(0.62); }
+.gk-week__steps li[data-full] button img { filter: none; }
+.gk-week__steps li[data-state='TAKEN'] button img { filter: brightness(0.7); }
+.gk-week__seal { position: absolute; top: 25px; left: calc(50% + 6px); display: grid; place-items: center; width: 21px; height: 21px; border: 1px solid var(--gk-metal-edge); border-radius: 50%; background: var(--gk-action); color: var(--gk-metal-shadow); }
+.gk-week__steps li[data-state='TAKEN'] .gk-week__seal { background: var(--gk-good); }
+.gk-week__seal .gk-glyph { width: 13px; height: 13px; }
+/* Struck on as the bar reaches it: the seal comes down hard, the pod gives under it, sparks leave the steel. */
+.gk-week__steps li[data-full][data-fresh] .gk-week__seal { animation: gk-week-seal 170ms cubic-bezier(0.6, 0, 0.9, 0.4) both; }
+.gk-week__steps li[data-full][data-fresh] button img { animation: gk-week-give 220ms ease-out 160ms both; }
+.gk-week__steps li[data-full][data-fresh] .gk-week__seal::after { position: absolute; inset: -22px; content: ''; opacity: 0; background: url('/assets/vfx/library/impact-spark-3x3.webp') 0 0 / 300% 300%; animation: gk-sheet3-x 78ms steps(3, jump-none) 160ms 3, gk-sheet3-y 234ms steps(3, jump-none) 160ms, gk-sheet-on 234ms 160ms steps(1); }
+@keyframes gk-week-seal { from { transform: scale(3.1) rotate(-24deg); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes gk-week-give { 30% { transform: translateY(3px) scale(1.06, 0.9); } }
+@keyframes gk-sheet3-x { from { background-position-x: 0; } to { background-position-x: 100%; } }
+@keyframes gk-sheet3-y { from { background-position-y: 0; } to { background-position-y: 100%; } }
+@keyframes gk-sheet-on { from, to { opacity: 1; } }
+.gk-week__reward { display: flex; align-items: center; gap: var(--gk-s2); min-height: 48px; }
+.gk-week__pays { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; font-size: var(--gk-t-body); font-weight: 700; color: var(--gk-ink); }
+.gk-week__pays > span { display: inline-flex; align-items: center; gap: 3px; }
+.gk-week__pays img { width: 18px; height: 18px; object-fit: contain; }
+.gk-week__state { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 47%; font-size: var(--gk-t-small); line-height: 1.25; text-align: right; color: var(--gk-ink-2); }
+.gk-week__state .gk-glyph { width: 14px; height: 14px; color: var(--gk-good); }
+.gk-week__deeds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: var(--gk-s2) 0 0; border-top: 1px solid color-mix(in srgb, var(--gk-ink) 8%, transparent); list-style: none; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-week__deeds li { display: inline-flex; align-items: center; gap: 4px; }
+.gk-week__deeds .gk-glyph { width: 14px; height: 14px; }
+.gk-week__deeds b { color: var(--gk-self); }
+.gk-week__crew { display: grid; margin: 0; padding: 2px var(--gk-s3); list-style: none; }
+.gk-week__crew li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--gk-s2); padding: 7px 0 8px; border-top: 1px solid color-mix(in srgb, var(--gk-ink) 8%, transparent); }
+.gk-week__crew li:first-child { border-top: 0; }
+.gk-week__crew b { font-size: var(--gk-t-lead); color: var(--gk-ink); }
+.gk-week__name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--gk-t-body); color: var(--gk-ink); }
+.gk-week__name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.gk-week__share { grid-column: 1 / -1; height: 3px; background: color-mix(in srgb, var(--gk-ink) 9%, transparent); }
+.gk-week__share i { display: block; height: 100%; background: var(--gk-self); transform: scaleX(var(--share)); transform-origin: left; }
+.gk-week__owed { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gk-week__owed li { display: flex; align-items: center; gap: var(--gk-s2); padding: 4px 10px 4px 4px; }
+.gk-week__owed li > img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+/* The clan's new rank drops onto the pad and knocks the old one off it (`ClanLevelUp`, `HIT_MS`). */
+.gk-rankup__old, .gk-rankup__new { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+.gk-rankup__old { animation: gk-rankup-off 420ms cubic-bezier(0.2, 0.6, 0.6, 1) 620ms both; }
+.gk-rankup__new { animation: gk-rankup-drop 300ms cubic-bezier(0.55, 0, 0.9, 0.5) 320ms both, gk-rankup-settle 260ms ease-out 620ms; transform-origin: 50% 100%; }
+.gk-rankup__dust { position: absolute; bottom: 14px; left: 50%; width: 96px; height: 96px; margin-left: -110px; opacity: 0; background: url('/assets/vfx/library/sck-smoke-8x8.webp') 0 0 / 800% 800%; animation: gk-sheet3-x 80ms steps(8, jump-none) 620ms 8, gk-sheet3-y 640ms steps(8, jump-none) 620ms, gk-rankup-dust 640ms ease-out 620ms; }
+.gk-rankup__dust[data-side='right'] { --side: -1; margin-left: 14px; }
+.gk-rankup__spark { position: absolute; bottom: -32px; left: 50%; width: 150px; height: 150px; margin-left: -75px; opacity: 0; background: url('/assets/vfx/library/impact-spark-3x3.webp') 0 0 / 300% 300%; mix-blend-mode: screen; animation: gk-sheet3-x 84ms steps(3, jump-none) 620ms 3, gk-sheet3-y 252ms steps(3, jump-none) 620ms, gk-sheet-on 252ms 620ms steps(1); }
+@keyframes gk-rankup-drop { from { transform: translateY(-280px) scale(1.12); } to { transform: none; } }
+@keyframes gk-rankup-settle { 25% { transform: scale(1.09, 0.86); } 60% { transform: scale(0.98, 1.03) translateY(-3px); } to { transform: none; } }
+@keyframes gk-rankup-off { to { transform: translate(-190px, 60px) rotate(-75deg); opacity: 0; } }
+@keyframes gk-rankup-dust { from { transform: scaleX(var(--side, 1)) scale(0.6); opacity: 0.8; } to { transform: translateX(calc(var(--side, 1) * -38px)) scaleX(var(--side, 1)) scale(1.15); opacity: 0.35; } }
+.gk-rankup__told { display: grid; justify-items: center; gap: var(--gk-s1); min-height: 84px; padding-top: var(--gk-s2); text-align: center; opacity: 0; transform: translateY(8px); transition: opacity 160ms ease-out, transform 160ms ease-out; }
+.gk-rankup__told[data-told] { opacity: 1; transform: none; }
+.gk-rankup__told p { margin: 0; }
+.gk-rankup__gain { display: flex; align-items: center; gap: 7px; font-size: var(--gk-t-lead); font-weight: 700; color: var(--gk-ink); }
+.gk-rankup__gain .gk-glyph { width: 17px; height: 17px; color: var(--gk-self); }
+.gk-rankup__gain b { color: var(--gk-good); }
+/* ── COMMANDER SHIP HANGAR SHEET (`CommanderSheet`, owner 2026-12-29): flagship showcase, 3-hull comparison deck, stat bars & ability dossier ── */
+.gk-cmd { display: grid; gap: 10px; }
+.gk-cmd-deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.gk-cmd-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 6px 8px;
+  border: 1px solid var(--gk-metal-edge);
+  background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
+  color: var(--gk-ink);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.gk-cmd-card:active { transform: translateY(1px); }
+.gk-cmd-card__bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--hull) 42%, transparent);
+}
+.gk-cmd-card[aria-selected='true'] {
+  border-color: var(--hull);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hull) 16%, var(--gk-metal-2)), var(--gk-metal-3));
+}
+.gk-cmd-card[aria-selected='true'] .gk-cmd-card__bar { background: var(--hull); }
+.gk-cmd-card[data-locked='true'] .gk-cmd-card__art { filter: grayscale(0.88) brightness(0.62); }
+.gk-cmd-card__art { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.65)); }
+.gk-cmd-card__name { font-size: var(--gk-t-body); line-height: 1.1; }
+.gk-cmd-card__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gk-ink-2);
+  background: var(--gk-deck-ink);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-card__tag .gk-glyph { width: 10px; height: 10px; }
+.gk-cmd-card__tag--on { color: var(--hull); border-color: color-mix(in srgb, var(--hull) 65%, transparent); }
+.gk-cmd-card__tag--lock { color: var(--gk-ink-3); }
+
+.gk-cmd-stage {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 11px;
+  border: 1px solid color-mix(in srgb, var(--hull) 52%, var(--gk-metal-edge));
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, color-mix(in srgb, var(--hull) 12%, #0c1420), #09101a);
+  overflow: hidden;
+}
+.gk-cmd-stage[data-ready='true'] { border-color: var(--gk-action-hi, var(--hull)); }
+.gk-cmd-stage__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.gk-cmd-stage__id { display: grid; gap: 2px; min-width: 0; }
+.gk-cmd-stage__role {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hull);
+}
+.gk-cmd-stage__role .gk-glyph { width: 13px; height: 13px; }
+.gk-cmd-stage__name { margin: 0; font-size: var(--gk-t-title); line-height: 1.05; color: var(--gk-ink); }
+.gk-cmd-stage__badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.gk-cmd-pill {
+  padding: 2px 7px;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gk-ink-2);
+  background: var(--gk-deck-ink);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-pill--warn { color: var(--gk-warn); border-color: color-mix(in srgb, var(--gk-warn) 55%, transparent); }
+
+.gk-cmd-stage__bay {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 138px;
+  margin-block: -2px;
+}
+.gk-cmd-stage__ring {
+  position: absolute;
+  width: 146px;
+  height: 54px;
+  bottom: 10px;
+  border: 2px solid color-mix(in srgb, var(--hull) 55%, transparent);
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hull) 10%, transparent), rgba(4, 8, 14, 0.55));
+}
+.gk-cmd-stage__ship {
+  position: relative;
+  z-index: 1;
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.72));
+  animation: gk-podium-hang 4.4s ease-in-out infinite;
+}
+.gk-cmd-stage__xp { position: relative; z-index: 1; }
+.gk-cmd-stage__sub { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); text-align: center; }
+
+.gk-cmd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.gk-cmd-stat {
+  display: grid;
+  gap: 5px;
+  padding: 8px 9px;
+  background: var(--gk-metal-3);
+  border: 1px solid var(--gk-metal-edge);
+}
+.gk-cmd-stat__head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.gk-cmd-stat__label { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-cmd-stat__label .gk-glyph { width: 13px; height: 13px; color: var(--hull); }
+.gk-cmd-stat__nums { display: inline-flex; align-items: baseline; gap: 4px; font-size: var(--gk-t-body); color: var(--gk-ink); }
+.gk-cmd-stat__next { font-style: normal; font-size: var(--gk-t-small); font-weight: 700; color: var(--gk-good); }
+.gk-cmd-stat__track { height: 5px; background: var(--gk-deck-ink); overflow: hidden; }
+.gk-cmd-stat__fill { display: block; height: 100%; background: var(--hull); }
+
+.gk-cmd-skills { display: grid; gap: 7px; }
+.gk-cmd-skill {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--gk-metal-3);
+  border: 1px solid var(--gk-metal-edge);
+  border-left-width: 3px;
+}
+.gk-cmd-skill--passive { border-left-color: var(--gk-self); }
+.gk-cmd-skill--active { border-left-color: var(--hull); }
+.gk-cmd-skill__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--gk-t-floor);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gk-ink);
+}
+.gk-cmd-skill--passive .gk-cmd-skill__badge { color: var(--gk-self-hi); }
+.gk-cmd-skill--active .gk-cmd-skill__badge { color: var(--hull); }
+.gk-cmd-skill__badge .gk-glyph { width: 13px; height: 13px; }
+.gk-cmd-skill__text { margin: 0; font-size: var(--gk-t-small); line-height: 1.38; color: var(--gk-ink-2); }
+
+.gk-cmd-foot { display: grid; gap: 8px; }
+.gk-cmd-instant { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gk-t-small); color: var(--gk-self-hi); }
+.gk-cmd-instant .gk-glyph { width: 12px; height: 12px; }

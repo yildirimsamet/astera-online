@@ -162,6 +162,14 @@ export const LAUNCH_PAD_LEVELS: readonly CocLevel[] = [
   [500, 60], [3_000, 600], [15_000, 3_600], [60_000, 10_800], [150_000, 21_600],
   [350_000, 43_200], [700_000, 64_800], [1_200_000, 86_400], [2_000_000, 129_600], [3_000_000, 172_800],
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 1, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 500 + 100 * i }));
+
+/**
+ * THE COMMAND RUNWAY ("Komuta Pisti", owner 2026-12-28): 6×3 rotatable runway pad unlocking the Commander Ship at KM 4.
+ * One level only (35 000 Alloy, 15 min, 900 HP); the Commander Ship itself progresses via combat XP + instant promotion.
+ */
+export const COMMAND_PAD_LEVELS: readonly CocLevel[] = [
+  { level: 1, km: 4, cost: 35_000, resource: 'ALLOY', seconds: 900, hp: 900 },
+];
 const HOLD: readonly (readonly [number, number])[] = [
   [0, 0], [1_000, 20], [2_500, 30], [25_000, 50], [100_000, 100], [200_000, 150],
   [250_000, 300], [400_000, 1_500], [500_000, 3_000], [600_000, 5_000], [650_000, 6_000],
@@ -184,6 +192,7 @@ export const ASTERA_BUILDINGS = {
   CAPSULE_LAB: { footprint: 3, levels: CAPSULE_LAB_LEVELS },
   MODULE_WORKSHOP: { footprint: 3, levels: MODULE_WORKSHOP_LEVELS },
   LAUNCH_PAD: { footprint: 3, levels: LAUNCH_PAD_LEVELS },
+  COMMAND_PAD: { footprint: 3, levels: COMMAND_PAD_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);

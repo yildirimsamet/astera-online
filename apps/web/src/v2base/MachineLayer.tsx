@@ -17,6 +17,7 @@ import { chimneysOf, roofOf, type Live } from './spriteModel.js';
 import { roofMarkVisible, type SiteMark } from './siteModel.js';
 import type { ClearedNow } from './useCleared.js';
 import type { Raised } from './useRaised.js';
+import { useRunDown } from './useRunDown.js';
 
 /**
  * THE BASE AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md; owner 2026-12-03): over each roof the one
@@ -123,6 +124,7 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
+  const endsAt = useRunDown(mark.kind === 'job' ? mark.what : '', mark.kind === 'job' ? mark.endsAt : null);
   switch (mark.kind) {
     case 'collect':
       return (
@@ -136,7 +138,7 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
     case 'full': return <SiteTag kind="alert" text={t('base2.site.full')} />;
     case 'idle': return <SiteTag kind="idle" glyph={mark.what === 'SHIPYARD' ? 'rocket' : 'flask'} text={t('base2.site.idle')} />;
     case 'job': {
-      const left = Math.max(0, mark.endsAt - now);
+      const left = Math.max(0, (endsAt ?? mark.endsAt) - now);
       return (
         <SiteTag kind="job" progress={mark.totalMs > 0 ? 1 - left / mark.totalMs : 0} time={countdown(timeLeft(left))} soon={left <= SOON_MS} art={mark.ship ? shipArt(mark.ship) : undefined}
           glyph={mark.what === 'UPGRADE' || mark.what === 'CLEAR' ? 'repair' : 'flask'}

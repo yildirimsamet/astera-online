@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
+import { SHIP_SIZE, shipLevelStats, type ShipType } from '../src/base2d/ships.js';
 import {
   SCOUT_STEP_S, SCOUT_WINDOW_S,
   FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, placeRoom, fieldOutcome, formationPlaces, inDeployZone, stepField,
@@ -114,6 +115,32 @@ describe('formations', () => {
   it('the four formations are four different shapes', () => {
     const keys = FORMATIONS.map((f) => formationPlaces(MIXED, f, 'ATTACK').map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
     expect(new Set(keys).size).toBe(FORMATIONS.length);
+  });
+  /** Owner 2026-12-26: a Swarm of 62 hp stood ahead of a Bulwark of 475, because the front rank stood by size. */
+  it('the attacker\'s front rank stands by hp: no weaker ship nearer the foe than a tougher one', () => {
+    const fleet = fleetOf({ SWARM: 20, BULWARK: 14, SHIELD: 6, GUARDIAN: 3, HUNTER: 9, ASSASSIN: 4, SNIPER: 6, BOMBER: 3, MIRROR: 4, HOOK: 3, COLOSSUS: 2 });
+    const FRONT: readonly ShipType[] = ['SHIELD', 'BULWARK', 'GUARDIAN', 'SWARM', 'HUNTER', 'ASSASSIN', 'MIRROR'];
+    for (const cased of [fleet, [...fleet].reverse()]) {
+      const places = formationPlaces(cased, 'STANDARD', 'ATTACK');
+      const front = cased.map((f, i) => ({ y: places[i]!.y, ship: f.ship })).filter((m) => FRONT.includes(m.ship));
+      const mean = (ship: ShipType) => { const of = front.filter((m) => m.ship === ship); return of.reduce((a, m) => a + m.y, 0) / of.length; };
+      const byHp = [...FRONT].sort((a, b) => shipLevelStats(b, 1).hp - shipLevelStats(a, 1).hp);
+      for (let k = 1; k < byHp.length; k++) expect(mean(byHp[k - 1]!), `${byHp[k - 1]!} ahead of ${byHp[k]!}`).toBeLessThanOrEqual(mean(byHp[k]!) + 1e-9);
+      expect(mean('BULWARK')).toBeLessThan(mean('SWARM') - 1);
+      // v5.0: the guns that fire from the middle stand behind the whole front, the far ones behind those
+      const deep = (ship: ShipType) => cased.flatMap((f, i) => (f.ship === ship ? [places[i]!.y] : []));
+      const lastFront = Math.max(...front.map((m) => m.y));
+      for (const ship of ['HOOK', 'COLOSSUS', 'BOMBER'] as const) expect(Math.min(...deep(ship)), ship).toBeGreaterThan(lastFront);
+      expect(Math.min(...deep('SNIPER'))).toBeGreaterThan(Math.max(...deep('HOOK'), ...deep('COLOSSUS')));
+    }
+  });
+  it('the home fleet stands exactly as it did: its line-up is not stored with the battle, so a change would need a new engine', () => {
+    const fleets = [
+      fleetOf({ SWARM: 6, BULWARK: 3, SHIELD: 2, SNIPER: 5 }),
+      fleetOf({ SHIELD: 12, SWARM: 30, HUNTER: 8, GUARDIAN: 6, BOMBER: 10, LANCER: 4 }),
+    ];
+    const laid = JSON.stringify(fleets.map((f) => FORMATIONS.map((x) => formationPlaces(f, x, 'DEFENSE'))));
+    expect(createHash('sha256').update(laid).digest('hex')).toBe('c1594f849697e17d7049ac2127cc4067d7f406959b92eb763379273d9cb99e76');
   });
   it('shields stand in front of snipers (the enemy is toward y = 0 for the attacker)', () => {
     const places = formationPlaces(MIXED, 'STANDARD', 'ATTACK');

@@ -65,7 +65,7 @@ describe('v2 /health', () => {
       for (const [i, who] of [atk, def].entries()) {
         await who.call('GET', '/api/v2/base');
         await t.db.update(planets).set({ x: (i + 1) * 1000, y: 0, z: 0 }).where(eq(planets.id, (await t.row(who)).planetId));
-        await t.setHome(who, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 100 } });
+        await t.setHome(who, { doc: (doc) => ({ ...doc, autoAttack: false }), army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 100 } });
       }
       const r = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SWARM: 1 } });
       expect(r.statusCode, r.body).toBe(200);

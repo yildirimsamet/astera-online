@@ -331,6 +331,12 @@ describe('the friendly battle', () => {
       const id = await scout();
       expect((await page(`/api/v2/mock/${id}/start`, { plan: await planOf(id) })).statusCode).toBe(426);
       expect((await page(`/api/v2/mock/${id}/resume`, {})).statusCode).toBe(426);
+      // And a replay it asks for is only summed up: it would show another battle.
+      expect((await mock(atk, id, 'start', { plan: await planOf(id) })).statusCode).toBe(200);
+      const seen = async (engine: string) => (await t.app.inject({ method: 'GET', url: `/api/v2/mock/${id}/replay`, headers: { ...atk.headers, 'x-astera-web': 'a'.repeat(40), 'x-astera-engine': engine } })).json<object>();
+      expect(await seen('v4.2')).toMatchObject({ replayable: false });
+      expect(await seen('v4.2')).not.toHaveProperty('commands');
+      expect(await seen(BATTLE_ENGINE)).toMatchObject({ replayable: true });
     });
   });
 

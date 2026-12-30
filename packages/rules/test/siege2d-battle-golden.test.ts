@@ -150,9 +150,25 @@ const GOLDEN: Record<string, Record<string, string>> = {
     homeHolds: 'e7acab42@419 DEFENSE 0% 0★',
     lateGame: 'd8bdd1bb@5400 ATTACK 87% 2★',
   },
+  // 2026-12-29: v5.1 — a base's guns deal and stand a tenth more (GUN_DAMAGE_TUNE, GUN_HP_TUNE). Nothing else moves a pin:
+  // with the two at 1 and 0.85 every battle ends as on v5.0.
+  'v5.1': {
+    fieldAndSiege: '3469e954@5400 ATTACK 67% 1★',
+    emptySky: '233b7334@4669 ATTACK 100% 3★',
+    homeHolds: '844f6b42@419 DEFENSE 0% 0★',
+    lateGame: '9829de66@5132 ATTACK 100% 3★',
+  },
+  // 2026-12-29: v5.2 — the Commander Ship. A battle without one ends bit for bit as on v5.1: the same four pins.
+  'v5.2': {
+    fieldAndSiege: '3469e954@5400 ATTACK 67% 1★',
+    emptySky: '233b7334@4669 ATTACK 100% 3★',
+    homeHolds: '844f6b42@419 DEFENSE 0% 0★',
+    lateGame: '9829de66@5132 ATTACK 100% 3★',
+  },
 };
 
 describe('siege2d golden battles', () => {
+  it('v5.2 fights a battle without a Commander Ship bit for bit as v5.1', () => { expect(GOLDEN['v5.2']).toEqual(GOLDEN['v5.1']); });
   it('the engine in play has its pins', () => {
     expect(Object.keys(GOLDEN[BATTLE_ENGINE] ?? {}).sort()).toEqual(Object.keys(BATTLE_SCENARIOS).sort());
   });

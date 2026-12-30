@@ -1,11 +1,12 @@
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  MEYDAN, PRESS_LET_GO, createField, formationPlaces, stepField,
+  MEYDAN, PRESS_LET_GO, createField, stepField,
   type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 import { DOME, KITE_WALL, PULSE, WELL } from '../src/siege2d/roles.js';
 import { domeInWay, span } from '../src/siege2d/mind/board.js';
 import { coverValue } from '../src/siege2d/mind/commander.js';
+import { homeLine } from './homeLine.js';
 
 /**
  * THE FLEET MIND'S YARDSTICK (docs/savas-zekasi-plani-2026-12-16.md §3). Every ship is watched doing its own job and
@@ -31,7 +32,7 @@ export function metricBattles(seeds: readonly number[] = [1]): (() => FieldState
   for (const seed of seeds) for (const [, ac] of METRIC_COMPS) for (const [, dc] of METRIC_COMPS) for (const af of METRIC_FORMATIONS) for (const df of METRIC_FORMATIONS) {
     out.push(() => {
       const a = fleetOf(ac);
-      return createField({ seed, attack: { fleet: a, places: formationPlaces(a, af, 'ATTACK') }, defence: { fleet: fleetOf(dc), formation: df } });
+      return createField({ seed, attack: { fleet: a, places: homeLine(a, af) }, defence: { fleet: fleetOf(dc), formation: df } });
     });
   }
   return out;

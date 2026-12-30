@@ -22,7 +22,7 @@ vi.mock('../src/v2base/MockBattle.js', () => ({ MockBattle: ({ fight, onRefused,
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
 
 const view: ChallengeView = { week: 1, startsAt: '', endsAt: '', setup: challengeOf(1), attacks: { used: 0, max: 3 }, open: null, mine: null, top: [], champions: [], rewards: [] };
-const FIGHTS: readonly MockFight[] = [{ kind: 'CHALLENGE', view, pick: {} }, { kind: 'PRACTICE', view, pick: {} }, { kind: 'RESUME', id: 'm1' }, { kind: 'FRIENDLY', playerId: 'p', name: 'Mira', capsules: {} }];
+const FIGHTS: readonly MockFight[] = [{ kind: 'CHALLENGE', view, pick: {} }, { kind: 'PRACTICE', view, pick: {} }, { kind: 'RESUME', id: 'm1' }, { kind: 'FRIENDLY', playerId: 'p', name: 'Mira', capsules: {} }, { kind: 'LESSON', id: 'HAIL' }];
 function Galaxy() {
   const game = useBaseGame();
   return <div>
@@ -49,6 +49,13 @@ describe('a battle with nothing at stake over the base', () => {
     act(() => { battle.click(); });
     expect(await screen.findByText('base, challenge ATTACK')).toBeInTheDocument();
     expect(screen.queryByText(`mock ${kind}`)).toBeNull();
+  });
+  it('a teaching battle ends on the lessons', async () => {
+    host();
+    await screen.findByText('base, challenge shut');
+    press('open LESSON');
+    press('mock LESSON');
+    expect(await screen.findByText('base, challenge LESSONS')).toBeInTheDocument();
   });
   it('a friendly battle ends where the commander stood', async () => {
     host();

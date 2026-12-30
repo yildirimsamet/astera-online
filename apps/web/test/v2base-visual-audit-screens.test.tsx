@@ -149,17 +149,17 @@ describe('G-08: the fleet in orbit is a call, and turning it back is a hold', ()
   });
 });
 
-describe('G-25: an English world\'s name is never raised by Turkish rules', () => {
-  it('a neutral world\'s name on the orders sheet is marked English', async () => {
+describe('G-25: a name is raised by the rules of the language it is written in', () => {
+  it('an abandoned base is named in the player\'s language, so the orders sheet does not mark it English (2026-12-29)', async () => {
     await i18n.changeLanguage('tr');
-    render(wired(<RaidSheet raid={raid({ neutral: true })} now={T0} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />));
-    expect(screen.getByRole('heading', { name: 'Thistle-263' })).toHaveAttribute('lang', 'en');
+    render(wired(<RaidSheet raid={raid({ neutral: true, opponent: 'Terk edilmiş üs 313' })} now={T0} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />));
+    expect(screen.getByRole('heading', { name: 'Terk edilmiş üs 313' })).not.toHaveAttribute('lang');
   });
 
   it('and on the sheet that sends the fleet there', () => {
     render(wired(<BaseLaunchSheet planet={planetView({ fleet: { SWARM: 3 }, fleetCombatReady: { SWARM: 3 } }, { deuterium: 500 })} neutral
-      target={{ id: 'n1', position: { x: 100, y: 0, z: 0 } }} title="Thistle-263" onLaunched={() => undefined} onClose={() => undefined} />));
-    expect(screen.getByRole('heading', { name: 'Thistle-263' })).toHaveAttribute('lang', 'en');
+      target={{ id: 'n1', position: { x: 100, y: 0, z: 0 } }} title="Terk edilmiş üs 313" onLaunched={() => undefined} onClose={() => undefined} />));
+    expect(screen.getByRole('heading', { name: 'Terk edilmiş üs 313' })).not.toHaveAttribute('lang');
   });
 
   it('a commander\'s name keeps the player\'s own rules', async () => {

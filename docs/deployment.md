@@ -94,6 +94,74 @@ The separate joint-war assembly-pool radiation policy is awaiting the owner's
 answer; defence support is already included. Resolve that gameplay decision and
 finish the review's remaining regression gates before calling the release ready.
 
+### Growth release: migrations 0291 to 0300 (Astera v2, 2026-12-29)
+
+One release carries ten migrations, battle engine v5.2 and two operator commands. Order:
+
+1. Pick the moment by "A new battle engine" in section 11: the engine goes from v5.0 to v5.2.
+2. Back up, then migrate with the new image while the old APIs serve. All ten are applied in one transaction. They add
+   tables, columns and an enum value and widen two checks (`neutral_planet_state.tier`, `planets_controller_kind_check`);
+   nothing is dropped or rewritten. The second check scans `planets`.
+3. Wait for a moment without a running battle ("A new battle engine"), then roll the APIs, then the worker, and publish web and
+   OTA at once: until then "Refresh the game" on the update screen brings the old page back, and the fleet's ten minutes run on.
+   Let no new galaxy open while an old API still serves: a galaxy opened by the new image has tier 0 bases from its first moment.
+4. Prove that every API and worker runs the new image.
+5. `pnpm season open-neutrals`, then the same with `--yes` (next section).
+6. `pnpm season open-pirates`, then the same with `--yes` ("Pirate fleets" below).
+
+Until step 5 a code rollback is safe on the new schema. After it, fix forward.
+
+Rehearsed on 2026-12-29 on a small local database (8 commanders, 3 clans, 33 worlds, no bots): the nine migrations took
+13 to 55 ms each and 2.4 s as one command, start-up included. The release before (`c2c2069a`) then served login, base,
+galaxy, raid and clan reads and writes without a new error, both as the running process and after a restart, and beside the
+new API. After step 5 its `/api/galaxy` answered 500. Production has more rows: time the migration on the restored dump
+(section 4).
+
+The player's side, rehearsed on 2026-12-29 with the production build of the live web (`0c147d82b`) on the new API:
+
+- A fleet over its target keeps its ten minutes. "Attack" shows the update screen; the new page finds the fleet and fights.
+- A fleet the old API sent flies home when its ten minutes are up: its commander never saw the auto-attack switch. Every launch by
+  the new API writes the setting down (`fleetAttacksAlone`), so only those attack on their own. That includes a launch from a page
+  nobody refreshed, which has no switch: the push over the target is what tells its commander.
+- A page nobody refreshed still opens the base, galaxy, records, intel, clan and chat after steps 5 and 6. It shows KM 1 bases,
+  does not show pirates, and must update before any battle. When its own fleet attacks alone it goes to the update screen.
+- Replays of v5.0 battles show only their summary, on both pages. The old page gets only the summary of v5.2 battles too.
+
+### Abandoned bases of KM 1 (Astera v2, 2026-12-26)
+
+Migration `0291_v2_km1_neutrals` lets `neutral_planet_state.tier` be 0. An API from before this release cannot serve a galaxy
+with a tier 0 base: a probe or a raid over one fails, and it sends tier 0 to the clients, which refuse the whole galaxy. While
+old and new APIs run side by side, seating a commander therefore never puts the first tier 0 bases into a running galaxy; it
+only tops up tiers 1 to 3. Migrate, roll the APIs and the workers, prove that every one of them runs the new image, and only
+then open the bases:
+
+```bash
+pnpm season open-neutrals
+pnpm season open-neutrals --yes
+```
+
+The first command only counts. The second opens what each live base galaxy is missing (15 KM 1 bases for a galaxy of 100
+commanders or fewer) and moves nothing that stands. It is safe to run again. Without it a running galaxy never gets its KM 1
+bases. Once they stand, seating keeps their number in step with the population. A galaxy that opens new gets all four tiers
+at once.
+
+**No rollback past this point.** Once tier 0 bases stand, an image from before this release cannot serve the galaxy: fix forward.
+
+### Pirate fleets (Astera v2, 2026-12-29)
+
+Migration `0297_v2_pirate_fleets` only makes room for them; none comes until the operator opens them, because an API or a
+worker from before this release cannot fight one. Run this once every API and worker is on the new image:
+
+```bash
+pnpm season open-pirates
+pnpm season open-pirates --yes
+```
+
+The first command only names the missing strengths. The second gives every live base galaxy one small, one medium and one
+large fleet, which arrive with the next worker pass. It is safe to run again and then says `nothing missing`. From then on
+the worker brings the next fleet by itself, and a galaxy that opens new has its three from the first day. There is no command
+that closes them, and no rollback past this point either.
+
 ### 13 October tempo: coordinated same-season release
 
 Migration `0155_tempo_slowdown` adds a separate tempo epoch; it does not raise an
@@ -700,7 +768,10 @@ The new image and the two changed `.env` values (`POLAR_COSMETIC_PRODUCTS`, `SHO
 - Release it just after the weekly challenge turns: Monday 06:05 UTC (09:05 in Türkiye), when the week before is final (`CHALLENGE.finalMs`).
   In mid-week one ranking would hold the scores of two engines. A challenge base may change its setup only with such a release, or in a week that is not its own.
 - Server and app go out together: a page with the old engine is refused a new battle (`426 UPDATE_REQUIRED`) and updates itself.
-- A battle that runs during the release (225 s at most) is settled by the new engine. Replays of older engines close; their results stay.
+- A battle that runs during the release (225 s at most) is settled by the new engine, and its commander has watched the old one: of 100
+  battles fought by v5.0 and v5.1, 4 were won on screen and lost on the server, 17 lost stars (2026-12-29, KM 3 to 7, no orders).
+  So stop or roll the first API when none runs: `select count(*) from v2_raids where status = 'ACTIVE'` and the same on
+  `v2_mock_battles` both say 0. Replays of older engines close; their results stay.
 - Before it: `tools/challenge-difficulty.ts` for all sixteen bases, and `node tools/combat2d-cross-engine.mjs`.
 
 ### Turkish prices (2026-12-25)

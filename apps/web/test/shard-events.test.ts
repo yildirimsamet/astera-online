@@ -357,6 +357,8 @@ describe('what a private clan event asks the client to read', () => {
     expect(readsForPrivateEvent('private:clan-membership'))
       .toEqual([
         keys.clanBadge,
+        // A member more or less moves the clan's week too.
+        keys.v2ClanWeek,
         keys.clanHome,
         keys.clanStrength,
         keys.clanEvents,
@@ -450,17 +452,19 @@ describe('a landing leaves the always-mounted reads alone', () => {
 // V-04 & V-05 (review 2026-12-11, MP-06): v2 `raid` and `build_complete` refresh only the base reads, never the 22-read blanket resync or v1 galaxy.
 describe('v2 player events stay narrow', () => {
   it('maps raid to base, raids, log and pending on v2, and nothing on v1', () => {
+    // A battle that ended is the day's raid (owner 2026-12-26).
     // The raids-won and trophy rewards open with the raid (owner 2026-12-22: a met reward stayed shut).
-    expect(readsForPlayerEvent('raid', true)).toEqual([keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards]);
+    expect(readsForPlayerEvent('raid', true)).toEqual([keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests]);
     expect(readsForPlayerEvent('raid', false)).toEqual([]);
   });
 
   it('maps build_complete to the base, its world, pending and rewards on v2 while keeping v1 reads unchanged', () => {
     // The Command Center reward opens with its level (owner 2026-12-22). The galaxy's launch sheet reads ships and
     // deuterium off the world, not the base; the gift counts the welcome box a second device may have opened: trained ships could not be sent for three minutes (review 2026-12-23).
+    // A day's job pays by what stands on the base, and one taken on a second device says so with this kind (owner 2026-12-26).
     // The post's day is over: its gems, or the news that it is gone (owner 2026-12-25).
     expect(readsForPlayerEvent('battle_share', true)).toEqual([keys.battleShare, keys.notifications]);
-    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome]);
+    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests]);
     expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ArmyShip } from '@astera/rules/base2d';
 import type { PendingThread } from '../src/api/schemas.js';
 import type { RaidView } from '../src/api/v2Schemas.js';
 import { rocketPlace } from '../src/galaxy/cargoRocket.js';
@@ -55,6 +56,18 @@ describe('where the rocket is', () => {
   });
   it('two returning raids: the later homeAt', () => {
     expect(rocketHome(true, [done(NOW + 5_000), done(NOW + 9_000)], NOW)).toEqual({ kind: 'RETURNING', homeAt: NOW + 9_000 });
+  });
+  /** Owner 2026-12-29: with every ship lost the rocket still flies home. The base asks for a new fleet meanwhile (`nextGoal`). */
+  it('says when it rides home alone, whichever is read first: the flight or the raid', () => {
+    const lost = (survivors: ArmyShip[]) => raid({ status: 'RESOLVED', result: { homeAt: iso(NOW + 5_000), survivors } });
+    const flight = (fleet: PendingThread['fleet']): PendingThread => ({ kind: 'fleet', targetName: 'Vega', minutesRemaining: 1, arriveAt: new Date(NOW + 5_000), leg: 'return', fleet });
+    const alone = { kind: 'RETURNING', homeAt: NOW + 5_000, alone: true };
+    expect(rocketHome(true, [lost([])], NOW)).toEqual(alone);
+    expect(rocketHome(true, [], NOW, [flight({})])).toEqual(alone);
+    expect(rocketHome(true, [lost([])], NOW, [flight({})])).toEqual(alone);
+    expect(rocketHome(true, [lost([{ ship: 'SWARM', level: 1, hpLost: 0 }])], NOW, [flight({ SWARM: 1 })])).toEqual({ kind: 'RETURNING', homeAt: NOW + 5_000 });
+    // An earlier raid's row, long home, says nothing of the one flying now.
+    expect(rocketHome(true, [done(NOW - 9_000), lost([])], NOW, [flight({})])).toEqual(alone);
   });
   it('a turned raid still flying home is returning too', () => {
     expect(rocketHome(true, [done(NOW + 3_000, 'TURNED')], NOW)).toEqual({ kind: 'RETURNING', homeAt: NOW + 3_000 });

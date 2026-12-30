@@ -12,6 +12,10 @@ const GATES: Readonly<Record<string, RewardGate>> = {
   RIFT: { kind: 'hangar' },
   PIRATE: { kind: 'pirate' },
   ASTEROID: { kind: 'mine' },
+  // v2's jobs (owner 2026-12-26): a raid and a probe name no base, the commander chooses.
+  RAID: { kind: 'galaxy' },
+  MINE: { kind: 'mine' },
+  PROBE: { kind: 'galaxy' },
 };
 
 export const dailyQuestGate = (id: string): RewardGate | null => GATES[id] ?? null;

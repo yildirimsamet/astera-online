@@ -1,6 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
-import { GRID, type ShipType } from '@astera/rules/base2d';
+import { GRID, type CommanderHull, type ShipType } from '@astera/rules/base2d';
 import { SHADOW_DISC } from './rocketLook.js';
 import { groundShadow } from './shipLook.js';
 import { MOST } from './Fleet.js';
@@ -20,7 +20,7 @@ const ON_GROUND = 0.06;
 /** Every shadow may lie on two levels at once. */
 const PARTS = MOST * 2;
 
-export interface ShadowItem { ship: ShipType; x: number; y: number; h: number; yaw: number; /** Instead of the height's own. */ alpha?: number }
+export interface ShadowItem { ship: ShipType; commander?: CommanderHull | undefined; x: number; y: number; h: number; yaw: number; /** Instead of the height's own. */ alpha?: number }
 export interface ShadowHandle { draw: (items: readonly ShadowItem[]) => void }
 
 export function GroundShadows({ ref }: { ref: Ref<ShadowHandle> }) {
@@ -62,7 +62,7 @@ export function GroundShadows({ ref }: { ref: Ref<ShadowHandle> }) {
     draw: (items) => {
       let n = 0;
       for (const it of items) {
-        const shadow = groundShadow(it.ship, it.h);
+        const shadow = groundShadow(it.ship, it.h, it.commander);
         // Its long side lies along the nose: yaw runs from +z towards +x.
         built.turn.setFromAxisAngle(built.up, it.yaw);
         for (const floor of floorsUnder(it.x - HALF, it.y - HALF, shadow.width)) {

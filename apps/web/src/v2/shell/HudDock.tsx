@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useApi } from '../../api/context.js';
 import { keys } from '../../api/keys.js';
-import { useClanBadge, useMining, useNotifications, usePending, usePlanet } from '../../api/queries.js';
+import { useBaseSignals, useClanBadge, useMining, useNotifications, usePending, usePlanet } from '../../api/queries.js';
+import { signalsWaiting } from '../../lib/baseSignal.js';
 import { DOCK_TABS, dockBadges, isReportSignal, type DockTab } from '../../lib/dock.js';
 import { useNow } from '../../lib/time.js';
 import { forgetFresh, gateOf, rememberFresh } from '../../starter/gate.js';
@@ -14,6 +15,7 @@ import { Dock } from '../hud/Dock.js';
 /**
  * THE DOCK, WIRED. Spec B4 (docs/ui-v2/gozlemevi.md).
  *
+ * Galaxy: a signal near the base that the Prospector could go to, until its card is opened (2026-12-27).
  * Base: a fault nobody has paid to repair (one being repaired already has its clock
  * and needs nothing), and attacks not yet seen in its log (owner 2026-12-23) — the works are read on the top bar. Fleet: your own craft up
  * and the soonest landing. Intel: unseen battle and probe reports, cleared on entry.
@@ -34,7 +36,9 @@ export function HudDock({ active, onSelect, bar = false, onBase = false }: {
   const notifications = useNotifications().data?.notifications ?? [];
   const clan = useClanBadge().data;
   const api = useApi();
-  const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: useBaseGame() !== null, staleTime: 60_000 }).data;
+  const baseGame = useBaseGame() !== null;
+  const signals = useBaseSignals(baseGame).data?.signals ?? [];
+  const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: baseGame, staleTime: 60_000 }).data;
   const badges = dockBadges({
     now,
     threads,
@@ -44,9 +48,10 @@ export function HudDock({ active, onSelect, bar = false, onBase = false }: {
     unseenReports: notifications.filter((note) => !note.seen && isReportSignal(note.kind)).length,
     // Read off the phone each time, as the log's own button is: opening the log puts both out.
     raided: unseenDefences(raidLog ?? [], readLogSeen()),
+    signals: (planet.data?.fleet.PROSPECTOR ?? 0) > 0 ? signalsWaiting(signals, now) : 0,
     // Clan chat has its own unread badge on the chat button; keep the Clan count
-    // for requests and unclaimed resources that its page actually shows.
-    clanAttention: Math.max(0, (clan?.attentionCount ?? 0) - (clan?.clanChatUnread ?? 0)),
+    // for requests, unclaimed resources, mates' upgrades to help and the week's rewards that its page actually shows.
+    clanAttention: Math.max(0, (clan?.attentionCount ?? 0) - (clan?.clanChatUnread ?? 0)) + (clan?.help ?? 0) + (clan?.week ?? 0),
   });
   const gate = gateOf(planet.data?.vessel);
   const lockedKey = gate.lockedTabs.join(',');

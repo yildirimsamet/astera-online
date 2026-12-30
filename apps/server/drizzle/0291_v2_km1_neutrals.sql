@@ -1,0 +1,2 @@
+ALTER TABLE "neutral_planet_state" DROP CONSTRAINT "neutral_planet_tier_check";--> statement-breakpoint
+ALTER TABLE "neutral_planet_state" ADD CONSTRAINT "neutral_planet_tier_check" CHECK ("neutral_planet_state"."tier" BETWEEN 0 AND 3);

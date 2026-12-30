@@ -24,9 +24,9 @@ describe('siege2d setup', () => {
   it('places every built building with its tuned hit points and centre; a level-0 site is not there', () => {
     const s = createSiege({ layout, seed: 1 });
     expect(s.buildings.map((b) => b.id)).toEqual(['cc', 'c1']);
-    // CoC's 800 for a level-2 Command Center, × BUILDING_HP_TUNE 0.85 (owner 2026-12-16).
+    // CoC's 800 for a level-2 Command Center, × BUILDING_HP_TUNE 0.85 (owner 2026-12-16); a gun stands GUN_HP_TUNE (v5.1).
     expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 680, maxHp: 680, cx: 21, cy: 21, w: 4, h: 4, alive: true, isDefense: false });
-    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 357, cx: 11.5, cy: 11.5, w: 3, h: 3, isDefense: true });
+    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 393, cx: 11.5, cy: 11.5, w: 3, h: 3, isDefense: true });
   });
 
   // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle stands on its own tiles, turned or not.

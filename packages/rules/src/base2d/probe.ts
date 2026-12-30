@@ -1,4 +1,5 @@
 import { COC_BUILDINGS } from './cocData.generated.js';
+import { commanderHome, type CommanderHull } from './commander.js';
 import { econWithTech, type BaseDoc, type LayoutItem } from './doc.js';
 import { isTrap, type BaseItemType } from './grid.js';
 import { SHIP_TYPES, type ShipType } from './ships.js';
@@ -17,6 +18,8 @@ export interface ProbeReport {
   guns: { type: BaseItemType; level: number; count: number }[];
   /** The ships at home, which all defend (G4); those away are not counted. */
   fleet: Partial<Record<ShipType, number>>;
+  /** Commander Ship currently parked at home and defending the base ; absent while it is away or there is none. */
+  commander?: { hull: CommanderHull; level: number };
   /** Never set by the rules now (FOG and KEEN_EYE left the tree); kept for the stored reports and the screens that read them. */
   blurred?: boolean;
   traps?: number;
@@ -34,8 +37,10 @@ export function probeReport(doc: BaseDoc, senderKm: number): ProbeReport {
   }
   const fleet: Partial<Record<ShipType, number>> = {};
   for (const s of doc.army) fleet[s.ship] = (fleet[s.ship] ?? 0) + 1;
+  const km = commandCenterLevel(doc.econ);
   const loot = lootTable(econWithTech(doc), senderKm).total;
-  return { km: commandCenterLevel(doc.econ), loot, guns: [...guns.values()], fleet };
+  const commander = commanderHome(doc);
+  return { km, loot, guns: [...guns.values()], fleet, ...(commander ? { commander } : {}) };
 }
 
 /** A count a probe read: the true one lies in [low, high]. */
@@ -73,13 +78,15 @@ export function scoutLayout(layout: readonly LayoutItem[]): LayoutItem[] {
  * may be a rival tomorrow), and so does what only its commander needs: gems, wrecks, capsules, parts and the line-up.
  */
 export function visitDoc(doc: BaseDoc): BaseDoc {
-  const { econ, placed, obstacles, army, away, repair, research, researching, tree, gates } = doc;
+  const { econ, placed, obstacles, army, away, repair, research, researching, tree, gates, commander, commanderAway } = doc;
   const { resources, boostUntil, settledAt, collectedAt, tech } = econ;
   const buildings = econ.buildings.filter((b) => !isTrap(b.type) && !HIDDEN.has(b.type));
   return {
     econ: { buildings, resources, gems: 0, boostUntil, settledAt, ...(collectedAt === undefined ? {} : { collectedAt }), ...(tech ? { tech } : {}) },
     placed: Object.fromEntries(buildings.flatMap((b) => { const spot = placed[b.id]; return spot ? [[b.id, spot]] : []; })),
     obstacles, army, repair, research, researching, ...(away ? { away } : {}), ...(tree ? { tree } : {}), ...(gates ? { gates } : {}),
+    ...(commander ? { commander: { hull: commander.hull, level: commander.level, xp: 0 } } : {}),
+    ...(commanderAway ? { commanderAway: true } : {}),
     nextId: 0, obstaclesCleared: 0, training: [], clanHangar: [],
   };
 }

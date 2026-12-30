@@ -51,6 +51,8 @@ export const dock = {
   fleet: 'Flota',
   intel: 'Inteligencia',
   clan: 'Clan',
+  /** The count on Galaxy: signals near the base whose card has not been opened. */
+  signals: 'Señal en espera: {{count}}',
   /** The dot on Base, read aloud. */
   baseWaiting: 'Algo que reparar',
   /** The count on Base: attacks not yet seen in the battle log. */

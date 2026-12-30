@@ -1,0 +1,21 @@
+.base-signal { position: relative; width: 44px; height: 44px; color: var(--gk-self); }
+.base-signal[data-kind='CARGO'] { color: var(--gk-warn); }
+.base-signal[data-kind='FUEL'] { color: var(--gk-deut); }
+.base-signal[data-kind='EMPTY'] { color: var(--gk-ink-2); }
+.base-signal__hit { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; pointer-events: auto; touch-action: manipulation; }
+.base-signal__hit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.base-signal__frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.base-signal__track { stroke: var(--gk-outline); stroke-width: 4; fill: var(--gk-metal-3); fill-opacity: 0.86; }
+.base-signal__time { stroke: currentColor; stroke-width: 2.5; }
+/* The dish has it: the brackets close on the find once and stay. */
+.base-signal__lock { stroke: currentColor; stroke-width: 2; transform-origin: 24px 24px; animation: base-signal-lock 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.base-signal[data-on] .base-signal__lock { stroke-width: 3; }
+@keyframes base-signal-lock { from { transform: scale(1.9) rotate(18deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.base-signal__mark { position: relative; display: grid; font-size: 20px; }
+.base-signal__name { position: absolute; top: calc(100% + 2px); left: 50%; translate: -50% 0; display: flex; gap: var(--gk-s2); margin: 0; padding: 2px var(--gk-s2); border: 1px solid var(--gk-outline); border-radius: var(--gk-r-sm); background: var(--gk-metal-3); color: var(--gk-ink); font: 700 var(--gk-t-floor) / 1.3 var(--gk-font-text); white-space: nowrap; pointer-events: none; }
+.base-signal__name .gk-num { color: var(--gk-ink-2); }
+.base-signal__hint { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; width: 190px; margin: 0; padding: var(--gk-s2) var(--gk-s3); border: 2px solid var(--gk-warn); border-radius: var(--gk-r-md); background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); color: var(--gk-ink); font: 600 var(--gk-t-small) / 1.35 var(--gk-font-text); text-align: center; pointer-events: none; }
+/* On the card: what is in it stands on a line of its own, over the two times. */
+.base-signal-holds { grid-column: 1 / -1; }
+.base-signal-holds .gk-figure__value { display: flex; align-items: center; gap: var(--gk-s2); }
+.base-signal-holds .gk-figure__value img { width: 36px; height: 28px; object-fit: contain; }

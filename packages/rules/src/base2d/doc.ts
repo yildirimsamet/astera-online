@@ -7,6 +7,7 @@ import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
 import { settleModules, type ModuleId, type ModuleQueue } from './modules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
+import type { CommanderState } from './commander.js';
 import type { Formation } from '../siege2d/field.js';
 
 /**
@@ -96,9 +97,24 @@ export interface BaseDoc {
   loadouts?: Partial<Record<ShipType, readonly ModuleId[]>>;
   /** How the home fleet lines up on the field against a raid (meydan plan §2, owner 2026-12-06); absent = standard. */
   formation?: Formation;
+  /** False = a raid fleet nobody commands within its wait flies home; absent = never sent one since the switch came, which starts on (owner 2026-12-26). */
+  autoAttack?: boolean;
   /** Onboarding lessons passed; absent = none. */
   tutorial?: TutorialMarks;
+  /** Persistent Commander Ship progression (hull, shared level, XP, cosmetic skin); absent before KM4. */
+  commander?: CommanderState;
+  /** True while the Commander Ship is out on a raid mission. Read from galaxy `missions`, never stored. */
+  commanderAway?: boolean;
+  /** Flying home after it fell in a battle: shown damaged, whole again as it lands (nothing waits for it). Read, never stored. */
+  commanderHurt?: boolean;
 }
+/** Whether the next fleet attacks on its own once its wait over the target is up: how the switch shows before a launch. */
+export const autoAttacks = (doc: Pick<BaseDoc, 'autoAttack'>): boolean => doc.autoAttack !== false;
+/**
+ * The same for a fleet already out. Every launch writes the setting down, so none means the fleet left before there was a
+ * switch (release of the v2 growth phases): its commander was told it comes home, and it does.
+ */
+export const fleetAttacksAlone = (doc: Pick<BaseDoc, 'autoAttack'>): boolean => doc.autoAttack === true;
 export type LayoutItem = PlacedItem & { level: number };
 /** Where a thing stands. Only a rectangular building keeps a turn; older records have none. */
 export interface Spot { x: number; y: number; turned?: true }

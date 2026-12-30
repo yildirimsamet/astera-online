@@ -54,4 +54,18 @@ describe('v2 predicted commands', () => {
     expect(commandRequest({ kind: 'LAYOUT', moves: [{ id: 'n1', x: 7, y: 3, turned: true }] }))
       .toEqual({ method: 'POST', path: '/api/v2/base/layout', body: { moves: [{ id: 'n1', x: 7, y: 3, turned: true }] } });
   });
+
+  it('wires Commander Ship commands and parses optional commander fields on BaseDoc', () => {
+    expect(commandRequest({ kind: 'SELECT_COMMANDER', hull: 'HISAR' }))
+      .toEqual({ method: 'POST', path: '/api/v2/commander/select', body: { hull: 'HISAR' } });
+    expect(commandRequest({ kind: 'PROMOTE_COMMANDER' }))
+      .toEqual({ method: 'POST', path: '/api/v2/commander/promote', body: {} });
+
+    const parsed = baseViewSchema.parse({
+      km: 4, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'p1', version: 4, serverNow: T0,
+      doc: { ...starterBase(T0), commander: { hull: 'AKINCI', level: 2, xp: 120 }, commanderAway: true },
+    });
+    expect(parsed.doc.commander).toEqual({ hull: 'AKINCI', level: 2, xp: 120 });
+    expect(parsed.doc.commanderAway).toBe(true);
+  });
 });

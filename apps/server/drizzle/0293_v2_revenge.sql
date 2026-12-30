@@ -1,0 +1,2 @@
+ALTER TABLE "missions" ADD COLUMN "avenges_raid_id" uuid;--> statement-breakpoint
+CREATE INDEX "missions_avenges_idx" ON "missions" USING btree ("avenges_raid_id") WHERE "missions"."avenges_raid_id" IS NOT NULL;

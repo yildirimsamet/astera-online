@@ -18,7 +18,7 @@ import { wikiPages } from '../src/wiki/catalog.js';
  */
 const documentFor = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 /** Words of the season game, and what no player text may ever say. */
-const GONE = /koloni|\bcolon(?:y|ies)|teleskop|telescope|aegis|dominion|hâkimiyet|komuta çekirdeği|command core|praetorian|argosy|\bdart\b|korsan|pirate|\bbots?\b|\bbotlar|yapay|harita|\{\{|\[\[|undefined|\bsur\b/i;
+const GONE = /koloni|\bcolon(?:y|ies)|teleskop|telescope|aegis|dominion|hâkimiyet|komuta çekirdeği|command core|praetorian|argosy|\bdart\b|\bbots?\b|\bbotlar|yapay|harita|\{\{|\[\[|undefined|\bsur\b/i;
 
 describe('the public Wiki', () => {
   it('has ten to fifteen short pages, the same ones in both languages', () => {
@@ -62,6 +62,22 @@ describe('the public Wiki', () => {
     }
   });
 
+  /** Owner 2026-12-26: a KM 1 base joined the others, with a shorter rest and a door, and the first raids fly fast. */
+  it('lists the four abandoned bases with their stores, their rest and who may attack, and tells of the quick first raids', () => {
+    for (const language of ['en', 'tr'] as const) {
+      const page = siteArticles[language].find((a) => a.slug === 'abandoned-bases')!;
+      const table = page.sections.flatMap((s) => s.blocks).find((b) => b.kind === 'table');
+      expect(table?.rows.map((row) => row.slice(0, 2))).toEqual([['1', '2,500'], ['2', '40,000'], ['5', '100,000'], ['7', '180,000']].map(([km, n]) => [km, language === 'tr' ? n!.replace(',', '.') : n]));
+      expect(table?.rows.map((row) => row[2])).toEqual(['40', '200', '300', '500']);
+      expect(table?.rows.map((row) => row[3])).toEqual(language === 'tr' ? ['2 saat', '12 saat', '12 saat', '12 saat'] : ['2 hours', '12 hours', '12 hours', '12 hours']);
+      // Four columns are what a phone shows without a scroll; who may attack is a rule to read, so it is a sentence.
+      expect(table?.columns).toHaveLength(4);
+      expect(JSON.stringify(page.sections.find((s) => s.id === 'strength'))).toContain(language === 'tr' ? 'KM 1 üslerine yalnız KM 1 ve KM 2 olanlar saldırabilir.' : 'Only CC 1 and CC 2 commanders can attack a CC 1 base.');
+      const quick = JSON.stringify(page.sections.find((s) => s.id === 'quick'));
+      expect(quick).toMatch(language === 'tr' ? /İlk 3 .*1 dakika/ : /fought 3 .*1 minute/);
+    }
+  });
+
   it('says the rules with the rules\' own figures and the game\'s own words', () => {
     const facts = rulesFacts();
     for (const [language, words] of [['en', en], ['tr', tr]] as const) {
@@ -89,6 +105,8 @@ describe('the public Wiki', () => {
     for (const [language, words] of [['en', en], ['tr', tr]] as const) {
       const text = (slug: string) => documentFor(renderWikiPage(sitePages.find((p) => p.slug === slug && p.language === language)!)).querySelector('main')!.textContent;
       expect(text('attack')).toContain(words.scout.open);
+      // What happens to a fleet nobody commands, and what that costs (owner 2026-12-26).
+      for (const said of [words.auto.title, words.auto.join, language === 'tr' ? 'filon kendisi saldırır' : 'your fleet attacks on its own', language === 'tr' ? 'kapsüller kullanılmadan eve döner' : 'capsules come home unused']) expect(text('attack')).toContain(said);
       expect(text('trophies-and-clans')).toContain(words.scout.open);
       expect(text('trophies-and-clans')).toMatch(language === 'tr' ? /ayrılınca 12 saat/ : /12 hours after/);
     }

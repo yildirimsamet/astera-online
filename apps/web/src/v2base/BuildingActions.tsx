@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OBSTACLE_GEMS, type StoredResource } from '@astera/rules/base2d';
+import type { BaseViewWire } from '../api/v2Schemas.js';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { SpeedupAd } from '../ui/AdButton.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
-import { countdown } from '../lib/time.js';
+import { countdown, duration } from '../lib/time.js';
 import { actionsOf, type ActionId } from './actionModel.js';
 import type { Card } from './cardModel.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { itemKey, refusalKey } from './names.js';
+import { useRunDown } from './useRunDown.js';
 
 /**
  * THE CHOSEN THING'S ROW (owner 2026-12-03, item 10; measured on CoC). Its name and level over the world and the
@@ -26,6 +28,8 @@ interface Props {
   open?: { label: string; art: string } | undefined;
   /** It is a wall with a line through it; `lit` once the line is chosen. */
   row: boolean;
+  /** Who of the clan helped which running upgrade, and by how much (v2 growth phase 12). */
+  helps?: BaseViewWire['helps'];
   /** When onboarding guides one specific action (e.g. 'finish' or 'collect'), dim/lock all other actions. */
   guideAction?: ActionId | null;
   onAction: (action: ActionId) => void;
@@ -33,23 +37,26 @@ interface Props {
 
 const RESOURCE_KEY = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
-export function BuildingActions({ card, now, held, gems, open, row, guideAction = null, onAction }: Props) {
-  const { t } = useTranslation();
+export function BuildingActions({ card, now, held, gems, open, row, helps, guideAction = null, onAction }: Props) {
+  const { t, i18n } = useTranslation();
+  const endsAt = useRunDown(card.id, card.upgrading?.endsAt ?? null);
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const name = t(`base2.items.${itemKey(card.type)}`);
   const built = card.level > 0;
   const named = built ? t('base2.card.named', { name, level: card.level }) : name;
   const title = card.row ? t('base2.card.rowTitle', { count: card.row.length, title: named }) : named;
   const locked = card.next?.refusal;
+  const helped = card.kind === 'OBSTACLE' || card.upgrading === null ? undefined : helps?.find((h) => h.building === card.id && h.level === card.level + 1);
   // What the Command Center or the last level says is worth a line; a price short is on the tile, marked.
   const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : t('base2.card.clearPays', { most: Math.max(...OBSTACLE_GEMS) }))
     : locked === 'KM_TOO_LOW' ? t(`base2.refuse.${refusalKey(locked)}`, { km: card.next?.km ?? '' })
       : built && card.next === null && card.upgrading === null ? t('base2.card.maxed')
-        : card.kind === 'WALL' && card.row === undefined && card.gate ? t('base2.card.gateNote', { used: card.gate.used, limit: card.gate.limit }) : undefined;
+        : card.kind === 'WALL' && card.row === undefined && card.gate ? t('base2.card.gateNote', { used: card.gate.used, limit: card.gate.limit })
+            : helped ? t('base2.card.helped', { count: helped.names.length, names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(helped.names), time: duration(helped.ms / 60_000) }) : undefined;
   return (
     // One building's name and level stand over it (NameTagMark, owner 2026-12-09 S1); a wall line's count heads the row.
     <ActionRow title={title} quiet={!card.row} {...(note === undefined ? {} : { note })}
-      {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}>
+      {...(card.upgrading && endsAt !== null ? { timer: { remaining: endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(endsAt - now)) } } : {})}>
       {actionsOf(card, { open: open !== undefined, row }).map((id) => {
         const isTarget = guideAction !== null && id === guideAction;
         const dimmed = guideAction !== null && !isTarget;

@@ -45,7 +45,7 @@ export const V1_ONLY_WRITES: readonly Write[] = [
     '/api/intergalactic-convoy/launch',
     '/api/unknown-signals/:signalId/dispatch', '/api/unknown-signals/:signalId/recall', '/api/dev/unknown-signal',
     '/api/newcomer-scenario/start', '/api/newcomer-scenario/complete', '/api/newcomer-scenario/dismiss',
-    '/api/daily-quests/claim', '/api/session/brand-recall',
+    '/api/session/brand-recall',
     '/api/notification-center/build', '/api/notification-center/fund',
     '/api/legacy/me/reveals',
     '/api/intel/watch', '/api/mining/harvest', '/api/return-applications',

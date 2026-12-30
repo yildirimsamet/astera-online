@@ -6,10 +6,11 @@ import { MODULES } from '../src/base2d/modules.js';
 import { shipLevelStats } from '../src/base2d/ships.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  ARMOR_FLOOR, DEATH_BLAST, FIELD_ROLE, FORMATIONS, MEYDAN, createField, createSiege, deployShip, formationPlaces, hurtUnit,
+  ARMOR_FLOOR, DEATH_BLAST, FIELD_ROLE, FORMATIONS, MEYDAN, createField, createSiege, deployShip, hurtUnit,
   bodiesOf, deathBlastOf, moduleEffects, stepField, stepSiege, type FieldState, type FleetShip, type Formation, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 import type { ModuleId } from '../src/base2d/modules.js';
+import { homeLine } from './homeLine.js';
 
 /**
  * FAZ 3 — ONE PIPELINE FOR EVERY PART (docs/filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md §4.3; SB-04 apply once).
@@ -22,7 +23,7 @@ const ships = (comp: Partial<Record<ShipType, number>>, modules?: Mods): FleetSh
     Array.from({ length: n }, () => ({ ship: ship as ShipType, level: 1, hpLost: 0, ...(modules ? { modules } : {}) })));
 
 function field(attack: FleetShip[], defence: FleetShip[], seed = 1, aForm: Formation = 'STANDARD', dForm: Formation = 'STANDARD', boosts = {}): FieldState {
-  return createField({ seed, attack: { fleet: attack, places: formationPlaces(attack, aForm, 'ATTACK') }, defence: { fleet: defence, formation: dForm }, boosts });
+  return createField({ seed, attack: { fleet: attack, places: homeLine(attack, aForm) }, defence: { fleet: defence, formation: dForm }, boosts });
 }
 const play = (s: FieldState): FieldState => {
   for (let i = 0; i < MEYDAN.maxSeconds * MEYDAN.tickRate && !s.finished; i++) stepField(s);

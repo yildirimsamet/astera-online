@@ -1,0 +1,1 @@
+ALTER TABLE "v2_raids" ADD COLUMN "auto" boolean DEFAULT false NOT NULL;

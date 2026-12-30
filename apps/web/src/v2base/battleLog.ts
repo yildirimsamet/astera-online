@@ -1,5 +1,6 @@
 import type { FriendlyLogEntry, RaidLogEntry } from '../api/v2Schemas.js';
 import type { NewsOutcome } from '../game-ui/index.js';
+import { attackWon } from './outcome.js';
 
 const SEEN_KEY = 'astera.v2.logSeenAt';
 /** The newest battle shown on this phone (server time); null: none yet, or a broken entry. */
@@ -24,10 +25,16 @@ export function unseenDefences(rows: readonly { role: 'ATTACKER' | 'DEFENDER'; r
   return rows.filter((e) => e.role === 'DEFENDER' && (seenAt === null || Date.parse(e.resolvedAt) > seenAt)).length;
 }
 
-/** How a logged battle went for the reader: an attack is won with a star; a defence with none, lost at three. */
-export function logOutcome(e: { role: 'ATTACKER' | 'DEFENDER'; result: { stars?: number | undefined } | null }): NewsOutcome {
+/** The newest raid on the base that nobody here has read yet and that may still be avenged (owner 2026-12-26): the base's card tells it. */
+export function newsOfRaid(rows: readonly RaidLogEntry[], seenAt: number | null, now: number): RaidLogEntry | null {
+  const open = rows.filter((e) => e.revengeUntil !== undefined && Date.parse(e.revengeUntil) > now && Date.parse(e.resolvedAt) > (seenAt ?? 0));
+  return open.sort((a, b) => Date.parse(b.resolvedAt) - Date.parse(a.resolvedAt))[0] ?? null;
+}
+
+/** How a logged battle went for the reader: an attack is won with a star, over a pirate fleet by `won`; a defence with none, lost at three. */
+export function logOutcome(e: { role: 'ATTACKER' | 'DEFENDER'; result: { stars?: number | undefined; won?: boolean | undefined } | null }): NewsOutcome {
   const stars = e.result?.stars ?? 0;
-  if (e.role === 'ATTACKER') return stars > 0 ? 'win' : 'loss';
+  if (e.role === 'ATTACKER') return attackWon(e.result) ? 'win' : 'loss';
   return stars === 0 ? 'win' : stars === 3 ? 'loss' : 'partial';
 }
 

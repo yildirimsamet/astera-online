@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { V2_WALLS_ENABLED, applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
-import { SHOP_TABS, shelfOf, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
+import { SHOP_TABS, shelfOf, fitsAt, freeSpot, clampOrigin, ghostItem, hasSpot, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
  * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
@@ -66,6 +66,14 @@ describe('v2 shop', () => {
     expect(validateLayout([...layoutOf(doc), item], commandCenterLevel(doc.econ)).ok).toBe(true);
     expect(Math.hypot(spot.x + spanOf('ALLOY_STORAGE').w / 2 - 21, spot.y + spanOf('ALLOY_STORAGE').h / 2 - 21)).toBeLessThan(10);
     expect(applyCommand(doc, { kind: 'PLACE', type: 'ALLOY_STORAGE', ...spot }, T0).ok).toBe(true);
+  });
+
+  it('knows whether a new building fits anywhere: on an open field, and not on one full of scrap', () => {
+    const doc = base();
+    expect(hasSpot(doc, 'ALLOY_STORAGE')).toBe(true);
+    const full: BaseDoc = { ...doc, obstacles: Array.from({ length: 21 * 21 }, (_, i) => ({ id: `f${String(i)}`, type: 'DEBRIS', x: 1 + 2 * (i % 21), y: 1 + 2 * Math.floor(i / 21), size: 1 })) };
+    expect(hasSpot(full, 'ALLOY_STORAGE')).toBe(false);
+    expect(freeSpot(full, 'ALLOY_STORAGE')).toBeNull();
   });
 
   it('a moved thing does not collide with itself', () => {

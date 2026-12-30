@@ -2,7 +2,8 @@ import { BATTLE_ENGINE, challengeFleet, type BattleCommand, type PlanCommand } f
 import { capsulesCount } from '@astera/rules/base2d';
 import { ApiError, type Api } from '../api/client.js';
 import { keys } from '../api/keys.js';
-import type { ChallengeView, MockBattleView, MockScoutView, MockView, RaidSkins, RaidView } from '../api/v2Schemas.js';
+import type { ChallengeView, MockBattleView, MockScoutView, MockView, RaidSkins, RaidView, ResumeView } from '../api/v2Schemas.js';
+import { markAutoRaid } from './autoRaid.js';
 import type { MockFight } from './baseGame.js';
 import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
 import { RAID_READS } from './raidModel.js';
@@ -30,6 +31,8 @@ export interface BattleDoor {
   open: () => Promise<Opened>;
   /** "Attack": the session to go on with, the one lined up or a battle found already running. */
   commit: (s: LiveRaid, plan: PlanCommand) => Promise<LiveRaid>;
+  /** The scout's time is up: the battle the fleet has begun on its own (owner 2026-12-26). Absent: nothing is fought then. */
+  rejoin?: () => Promise<Running>;
   checkpoint: (commands: BattleCommand[]) => Promise<unknown>;
   finish: (end: { commands: BattleCommand[]; endTick?: number }) => Promise<RaidView['result']>;
   /** The result the server has already settled. */
@@ -37,40 +40,60 @@ export interface BattleDoor {
   /** Out of the scout, nothing fought. */
   leave: () => Promise<unknown>;
 }
+/** A battle already on; `alone`: the fleet began it, not its commander. */
+export interface Running { at: 'LIVE'; live: LiveRaid; skins?: RaidSkins | undefined; alone?: boolean }
 /** The base to line up over (`ranMs`, how long its scout has run), a battle already on, or no base any more. */
 export type Opened =
   | { at: 'LINE_UP'; live: LiveRaid; ranMs: number; skins?: RaidSkins | undefined }
-  | { at: 'LIVE'; live: LiveRaid; skins?: RaidSkins | undefined }
+  | Running
   | { at: 'GONE'; why: 'shielded' | 'resting' | 'expired' };
 
 const over = () => new ApiError('NOT_ACTIVE', 'This battle is over', 409);
+/** The line dropped or nobody answered for the server: what was sent may have been taken all the same. */
+const lineLost = (error: unknown): boolean => !(error instanceof ApiError) || error.code === 'UNREACHABLE' || error.status >= 500;
+/** How often, and how long apart, the battle after a scout is asked for: the server's clock may be a moment behind the phone's. */
+const REJOIN = { tries: 8, everyMs: 1_000 };
 
 export function raidDoor(api: Api, raid: RaidView): BattleDoor {
   const asked = { raidId: raid.id, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}) };
+  const running = (back: Extract<ResumeView, { status: 'ACTIVE' }>): Running => {
+    const { layout, garrisons, formation, silenced, fieldOnly, boosts, loot, hold, attackerCommander, defenderCommander } = back.base;
+    if (back.auto) markAutoRaid(raid.id);
+    return {
+      at: 'LIVE', skins: back.skins, alone: back.auto === true,
+      live: replaySession({ ...asked, seed: back.seed, layout, garrisons, formation, commands: back.commands, silenced, ...(fieldOnly ? { fieldOnly } : {}), ...(boosts ? { boosts } : {}), loot, ...(hold ? { hold } : {}), ...(attackerCommander ? { attackerCommander } : {}), ...(defenderCommander ? { defenderCommander } : {}), startedAt: Date.now() - back.battleMs }),
+    };
+  };
   return {
     raid, target: raid.opponent, skins: raid.skins, timed: true, reads: RAID_READS, spends: () => null, ranked: () => false,
     open: async () => {
       // A raid already scouted or fought: the page dropped or was refreshed, so it comes back to where it stands (A).
       const back = raid.status === 'SCOUTING' || raid.status === 'ACTIVE' ? await api.v2ResumeRaid(raid.id, BATTLE_ENGINE) : null;
-      if (back?.status === 'ACTIVE') {
-        const { layout, garrisons, formation, silenced, boosts, loot, hold } = back.base;
-        return {
-          at: 'LIVE', skins: back.skins,
-          live: replaySession({ ...asked, seed: back.seed, layout, garrisons, formation, commands: back.commands, silenced, ...(boosts ? { boosts } : {}), loot, ...(hold ? { hold } : {}), startedAt: Date.now() - back.battleMs }),
-        };
-      }
+      if (back?.status === 'ACTIVE') return running(back);
       const view = back ?? await api.v2ScoutRaid(raid.id, BATTLE_ENGINE);
       if (!view.base) {
         if (back) throw over();
         return { at: 'GONE', why: view.aborted === 'SHIELDED' ? 'shielded' : view.aborted === 'RESTING' ? 'resting' : 'expired' };
       }
-      const { layout, loot, hold, silenced, defence } = view.base;
-      return { at: 'LINE_UP', ranMs: back?.scoutMs ?? 0, skins: view.skins, live: scoutSession({ ...asked, layout, offer: loot, ...(hold ? { hold } : {}), silenced, ...(defence ? { defence } : {}) }) };
+      const { layout, loot, hold, silenced, fieldOnly, defence } = view.base;
+      return { at: 'LINE_UP', ranMs: back?.scoutMs ?? 0, skins: view.skins, live: scoutSession({ ...asked, layout, offer: loot, ...(hold ? { hold } : {}), silenced, ...(fieldOnly ? { fieldOnly } : {}), ...(defence ? { defence } : {}) }) };
     },
     commit: async (s, plan) => {
       const { seed, base } = await api.v2CommitRaid(raid.id, plan, BATTLE_ENGINE);
-      beginBattle(s, { seed, layout: base.layout, garrisons: base.garrisons, formation: base.formation, loot: base.loot, ...(base.hold ? { hold: base.hold } : {}), silenced: base.silenced, ...(base.boosts ? { boosts: base.boosts } : {}), startedAt: Date.now() });
+      beginBattle(s, { seed, layout: base.layout, garrisons: base.garrisons, formation: base.formation, loot: base.loot, ...(base.hold ? { hold: base.hold } : {}), silenced: base.silenced, ...(base.fieldOnly ? { fieldOnly: true } : {}), ...(base.boosts ? { boosts: base.boosts } : {}), ...(base.attackerCommander ? { attackerCommander: base.attackerCommander } : {}), ...(base.defenderCommander ? { defenderCommander: base.defenderCommander } : {}), startedAt: Date.now() });
       return s;
+    },
+    rejoin: async () => {
+      for (let left = REJOIN.tries; ; left--) {
+        try {
+          const back = await api.v2ResumeRaid(raid.id, BATTLE_ENGINE);
+          if (back.status === 'ACTIVE') return running(back);
+          if (left <= 1) throw over();
+        } catch (error) {
+          if (left <= 1 || !lineLost(error)) throw error;
+        }
+        await new Promise((done) => { window.setTimeout(done, REJOIN.everyMs); });
+      }
     },
     checkpoint: (commands) => api.v2CheckpointRaid(raid.id, commands),
     finish: async (end) => (await api.v2FinishRaid(raid.id, end)).result,
@@ -80,8 +103,6 @@ export function raidDoor(api: Api, raid: RaidView): BattleDoor {
   };
 }
 
-/** The line dropped or nobody answered for the server: what was sent may have been taken all the same. */
-const lineLost = (error: unknown): boolean => !(error instanceof ApiError) || error.code === 'UNREACHABLE' || error.status >= 500;
 /** What the server says to a start it has already taken. */
 const TAKEN: readonly string[] = ['BATTLE_OPEN', 'NOT_SCOUTING'];
 
@@ -89,7 +110,7 @@ const TAKEN: readonly string[] = ['BATTLE_OPEN', 'NOT_SCOUTING'];
  * A battle with nothing at stake. `look` reads the challenge anew. An attack is spent where the server takes the start, so
  * a start whose answer was lost is looked up before another is sent: one press never spends two.
  */
-export function mockDoor(api: Api, fight: Exclude<MockFight, { kind: 'PRACTICE' }>, look: () => Promise<ChallengeView>): BattleDoor {
+export function mockDoor(api: Api, fight: Exclude<MockFight, { kind: 'PRACTICE' | 'LESSON' }>, look: () => Promise<ChallengeView>): BattleDoor {
   /** The battle on the server, once there is one. */
   let table: Pick<MockView, 'id' | 'kind'> | null = null;
   let attacks = fight.kind === 'CHALLENGE' ? fight.view.attacks : null;

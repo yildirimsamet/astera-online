@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { COSMETIC_IDS } from '@astera/rules';
 import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/base2d';
-import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
+import { mutateBase, openBase, ownView, type BaseOp } from '../../services/v2/base.js';
 import { MAX_SEEN, newGemPurchases, seeGemPurchases } from '../../services/v2/gems.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
 import { noteInviteVisit } from '../../services/v2/referrals.js';
@@ -45,7 +45,7 @@ export function registerV2BaseRoutes(app: FastifyInstance, invites: boolean): vo
     const row = await openBase(app.db, req.accountId!, app.clock);
     const stamped = await markSeen(app.db, row, app.clock);
     if (stamped && invites) await noteInviteVisit(app.db, req.accountId!, app.clock.now());
-    return baseView(row, app.clock.now().getTime());
+    return ownView(app.db, row, app.clock.now().getTime());
   });
 
   // The packs paid for and not shown yet: the game celebrates each once, wherever the money was taken (owner 2026-12-23).

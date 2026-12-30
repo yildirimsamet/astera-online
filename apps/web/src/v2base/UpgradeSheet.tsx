@@ -34,6 +34,8 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild,
   const info = infoOf(type, card.level, tree);
   const next = card.next;
   if (!next) return null;
+  // What this level makes the radar read (owner 2026-12-26): its reach is a bar, these are words.
+  const reads = type === 'RADAR_STATION' ? info.notes.filter((n) => n.level === next.level) : [];
   // What changes; what no level changes belongs to Information.
   const view = buildingView(type, card.level, tree, t, { ahead: true });
   const gains = view.bars.filter((b) => b.next !== null);
@@ -74,6 +76,7 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild,
           </>
         )}
         <StatBlock view={view} bars={gains} />
+        {reads.map((n) => <p key={n.key} className="gk-inote" data-tone="self"><Glyph id="eye" />{t(`base2.info.notes.${n.key}`)}</p>)}
         <Arrivals unlocks={info.unlocks} level={next.level} />
       </div>
     </Sheet>

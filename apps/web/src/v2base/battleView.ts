@@ -134,7 +134,7 @@ export function landingMoments(seen: Set<number>, live: LiveRaid): SiegeMoment[]
 function fieldSprite(u: FieldShip, zones: readonly FieldZone[] = []): UnitSprite {
   const raged = u.team === 'ATTACK' && u.jammed === 0 && u.shredTicks === 0 && zones.some((z) => z.capsule === 'RAGE' && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius);
   const sprite: UnitSprite = {
-    idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
+    idx: u.idx, ship: u.ship, ...(u.commander ? { commander: u.commander } : {}), team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
     ...(u.jammed > 0 ? { jammed: true } : {}), ...(u.jammed === 0 && u.shredTicks > 0 ? { shredded: true } : {}), ...(raged ? { raged: true } : {}),
   };
   if (loadedBlow(u, RUN_UP.tiles)) sprite.charged = true;
@@ -236,7 +236,7 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       const u = ships[e.to];
       if (!u) continue;
       const p = world(u.x, u.y);
-      out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y, foe: u.team === 'DEFENSE' });
+      out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y, foe: u.team === 'DEFENSE', ...(u.commander ? { commander: true } : {}) });
       continue;
     }
     if (e.kind === 'OVERLOAD' || e.kind === 'RAISE') {

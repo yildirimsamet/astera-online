@@ -1,4 +1,4 @@
-import { applyWideHold, destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
+import { applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
 import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -45,8 +45,10 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  */
 export interface SiegeMoment {
   kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
-    | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE';
+    | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE' | 'HERO_ACTIVE' | 'HERO_SHOCK';
   id?: string; by?: string; from?: number; to?: number;
+  /** True when the acting or fallen unit is a Commander Ship (heroic detonation/VFX scale). */
+  commander?: boolean;
   /** A building's side in tiles. */
   size?: number;
   /** A heal: how much it mended each ship it reached, rounded. A round landing on a ship: how much it took. */
@@ -120,7 +122,7 @@ export class SiegeWatcher {
       const at = { by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y };
       const was = this.unitHp[u.idx];
       if (was === undefined) out.push({ kind: u.team === 'ATTACK' ? 'LAND' : 'OUT', ...at });
-      else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at, foe: u.team === 'DEFENSE' });
+      else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at, foe: u.team === 'DEFENSE', ...(u.commander ? { commander: true } : {}) });
       else if (u.alive && u.hp < was) out.push({ kind: 'HURT', ...at });
       this.unitHp[u.idx] = u.alive ? u.hp : 0;
     }
@@ -288,14 +290,14 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** Its next blow is loaded (a full Run-up, an Avenger's three fallen): its engines burn longer. */ charged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** Held over a place it cannot have: drawn red. */ barred?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; /** Commander Ship hull when this unit is a flagship (rendered with its dedicated 3D GLB). */ commander?: CommanderHull; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** Its next blow is loaded (a full Run-up, an Avenger's three fallen): its engines burn longer. */ charged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** Held over a place it cannot have: drawn red. */ barred?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
 
 /** A ship whose next blow is loaded: run up all the way (`full` tiles), or enough of its side fallen near it. */
 export const loadedBlow = (u: PartState, full: number): boolean => (u.runUpPct > 0 && u.run >= full) || avenges(u);
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
-    idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
+    idx: u.idx, ship: u.ship, ...(u.commander ? { commander: u.commander } : {}), team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
     ...(u.barrierMax > 0 ? { guard: barrierLeft(u) } : {}), ...(loadedBlow(u, RUN_UP.siegeTiles) ? { charged: true } : {}),
   }));
 }

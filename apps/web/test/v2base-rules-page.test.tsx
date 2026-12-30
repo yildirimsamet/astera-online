@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_MEND, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, RAID_BOOST_PERCENT, REBUILD_SHARE, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
+  AUTO_MEND, KM_REACH, NEW_BASE_SHIELD_MS, PAIR_RAIDS, PRODUCTION_STOP_MS, RAID_BOOST_PERCENT, REBUILD_SHARE, REVENGE_MS, SILENT_SPACE_AFTER_MS, protectionAfterDefence, shieldAfterOwnAttack, starsOf,
 } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
@@ -58,6 +58,8 @@ describe('the rules page', () => {
     expect(en.rules.shield.big).toContain('{{boostPct}}');
     expect(shieldAfterOwnAttack(20 * H, 0)).toBe((20 - f.ownAttackHours) * H);
     expect(f.newHours * H).toBe(NEW_BASE_SHIELD_MS);
+    expect(f.revengeHours * H).toBe(REVENGE_MS);
+    expect(RULE_TOPICS[0].lines, 'the shield\'s one exception').toContain('revenge');
     expect(RULE_TOPICS[0].lines).toContain('fresh');
     expect(starsOf(f.starPct, false)).toBe(1);
     expect(starsOf(f.starPct - 1, false)).toBe(0);
