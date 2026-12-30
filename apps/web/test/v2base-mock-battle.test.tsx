@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { challengeFleet, challengeOf, formationPlaces, stepBattle, type ChallengePick } from '@astera/rules/siege2d';
+import { LESSON_IDS, challengeFleet, challengeOf, formationPlaces, stepBattle, type ChallengePick } from '@astera/rules/siege2d';
 import { ApiError } from '../src/api/client.js';
 import type { ChallengeView, RaidView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { BaseGameContext, type BaseGame, type MockFight } from '../src/v2base/baseGame.js';
+import { bestStars } from '../src/v2base/lessonModel.js';
 import { chooseSide, chooseType, placeAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
@@ -170,7 +171,7 @@ describe('a teaching battle', () => {
   const open = (state = 'open') => {
     localStorage.clear();
     client.setQueryData(['v2', 'base'], { planetId: 'p1' });
-    client.setQueryData(['v2', 'lessons'], { lessons: [{ id: 'TWO_BATTERIES', state, reward: { alloy: 1, crystal: 1, gems: 2 } }] });
+    client.setQueryData(['v2', 'lessons'], { lessons: LESSON_IDS.map((id, k) => ({ id, state: k === 0 ? state : 'locked', reward: { alloy: 61_000, crystal: 62_000, gems: 2 } })) });
     render(<QueryClientProvider client={client}><ToastProvider><MockBattle fight={{ kind: 'LESSON', id: 'TWO_BATTERIES' }} onRefused={onRefused} onDone={onDone} /></ToastProvider></QueryClientProvider>);
   };
   /** Lined up on that side as the standard line-up stands, and fought to its end. */
@@ -218,10 +219,40 @@ describe('a teaching battle', () => {
     open();
     await foughtFrom('E');
     expect(await screen.findByRole('dialog', { name: t('base2.live.victory') })).toBeInTheDocument();
-    expect(tones()).toEqual([['steel', t('base2.mock.again')], ['action', t('base2.mock.back')]]);
+    expect(tones()).toEqual([['steel', t('base2.mock.again')], ['action', t('base2.lessons.take')]]);
     await waitFor(() => { expect(api.v2PassLesson).toHaveBeenCalledOnce(); });
     expect(api.v2PassLesson.mock.calls[0]?.slice(0, 2)).toEqual(['TWO_BATTERIES', { plan: { tick: 0, side: 'E', places: live().places }, commands: [] }]);
     await waitFor(() => { expect(localStorage.getItem('astera.v2.lessonsWon')).toBe('[]'); });
+  });
+  /** Design audit 2026-12-30 (B2): the end of a chapter names what it paid and what it opened, and the key takes it. */
+  it('won first, the result names the reward and the chapter it opened, and leads to them', async () => {
+    api.v2PassLesson.mockResolvedValue({});
+    api.v2Lessons.mockResolvedValue({ lessons: [] });
+    open();
+    await foughtFrom('E');
+    const result = await screen.findByRole('dialog', { name: t('base2.live.victory') });
+    for (const n of ['61,000', '62,000', t('base2.lessons.pays'), t('base2.lessons.opened', { nth: 2, name: t('base2.lessons.items.HAIL.name') })]) expect(result).toHaveTextContent(n);
+    fireEvent.click(screen.getByRole('button', { name: t('base2.lessons.take') }));
+    expect(onDone).toHaveBeenCalledWith('TWO_BATTERIES');
+    expect(bestStars('p1').TWO_BATTERIES).toBeGreaterThan(0);
+  });
+  it('its reward taken before, a win pays nothing and says nothing of one', async () => {
+    open('claimed');
+    await foughtFrom('E');
+    expect(await screen.findByRole('dialog', { name: t('base2.live.victory') })).not.toHaveTextContent(t('base2.lessons.pays'));
+    expect(tones()).toEqual([['steel', t('base2.mock.again')], ['action', t('base2.mock.back')]]);
+  });
+  /** B3: which chapter this is and what one meets there, while the side is chosen; the line-up needs the field to itself. */
+  it('says its name and its situation while the side is chosen', async () => {
+    open();
+    await waitFor(() => { expect(scene.live).not.toBeNull(); });
+    const said = t('base2.lessons.items.TWO_BATTERIES.line');
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.getByText(t('base2.lessons.nth', { nth: 1 }))).toBeInTheDocument();
+    chooseSide(live(), 'E');
+    act(() => { scene.onFrame?.([]); });
+    fireEvent.click(await screen.findByRole('button', { name: t('base2.battle.fromSide') }, soon));
+    expect(screen.queryByText(said)).toBeNull();
   });
   it('won with the line down, it says the win is kept and keeps it', async () => {
     api.v2PassLesson.mockRejectedValue(new ApiError('UNREACHABLE', '', 0));

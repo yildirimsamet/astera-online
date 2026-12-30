@@ -61,7 +61,7 @@ const due = async (who: Commander) => (await t.db.select().from(scheduledEvents)
 const rows = () => t.db.select().from(v2ClanHelps);
 
 describe('what the clan sees', () => {
-  it('is each mate\'s long upgrade, the one that ends first in front, with a name, a building, a level and an end and nothing more', async () => {
+  it('is each mate\'s long upgrade, the one that ends first in front, with a name, a building, a level, an end and what a touch takes off it, and nothing more', async () => {
     const me = await commander('Mira'), kerem = await commander('Kerem'), selin = await commander('Selin'), stranger = await commander('Stranger', false);
     await raise(me, going('own', LONG));
     await raise(kerem, going('a', LONGER), going('b', QUICK));
@@ -70,7 +70,8 @@ describe('what the clan sees', () => {
     const now = t.clock.now().getTime();
     const res = await me.call('GET', '/api/v2/clan/help');
     expect(res.json()).toEqual({ left: 10, max: 10, resetsAt: Date.UTC(2026, 11, 29), opensAt: null, rows: [
-      { name: 'Selin', building: LONG.type, level: LONG.level, endsAt: now + msOf(LONG) }, { name: 'Kerem', building: LONGER.type, level: LONGER.level, endsAt: now + msOf(LONGER) }] });
+      { name: 'Selin', building: LONG.type, level: LONG.level, endsAt: now + msOf(LONG), cutMs: helpMs(msOf(LONG)) },
+      { name: 'Kerem', building: LONGER.type, level: LONGER.level, endsAt: now + msOf(LONGER), cutMs: helpMs(msOf(LONGER)) }] });
     expect(clanBadgeSchema.parse((await me.call('GET', '/api/clan/badge')).json()).help).toBe(2);
     t.later(msOf(LONG));
     expect((await list(me)).rows.map((r) => r.name), 'one that is done is gone, written or not').toEqual(['Kerem']);
@@ -113,6 +114,32 @@ describe('one press', () => {
     await t.tick();
     expect((await t.row(kerem)).doc.econ.buildings.find((b) => b.id === 'a')).toMatchObject({ level: LONG.level });
     expect(await endOf(kerem, 'a')).toBeUndefined();
+  });
+  /** Design audit 2026-12-30: the screen stamps this figure on the row, so it is the very one the upgrade loses. */
+  it('takes off what the list said: less where faster building is researched, and never more than was left', async () => {
+    const me = await commander('Mira'), plain = await commander('Kerem'), quick = await commander('Selin'), ending = await commander('Ada');
+    await raise(plain, going('a', LONG));
+    const quicker = buildSeconds(LONG.type, LONG.level, { BUILD_DRONES: 4 }) * 1000;
+    await t.setHome(quick, { doc: (doc) => ({ ...doc, tree: { BUILD_DRONES: 4 } }) });
+    await raise(quick, going('b', LONG, quicker));
+    await raise(ending, going('c', LONG, 20_000));
+    const listed = (await list(me)).rows;
+    expect(listed.map((r) => [r.name, r.cutMs])).toEqual([['Ada', 20_000], ['Selin', helpMs(quicker)], ['Kerem', helpMs(msOf(LONG))]]);
+    expect(helpMs(quicker)).toBeLessThan(helpMs(msOf(LONG)));
+    const now = t.clock.now().getTime(), answer = await help(me);
+    expect(answer.touched).toEqual(listed);
+    expect(await endOf(plain, 'a')).toBe(now + msOf(LONG) - helpMs(msOf(LONG)));
+    expect(await endOf(quick, 'b')).toBe(now + quicker - helpMs(quicker));
+    expect(await levelOf(ending, 'c')).toBe(LONG.level);
+    expect((await rows()).map((r) => r.reducedMs).sort((a, b) => a - b)).toEqual(listed.map((r) => r.cutMs).sort((a, b) => a! - b!));
+    expect((await help(me)).touched).toEqual([]);
+  });
+  it('tells what it did take off where seconds passed since the list was read', async () => {
+    const me = await commander('Mira'), kerem = await commander('Kerem');
+    await raise(kerem, going('a', LONG, 50_000));
+    expect((await list(me)).rows[0]!.cutMs).toBe(50_000);
+    t.later(15_000);
+    expect((await help(me)).touched).toMatchObject([{ name: 'Kerem', cutMs: 35_000 }]);
   });
   it('touches an upgrade once: a second press costs nothing, the next level is a new one', async () => {
     const me = await commander('Mira'), kerem = await commander('Kerem');

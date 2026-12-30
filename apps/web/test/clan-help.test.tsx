@@ -17,29 +17,32 @@ vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => say }));
 vi.mock('../src/lib/sound.js', async (real) => ({ ...await real<object>(), playSound: cue.playSound }));
 vi.mock('../src/lib/haptics.js', async (real) => ({ ...await real<object>(), haptic: cue.haptic }));
-const { ClanHelp } = await import('../src/screens/ClanHelp.js');
+const { ClanHelp, HELP_ROLL_MS } = await import('../src/screens/ClanHelp.js');
 
 const NOW = Date.UTC(2026, 11, 29, 10), HOUR = 3_600_000;
 const t = i18n.getFixedT('en');
-const row = (name: string, building: string, level: number, hours: number) => ({ name, building, level, endsAt: NOW + hours * HOUR });
+const MINUTE = 60_000;
+const row = (name: string, building: string, level: number, hours: number, cutMs = 2 * MINUTE) => ({ name, building, level, endsAt: NOW + hours * HOUR, cutMs });
 const ROWS = [row('Kerem', 'ALLOY_REFINERY', 12, 1), row('Selin', 'BASTION', 8, 2), row('Kerem', 'SHIPYARD', 6, 5)];
 const view = (over: Partial<ClanHelpView> = {}): ClanHelpView => ({ left: 10, max: 10, resetsAt: NOW + 14 * HOUR, opensAt: null, rows: ROWS, ...over });
 const badge = (help: number): ClanBadge => clanBadgeSchema.parse({ available: true, membership: null, attention: false, attentionCount: 0, clanChatUnread: 0, help });
 
-const open = async (first: ClanHelpView) => {
+const open = async (first: ClanHelpView, matesReadyAt: number | null = null) => {
   api.v2ClanHelp.mockResolvedValue(first);
   api.clanBadge.mockResolvedValue(badge(0));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(keys.clanBadge, badge(3));
-  render(<QueryClientProvider client={client}><ClanHelp /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ClanHelp matesReadyAt={matesReadyAt} /></QueryClientProvider>);
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
   return client;
 };
-const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+/** In short steps: `act` holds React's renders until it ends. */
+const pass = async (ms: number) => { for (let left = ms; left >= 0; left -= 50) await act(async () => { await vi.advanceTimersByTimeAsync(Math.min(left, 50)); }); };
 const items = () => screen.queryAllByRole('listitem');
 const key = (count: number) => screen.getByRole('button', { name: t('clan.help.all', { count }) });
 
-beforeEach(() => { vi.useFakeTimers({ now: NOW }); });
+// A row's time runs on animation frames.
+beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe('the clan’s upgrades', () => {
@@ -73,6 +76,64 @@ describe('the clan’s upgrades', () => {
     expect(screen.getByText(t('clan.help.opens', { time: chipTime(5 * HOUR) }))).toBeTruthy();
     expect(screen.queryByText(t('clan.help.empty'))).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+/** Design audit 2026-12-30 (B6): an empty card while the mates settle in said nothing was waiting, and not why. */
+it('with every mate still settling in, the empty card says when their upgrades come', async () => {
+  await open(view({ rows: [] }), NOW + 11 * HOUR);
+  expect(screen.getByText(t('clan.help.matesSettle', { time: chipTime(11 * HOUR) }))).toBeTruthy();
+  expect(screen.queryByText(t('clan.help.empty'))).toBeNull();
+});
+
+/** Design audit 2026-12-30 (B5): the rows were gone before one saw what the press had done for them. */
+describe('what a press does is seen', () => {
+  const stamps = () => items().map((li) => li.querySelector('.gk-help__cut')?.textContent ?? null);
+  const time = (k: number) => items()[k]!.querySelector('.gk-help__time')!.textContent;
+  it('each row’s time runs down by what was taken off it, then the cut is stamped on it, and only then it goes', async () => {
+    await open(view({ rows: [row('Kerem', 'ALLOY_REFINERY', 12, 5, 7.65 * MINUTE), row('Selin', 'BASTION', 8, 20, 36 * MINUTE)] }));
+    const cut = 7.65 * MINUTE;
+    api.v2HelpClan.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(key(2));
+    expect(stamps()).toEqual([null, null]);
+    expect(screen.getByRole('button', { name: t('clan.help.going', { done: 0, count: 2 }) })).toBeTruthy();
+    await pass(HELP_ROLL_MS / 2);
+    const between = time(0);
+    expect([countdown(5 * HOUR), countdown(5 * HOUR - cut)]).not.toContain(between);
+    await pass(HELP_ROLL_MS / 2);
+    expect(stamps()[0]).toBe(`−${countdown(cut)}`);
+    expect(stamps()[1]).toBeNull();
+    expect(time(0)).toBe(countdown(5 * HOUR - cut - HELP_ROLL_MS));
+    expect(cue.playSound).toHaveBeenCalledWith('landLight', expect.anything());
+    expect(screen.getByRole('button', { name: t('clan.help.going', { done: 1, count: 2 }) })).toBeTruthy();
+    expect(screen.getByText(t('clan.help.left', { left: 9, max: 10 }))).toBeTruthy();
+    await pass(400);
+    expect(stamps()).toEqual([`−${countdown(cut)}`, `−${countdown(36 * MINUTE)}`]);
+  });
+  it('the seal says what the press did take off, not what the list expected; a row it did not reach wears none', async () => {
+    const [first, second] = [row('Kerem', 'ALLOY_REFINERY', 12, 0.02, 50_000), row('Selin', 'BASTION', 8, 20, 36 * MINUTE)] as const;
+    await open(view({ rows: [first, second] }));
+    api.v2HelpClan.mockResolvedValue({ ...view({ rows: [] }), helped: 1, touched: [{ ...first, cutMs: 35_000 }] });
+    api.v2ClanHelp.mockResolvedValue(view({ rows: [] }));
+    fireEvent.click(key(2));
+    await pass(HELP_ROLL_MS + 250);
+    expect(stamps()).toEqual([`−${countdown(35_000)}`, null]);
+  });
+  it('an older server that does not tell the cut: the row goes, and nothing is claimed', async () => {
+    await open(view({ rows: [{ name: 'Kerem', building: 'BASTION', level: 3, endsAt: NOW + HOUR }] }));
+    api.v2HelpClan.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(key(1));
+    await pass(HELP_ROLL_MS + 50);
+    expect(stamps()).toEqual([null]);
+    expect(items()[0]!.hasAttribute('data-going')).toBe(true);
+  });
+  it('however many rows, the whole show stays short', async () => {
+    await open(view({ rows: Array.from({ length: 10 }, (_, k) => row(`M${String(k)}`, 'BASTION', k + 2, k + 1)) }));
+    api.v2HelpClan.mockResolvedValue({ ...view({ rows: [] }), helped: 10 });
+    api.v2ClanHelp.mockResolvedValue(view({ rows: [] }));
+    fireEvent.click(key(10));
+    await pass(2_300);
+    expect(items()).toHaveLength(0);
   });
 });
 

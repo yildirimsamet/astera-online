@@ -12,6 +12,7 @@ import { useModelScale } from './modelScale.js';
 import { MOTHER_SHIP_LENGTH } from './pirateArt.js';
 import { MOTHER_HULLS, PIRATE_HULL, centred, extentBelow, foeOf, pirateFormation, pirateYaw, type PirateFormation } from './pirateFormation.js';
 import { toWorld, type Vec3Tuple } from './scene.js';
+import { useTagEdge } from './tagEdge.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
 import './pirateFleet.css';
@@ -95,6 +96,8 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
   };
   const left = fleet.leavesAt.getTime() - now;
   const time = left > 0 ? countdown(left) : t('base2.pirate.leavesAfter');
+  const words = useRef<HTMLSpanElement>(null);
+  useTagEdge(at, words);
   return (
     <group position={at} name="pirate-fleet">
       <group ref={heading} scale={scale}>
@@ -112,7 +115,7 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
           aria-label={left > 0 ? `${fleet.name} · ${t('base2.pirate.leaves', { time })}` : `${fleet.name} · ${time}`}
           onClick={(event) => { event.stopPropagation(); markHit(); onSelect(); }}>
           <span className="pirate-tag__mark" aria-hidden="true"><Glyph id="pirate" /></span>
-          <span className="pirate-tag__name" aria-hidden="true"><span>{fleet.name}</span><span className="gk-num">{time}</span></span>
+          <span ref={words} className="pirate-tag__name" aria-hidden="true"><span>{fleet.name}</span><span className="gk-num">{time}</span></span>
         </button>
       </Html>}
     </group>

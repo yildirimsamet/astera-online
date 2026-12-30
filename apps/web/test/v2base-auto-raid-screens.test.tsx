@@ -9,6 +9,8 @@ import { keys } from '../src/api/keys.js';
 import { raidLogSchema, type BaseViewWire, type RaidLogEntry, type RaidView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { ThreadFocus } from '../src/galaxy/FocusPanel.js';
+import { MOTHER_SHIP_ART } from '../src/galaxy/pirateArt.js';
+import { planetArt } from '../src/ui/assets.js';
 import { FoughtCall, OrbitCall, OrbitPill } from '../src/v2base/OrbitCall.js';
 import { planetView } from './fixtures.js';
 
@@ -146,6 +148,24 @@ describe('the result', () => {
     expect(onOpen).toHaveBeenCalledOnce();
     await userEvent.click(within(card).getByRole('button', { name: t('slot.dismiss') }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+  /** Design audit 2026-12-30 (B11): it was words alone. */
+  it('shows whose base or fleet it was and how it went: the world and its stars, or the mother ship and who won', () => {
+    const face = () => {
+      const card = screen.getByRole('region', { name: t('base2.auto.fought') });
+      return { art: card.querySelector('img')?.getAttribute('src'), stars: [...card.querySelectorAll('.gk-stars__star')].map((s) => s.getAttribute('data-on')), won: card.querySelector('[data-won]')?.getAttribute('data-won') };
+    };
+    render(<FoughtCall entry={entry()} onOpen={vi.fn()} onClose={vi.fn()} />);
+    expect(face()).toEqual({ art: planetArt('p1'), stars: ['true', 'true', 'false'], won: 'true' });
+    cleanup();
+    render(<FoughtCall entry={entry({ result: { stars: 0, percent: 31 } })} onOpen={vi.fn()} onClose={vi.fn()} />);
+    expect(face()).toMatchObject({ stars: ['false', 'false', 'false'], won: 'false' });
+    for (const won of [true, false]) {
+      cleanup();
+      render(<FoughtCall entry={entry({ pirate: true, neutral: true, result: { won } })} onOpen={vi.fn()} onClose={vi.fn()} />);
+      expect(face()).toEqual({ art: MOTHER_SHIP_ART, stars: [], won: String(won) });
+      expect(document.body).toHaveTextContent(t(won ? 'base2.pirate.logWon' : 'base2.pirate.logLost'));
+    }
   });
   it('opens on the raid\'s own end screen: stars, loot, ships, and the battle to watch', async () => {
     const onWatch = vi.fn(), onDone = vi.fn();

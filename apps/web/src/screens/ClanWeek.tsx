@@ -41,22 +41,20 @@ export function useClanWeek(enabled: boolean) {
 
 interface Step { week: number; step: number }
 interface Taking { take: (step: Step) => void; taking: Step | null; gift: ReactNode }
-/** A reward taken: asked for once however often the key is pressed. One with gems pours them; the others say what came. */
+/** A reward taken: asked for once however often the key is pressed. It is opened and poured, gems or not (design audit 2026-12-30, UI-06). */
 function useTake(): Taking {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
   const say = useToast();
   const asked = useRef(false);
-  const [gems, setGems] = useState<{ gems: number; line: string } | null>(null);
+  const [paid, setPaid] = useState<{ alloy: number; crystal: number; gems: number } | null>(null);
   const claim = useMutation({
     mutationFn: api.v2TakeClanStep,
     networkMode: 'always',
     onSuccess: ({ granted, week }) => {
       client.setQueryData<ClanWeekView>(keys.v2ClanWeek, week);
-      const line = t('rewards.granted', { alloy: compact(granted.alloy), crystal: compact(granted.crystal) });
-      if (granted.gems > 0) setGems({ gems: granted.gems, line });
-      else { playSound('unseal'); say(line); }
+      setPaid(granted);
     },
     onError: (error) => {
       // Taken on another phone, or the week is over: the page, read again, says so.
@@ -75,7 +73,7 @@ function useTake(): Taking {
       claim.mutate(step);
     },
     taking: claim.isPending ? claim.variables : null,
-    gift: gems && <RewardGems gems={gems.gems} title={t('clan.week.title')} line={gems.line} onDone={() => { setGems(null); }} />,
+    gift: paid && <RewardGems gems={paid.gems} cargo={paid} title={t('clan.week.title')} onDone={() => { setPaid(null); }} />,
   };
 }
 

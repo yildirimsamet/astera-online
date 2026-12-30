@@ -228,7 +228,7 @@ export function CoachMark({
  * its own row. It beats only for an enemy: a card that always moves is a card nobody reads.
  */
 export function ContextCard({
-  tone, glyph, eyebrow, title, timer, children, actions, tools, onDismiss, dismissLabel, onFold, foldLabel, inline = false,
+  tone, glyph, eyebrow, title, timer, children, actions, tools, onDismiss, dismissLabel, onFold, foldLabel, inline = false, art,
 }: {
   tone: TimerTone;
   glyph: GlyphId;
@@ -249,11 +249,14 @@ export function ContextCard({
   foldLabel?: string;
   /** Its one press beside the title, not on a row of its own: a short card for a call that waits (owner 2026-12-18). */
   inline?: boolean;
+  /** A picture of what it is about, over the whole height, in the place of the ring: a card without a clock (design audit 2026-12-30). */
+  art?: string;
 }) {
   return (
-    <section aria-label={eyebrow} data-tone={tone} {...(inline ? { 'data-inline': '' } : {})} className={`gk-ccard gk-cut gk-cut--${tone}`}>
+    <section aria-label={eyebrow} data-tone={tone} {...(inline ? { 'data-inline': '' } : {})} {...(art === undefined ? {} : { 'data-art': '' })} className={`gk-ccard gk-cut gk-cut--${tone}`}>
+      {art !== undefined && <span className="gk-ccard__art"><img src={art} alt="" draggable={false} /></span>}
       <div className="gk-ccard__head">
-        <Timer remaining={timer?.remaining ?? 0} total={timer?.total ?? 0} glyph={glyph} tone={tone} beat={tone === 'hostile'} />
+        {art === undefined && <Timer remaining={timer?.remaining ?? 0} total={timer?.total ?? 0} glyph={glyph} tone={tone} beat={tone === 'hostile'} />}
         <span className="gk-ccard__heading">
           <span className="gk-label gk-ccard__eyebrow">{eyebrow}</span>
           {timer?.text !== undefined && <span className="gk-ccard__time gk-display gk-num">{timer.text}</span>}

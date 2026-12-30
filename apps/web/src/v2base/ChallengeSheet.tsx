@@ -46,11 +46,13 @@ type Reward = NonNullable<ReturnType<typeof rewardOf>>;
  * THE WEEKLY CHALLENGE (C3). One base for everyone, a fleet on loan, three attacks that count and practice without end.
  * Read in one look: how many attacks are left, what fleet they take and how well they did; the presses stand at the thumb.
  */
-export function ChallengeSheet({ now, page, lesson, onPage, onFight, onWatch, onClose }: {
+export function ChallengeSheet({ now, page, lesson, take, onPage, onFight, onWatch, onClose }: {
   now: number;
   page: ChallengePage;
   /** The chapter the page opens on; the next one to win unless said. */
   lesson?: LessonId | null | undefined;
+  /** A chapter just won, whose reward is taken without another press. */
+  take?: LessonId | null | undefined;
   onPage: (page: ChallengePage) => void;
   onFight: (fight: MockFight) => void;
   onWatch: (id: string, back: ChallengePage) => void;
@@ -69,7 +71,7 @@ export function ChallengeSheet({ now, page, lesson, onPage, onFight, onWatch, on
   /** The gems on their way to the counter, and the week they came from: its reward is not offered again. */
   const [paid, setPaid] = useState<Reward | null>(null);
   const [taken, setTaken] = useState<number | null>(null);
-  const lessons = useLessonsPage(page === 'LESSONS', onFight, lesson);
+  const lessons = useLessonsPage(page === 'LESSONS', onFight, lesson, take);
   const head = { kit: { tone: 'self' as const, art: V2_ART.challenge }, title: t(page === 'LESSONS' ? 'base2.lessons.title' : 'base2.challenge.title'), detents: ['full'] as const, fill: true, onClose };
   const pages = <Choices size="sm" label={t('base2.lessons.pages')} value={page === 'LESSONS' ? 'LESSONS' : 'WEEK'} onChange={(next) => { onPage(next === 'LESSONS' ? 'LESSONS' : 'ATTACK'); }}
     options={[{ id: 'LESSONS', label: t('base2.lessons.title') }, { id: 'WEEK', label: t('base2.lessons.weekly') }]} />;

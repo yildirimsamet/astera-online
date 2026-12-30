@@ -6,7 +6,7 @@ import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
 import { useToast } from '../ui/Toast.js';
-import { sendWon, waitingWon } from './lessonModel.js';
+import { sendWon, waitingWon, type Lesson } from './lessonModel.js';
 
 export const homePlanet = (qc: QueryClient): string | undefined => qc.getQueryData<BaseViewWire>(keys.v2Base)?.planetId;
 
@@ -41,13 +41,18 @@ export function useLessons(enabled = true) {
   return useQuery({ ...lessonsRead(api, qc, onRefused), enabled, staleTime: () => (waits() ? 0 : 60_000), refetchInterval: () => (waits() ? AGAIN_MS : false) });
 }
 
-/** Take a won lesson's reward. A lost answer may have paid: the balance and the list are read again either way. */
-export function useClaimLesson() {
+/**
+ * Take a won lesson's reward. A lost answer may have paid: the balance and the list are read again either way. What the answer
+ * does is given here, not with the press: the row that asked may be drawn anew before it comes.
+ */
+export function useClaimLesson(on: { paid: (id: LessonId, reward: Lesson['reward']) => void; refused: (error: Error) => void }) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: LessonId) => api.v2ClaimLesson(id),
     networkMode: 'always',
+    onSuccess: ({ granted }, id) => { on.paid(id, granted); },
+    onError: on.refused,
     onSettled: () => { for (const queryKey of [keys.v2Base, keys.v2Lessons]) void qc.invalidateQueries({ queryKey }); },
   });
 }

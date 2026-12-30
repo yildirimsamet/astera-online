@@ -65,7 +65,7 @@ import { serverNow } from '../lib/clock.js';
 import { techOf } from '../lib/navigation.js';
 import { launchFault } from '../lib/faults.js';
 import { full, signed } from '../lib/format.js';
-import { duration, minutesUntil, useNow } from '../lib/time.js';
+import { chipTime, duration, minutesUntil, useNow } from '../lib/time.js';
 import { useWorld } from '../api/world.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
@@ -863,11 +863,13 @@ function ClanOverview({
   const baseGame = useBaseGame() !== null;
   const now = useNow(30_000);
   const history = events.data?.pages.flatMap((page) => page.events) ?? [];
+  /** All but one settling in: that one is the reader (a reader who settles in is told so first), and no mate can be helped yet. */
+  const settling = home.members.filter((member) => !member.mature).map((member) => member.matureAt.getTime());
 
   return (
     <div className="gk-clan__parts">
       {baseGame && <ClanWeek clanId={home.clan.id} tag={home.clan.tag} />}
-      {baseGame && <ClanHelp />}
+      {baseGame && <ClanHelp matesReadyAt={settling.length > 0 && settling.length === home.members.length - 1 ? Math.min(...settling) : null} />}
       <ClanSeats members={home.members} now={now} />
 
       {!baseGame && (!home.clan.mature ? (
@@ -1084,13 +1086,9 @@ function ClanSeats({ members, now }: { members: readonly Member[]; now: number }
               title={member.username} className="gk-seat" {...(member.role === 'LEADER' ? { 'data-leader': '' } : {})}>
               <span className="gk-seat__coin gk-num" aria-hidden="true">{initial}</span>
               <span className="gk-seat__name">{member.username}</span>
-              <span className="gk-seat__state" data-tone={member.mature ? 'self' : 'plain'}>
-                {member.role === 'LEADER'
-                  ? t('clan.seats.leader')
-                  : member.mature
-                    ? t('clan.seats.ready')
-                    : duration(minutesUntil(member.matureAt, now))}
-              </span>
+              {member.role === 'LEADER' || member.mature
+                ? <span className="gk-seat__state" data-tone={member.mature ? 'self' : 'plain'}>{t(member.role === 'LEADER' ? 'clan.seats.leader' : 'clan.seats.ready')}</span>
+                : <span className="gk-seat__state" data-settling="">{t('clan.seats.settling')}<b className="gk-num">{chipTime(member.matureAt.getTime() - now)}</b></span>}
             </li>
           );
         })}
@@ -1254,16 +1252,16 @@ function ClanMembers({
                         {t('base2.friendly.title')}
                       </GameButton>
                     ) : null}
-                    {leads ? <>
-                      <GameButton size="sm" glyph="up" spoken={t('clan.members.transferTo', { name: member.username })}
+                    {leads ? <span className="gk-crewlist__lead">
+                      <GameButton size="sm" tone="ghost" spoken={t('clan.members.transferTo', { name: member.username })}
                         onPress={() => { setConfirm({ kind: 'leadership', member }); }}>
                         {t('clan.members.transfer')}
                       </GameButton>
-                      <GameButton size="sm" glyph="close" spoken={t('clan.members.removeName', { name: member.username })}
+                      <GameButton size="sm" tone="ghost" spoken={t('clan.members.removeName', { name: member.username })}
                         onPress={() => { setConfirm({ kind: 'kick', member }); }}>
                         {t('clan.members.remove')}
                       </GameButton>
-                    </> : null}
+                    </span> : null}
                   </span>
                 ) : null}
               </li>

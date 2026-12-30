@@ -8,7 +8,7 @@ import { keys } from '../src/api/keys.js';
 import type { ChallengeView, LessonsView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import type { ChallengePage } from '../src/v2base/baseGame.js';
-import { keepWon } from '../src/v2base/lessonModel.js';
+import { keepStars, keepWon } from '../src/v2base/lessonModel.js';
 
 /** The teaching battles on the challenge's screen (v2 growth phase 11): what is shut, open and won, what is lent, and one reward each. */
 const say = vi.hoisted(() => vi.fn());
@@ -26,18 +26,18 @@ const name = (k: number) => t(`base2.lessons.items.${LESSON_IDS[k]!}.name`);
 const row = (k: number) => screen.getByText(name(k)).closest('li')!;
 const onFight = vi.fn();
 
-function Paged({ lesson }: { lesson?: LessonId | undefined }) {
+function Paged({ lesson, take }: { lesson?: LessonId | undefined; take?: LessonId | undefined }) {
   const [page, setPage] = useState<ChallengePage>('LESSONS');
-  return <ChallengeSheet now={Date.parse('2026-12-24T06:00:00.000Z')} page={page} lesson={lesson} onPage={setPage} onFight={onFight} onWatch={vi.fn()} onClose={() => undefined} />;
+  return <ChallengeSheet now={Date.parse('2026-12-24T06:00:00.000Z')} page={page} lesson={lesson} take={take} onPage={setPage} onFight={onFight} onWatch={vi.fn()} onClose={() => undefined} />;
 }
-const open = (view: LessonsView | null, cached = view, lesson?: LessonId) => {
+const open = (view: LessonsView | null, cached = view, lesson?: LessonId, take?: LessonId) => {
   if (view) api.v2Lessons.mockResolvedValue(view);
   api.v2Challenge.mockResolvedValue(week);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(keys.v2Challenge, week);
   client.setQueryData(keys.v2Base, { planetId: 'p1' });
   if (cached) client.setQueryData(keys.v2Lessons, cached);
-  render(<QueryClientProvider client={client}><Paged lesson={lesson} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><Paged lesson={lesson} take={take} /></QueryClientProvider>);
   return client;
 };
 const fightKey = () => screen.getByRole('button', { name: new RegExp(`^${t('base2.live.attack')}`) });
@@ -67,7 +67,7 @@ describe('the list', () => {
   it('a shut one says which to win first, and cannot be fought', () => {
     open(list('open'));
     fireEvent.click(within(row(2)).getByRole('button'));
-    expect(row(2)).toHaveTextContent(t('base2.lessons.first', { name: name(1) }));
+    expect(row(2)).toHaveTextContent(t('base2.lessons.first', { nth: 2 }));
     expect(fightKey()).toBeDisabled();
     fireEvent.click(within(row(0)).getByRole('button'));
     expect(fightKey()).toBeEnabled();
@@ -91,6 +91,61 @@ describe('the list', () => {
     open(null);
     fireEvent.click(await screen.findByRole('button', { name: t('base2.retry') }));
     expect(await screen.findByText(name(0))).toBeInTheDocument();
+  });
+});
+
+/** Design audit 2026-12-30 (B1): a chapter shows who waits there, and how it went. */
+describe('a chapter\'s row', () => {
+  const pictures = (k: number) => [...row(k).querySelectorAll('.v2-lesson__face img')].map((i) => i.getAttribute('src'));
+  it('shows the enemy that stands in it, shut or open', () => {
+    open(list('open'));
+    for (let k = 0; k < 6; k++) expect(pictures(k).length, String(k)).toBeGreaterThan(0);
+    expect(new Set(LESSON_IDS.map((_, k) => pictures(k).join())).size).toBe(6);
+  });
+  it('a shut one says in its own row which to win first', () => {
+    open(list('open'));
+    expect(row(1)).toHaveTextContent(t('base2.lessons.first', { nth: 1 }));
+    expect(row(5)).toHaveTextContent(t('base2.lessons.first', { nth: 5 }));
+    expect(row(0)).not.toHaveTextContent(t('base2.lessons.first', { nth: 1 }));
+  });
+  it('a won one wears its best stars; won on another phone, it says only that it is won', () => {
+    keepStars('p1', 'TWO_BATTERIES', 2);
+    open(list('claimed', 'claimed', 'open'));
+    expect(within(row(0)).getByText(t('base2.live.starsOf', { stars: 2 }))).toBeInTheDocument();
+    expect(row(1).querySelector('.gk-stars')).toBeNull();
+    expect(row(1).querySelector('.v2-lesson__sub')).toHaveTextContent(t('base2.lessons.states.claimed'));
+  });
+});
+
+/** Design audit 2026-12-30 (B2): "Take the reward" on the result leads here, and the reward opens by itself. */
+describe('come for the reward', () => {
+  it('it is taken without another press, once, and the list then stands on the next chapter', async () => {
+    api.v2ClaimLesson.mockResolvedValue({ granted: { alloy: 150, crystal: 90, gems: 2 }, lessons: list('claimed', 'open') });
+    open(list('passed', 'open'), undefined, undefined, 'TWO_BATTERIES');
+    api.v2Lessons.mockResolvedValue(list('claimed', 'open'));
+    expect(await screen.findByText(new RegExp(`^2 gems fly: .*${name(0)}`))).toBeInTheDocument();
+    expect(api.v2ClaimLesson).toHaveBeenCalledOnce();
+    await waitFor(() => { expect(row(1)).toHaveAttribute('data-on'); });
+  });
+  it('is not taken from one who did not come for it', async () => {
+    open(list('passed', 'open'));
+    await act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
+    expect(screen.getByRole('button', { name: t('rewards.claim') })).toBeEnabled();
+    expect(api.v2ClaimLesson).not.toHaveBeenCalled();
+  });
+  it('waits for the server to know the win', async () => {
+    api.v2ClaimLesson.mockResolvedValue({ granted: { alloy: 150, crystal: 90, gems: 2 }, lessons: list('claimed', 'open') });
+    const client = open(list('open'), undefined, undefined, 'TWO_BATTERIES');
+    expect(api.v2ClaimLesson).not.toHaveBeenCalled();
+    act(() => { client.setQueryData(keys.v2Lessons, list('passed', 'open')); });
+    await waitFor(() => { expect(api.v2ClaimLesson).toHaveBeenCalledOnce(); });
+  });
+  it('refused, it stands there to be pressed', async () => {
+    api.v2ClaimLesson.mockRejectedValue(new ApiError('UNDER_ATTACK', '', 409));
+    open(list('passed', 'open'), undefined, undefined, 'TWO_BATTERIES');
+    await waitFor(() => { expect(say).toHaveBeenCalledWith('refused', 'error'); });
+    expect(api.v2ClaimLesson).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: t('rewards.claim') })).toBeEnabled();
   });
 });
 

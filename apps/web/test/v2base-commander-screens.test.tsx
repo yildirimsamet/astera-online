@@ -5,6 +5,7 @@ import { commanderPromotionCost, starterBase, xpForNextCommanderLevel, type Base
 import { keys } from '../src/api/keys.js';
 import i18n from '../src/i18n/index.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
+import { ABILITY_ART, COMMANDER_PORTRAIT } from '../src/v2base/commanderRunway.js';
 import { outcomeOf } from '../src/v2base/outcome.js';
 import { RaidEnd } from '../src/v2base/RaidEnd.js';
 import { ToastProvider } from '../src/ui/Toast.js';
@@ -144,30 +145,52 @@ describe('the launch', () => {
   const mine: CommanderState = { hull: 'AKINCI', level: 2, xp: 0 };
   const send = (count: number) => i18n.t('base2.launch.send', { count });
 
-  it('stands first and is counted with the fleet', () => {
+  const card = () => document.querySelector<HTMLElement>('[data-commander-goes]');
+
+  /** Design audit 2026-12-30 (B9): it was one of the ship cards; it has its own, over them. */
+  it('has its own card over the ships: picture, name, level and ability; the ships keep theirs', () => {
     const cards = open(base(mine), { SWARM: 3 });
-    expect(cards[0]!.textContent).toContain('Raider');
+    expect(cards).toHaveLength(1);
+    expect(card()!.compareDocumentPosition(cards[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const word of ['Raider', 'Level 2', 'Blitz Salvo']) expect(within(card()!).getByText(word)).toBeInTheDocument();
+    expect([...card()!.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(expect.arrayContaining([COMMANDER_PORTRAIT.AKINCI, ABILITY_ART.AKINCI]));
+  });
+
+  it('is taken along unless the player leaves it, and is counted with the fleet', () => {
+    open(base(mine), { SWARM: 3 });
+    const take = within(card()!).getByRole('switch', { name: /Take it on the raid/ });
+    expect(take).toBeChecked();
+    expect(take.textContent).toContain('Burns no fuel');
     expect(document.body.textContent).toContain(send(4));
+    fireEvent.click(take);
+    expect(take).not.toBeChecked();
+    expect(take.textContent).toContain('Stays at the base');
+    expect(document.body.textContent).toContain(send(3));
   });
 
   it('stays home alone: closed, with the reason', () => {
     const cards = open(base(mine), { SWARM: 1 });
-    const minus = cards[1]!.querySelector('.gk-unit__minus')!;
+    const minus = cards[0]!.querySelector('.gk-unit__minus')!;
     fireEvent.pointerDown(minus);
     fireEvent.pointerUp(minus);
     fireEvent.click(minus);
-    expect(cards[0]!.textContent).toContain('It cannot go alone');
+    const take = within(card()!).getByRole('switch');
+    expect(take).toHaveAttribute('aria-disabled', 'true');
+    expect(take).not.toBeChecked();
+    expect(take.textContent).toContain('It cannot go alone');
     expect(document.body.textContent).not.toContain(send(1));
   });
 
   it('is closed while it is on another raid', () => {
-    const cards = open(base(mine, true, true), { SWARM: 3 });
-    expect(cards[0]!.textContent).toContain('on another raid');
+    open(base(mine, true, true), { SWARM: 3 });
+    expect(within(card()!).getByRole('switch').textContent).toContain('on another raid');
+    fireEvent.click(within(card()!).getByRole('switch'));
     expect(document.body.textContent).toContain(send(3));
   });
 
   it('is not there before one is chosen', () => {
-    expect(open(base(), { SWARM: 3 })[0]!.textContent).not.toContain('Raider');
+    open(base(), { SWARM: 3 });
+    expect(card()).toBeNull();
   });
 });
 

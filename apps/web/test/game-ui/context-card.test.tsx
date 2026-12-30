@@ -23,6 +23,13 @@ const card = (props: Partial<Parameters<typeof ContextCard>[0]> = {}) => render(
 );
 
 describe('the context card', () => {
+  it('with a picture shows what it is about in the place of the ring', () => {
+    card({ art: '/a.webp' });
+    const face = screen.getByRole('region', { name: 'Gelen saldırı' });
+    expect(face.querySelector('.gk-ccard__art img')).toHaveAttribute('src', '/a.webp');
+    expect(face.querySelector('.gk-timer__ring')).toBeNull();
+  });
+
   it('is a region named by what it is, in the colour of whose it is', () => {
     card();
     const region = screen.getByRole('region', { name: 'Gelen saldırı' });

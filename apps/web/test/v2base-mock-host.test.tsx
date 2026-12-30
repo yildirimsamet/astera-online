@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useContext, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { challengeOf } from '@astera/rules/siege2d';
+import { challengeOf, type LessonId } from '@astera/rules/siege2d';
 import type { ChallengeView, ReplayView } from '../src/api/v2Schemas.js';
 import { galaxyCover } from '../src/lib/galaxyCover.js';
-import { BaseScreenContext, useBaseGame, type MockFight } from '../src/v2base/baseGame.js';
+import { BaseScreenContext, useBaseGame, type ChallengeAsk, type MockFight } from '../src/v2base/baseGame.js';
 import type { Refusal } from '../src/v2base/useBaseCommand.js';
 
 /** The base game's host holds the battles with nothing at stake as it holds a raid's (C3): over everything, and back where they were chosen. */
@@ -15,9 +15,10 @@ vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => say }));
 vi.mock('../src/v2base/BaseScene.js', () => ({ BaseScene: () => null }));
 vi.mock('../src/v2base/GemPurchases.js', () => ({ GemPurchases: () => null }));
-vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ challengeAsk }: { challengeAsk?: string | null }) => <p>{`base, challenge ${challengeAsk ?? 'shut'}`}</p> }));
-vi.mock('../src/v2base/MockBattle.js', () => ({ MockBattle: ({ fight, onRefused, onDone }: { fight: MockFight; onRefused: (r: Refusal) => void; onDone: () => void }) => <>
-  <button type="button" onClick={onDone}>{`mock ${fight.kind}`}</button>
+vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ challengeAsk }: { challengeAsk?: ChallengeAsk | null }) => <p>{`base, challenge ${typeof challengeAsk === 'object' && challengeAsk ? `take ${challengeAsk.take}` : challengeAsk ?? 'shut'}`}</p> }));
+vi.mock('../src/v2base/MockBattle.js', () => ({ MockBattle: ({ fight, onRefused, onDone }: { fight: MockFight; onRefused: (r: Refusal) => void; onDone: (take?: LessonId) => void }) => <>
+  <button type="button" onClick={() => { onDone(); }}>{`mock ${fight.kind}`}</button>
+  <button type="button" onClick={() => { onDone('HAIL'); }}>take</button>
   <button type="button" onClick={() => { onRefused({ code: 'FRIENDLY_LIMIT', params: { until: '2026-12-24T18:30:00.000Z' } }); }}>refuse</button></> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
 
@@ -59,6 +60,13 @@ describe('a battle with nothing at stake over the base', () => {
     press('open LESSON');
     press('mock LESSON');
     expect(await screen.findByText('base, challenge LESSONS')).toBeInTheDocument();
+  });
+  it('a teaching battle just won leads to its reward', async () => {
+    host();
+    await screen.findByText('base, challenge shut');
+    press('open LESSON');
+    press('take');
+    expect(await screen.findByText('base, challenge take HAIL')).toBeInTheDocument();
   });
   it('a friendly battle ends where the commander stood', async () => {
     host();

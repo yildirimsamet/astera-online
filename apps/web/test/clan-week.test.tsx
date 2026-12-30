@@ -25,7 +25,7 @@ vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => say }));
 vi.mock('../src/lib/sound.js', async (real) => ({ ...await real<object>(), playSound: cue.playSound }));
 vi.mock('../src/lib/haptics.js', async (real) => ({ ...await real<object>(), haptic: cue.haptic }));
-vi.mock('../src/v2base/RewardGems.js', () => ({ RewardGems: ({ gems }: { gems: number }) => <p data-testid="gems">{gems}</p> }));
+vi.mock('../src/v2base/RewardGems.js', () => ({ RewardGems: ({ gems, cargo }: { gems: number; cargo?: { alloy: number; crystal: number } }) => <p data-testid="gift">{`${String(gems)} gems, ${String(cargo?.alloy)} alloy, ${String(cargo?.crystal)} crystal`}</p> }));
 const { ClanWeek, ClanWeekLeft } = await import('../src/screens/ClanWeek.js');
 
 const WEEK = challengeWeek(Date.UTC(2026, 11, 29, 10)), { startsAt, endsAt } = challengeWindow(WEEK);
@@ -123,7 +123,9 @@ describe('a reward', () => {
     expect(api.v2TakeClanStep.mock.calls.map(([body]) => body as unknown)).toEqual([{ week: WEEK, step: 0 }]);
     api.v2ClanWeek.mockResolvedValue(after);
     await act(async () => { answer({ granted: { ...PAY, gems: 0 }, week: after }); await vi.advanceTimersByTimeAsync(0); });
-    expect(say).toHaveBeenCalledWith(t('rewards.granted', { alloy: '900', crystal: '900' }));
+    // B4 (design audit 2026-12-30): without gems it is opened like any reward, not told in a passing line.
+    expect(screen.getByTestId('gift')).toHaveTextContent('0 gems, 900 alloy, 900 crystal');
+    expect(say).not.toHaveBeenCalled();
     expect(step(2).getAttribute('aria-pressed')).toBe('true');
     expect(step(1).getAttribute('aria-label')).toContain(t('clan.week.states.TAKEN'));
   });
@@ -133,7 +135,7 @@ describe('a reward', () => {
     api.v2TakeClanStep.mockResolvedValue({ granted: { ...PAY, gems: 5 }, week: { here: here({ points: 48, steps: states('TAKEN', 'TAKEN', 'TAKEN', 'TAKEN') }), owed: [] } });
     fireEvent.click(take());
     await pass(0);
-    expect(screen.getByTestId('gems').textContent).toBe('5');
+    expect(screen.getByTestId('gift')).toHaveTextContent('5 gems, 900 alloy, 900 crystal');
     expect(say).not.toHaveBeenCalled();
   });
   it('taken on another phone is no error; any other refusal is told', async () => {
