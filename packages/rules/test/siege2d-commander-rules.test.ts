@@ -204,10 +204,10 @@ describe('two Commander Ships find each other in a full fleet (2026-12-30)', () 
     for (const formation of ['STANDARD', 'PINCER', 'FORTRESS'] as const) for (const attacks of [true, false]) {
       const s = attacks ? duel(by, to, size, formation) : duel(to, by, size, formation);
       const me = shipOf(s, attacks ? 'ATTACK' : 'DEFENSE'), foe = shipOf(s, attacks ? 'DEFENSE' : 'ATTACK');
-      let hit = false;
-      fieldTo(s, () => (hit ||= s.field.events.some((e) => e.kind === 'HIT' && e.by === me.idx && e.to === foe.idx)));
+      let hits = 0;
+      fieldTo(s, () => s.field.events.some((e) => e.kind === 'HIT' && e.by === me.idx && e.to === foe.idx) && ++hits > 0);
       fought++;
-      if (hit) met++;
+      if (hits > 0) met++;
       else expect(me.alive, `${formation} ${String(attacks)}: it never got there`).toBe(false);
     }
     expect(met, `${String(met)} of ${String(fought)}`).toBeGreaterThanOrEqual(fought / 2);

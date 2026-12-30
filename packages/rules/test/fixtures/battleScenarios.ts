@@ -68,7 +68,7 @@ export const BATTLE_SCENARIOS: Record<string, () => BattleInput> = {
 
 /** `fieldAndSiege` with a Commander Ship on one side or on both, the raider's using its ability by itself (phase 14). */
 const withShips = (attacker: CommanderHull | null, defender: CommanderHull | null) => (): BattleInput => ({
-  ...BATTLE_SCENARIOS['fieldAndSiege']!(), autoCommanderFrom: 0,
+  ...BATTLE_SCENARIOS.fieldAndSiege!(), autoCommanderFrom: 0,
   ...(attacker ? { attackerCommander: { hull: attacker, level: 5 } } : {}), ...(defender ? { defenderCommander: { hull: defender, level: 5 } } : {}),
 });
 export const ONE_SHIP_SCENARIOS: Record<string, () => BattleInput> = {

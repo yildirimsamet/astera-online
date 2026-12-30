@@ -72,8 +72,8 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean, throu
     heap.pop();
     if (d > dist[i]!) continue;
     const x = i % N, y = (i - x) / N;
-    for (let k = 0; k < STEPS.length; k++) {
-      const dx = STEPS[k]![0], dy = STEPS[k]![1], nx = x + dx, ny = y + dy;
+    for (const [dx, dy] of STEPS) {
+      const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
       const n = ny * N + nx, diagonal = dx !== 0 && dy !== 0;
       // No step costs less than this one: the tile is as near already (CPU, EN-19: most looks end here).

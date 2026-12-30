@@ -98,7 +98,7 @@ finish the review's remaining regression gates before calling the release ready.
 
 One release carries ten migrations, battle engine v5.3 and two operator commands. Order:
 
-1. Pick the moment by "A new battle engine" in section 11: the engine goes from v5.0 to v5.3.
+1. The engine goes from v5.0 to v5.3 ("A new battle engine" in section 11). The day is the owner's word, see below; no battle may run at the switch.
 2. Back up, then migrate with the new image while the old APIs serve. All ten are applied in one transaction. They add
    tables, columns and an enum value and widen two checks (`neutral_planet_state.tier`, `planets_controller_kind_check`);
    nothing is dropped or rewritten. The second check scans `planets`.
@@ -113,7 +113,11 @@ Engine v5.3 changes the siege: ships and guns fire rounds that fly over the base
 so a round can arrive after its gun is gone and a target falls later than it was shot at. The field phase of a battle without a
 Commander Ship is v5.1's, tick for tick. Sieges end differently from v5.0, so old replays keep only their summary. Seven
 weekly challenge bases were tuned again: SWARM_NEST, IRON_WALL, MINEFIELD, BACK_DOOR, SHELL_STORM, UNDER_DOMES and TWIN_FORTS.
-GUN_LINE, whose week ends on 2027-01-04 06:00 UTC, keeps its setup; SWARM_NEST is next and changes, so release as its week opens.
+GUN_LINE, whose week ends on 2027-01-04 06:00 UTC, keeps its setup; SWARM_NEST is next and changes.
+
+This release does not wait for the week to turn (owner, 2026-12-30): it goes out once the owner has tested it. The scores of the running
+challenge week stay and nothing is paid early. The ranking reads the stored stars, percent and time, not the engine, so nothing has to be
+done for it; it then holds scores of v5.0 and v5.3 side by side, and replays of the v5.0 attacks close.
 
 Until step 5 a code rollback is safe on the new schema. After it, fix forward.
 
