@@ -114,6 +114,50 @@ describe('the ship\'s sheet', () => {
     expect(screen.getAllByText('10 more XP needed').length).toBeGreaterThan(0);
   });
 
+  /** The bar's figure as it is written ("1,350"). */
+  const health = (): string => document.querySelector('.gk-statbar[data-hue="hp"] .gk-statbar__value')!.textContent;
+  const rising = (level: number) => {
+    const doc = (l: number) => base({ hull: 'HISAR', level: l, xp: xpForNextCommanderLevel(1) });
+    const sheet = (l: number) => <CommanderSheet doc={doc(l)} held={RICH} onCommand={() => undefined} onClose={() => undefined} />;
+    const { rerender } = render(sheet(1));
+    const before = health();
+    fireEvent.click(screen.getByRole('button', { name: /Raise to level 2/ }));
+    const stage = () => document.querySelector<HTMLElement>('[data-rise]');
+    // Not answered yet, or refused: nothing is celebrated.
+    expect(stage()).toBeNull();
+    rerender(sheet(level));
+    return { before, stage, rerender: (l: number) => { rerender(sheet(l)); } };
+  };
+
+  it('a level gained strikes the new number onto the stage, then the figures roll from the old to the new (design audit A1)', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    try {
+      const { before, stage } = rising(2);
+      expect(stage()).toHaveAttribute('data-rise', 'strike');
+      expect(health()).toBe(before);
+      act(() => { vi.advanceTimersByTime(650); });
+      expect(stage()).toHaveAttribute('data-rise', 'count');
+      act(() => { vi.advanceTimersByTime(400); });
+      const midway = health();
+      expect(Number(midway.replace(/\D/g, ''))).toBeGreaterThan(Number(before.replace(/\D/g, '')));
+      for (const ms of [1_000, 600]) act(() => { vi.advanceTimersByTime(ms); });
+      expect(stage()).toBeNull();
+      expect(Number(health().replace(/\D/g, ''))).toBeGreaterThan(Number(midway.replace(/\D/g, '')));
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a press on the stage ends the moment, and a refused level has none', () => {
+    const { before, stage } = rising(2);
+    fireEvent.click(stage()!);
+    expect(stage()).toBeNull();
+    expect(health()).not.toBe(before);
+    cleanup();
+    const refused = rising(1);
+    refused.rerender(1);
+    expect(refused.stage()).toBeNull();
+    expect(health()).toBe(refused.before);
+  });
+
   it('names the resource that is missing, not only that one is', () => {
     const cost = commanderPromotionCost(2);
     open(base({ hull: 'HISAR', level: 1, xp: xpForNextCommanderLevel(1) }), { ...RICH, CRYSTAL: cost.CRYSTAL - 700 });

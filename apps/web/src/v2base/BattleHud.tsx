@@ -11,7 +11,7 @@ import { CAPSULE_ART } from './art.js';
 import { shieldLine, type ShieldCost } from './ownShield.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { useShipArt } from './shipSkin.js';
-import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
+import { ABILITY_ACCENT, ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
 import { troopPick } from './troopPick.js';
 import './troopPick.css';
 
@@ -152,12 +152,6 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-const HERO_ACCENT: Readonly<Record<CommanderHull, string>> = {
-  AKINCI: '#ff9e3d',
-  HISAR: '#52c8ff',
-  KILAVUZ: '#c87dff',
-};
-
 export function BattleHud({ clock, score, haul, tray, commander = null, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, hero = null, onTriggerHero, word, hint, out, extra, force = null, plan = null, ask = null, foe = null, pickText, locked = false }: BattleHudProps) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
@@ -203,8 +197,14 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
         <FloatWord word={word} />
       </div>
       <div className="v2-battle__foot">
-        {/* What to do comes first, over the keys (owner 2026-12-22, D10-1): under them it stood on the screen's last 12 px. */}
-        <PickLine text={brief === null ? pick : null} />
+        {/* What to do comes first, over the keys (owner 2026-12-22, D10-1): under them it stood on the screen's last 12 px.
+            One plate with the enemy's ship (design audit A5): bare, both were lost over the rocks and the dashed line. */}
+        {((brief === null && pick !== null) || foe) && (
+          <div className="v2-battle__say">
+            <PickLine text={brief === null ? pick : null} />
+            {foe && <FoeShip foe={foe} />}
+          </div>
+        )}
         {/* A touched field is asked about here, not in a window: its home fleet stays in sight (owner 2026-12-08). */}
         {ask && (
           <div className="v2-battle__row" role="group" aria-label={`${ask.ribbon}: ${ask.note}`}>
@@ -212,7 +212,6 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
             <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" onPress={ask.onYes}>{ask.yes}</GameButton>
           </div>
         )}
-        {foe && <FoeShip foe={foe} />}
         {plan?.shield && !ask && <p data-own-shield className="gk-inote v2-battle__shield" data-tone="warn"><Glyph id="shield" />{shieldLine(plan.shield, t)}</p>}
         {plan?.spends && !ask && <p data-spends className="gk-inote v2-battle__shield"><Glyph id="attack" />{t('base2.mock.spends', plan.spends)}</p>}
         <div className="v2-battle__row" hidden={ask !== null}>
@@ -238,9 +237,9 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
               <HeroAbilityButton
                 name={t(`base2.commander.hulls.${hero.hull}.ability.name`)}
                 state={!hero.alive ? 'down' : hero.cdSeconds > 0 ? 'wait' : hero.ready ? 'ready' : 'noTarget'}
-                says={!hero.alive ? t('base2.commander.down') : hero.cdSeconds > 0 ? t('base2.commander.wait', { s: Math.ceil(hero.cdSeconds) }) : t(hero.ready ? 'base2.commander.ready' : 'base2.commander.noTarget')}
+                says={!hero.alive ? t('base2.commander.down') : hero.cdSeconds > 0 ? t('base2.commander.wait', { s: Math.ceil(hero.cdSeconds) }) : t(hero.ready ? 'base2.commander.ready' : hero.far ? 'base2.commander.far' : 'base2.commander.noTarget')}
                 art={ABILITY_ART[hero.hull]}
-                accent={HERO_ACCENT[hero.hull]}
+                accent={ABILITY_ACCENT[hero.hull]}
                 hpRatio={hero.hpRatio}
                 active={hero.activeSeconds > 0}
                 onTrigger={() => { onTriggerHero?.(); }}

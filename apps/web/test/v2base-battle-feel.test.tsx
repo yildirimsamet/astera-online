@@ -31,6 +31,27 @@ describe('the line-up by finger', () => {
     expect(vi.mocked(playSound).mock.calls).toEqual([['tick'], ['tick'], ['tick']]);
   });
 
+  /** Design audit A8: the card went out of hand on the hatched strip and nothing said why. */
+  it('a tap where no ship goes, with a card in hand, says why once and asks the strip to show itself', () => {
+    const s = scoutSession({ raidId: 'r', layout: sampleKm5Base(), fleet: sampleShips('SNIPER', 1, 4) });
+    chooseSide(s, 'S');
+    confirmSide(s);
+    const told = vi.fn();
+    const { result } = renderHook(() => useBattleTouch(() => s, told));
+    const band = fieldToWorld('S', 20, MEYDAN.deploy + 3);
+    const at = { wx: band.x - FIELD, wz: band.y - FIELD, sx: 0, sy: 0, eye: { x: band.x - FIELD, y: 100, z: band.y - FIELD } };
+    act(() => { result.current.hands.tap?.(at); });
+    expect(result.current.word?.text).toBe('base2.refuse.NOT_HERE');
+    expect(s.stripAsked).toBe(1);
+    expect(vi.mocked(playSound).mock.calls).toEqual([['refuse']]);
+    // The card is let go as before (owner 2026-12-18), and the screen hears of it.
+    expect(s.chosenType).toBeNull();
+    expect(told).toHaveBeenCalledWith({ did: 'CLEARED' });
+    // No card in hand: nothing was refused.
+    act(() => { result.current.hands.tap?.(at); });
+    expect(s.stripAsked).toBe(1);
+  });
+
   /** Owner 2026-12-27: "hep elimin altında olmalı ancak bırakılamayacak bir noktada isem kırmızı şekilde uyarmalı". */
   it('a placed ship stays under the finger over the others, red there, and goes back to its last good place when let go', () => {
     const s = scoutSession({ raidId: 'r', layout: sampleKm5Base(), fleet: sampleShips('SNIPER', 1, 3) });

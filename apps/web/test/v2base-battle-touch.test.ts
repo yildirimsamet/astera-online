@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MEYDAN, SIEGE, bodiesOf, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { flightHeight } from '../src/v2base/shipLook.js';
-import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
+import { canStream, gripShip, offLimits, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
 import { chosenRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, clearChoice, chooseType, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06). Scouting: a tap on another side's field moves the attack there,
@@ -67,6 +67,21 @@ describe('v2 battle touch', () => {
     expect(s.chosen).toEqual([]);
     expect(s.chosenType).toBeNull();
     expect(tapBattle(s, near.x, near.y)).toEqual({ did: 'NONE', why: null });
+  });
+  /** Design audit A8: the tap that lets the card go is told why, wherever off the strip it lands. */
+  it('lining up with a card in hand, the hatched strip, the enemy\'s side and another field are off limits', () => {
+    const s = lining();
+    const at = (side: 'S' | 'W', y: number) => fieldToWorld(side, 20, y);
+    for (const p of [at('S', MEYDAN.deploy + 2), at('S', 4), at('W', 15), { x: 20, y: 20 }]) expect(offLimits(s, p.x, p.y)).toBe(true);
+    const mine = at('S', FRONT + 4), band = at('S', MEYDAN.deploy + 2);
+    expect(offLimits(s, mine.x, mine.y)).toBe(false);
+    // A placed ship under the finger is chosen, wherever its shadow falls.
+    tapBattle(s, mine.x, mine.y);
+    expect(offLimits(s, band.x, band.y, () => mine)).toBe(false);
+    clearChoice(s);
+    expect(offLimits(s, band.x, band.y)).toBe(false);
+    expect(offLimits(scouted(), band.x, band.y)).toBe(false);
+    expect(offLimits(siege(), band.x, band.y)).toBe(false);
   });
   it('lining up, with a placed ship chosen a tap on empty strip lets it go instead of placing (owner 2026-12-18)', () => {
     const s = lining();
@@ -243,6 +258,6 @@ describe('v2 battle touch', () => {
 describe('v2 battle refusals have words', () => {
   it('every new refusal of the battle maps to its own line', async () => {
     const { refusalKey } = await import('../src/v2base/names.js');
-    for (const code of ['BAD_COMMANDS', 'BAD_POSITION', 'NO_CAPSULE_CHOSEN', 'CHOOSE_FIRST']) expect(refusalKey(code)).toBe(code);
+    for (const code of ['BAD_COMMANDS', 'BAD_POSITION', 'NO_CAPSULE_CHOSEN', 'CHOOSE_FIRST', 'NOT_HERE']) expect(refusalKey(code)).toBe(code);
   });
 });

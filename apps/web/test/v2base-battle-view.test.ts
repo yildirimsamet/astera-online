@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, WELL, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BaseSide, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, stripArmed, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, clearChoice, holdOver, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 import { ROCKET_H, SCALE, liftoffAt, rocketSpotOf } from '../src/v2base/rocket.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
@@ -826,6 +826,19 @@ describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)'
       expect(at.y).toBeGreaterThanOrEqual(Math.min(...ys) - 1e-9);
       expect(at.y).toBeLessThanOrEqual(Math.max(...ys) + 1e-9);
     }
+  });
+  /** Design audit A8: with a ship in hand its ground stands out; the hatched strip did, and it is where nothing goes. */
+  it('my strip stands out while a card or its ship is in hand', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
+    expect(stripArmed(s)).toBe(false);
+    chooseSide(s, 'E');
+    confirmSide(s);
+    expect(stripArmed(s)).toBe(true);
+    clearChoice(s);
+    expect(stripArmed(s)).toBe(false);
+    holdOver(s, FLEET[0]!.ship, { x: 20, y: 4 });
+    expect(stripArmed(s)).toBe(true);
+    expect(stripArmed(live('E'))).toBe(false);
   });
   it('while the fleets fight only their field; in the siege none', () => {
     const s = live('E');

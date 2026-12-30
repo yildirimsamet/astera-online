@@ -25,7 +25,7 @@ import type { Focus } from './CameraRig.js';
 import { treeNow } from './hudModel.js';
 import {
   anyPlaced, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commanderCard, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, heroAbilityStatus, openBattle, quitsEarly, scoutLeft,
-  selectCapsule, takeOutbox, triggerHeroAbility, type LiveRaid, type TrayCard,
+  selectCapsule, showReach, takeOutbox, triggerHeroAbility, type LiveRaid, type TrayCard,
 } from './liveRaid.js';
 import { ESCORT_LOOK_MS, landOf } from './motherShip.js';
 import { shieldCost } from './ownShield.js';
@@ -136,6 +136,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
     enabled: phase === 'SCOUT' && live.current?.step === 'FORM',
     projectorRef: dropProjectorRef,
     onRedraw: redraw,
+    onBarred: () => { barred(); },
   });
   const lastDraw = useRef(0);
 
@@ -280,7 +281,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   }, [finish, redraw, watchPhase]);
 
   const open = phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE';
-  const { hands, word, say } = useBattleTouch(() => (open ? live.current : null), () => {
+  const { hands, word, say, barred } = useBattleTouch(() => (open ? live.current : null), () => {
     redraw();
   });
 
@@ -367,7 +368,12 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   const chooseCard = (ship: TrayCard) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
-  const fireHero = () => { if (s && triggerHeroAbility(s)) redraw(); };
+  /** On a shut key: why, and how far it reaches (design audit A7). */
+  const fireHero = () => {
+    const state = s && heroAbilityStatus(s);
+    if (!s || !state) return;
+    if (state.blocked === 'NO_TARGET') { showReach(s); setStage({ id: nextWordId(), text: t(state.far ? 'base2.commander.farWhy' : 'base2.commander.noTargetWhy') }); } else if (triggerHeroAbility(s)) redraw();
+  };
   const retreat = () => {
     door.leave().catch((error: unknown) => { onRefused(refusalOf(error)); }).finally(() => { refresh(); onDone(); });
   };

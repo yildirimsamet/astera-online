@@ -78,6 +78,13 @@ export function canStream(s: LiveRaid, x: number, y: number, sight: Sight = () =
   return inDeployZone('ATTACK', f.x, f.y) && nextOf(s, s.chosenType) !== null;
 }
 
+/** Lining up with a card in hand, the finger on no ship and off my strip: the tap is told why nothing lands (design audit A8). */
+export function offLimits(s: LiveRaid, x: number, y: number, sight: Sight = () => ({ x, y })): boolean {
+  if (s.phase !== 'SCOUT' || s.step !== 'FORM' || s.chosenType === null || gripShip(s, sight) !== null) return false;
+  const f = onChosenField(s, x, y);
+  return !inDeployZone('ATTACK', f.x, f.y);
+}
+
 /** One more ship of the card under a held finger (or the nearest free spot by it). */
 export function streamAt(s: LiveRaid, x: number, y: number): boolean {
   const f = onChosenField(s, x, y);

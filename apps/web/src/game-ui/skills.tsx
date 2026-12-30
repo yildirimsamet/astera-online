@@ -56,20 +56,21 @@ export function SkillBar({ label, children }: { label: string; children: ReactNo
 export function HeroAbilityButton({ name, state, says, art, accent, hpRatio, active, onTrigger }: {
   name: string;
   state: 'ready' | 'wait' | 'noTarget' | 'down';
-  /** The state in words: "HAZIR", "24 sn", "HEDEF YOK", "DÜŞTÜ". */
+  /** The state in words: "HAZIR", "24 sn", "MENZİL DIŞI", "HEDEF YOK", "DÜŞTÜ". */
   says: string;
   art: string;
   accent: string;
   hpRatio: number;
   /** Its effect is running. */
   active: boolean;
+  /** Pressed while ready, or without a target: then the screen says why and shows its reach. */
   onTrigger: () => void;
 }) {
   const ready = state === 'ready';
   const own = useOwnPress(() => {
-    if (!ready) return;
-    playSound('charge');
-    haptic('thunk');
+    if (!ready && state !== 'noTarget') return;
+    playSound(ready ? 'charge' : 'refuse');
+    haptic(ready ? 'thunk' : 'tap');
     onTrigger();
   });
   const style: CssVars = { '--skill': accent };
@@ -78,7 +79,7 @@ export function HeroAbilityButton({ name, state, says, art, accent, hpRatio, act
   const hpDash = circ * Math.max(0, Math.min(1, state === 'down' ? 0 : hpRatio));
   return (
     <button type="button" {...OWN_SOUND} className="gk-hero-skill" style={style} data-hero-ability-btn="" data-state={state} data-active={active || undefined}
-      disabled={!ready} aria-label={`${name}: ${says}`} onPointerDown={own.onPointerDown} onClick={own.onClick}>
+      disabled={!ready && state !== 'noTarget'} aria-label={`${name}: ${says}`} onPointerDown={own.onPointerDown} onClick={own.onClick}>
       <span className="gk-skill__orb gk-hero-skill__orb" aria-hidden="true">
         <img className="gk-skill__art" src={art} alt="" draggable={false} />
         <svg className="gk-hero-skill__ring" viewBox="0 0 48 48">

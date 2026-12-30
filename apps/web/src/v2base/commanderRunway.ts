@@ -20,14 +20,17 @@ export const COMMANDER_PORTRAIT: Readonly<Record<CommanderHull, string>> = {
   KILAVUZ: '/assets/v2base/commander/commander_kilavuz.webp',
 };
 /** Height of the armored runway deck above terrain y = 0. */
-export const RUNWAY_DECK_Y = 0.16;
-/** Landing-strut clearance above the armored deck plate. */
-export const GEAR_CLEARANCE = 0.14;
-/** Where it is parked along the 6-tile strip (localX in [-3, +3], nose facing +X): on the turntable, clear of the blast deflector. */
-export const PARK_LOCAL_X = -1;
-/** What the deck holds between its rims, the deflector and the strip's first arrows. */
-export const DECK_ROOM = { width: 1.75, length: 2 } as const;
-/** The largest a hull of this size stands on the deck without reaching over its rims. */
+export const RUNWAY_DECK_Y = 0.32;
+/** How high the belly stands over the deck plate: on the turntable's clamp arms, so the wings pass over the rims. */
+export const GEAR_CLEARANCE = 0.18;
+/** Where it is parked along the 6-tile strip (localX in [-3, +3], nose facing +X): its tail clear of the blast deflector. */
+export const PARK_LOCAL_X = -0.35;
+/**
+ * The room a parked ship fills (design audit A2, 2026-12-30): within the rims' two tiles it was the smallest thing on its
+ * own pad, and a player looking at the base did not find it. Its wings reach over the rims, never past the pad.
+ */
+export const DECK_ROOM = { width: 2.75, length: 3.1 } as const;
+/** The largest a hull of this size stands in that room. */
 export const shipScaleOnDeck = (size: { width: number; length: number }): number => Math.min(DECK_ROOM.width / size.width, DECK_ROOM.length / size.length);
 
 /** The light hulls the base, the battle and the galaxy draw (`tools/v2-commander-lods.mjs`); the ship's own sheet loads the full one. */
@@ -46,6 +49,8 @@ export const ABILITY_ART: Readonly<Record<CommanderHull, string>> = {
   HISAR: '/assets/v2base/commander/ability_hisar.webp',
   KILAVUZ: '/assets/v2base/commander/ability_kilavuz.webp',
 };
+/** The ability's own colour: its key, its reach on the ground. */
+export const ABILITY_ACCENT: Readonly<Record<CommanderHull, string>> = { AKINCI: '#ff9e3d', HISAR: '#52c8ff', KILAVUZ: '#c87dff' };
 const LIFTOFF_LOCAL_X = 2.45;
 const LIFTOFF_PITCH_DEG = 10;
 

@@ -212,11 +212,27 @@ describe('dragging a card', () => {
     act(() => { window.dispatchEvent(event); });
   };
   const start = () => {
-    const view = renderHook(() => useFormationCardDrag({ getLive: () => s, enabled: true, projectorRef: projector, onRedraw: () => undefined }));
+    const view = renderHook(() => useFormationCardDrag({ getLive: () => s, enabled: true, projectorRef: projector, onRedraw: () => undefined, onBarred: barred }));
     act(() => { view.result.current.onCardPointerDown('BULWARK', { isPrimary: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 700 } as unknown as ReactPointerEvent<HTMLButtonElement>); });
     return view;
   };
-  beforeEach(() => { s = lineUp(); over = toTile(21, Y); });
+  const barred = vi.fn();
+  beforeEach(() => { s = lineUp(); over = toTile(21, Y); barred.mockClear(); });
+
+  it('let go where no ship goes, it says so; over the cards it is only put back', () => {
+    const { unmount } = start();
+    over = toTile(21, 4);
+    move('pointermove', 100, 300);
+    move('pointerup', 100, 300);
+    expect(barred).toHaveBeenCalledTimes(1);
+    unmount();
+    const again = start();
+    over = null;
+    move('pointermove', 100, 200);
+    move('pointerup', 100, 200);
+    expect(barred).toHaveBeenCalledTimes(1);
+    again.unmount();
+  });
 
   it('shows the ship over the field and the card\'s picture only off it', () => {
     const { result, unmount } = start();

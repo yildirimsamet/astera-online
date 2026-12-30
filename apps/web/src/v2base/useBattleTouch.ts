@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { nextWordId } from '../game-ui/index.js';
-import { canStream, gripShip, lineUpHeight, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
+import { canStream, gripShip, lineUpHeight, offLimits, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
 import type { Hands, Point } from './CameraRig.js';
 import { Hush } from './dropFeel.js';
 import { moveChosen, type LiveRaid } from './liveRaid.js';
@@ -23,7 +23,7 @@ const sightOf = (at: Point) => (height: number): { x: number; y: number } => til
  * a ship, sends the chosen at a building or throws the chosen capsule. What cannot be done says why once.
  */
 export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answer: TapAnswer) => void): {
-  hands: Hands; word: { id: number; text: string } | null; say: (code: string) => void;
+  hands: Hands; word: { id: number; text: string } | null; say: (code: string) => void; barred: () => void;
 } {
   const { t } = useTranslation();
   const hush = useMemo(() => new Hush(), []);
@@ -37,12 +37,20 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
     haptic('warn');
     setWord({ id: nextWordId(), text: t(`base2.refuse.${refusalKey(code)}`, { km: '' }) });
   }, [hush, t]);
+  /** A ship was put where none may stand: why, and my strip shows where it may (design audit A8). */
+  const barred = useCallback(() => {
+    const s = session();
+    if (s) s.stripAsked = (s.stripAsked ?? 0) + 1;
+    say('NOT_HERE');
+  }, [session, say]);
   const hands = useMemo((): Hands => ({
     tap: (at) => {
       const s = session();
       if (!s) return;
       const { x, y } = tiles(at);
+      const off = offLimits(s, x, y, sightOf(at));
       const answer = tapBattle(s, x, y, sightOf(at));
+      if (off) { barred(); touched.current(answer); return; }
       if (answer.did === 'NONE') { if (answer.why) say(answer.why); return; }
       playSound(answer.did === 'CAPSULE' ? 'launch' : 'tick');
       haptic('tap');
@@ -84,6 +92,6 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       haptic('tap');
       touched.current({ did: 'PLACED' });
     },
-  }), [session, say]);
-  return { hands, word, say };
+  }), [session, say, barred]);
+  return { hands, word, say, barred };
 }

@@ -8,7 +8,7 @@ import { rocketSpotOf } from './rocket.js';
 import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
-import { COMMANDER, COMMANDER_CARD, canFocus, leadShip, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
+import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { BIG_BLOW, barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
@@ -696,6 +696,9 @@ export function frameStage(live: LiveRaid): FrameStage {
   return live.step === 'FORM' ? 'PLAN' : live.asking ? 'SIDE' : 'PICK';
 }
 
+/** Lining up with a ship in hand, by its card or already carried: my strip stands out as the place for it (design audit A8). */
+export const stripArmed = (live: LiveRaid): boolean => live.phase === 'SCOUT' && live.step === 'FORM' && (live.chosenType !== null || live.held !== null);
+
 /** Choosing: all four fields alike, the one touched standing out; lining up: that field and my strip; fighting: that field. */
 export function fieldFrames(live: LiveRaid): FieldFrame[] {
   return framesFor(live.battle?.side ?? live.side, frameStage(live));
@@ -769,6 +772,18 @@ export function chosenRings(live: LiveRaid): ChosenRing[] {
     const at = live.dragged?.some((d) => d.k === k) ? null : fleetShipAt(live, k);
     return at ? [{ k, ...at, radius: roomAt(live, k) + 0.25 }] : [];
   });
+}
+
+/** How long the ability's reach stays drawn (`showReach`). */
+const REACH_TICKS = 60;
+/** The ability's reach round my Commander Ship, once its shut key was pressed (design audit A7). */
+export function abilityReach(live: LiveRaid): { hull: CommanderHull; x: number; y: number; radius: number } | null {
+  const b = live.battle;
+  if (!b || live.reachAt === undefined || b.tick - live.reachAt > REACH_TICKS) return null;
+  const rt = b.phase === 'SIEGE' ? b.siege.commanderRuntime : b.field.commanderRuntime?.ATTACK;
+  if (!rt) return null;
+  const at = shipsAt(b).get('unitIdx' in rt ? rt.unitIdx : rt.shipIdx);
+  return at ? { hull: rt.hull, x: at.x, y: at.y, radius: ABILITY_REACH[rt.hull][b.phase === 'SIEGE' ? 'siege' : 'field'] } : null;
 }
 
 /** How long an order's target mark stays, and its lines from the ships sent (owner 2026-12-07: "they took the order"). */

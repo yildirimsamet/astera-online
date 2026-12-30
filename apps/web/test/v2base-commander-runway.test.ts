@@ -10,8 +10,8 @@ import {
   runwayWorldPose,
   takeoffAt,
 } from '../src/v2base/commanderRunway.js';
-import { beginBattle, heroAbilityStatus, scoutSession, triggerHeroAbility } from '../src/v2base/liveRaid.js';
-import { battleSprites } from '../src/v2base/battleView.js';
+import { ABILITY_REACH, beginBattle, heroAbilityStatus, scoutSession, showReach, triggerHeroAbility } from '../src/v2base/liveRaid.js';
+import { abilityReach, battleSprites } from '../src/v2base/battleView.js';
 import { CommanderFxWatcher, heroActiveMotes, heroShockMotes } from '../src/v2base/commanderBattleFx.js';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { battleHaptic } from '../src/v2base/battleHaptics.js';
@@ -153,6 +153,60 @@ describe('LiveRaid Hero Ability Controls (Faz 1.4)', () => {
     expect(after?.ready).toBe(false);
     expect(after?.cdSeconds).toBeGreaterThan(20);
     expect(triggerHeroAbility(s)).toBeNull();
+  });
+
+  const fight = (hull: 'AKINCI' | 'HISAR' | 'KILAVUZ', garrisons: ReturnType<typeof sampleKm5Garrisons> = []) => {
+    const fleet = [{ ship: 'BULWARK' as const, level: 2, hpLost: 0 }];
+    const s = scoutSession({ raidId: `reach-${hull}`, layout: sampleKm5Base(), fleet });
+    s.places = formationPlaces(fleet, 'STANDARD', 'ATTACK');
+    beginBattle(s, { seed: 12, layout: sampleKm5Base(), garrisons, formation: 'STANDARD', attackerCommander: { hull, level: 4 } });
+    return s;
+  };
+
+  /** Design audit A7: a shut key says why, and the ring it shows is the engine's own reach. */
+  it.each(['AKINCI', 'KILAVUZ'] as const)('%s on the field: out of reach is told apart from nothing it works on', (hull) => {
+    const s = fight(hull, sampleKm5Garrisons()), field = s.battle!.field, rt = field.commanderRuntime!.ATTACK!;
+    rt.activeCd = 0;
+    const own = field.ships[rt.shipIdx]!, foes = field.ships.filter((u) => u.team === 'DEFENSE'), reach = ABILITY_REACH[hull].field;
+    for (const u of foes) { u.x = own.x; u.sy = own.sy - reach - 0.2; u.stealth = 0; u.barrier = u.barrierMax = 10; }
+    expect(heroAbilityStatus(s)).toMatchObject({ blocked: 'NO_TARGET', far: true });
+    foes[0]!.sy = own.sy - reach + 0.2;
+    // A hidden ship is not told by the word on the key.
+    foes[0]!.stealth = 30;
+    expect(heroAbilityStatus(s)).toMatchObject({ blocked: 'NO_TARGET', far: true });
+    foes[0]!.stealth = 0;
+    expect(heroAbilityStatus(s)).toMatchObject({ ready: true, far: false });
+  });
+  it('a light foe in Kılavuz\'s reach is no target, but not a far one', () => {
+    const s = fight('KILAVUZ', sampleKm5Garrisons()), field = s.battle!.field, rt = field.commanderRuntime!.ATTACK!;
+    rt.activeCd = 0;
+    const own = field.ships[rt.shipIdx]!;
+    for (const u of field.ships) if (u.team === 'DEFENSE') { u.x = own.x; u.sy = own.sy - 3; u.barrier = u.barrierMax = 0; u.armor = 0; u.speed = 5; }
+    expect(heroAbilityStatus(s)).toMatchObject({ blocked: 'NO_TARGET', far: false });
+  });
+  it.each(['AKINCI', 'HISAR', 'KILAVUZ'] as const)('%s over the base: the same reach the engine casts by', (hull) => {
+    const s = fight(hull);
+    for (let i = 0; i < 400 && s.battle!.phase === 'FIELD'; i++) stepBattle(s.battle!);
+    const siege = s.battle!.siege, rt = siege.commanderRuntime!, u = siege.units[rt.unitIdx]!, reach = ABILITY_REACH[hull].siege;
+    rt.activeCd = 0;
+    const gun = siege.buildings.find((b) => b.isDefense)!;
+    for (const b of siege.buildings) if (b !== gun) b.alive = false;
+    gun.revealed = true;
+    Object.assign(u, { x: gun.cx + reach + 0.1, y: gun.cy });
+    expect(heroAbilityStatus(s)).toMatchObject({ blocked: 'NO_TARGET', far: true });
+    u.x = gun.cx + reach - 0.1;
+    expect(heroAbilityStatus(s)).toMatchObject({ ready: true, far: false });
+  });
+
+  it('the shut key shows its reach round the ship for two seconds, and gives no order', () => {
+    const s = fight('AKINCI', sampleKm5Garrisons());
+    expect(abilityReach(s)).toBeNull();
+    const given = [...s.commands];
+    showReach(s);
+    expect(s.commands).toEqual(given);
+    expect(abilityReach(s)).toMatchObject({ hull: 'AKINCI', radius: 15 });
+    for (let i = 0; i < 61; i++) stepBattle(s.battle!);
+    expect(abilityReach(s)).toBeNull();
   });
 
   it('exposes Commander hull on battle sprites and drives 3D hero exhausts, VFX motes, flashes, sound, and haptics', () => {

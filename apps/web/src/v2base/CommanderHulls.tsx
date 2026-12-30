@@ -1,8 +1,9 @@
 import { useLoader, useThree } from '@react-three/fiber';
-import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, type CommanderHull } from '@astera/rules/base2d';
+import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
 import { bakeLight, bakeSky } from './bakedLight.js';
@@ -33,8 +34,11 @@ import { meshopt } from './useKitMesh.js';
 const HALF = GRID.size / 2;
 /** At most 2 Commanders per hull in one battle (attacker + defender). */
 const MAX_PER_HULL = 4;
-/** The border is wider than a warship's: at a phone's size it says whose the ship is. */
-const RIM = 2.2;
+/**
+ * A hair wider than a warship's border, as it says whose the ship is. At 2.2 it was three device pixels round a hull some
+ * forty wide and the hull read as a blot (design audit A4, 2026-12-30); the star over it says the side too.
+ */
+const RIM = 1.25;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const MARK_ORDER = ORDER + 0.55;
 
@@ -102,15 +106,14 @@ interface HullSlot {
   cloak: THREE.InstancedMesh;
 }
 
-function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
+function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
   ref: Ref<FleetHandle>;
-  commanders: readonly CommanderHull[];
+  hull: CommanderHull;
   lift: number;
   scale: number;
   largest: number;
 }) {
-  const urls = useMemo(() => commanders.map((h) => COMMANDER_LIGHT_MODEL[h]), [commanders]);
-  const gltfs = useLoader(GLTFLoader, urls, meshopt);
+  const gltf = useLoader(GLTFLoader, COMMANDER_LIGHT_MODEL[hull], meshopt);
   const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
   const size = useThree((s) => s.size);
   const gl = useThree((s) => s.gl);
@@ -144,11 +147,10 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
       toneMapped: false,
     });
 
-    const maxMarks = MAX_PER_HULL * commanders.length;
     const markGeometry = new THREE.PlaneGeometry(1, 1);
-    const reach = new THREE.InstancedBufferAttribute(new Float32Array(maxMarks).fill(1), 1).setUsage(THREE.DynamicDrawUsage);
+    const reach = new THREE.InstancedBufferAttribute(new Float32Array(MAX_PER_HULL).fill(1), 1).setUsage(THREE.DynamicDrawUsage);
     markGeometry.setAttribute('aReach', reach);
-    const marks = new THREE.InstancedMesh(markGeometry, markMaterial, maxMarks);
+    const marks = new THREE.InstancedMesh(markGeometry, markMaterial, MAX_PER_HULL);
     marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     marks.setColorAt(0, new THREE.Color(TEAM_MARK.ATTACK));
     marks.count = 0;
@@ -168,46 +170,41 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     const sky = bakeLight(gl, bakeSky);
     owned.push(sky);
 
-    const hulls = new Map<CommanderHull, HullSlot>();
-    commanders.forEach((hull, i) => {
-      const gltf = gltfs[i];
-      if (!gltf) return;
-      // Polished Commander Ship GLBs face -Z with +Y up; facing '-z' aligns nose onto canonical +Z.
-      const { geometry, material } = bakeHull(gltf.scene, '-z');
-      const skin = material.clone();
-      if (skin instanceof THREE.MeshStandardMaterial) {
-        skin.envMap = sky;
-        skin.envMapIntensity = HULL_METAL.sky * 0.78;
-        if (skin.emissiveMap) {
-          skin.emissive = new THREE.Color('#ffffff');
-          skin.emissiveIntensity = 1.65;
-        } else {
-          skin.emissiveMap = skin.map;
-          skin.emissive = new THREE.Color().setScalar(HULL_METAL.selfLit * 1.2);
-        }
+    // Polished Commander Ship GLBs face -Z with +Y up; facing '-z' aligns nose onto canonical +Z.
+    const { geometry, material } = bakeHull(gltf.scene, '-z');
+    const skin = material.clone();
+    if (skin instanceof THREE.MeshStandardMaterial) {
+      skin.envMap = sky;
+      skin.envMapIntensity = HULL_METAL.sky * 0.78;
+      if (skin.emissiveMap) {
+        skin.emissive = new THREE.Color('#ffffff');
+        skin.emissiveIntensity = 1.65;
+      } else {
+        skin.emissiveMap = skin.map;
+        skin.emissive = new THREE.Color().setScalar(HULL_METAL.selfLit * 1.2);
       }
-      configureOpaqueTransparentBody(skin);
-      const make = (m: THREE.Material, order: number) => {
-        const mesh = new THREE.InstancedMesh(geometry, m, MAX_PER_HULL);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.setColorAt(0, new THREE.Color(1, 1, 1));
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        mesh.renderOrder = order;
-        mesh.raycast = () => undefined;
-        root.add(mesh);
-        return mesh;
-      };
-      hulls.set(hull, {
-        rim: make(rimMaterial, ORDER - 0.08),
-        body: make(skin, ORDER + 0.02),
-        cloak: make(cloak, ORDER + 0.12),
-      });
-      owned.push(geometry, skin);
-    });
+    }
+    configureOpaqueTransparentBody(skin);
+    const make = (m: THREE.Material, order: number) => {
+      const mesh = new THREE.InstancedMesh(geometry, m, MAX_PER_HULL);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      mesh.raycast = () => undefined;
+      root.add(mesh);
+      return mesh;
+    };
+    const slot: HullSlot = {
+      rim: make(rimMaterial, ORDER - 0.08),
+      body: make(skin, ORDER + 0.02),
+      cloak: make(cloak, ORDER + 0.12),
+    };
+    owned.push(geometry, skin);
 
-    return { root, hulls, owned, screen, px, markPx, marks, reach, cloakTime, flames };
-  }, [gltfs, gl, commanders, noise]);
+    return { root, slot, owned, screen, px, markPx, marks, reach, cloakTime, flames };
+  }, [gltf, gl, noise]);
 
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -229,7 +226,6 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
     nozzleRot: new THREE.Quaternion(),
     nozzleScale: new THREE.Vector3(1, 1, 1),
     upAxis: new THREE.Vector3(0, 1, 0),
-    counts: new Map<CommanderHull, number>(),
     health: new Map<number, number>(),
     hitAt: new Map<number, number>(),
     // The side outranks the hull's own colours (owner 2026-12-29): blue is mine, red is theirs, on the border and the mark alike.
@@ -241,19 +237,14 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
       built.cloakTime.value = seconds;
-      state.counts.clear();
+      const { slot } = built;
+      let i = 0;
       let marked = 0;
       let flameIdx = 0;
       const alive = new Set<number>();
 
       for (const u of units) {
-        const hullId = u.commander;
-        if (!hullId) continue;
-        const slot = built.hulls.get(hullId);
-        if (!slot) continue;
-        const i = state.counts.get(hullId) ?? 0;
-        if (i >= MAX_PER_HULL) continue;
-        state.counts.set(hullId, i + 1);
+        if (u.commander !== hull || i >= MAX_PER_HULL) continue;
         alive.add(u.idx);
 
         const lean = banking.lean(u.idx, headings.yaw(u.idx), dt);
@@ -265,7 +256,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
         const since = seconds - (state.hitAt.get(u.idx) ?? -1);
         const flash = flashOf(since);
         const knock = knockOf(since) * scale;
-        const span = Math.min(COMMANDER_LOOK[hullId] * scale, largest);
+        const span = Math.min(COMMANDER_LOOK[hull] * scale, largest);
 
         hullMatrix(
           state.matrix,
@@ -293,7 +284,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
 
         // Volumetric Yarık EngineFlameBatch plumes straight from the flagship's multi-nozzle stern
         if (!u.faded) {
-          const fSpec = COMMANDER_BATTLE_FLAME[hullId];
+          const fSpec = COMMANDER_BATTLE_FLAME[hull];
           const fx = Math.sin(yaw);
           const fy = Math.cos(yaw);
           state.nozzleRot.setFromAxisAngle(state.upAxis, yaw);
@@ -317,6 +308,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
             flameIdx++;
           }
         }
+        i++;
       }
 
       built.flames.mesh.count = flameIdx;
@@ -334,17 +326,14 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
           state.hitAt.delete(idx);
         }
       }
-      for (const [hullId, slot] of built.hulls) {
-        const n = state.counts.get(hullId) ?? 0;
-        for (const mesh of [slot.body, slot.rim, slot.cloak]) {
-          mesh.count = n;
-          mesh.visible = n > 0;
-          uploadFirst(mesh.instanceMatrix, n);
-          if (mesh.instanceColor) uploadFirst(mesh.instanceColor, n);
-        }
+      for (const mesh of [slot.body, slot.rim, slot.cloak]) {
+        mesh.count = i;
+        mesh.visible = i > 0;
+        uploadFirst(mesh.instanceMatrix, i);
+        if (mesh.instanceColor) uploadFirst(mesh.instanceColor, i);
       }
     },
-  }), [built, banking, state, lift, scale, largest]);
+  }), [built, banking, state, hull, lift, scale, largest]);
 
   return <primitive object={built.root} />;
 }
@@ -352,7 +341,7 @@ function CommanderHullsLoaded({ ref, commanders, lift, scale, largest }: {
 /**
  * LIVE BATTLE 3D COMMANDER SHIPS (owner 2026-12-28):
  * Renders Akıncı, Hisar, and Kılavuz with their dedicated polished 3D GLBs in Meydan & Kuşatma.
- * Downloads zero bytes in battles without Commanders (KM 1–3).
+ * Downloads zero bytes in battles without Commanders (KM 1–3). Each hull loads on its own: a file that does not come leaves out that ship alone.
  */
 export function CommanderHulls({ ref, commanders, lift = SHIP_H, scale = 1, largest = Infinity }: {
   ref: Ref<FleetHandle>;
@@ -361,6 +350,12 @@ export function CommanderHulls({ ref, commanders, lift = SHIP_H, scale = 1, larg
   scale?: number;
   largest?: number;
 }) {
-  if (commanders.length === 0) return null;
-  return <CommanderHullsLoaded ref={ref} commanders={commanders} lift={lift} scale={scale} largest={largest} />;
+  const parts = useRef(new Map<CommanderHull, FleetHandle>());
+  useImperativeHandle(ref, () => ({ draw: (...frame) => { for (const part of parts.current.values()) part.draw(...frame); } }), []);
+  return commanders.map((hull) => (
+    <SkinAssetBoundary key={hull} fallback={null}>
+      <CommanderHullLoaded hull={hull} lift={lift} scale={scale} largest={largest}
+        ref={(part) => { if (part) parts.current.set(hull, part); else parts.current.delete(hull); }} />
+    </SkinAssetBoundary>
+  ));
 }

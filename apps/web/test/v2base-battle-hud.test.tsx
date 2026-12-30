@@ -35,13 +35,19 @@ describe('the battle screen', () => {
 
   /** Phase 14 D2: the key is the ability's own, by name and icon, and says each of its four states in words. */
   it('the ability key says ready, how long it waits, no target, or that the ship is down', () => {
-    const hero = { hull: 'KILAVUZ', level: 1, alive: true, hpRatio: 1, cdSeconds: 0, cdTotalSeconds: 24, ready: false, blocked: 'NO_TARGET', activesUsed: 0, activeSeconds: 0 } as const;
-    const { rerender } = render(<BattleHud {...base} hero={hero} />);
+    const hero = { hull: 'KILAVUZ', level: 1, alive: true, hpRatio: 1, cdSeconds: 0, cdTotalSeconds: 24, ready: false, blocked: 'NO_TARGET', far: false, activesUsed: 0, activeSeconds: 0 } as const;
+    const onTriggerHero = vi.fn();
+    const { rerender } = render(<BattleHud {...base} hero={hero} onTriggerHero={onTriggerHero} />);
     const name = i18n.t('base2.commander.hulls.KILAVUZ.ability.name');
     const key = () => screen.getByRole('button', { name: new RegExp(name) });
     const says = (word: string) => { expect(key()).toHaveTextContent(word); expect(key()).toHaveAccessibleName(`${name}: ${word}`); };
     says(i18n.t('base2.commander.noTarget'));
-    expect(key()).toBeDisabled();
+    // Shut, but it answers: the screen says why and shows the reach (design audit A7).
+    expect(key()).toBeEnabled();
+    fireEvent.click(key());
+    expect(onTriggerHero).toHaveBeenCalledTimes(1);
+    rerender(<BattleHud {...base} hero={{ ...hero, far: true }} />);
+    says(i18n.t('base2.commander.far'));
     expect(key().querySelector('img')).toHaveAttribute('src', ABILITY_ART.KILAVUZ);
     rerender(<BattleHud {...base} hero={{ ...hero, ready: true, blocked: null }} />);
     says(i18n.t('base2.commander.ready'));
@@ -51,6 +57,15 @@ describe('the battle screen', () => {
     expect(key()).toBeDisabled();
     rerender(<BattleHud {...base} hero={{ ...hero, blocked: 'NO_SHIP', alive: false, hpRatio: 0 }} />);
     says(i18n.t('base2.commander.down'));
+  });
+  it('says in every language why the ability is shut, and each word is its own', async () => {
+    for (const lang of ['tr', 'en', 'de', 'es', 'fr', 'ja']) {
+      await i18n.changeLanguage(lang);
+      const words = (['far', 'noTarget', 'farWhy', 'noTargetWhy'] as const).map((k) => i18n.t(`base2.commander.${k}`));
+      expect(new Set(words).size).toBe(4);
+      for (const w of words) expect(w).not.toContain('base2.');
+    }
+    await i18n.changeLanguage('tr');
   });
   it('the seconds are written as each language writes them', () => {
     expect([tr, de, en].map((l) => l.commander.wait)).toEqual(['{{s}} sn', '{{s}} Sek.', '{{s}} s']);
@@ -219,6 +234,16 @@ describe('the pick line over the band', () => {
   it('names a chosen capsule with what is left', () => {
     const { container } = render(<BattleHud {...base} selected={null} capsules={[{ capsule: 'RAGE', left: 1 }]} selectedCapsule="RAGE" onSelectCapsule={() => undefined} />);
     expect(line(container)).toBe(i18n.t('base2.battle.pickCapsule', { name: i18n.t('base2.capsules.items.RAGE.name'), left: 1 }));
+  });
+  /** Design audit A5: over the keys, never under them: what to do, then who the enemy's ship is. */
+  it('stands on one plate with the enemy\'s Commander Ship, over the keys', () => {
+    const foe = { name: 'Akıncı', level: 'Seviye 9', edge: 'Senin Kılavuz\'unu yener', tone: 'warn' } as const;
+    const ask = { ribbon: 'Doğu meydanı', note: 'Onaylarsan yön kilitlenir', yes: 'Saldır', no: 'Vazgeç', onYes: () => undefined, onNo: () => undefined };
+    const { container } = render(<BattleHud {...base} foe={foe} ask={ask} />);
+    const plate = container.querySelector('.v2-battle__say')!;
+    expect(plate.querySelector('.gk-pickline')).toHaveTextContent('Doğu meydanı · Onaylarsan yön kilitlenir');
+    expect(plate.querySelector('[data-foe-ship]')).toHaveTextContent('Akıncı');
+    expect(plate.compareDocumentPosition(screen.getByRole('button', { name: 'Vazgeç' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('is not there when nothing is chosen', () => {
     const { container } = render(<BattleHud {...base} selected={null} />);

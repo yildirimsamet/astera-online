@@ -14,6 +14,7 @@ import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { TeamBases, type TeamBasesHandle } from './TeamBases.js';
 import { BattleNumbers, type NumbersHandle } from './BattleNumbers.js';
 import { Hulls, type SideSkins } from './Hulls.js';
+import { AbilityReach } from './AbilityReach.js';
 import { CommanderPlates } from './CommanderPlates.js';
 import { CommanderHulls } from './CommanderHulls.js';
 import { floorAt } from './moonLand.js';
@@ -458,7 +459,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
   return (
     <>
       <group ref={group} />
-      <FieldFrames side={live.battle?.side ?? live.side} stage={frameStage(live)} />
+      <FieldFrames live={live} side={live.battle?.side ?? live.side} stage={frameStage(live)} />
       <TauntRings ref={rings} />
       <BattleMarks ref={marks} />
       <Exhaust ref={exhaust} />
@@ -467,6 +468,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
       <Hulls ref={hulls} skins={skins} />
       <Suspense fallback={null}><CommanderHulls ref={commanderHulls} commanders={activeCommanders} /></Suspense>
       <CommanderPlates live={live} />
+      <AbilityReach live={live} />
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} wound={wound} speed={speed} spawn={(m) => fx.current?.spawn(m)} clanFlag={clanFlag} sound={voice.sound} /></Suspense>
