@@ -1846,7 +1846,7 @@ export function GalaxyView({
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
                 {showGuidance && !ship && !baseGame && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('today'); onPanel('rewards'); }} />}
                 {/* Owner 2026-12-31: the ads are seen, never pushed. Not over a lesson: the first minutes on the base are the tutorial's. */}
-                {showGuidance && !ship && baseGame && !game?.tutorialLocked && <WatchChip onOpen={() => { setRewardsTab('watch'); onPanel('rewards'); }} />}
+                {showGuidance && !ship && baseGame && !game.tutorialLocked && <WatchChip onOpen={() => { setRewardsTab('watch'); onPanel('rewards'); }} />}
                 {!ship && bellButton}
               </HudTools>
               {/* Below the telescope (owner, 2026-11-09): the way out to the universe and back. */}
