@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DOME, FIELD_ROLE, MEYDAN, createSiege, deployShip, fieldToWorld, sampleKm5Base, sampleShips, type FieldEvent } from '@astera/rules/siege2d';
 import { battleSprites, fieldMoments, siegeRings, tauntRings } from '../src/v2base/battleView.js';
-import { beginBattle, chooseSide, chooseType, commitPlan, confirmSide, placeAt, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { beginBattle, chooseSide, chooseType, confirmSide, placeAt, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { motesOf, type Place } from '../src/v2base/siegeFx.js';
 import { SiegeWatcher, type SiegeMoment } from '../src/v2base/siegeView.js';
 import { shipTraits } from '../src/v2base/shipInfo.js';
 import i18n from '../src/i18n/index.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE GUARDIAN'S DOME ON SCREEN (owner K2, docs/savas-zekasi-plani-2026-12-16.md §6 G3). The rules give the Guardian a
@@ -17,7 +18,7 @@ const FLEET = [...sampleShips('GUARDIAN', 1, 1), ...sampleShips('SHIELD', 1, 1),
 function live(): LiveRaid {
   const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
   chooseSide(s, 'S');
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
   return s;
 }

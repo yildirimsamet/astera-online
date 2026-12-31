@@ -34,7 +34,13 @@ export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseS
 /** How far off the base's edge the field begins. */
 export const FIELD_GAP = 4;
 
-export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[]; commanderPlace?: FieldPlace }
+export interface BattlePlan {
+  side: BaseSide;
+  /** One entry for every ship of the fleet; null: kept back, it does not fight (owner 2026-12-31). */
+  places: readonly (FieldPlace | null)[];
+  /** Null: the Commander Ship is kept back. Not named: it takes the place its hull likes (`commanderSpot`). */
+  commanderPlace?: FieldPlace | null;
+}
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
 export interface OrderCommand { tick: number; ships: readonly number[]; building: string }
 /**
@@ -106,9 +112,11 @@ export type PlanRefusal = 'BAD_PLAN';
 export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[], commander?: BattleCommander): PlanRefusal | null {
   if (!BASE_SIDES.includes(plan.side) || plan.places.length !== fleet.length) return 'BAD_PLAN';
   // The line-up screen's rule (R2 S3): every room inside the strip, none on another, so no head start out of a stack.
+  // The Commander Ship does not attack alone, as it does not fly alone: one ship of the fleet stands on the ground at least.
+  if (plan.places.every((p) => p === null)) return 'BAD_PLAN';
   for (let k = 0; k < plan.places.length; k++) {
-    const p = plan.places[k]!;
-    if (!placeFits(fleet, plan.places.slice(0, k), k, p.x, p.y)) return 'BAD_PLAN';
+    const p = plan.places[k];
+    if (p && !placeFits(fleet, plan.places.slice(0, k), k, p.x, p.y)) return 'BAD_PLAN';
   }
   if (plan.commanderPlace && !(commander && commanderFits(commander.hull, fleet, plan.places, plan.commanderPlace.x, plan.commanderPlace.y))) return 'BAD_PLAN';
   return null;
@@ -153,6 +161,7 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[], comm
 // v5.3: the siege strikes as the field does (owner 2026-12-29, docs/kusatma-atis-plani-2026-12-29.md, rounds.ts): a ship's blow
 //       and a gun's round fly, and hurt as they land; a shell bursts where its mark is by then; an Assassin is seen as its
 //       first blow lands. Reach, pace, blow and reload stand; over 788 battles the base lost 0.3 % less than on v5.0.
+//       Only the ships the attacker set on the field fight (owner 2026-12-31): one kept back goes home as it came.
 export const BATTLE_ENGINE = 'v5.3';
 
 export interface BattleInput {
@@ -197,7 +206,7 @@ export function createBattle(input: BattleInput): BattleState {
     attack: { fleet: input.fleet, places: input.plan.places },
     defence: { fleet: defence, formation: input.formation },
     ...(input.boosts ? { boosts: input.boosts } : {}),
-    ...(input.attackerCommander ? { attackerCommander: input.attackerCommander } : {}),
+    ...(input.attackerCommander && input.plan.commanderPlace !== null ? { attackerCommander: input.attackerCommander } : {}),
     ...(input.defenderCommander ? { defenderCommander: input.defenderCommander } : {}),
     ...(input.plan.commanderPlace ? { commanderPlace: input.plan.commanderPlace } : {}),
   });
@@ -292,6 +301,8 @@ function leaveField(state: BattleState): void {
   const bodies = state.field.ships.filter((u) => u.team === 'ATTACK');
   state.fleet.forEach((f, k) => {
     const mine = bodies.filter((u) => u.fleetIdx === k);
+    // Kept back: not over the base either, but the drop numbers stay the fleet's own.
+    if (mine.length === 0) { s.drops++; return; }
     const at = mine.map((u) => ({ ...fieldToWorld(state.side, u.x, u.y), face: faceToWorld(state.side, u.face) }));
     const first = s.units.length;
     deployShip(s, { ship: f.ship, level: f.level, x: at[0]!.x, y: at[0]!.y, hpLost: f.hpLost, ...(f.modules ? { modules: f.modules } : {}) }, at);
@@ -395,11 +406,12 @@ export function battleResult(state: BattleState): SiegeResult {
 
 /**
  * What each fleet ship comes home as: the wounded with their wounds, the lost not at all (owner 2026-12-24: no
- * research brings one back).
+ * research brings one back), one kept back from the battle as it came.
  */
 export function fleetAfterBattle(fleet: readonly FleetShip[], result: SiegeResult): FleetShip[] {
+  const by = new Map(result.ships.map((o) => [o.drop, o]));
   return fleet.flatMap((f, k) => {
-    const o = result.ships[k];
+    const o = by.get(k);
     if (!o) return [{ ...f }];
     return o.alive ? [{ ...f, hpLost: o.hpLost }] : [];
   });

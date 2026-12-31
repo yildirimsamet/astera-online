@@ -13,7 +13,7 @@ import { AdButton, SpeedupAd } from '../src/ui/AdButton.js';
 import { AdWatchProvider } from '../src/ui/AdWatch.js';
 import { FreeGemsRow, FreeGemsTile } from '../src/screens/FreeGems.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
-import { ComebackOffer } from '../src/v2base/ComebackOffer.js';
+import { MoreLoot } from '../src/v2base/MoreLoot.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { settleDoc, starterBase, storageCapacity } from '@astera/rules/base2d';
 import { GLYPH_IDS } from '../src/game-ui/icons.js';
@@ -152,12 +152,12 @@ describe('the free gems, on the gem shelf and on the rewards page', () => {
   };
   const spent = () => { offer({ available: false, reason: 'PLACEMENT_DAILY_CAP', remainingToday: 0, retryAt: new Date(Date.now() + 5 * 3_600_000 + 30_000).toISOString() }); };
 
-  it('stands first on the shelf as a card that pays 3 gems for an ad (owner 2026-12-23)', async () => {
+  it('stands first on the shelf as a card that pays 5 gems for an ad, 15 a day (owner 2026-12-31)', async () => {
     offer();
     draw(<FreeGemsTile />);
     const card = await screen.findByRole('button', { name: new RegExp(i18n.t('ads.freeGems')) });
-    expect(within(card).getByText('3')).toBeInTheDocument();
-    expect(card).toHaveAccessibleName(/\+3 /u);
+    expect(within(card).getByText('5')).toBeInTheDocument();
+    expect(card).toHaveAccessibleName(/\+5 /u);
     fireEvent.click(card);
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
   });
@@ -183,8 +183,8 @@ describe('the free gems, on the gem shelf and on the rewards page', () => {
     draw(<FreeGemsRow />);
     const row = await screen.findByRole('article', { name: i18n.t('ads.freeGems') });
     expect(row).toHaveTextContent('2/3');
-    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 3 }));
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: '+3 Gems', left: 2 }) }));
+    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 5 }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: '+5 Gems', left: 2 }) }));
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
   });
 
@@ -302,26 +302,33 @@ describe('the collector boost on a resource\'s sheet', () => {
   });
 });
 
-describe('the comeback bonus at a raid\'s end', () => {
+describe('the ad that adds to a raid\'s loot', () => {
   const RAID = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
   const end = (
     bonus: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number },
-    adsStatus: AdStatus = { ...status(), placements: [{ id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null }] },
+    adsStatus: AdStatus = { ...status(), placements: [{ id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 5, lastWatchedAt: null }] },
+    comeback = false,
   ) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    vi.spyOn(api, 'v2RaidComeback').mockResolvedValue({ bonus, netLoss: { ALLOY: 9000, CRYSTAL: 2000, DEUTERIUM: 0 } });
+    vi.spyOn(api, 'v2RaidComeback').mockResolvedValue({ bonus, netLoss: { ALLOY: 9000, CRYSTAL: 2000, DEUTERIUM: 0 }, comeback });
     vi.mocked(api.ads).mockResolvedValue(adsStatus);
-    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider><ComebackOffer raidId={RAID} /></AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><AdWatchProvider><MoreLoot raidId={RAID} /></AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>);
   };
 
-  it('says why it is offered and what it pays, and the ad is for this raid', async () => {
+  /** Owner 2026-12-31: "Oyuncuya %15 olarak değil şu kadar daha kazanabilirsin gibi sunmalısın". */
+  it('is one key whose face is the amounts, never a share, and the ad is for this raid', async () => {
     end({ ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 });
-    expect(await screen.findByText(i18n.t('ads.comebackWhy'))).toBeInTheDocument();
-    const button = await screen.findByRole('button', { name: new RegExp(i18n.t('ads.comebackShort').replace(/[+%]/g, '.')) });
-    expect(screen.getByTestId('comeback-pays')).toHaveTextContent('1,000');
-    expect(screen.getByTestId('comeback-pays')).toHaveTextContent('500');
+    const button = await screen.findByRole('button');
+    expect(screen.getByTestId('more-loot')).toHaveTextContent('+1,000+500');
+    expect(button).toHaveTextContent(i18n.t('ads.moreLoot'));
+    expect(`${button.textContent} ${button.getAttribute('aria-label') ?? ''}`).not.toContain('%');
     fireEvent.click(button);
     await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.comeback_bonus', { raidId: RAID }); });
+  });
+
+  it('says when it is the larger bonus of a robbed commander', async () => {
+    end({ ALLOY: 1000, CRYSTAL: 0, DEUTERIUM: 0 }, undefined, true);
+    expect(await screen.findByRole('button')).toHaveTextContent(i18n.t('ads.moreLootRobbed'));
   });
 
   it('is not shown to a commander it would pay nothing', async () => {
@@ -341,7 +348,7 @@ describe('the comeback bonus at a raid\'s end', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('is hidden once the day\'s comeback ads are spent', async () => {
+  it('is hidden once the day\'s ads for it are spent', async () => {
     const { container } = end(
       { ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 },
       { ...status(), placements: [{ id: 'v2.comeback_bonus', available: false, reason: 'PLACEMENT_DAILY_CAP', retryAt: new Date(Date.now() + 3_600_000).toISOString(), remainingToday: 0, lastWatchedAt: null }] },

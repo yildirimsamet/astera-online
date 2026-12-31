@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AD_COMEBACK_SHARE, AD_PLACEMENTS } from '../src/ads.js';
+import { AD_COMEBACK_SHARE, AD_LOOT_SHARE, AD_PLACEMENTS } from '../src/ads.js';
 import {
   collectorHour,
   collectorPerHour,
   comebackBonus,
+  extraLoot,
   settleDoc,
   starterBase,
   storageCapacity,
@@ -16,10 +17,11 @@ const zero = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
 
 /** Owner 2026-12-19: the two new watch-to-earn placements and their daily caps. */
 describe('the new rewarded placements', () => {
-  it('collector boost twice a day, comeback bonus three times a day', () => {
+  it('collector boost twice a day, a raid\'s extra loot five times a day', () => {
     expect(AD_PLACEMENTS['v2.collector_boost']).toMatchObject({ perDay: 2, testOnly: false });
-    expect(AD_PLACEMENTS['v2.comeback_bonus']).toMatchObject({ perDay: 3, testOnly: false });
+    expect(AD_PLACEMENTS['v2.comeback_bonus']).toMatchObject({ perDay: 5, testOnly: false });
     expect(AD_COMEBACK_SHARE).toBe(0.25);
+    expect(AD_LOOT_SHARE).toBe(0.15);
   });
 });
 
@@ -83,5 +85,21 @@ describe('comeback bonus', () => {
 
   it('rounds down', () => {
     expect(comebackBonus({ loot: { ALLOY: 7, CRYSTAL: 0, DEUTERIUM: 0 }, stolen: { ALLOY: 100, CRYSTAL: 0, DEUTERIUM: 0 }, won: zero, paid: zero }).ALLOY).toBe(1);
+  });
+});
+
+/** Owner 2026-12-31: every raid that brings loot home may earn 15 % more of it for a watched ad; the robbed keep their larger bonus. */
+describe('extra loot', () => {
+  const rich = { ALLOY: 1e9, CRYSTAL: 1e9, DEUTERIUM: 1e9 };
+  it('is 15 % of what was won, rounded down', () => {
+    expect(extraLoot({ loot: { ALLOY: 4000, CRYSTAL: 2005, DEUTERIUM: 7 }, comeback: zero, room: rich })).toEqual({ ALLOY: 600, CRYSTAL: 300, DEUTERIUM: 1 });
+  });
+
+  it('is the comeback bonus wherever that one is larger', () => {
+    expect(extraLoot({ loot: { ALLOY: 4000, CRYSTAL: 4000, DEUTERIUM: 0 }, comeback: { ALLOY: 1000, CRYSTAL: 100, DEUTERIUM: 0 }, room: rich })).toEqual({ ALLOY: 1000, CRYSTAL: 600, DEUTERIUM: 0 });
+  });
+
+  it('never promises more than the stores can take', () => {
+    expect(extraLoot({ loot: { ALLOY: 4000, CRYSTAL: 4000, DEUTERIUM: 0 }, comeback: zero, room: { ALLOY: 50, CRYSTAL: -200, DEUTERIUM: 0 } })).toEqual({ ALLOY: 50, CRYSTAL: 0, DEUTERIUM: 0 });
   });
 });

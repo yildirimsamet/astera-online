@@ -395,10 +395,11 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number, 
 const RING: readonly (readonly [number, number])[] = [[0, -PACK], [0.866 * PACK, 0.5 * PACK], [-0.866 * PACK, 0.5 * PACK]];
 
 /** A side's ships at their places; `dmgPct` and `hpPct` are its own commander's Ship Guns and Hull Plate. */
-function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], dmgPct: number | undefined, hpPct: number | undefined): void {
+function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], dmgPct: number | undefined, hpPct: number | undefined): void {
   let localId = 0;
   fleet.forEach((f, fleetIdx) => {
-    const p = places[fleetIdx]!;
+    const p = places[fleetIdx];
+    if (!p) return;
     const role = FIELD_ROLE[f.ship];
     const mult = levelMult(f.level);
     const share = Math.min(1, Math.max(0, f.hpLost / shipLevelStats(f.ship, f.level).hp));
@@ -442,7 +443,8 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
 
 export function createField(input: {
   seed: number;
-  attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
+  /** A place for every ship of the fleet; null: kept back, not in the battle. */
+  attack: { fleet: readonly FleetShip[]; places: readonly (FieldPlace | null)[] };
   /** The home fleet in a formation, or laid out by hand (`places`, public coordinates; the AI lab's scenarios). */
   defence: { fleet: readonly FleetShip[]; formation: Formation; places?: readonly FieldPlace[] };
   boosts?: SiegeBoosts;

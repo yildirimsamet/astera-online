@@ -127,7 +127,7 @@ describe('rewarded ads service', () => {
         { id: 'v2.shop_gems', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null },
         { id: 'v2.queue_speedup', available: true, reason: null, retryAt: null, remainingToday: 5, lastWatchedAt: null },
         { id: 'v2.collector_boost', available: true, reason: null, retryAt: null, remainingToday: 2, lastWatchedAt: null },
-        { id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null },
+        { id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 5, lastWatchedAt: null },
       ],
     });
   });

@@ -43,7 +43,7 @@ describe('the rock ladder', () => {
   it('triples every rock without changing the planet-size curve', () => {
     const richest = asteroidRadius(5);
     expect(richest).toBeCloseTo(0.3825 * 3, 9);
-    expect(worldRadius(1)).toBeCloseTo((0.54 * 1.25 * 1.3 / 1.8636) * 0.8 * 1.3, 9);
+    expect(worldRadius(1)).toBeCloseTo((0.54 * 1.25 * 1.3 / 1.8636) * 0.8 * 1.3 * 1.15, 9);
     expect(richest).toBeLessThan(worldRadius(CORE_TOP_LEVEL));
   });
 });

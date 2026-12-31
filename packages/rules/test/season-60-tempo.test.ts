@@ -107,8 +107,8 @@ describe('60-day season transition', () => {
     expect(GALAXY.asteroidSpeedMax).toBe(562.5);
   });
 
-  it('draws the worlds 30 % larger than the season before (owner 2026-12-31) without changing the Core-level spread', () => {
-    const radii = [0.3766902768834514 * 1.3, 0.702 * 1.3, 1.1985246 * 1.3];
+  it('draws the worlds half as large again as the season before (owner 2026-12-31: 30 %, then 15 % more) without changing the Core-level spread', () => {
+    const radii = [0.3766902768834514 * 1.3 * 1.15, 0.702 * 1.3 * 1.15, 1.1985246 * 1.3 * 1.15];
     for (const [i, level] of [1, 11, 22].entries()) expect(worldRadius(level)).toBeCloseTo(radii[i]!, 12);
     expect(worldRadius(22) / worldRadius(1)).toBeCloseTo(radii[2]! / radii[0]!, 12);
   });

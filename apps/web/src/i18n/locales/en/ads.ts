@@ -16,8 +16,11 @@ export const ads = {
   leftShort: 'left',
   free: 'Free',
   collectorShort: '1 hour of output',
-  comebackWhy: 'Comeback bonus: in the last 24 h you lost more than you won.',
-  comebackShort: '+25% loot',
+  /** Under the amounts on the key at a raid's end; `Robbed`: they are the larger comeback bonus (owner 2026-12-31). */
+  moreLoot: 'Watch a video ad for extra loot',
+  moreLootRobbed: 'Comeback bonus: watch a video ad',
+  /** After the amounts, once paid: "+18,7K +12,9K deponda". */
+  moreLootTaken: 'in your stores',
   /** The one window of every ad: loading, being confirmed, and what it paid (owner 2026-12-22). */
   window: {
     opening: 'Getting the ad',

@@ -231,7 +231,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
 
       for (const u of units) {
         if (u.commander !== hull || i >= MAX_PER_HULL) continue;
-        // One ship of a side: its number changes as the siege begins (`numberMoved`), its side does not.
+        // One ship of a side: its number changes as the siege begins (`numbersAtSiege`), its side does not.
         const side = u.team === 'ATTACK' ? 0 : 1;
         alive.add(side);
 

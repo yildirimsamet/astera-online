@@ -250,8 +250,8 @@ export const battleViewSchema = raidViewSchema.extend({
 const planSchema = z.object({
   tick: z.literal(0),
   side: z.enum(BASE_SIDES),
-  places: z.array(z.object({ x: z.number(), y: z.number() })),
-  commanderPlace: z.object({ x: z.number(), y: z.number() }).optional(),
+  places: z.array(z.object({ x: z.number(), y: z.number() }).nullable()),
+  commanderPlace: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
 });
 const orderSchema = z.object({ tick: z.number(), ships: z.array(z.number()), building: z.string() });
 const focusSchema = z.object({ tick: z.number(), ships: z.array(z.number()), foes: z.array(z.number()) });
@@ -301,8 +301,8 @@ export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];
 
 const amountsSchema = z.object({ ALLOY: z.number().int().nonnegative(), CRYSTAL: z.number().int().nonnegative(), DEUTERIUM: z.number().int().nonnegative() });
-/** What the comeback bonus ad would pay for a won raid now, and the last day's loss still to make up (owner 2026-12-19). */
-export const comebackQuoteSchema = z.object({ bonus: amountsSchema, netLoss: amountsSchema });
+/** What the ad at a raid's end would pay now, the last day's loss still to make up, and whether it is the larger comeback bonus (owner 2026-12-19, 2026-12-31). */
+export const comebackQuoteSchema = z.object({ bonus: amountsSchema, netLoss: amountsSchema, comeback: z.boolean().default(false) });
 
 /** A battle with nothing at stake as its attacker sees it (C2): a challenge attack or a friendly battle, in a raid's words. */
 export const mockViewSchema = z.object({

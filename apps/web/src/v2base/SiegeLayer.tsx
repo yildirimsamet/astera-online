@@ -9,7 +9,7 @@ import { BattleBed } from './battleBed.js';
 import { battleCues } from './battleSound.js';
 import { PHONE_VOICE, type BattleVoice } from './clipSound.js';
 import { SlowMotion, lastKill } from './battleTime.js';
-import { advanceLive, drawnAt, moveNumber, numberMoved, takeFieldEvents, takeSiegeEvents, type LiveRaid } from './liveRaid.js';
+import { advanceLive, drawnAt, moveNumbers, numbersAtSiege, numbersAtStart, takeFieldEvents, takeSiegeEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { TeamBases, type TeamBasesHandle } from './TeamBases.js';
@@ -224,13 +224,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clanFlag = null, 
     // The fleets meet on the field first (its moments), then the siege's (meydan plan 2026-12-06).
     const onField = battle !== null && battle.phase !== 'SIEGE';
     const units = battleSprites(live);
-    const renamed = battle && phaseWas.current === 'FIELD' && battle.phase === 'SIEGE' ? numberMoved(battle) : null;
-    if (renamed) {
-      headings.renumber(renamed.from, renamed.to);
-      landings.renumber(renamed.from, renamed.to);
-      moveNumber(flight.current, renamed);
-      moveNumber(lastAct, renamed);
-      moveNumber(struck.current, renamed);
+    for (const moved of [
+      battle && strikes.current.battle !== battle ? numbersAtStart(live) : null,
+      battle && phaseWas.current === 'FIELD' && battle.phase === 'SIEGE' ? numbersAtSiege(battle) : null,
+    ]) {
+      if (!moved) continue;
+      headings.renumber(moved);
+      landings.renumber(moved);
+      moveNumbers(flight.current, moved);
+      moveNumbers(lastAct, moved);
+      moveNumbers(struck.current, moved);
     }
     if (wound && fresh.current && battle && siege) {
       landings.over(units, LANDING_S);

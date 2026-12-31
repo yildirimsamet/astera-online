@@ -16,7 +16,7 @@ export const share = {
   boardChecking: "Les 24 heures sont passées. Ta publication est en cours de vérification.",
   boardLost: "Nous n’avons pas trouvé ta publication sur X. Si elle est encore en ligne, colle à nouveau son lien. Sinon, partage une autre bataille.",
   boardDone: "Tu as déjà la récompense de la semaine. La prochaine ouvre dans {{time}}.",
-  boardLink: "Tu as partagé ta bataille. Rapporte le lien et gagne {{gems}} gemmes.",
+  boardLink: "Publié sur X ? Rapporte le lien et gagne {{gems}} gemmes. Sinon, partage à nouveau.",
   rule: "La récompense est donnée une fois par semaine. Partage la vidéo de ta bataille en public, avec le message proposé. Si la publication est encore en ligne après 24 heures, tu reçois {{gems}} gemmes.",
   ruleAbout: "Récompense de partage",
   forX: "Événement réservé aux utilisateurs de X",

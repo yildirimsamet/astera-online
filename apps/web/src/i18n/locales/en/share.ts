@@ -16,7 +16,7 @@ export const share = {
   boardChecking: "24 hours are up. Your post is being checked.",
   boardLost: "We could not find your post on X. If it is still up, paste its link again. If not, share a new battle.",
   boardDone: "You have this week’s reward. The next one opens in {{time}}.",
-  boardLink: "You shared your battle. Bring the link and earn {{gems}} gems.",
+  boardLink: "If you posted it on X, bring the link and earn {{gems}} gems. If not, share it again.",
   rule: "The reward comes once a week. Share your battle video publicly, with the ready message. If the post is still up after 24 hours, {{gems}} gems arrive in your account.",
   ruleAbout: "Sharing reward",
   forX: "This event is for X users",

@@ -5,9 +5,10 @@ import { battleCues } from '../src/v2base/battleSound.js';
 import { fieldFrame, fieldMoments, siegeFrame, type Frame } from '../src/v2base/battleView.js';
 import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
 import { CommanderFxWatcher, commanderFallMotes, edgeMotes, heroActiveMotes, heroShockMotes, WALL_PLATES, wallBreaks, wallHeld } from '../src/v2base/commanderBattleFx.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, moveShip, placeAt, scoutSession, triggerHeroAbility, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, confirmSide, moveShip, placeAt, scoutSession, triggerHeroAbility, type LiveRaid } from '../src/v2base/liveRaid.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 import { FIELD } from '../src/v2base/terrain.js';
+import { commitWhole } from './wholeFleet.js';
 
 /** THE TWO COMMANDER SHIPS IN THE FIGHT (phase 14 D2): the camera keeps mine, a stronger blow reads, an ability is drawn where it landed. */
 const layout = sampleKm5Base();
@@ -19,7 +20,7 @@ function fight(mine: BattleCommander, theirs: BattleCommander | null, over: { si
   chooseSide(s, over.side ?? 'S');
   confirmSide(s);
   if (over.at) { placeAt(s, over.at.x, over.at.y); moveShip(s, -1, over.at.x, over.at.y); }
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 5, layout, garrisons: [{ buildingId: 'h', ships: over.held ?? sampleShips('BULWARK', 1, 2) }], formation: 'STANDARD', attackerCommander: mine, ...(theirs ? { defenderCommander: theirs } : {}) });
   return s;
 }

@@ -1,15 +1,13 @@
 import {
-  COMMANDER_HULLS, COMMANDER_HULL_SPECS, COMMAND_PAD_SPEC, commandCenterLevel, commanderEdge, commanderPromotionCost, commanderStatsAt, maxCommanderLevel, xpForNextCommanderLevel,
+  COMMANDER_HULLS, COMMANDER_HULL_SPECS, COMMAND_PAD_SPEC, commandCenterLevel, commanderPromotionCost, commanderStatsAt, maxCommanderLevel, xpForNextCommanderLevel,
   type BaseDoc, type CommanderHull, type StoredResource,
 } from '@astera/rules/base2d';
 import type { StatHue } from '../game-ui/index.js';
 
 /**
  * WHAT THE COMMANDER SHIP'S SHEET SAYS (phase 14D, owner 2026-12-29). All three ships open with the runway, one is chosen
- * for good, and each beats one of the others.
+ * for good.
  */
-export const beats = (hull: CommanderHull): CommanderHull => COMMANDER_HULLS.find((h) => commanderEdge(hull, h) > 1) ?? hull;
-export const beatenBy = (hull: CommanderHull): CommanderHull => COMMANDER_HULLS.find((h) => commanderEdge(h, hull) > 1) ?? hull;
 
 const STORED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 type Stores = Readonly<Record<StoredResource, number>>;

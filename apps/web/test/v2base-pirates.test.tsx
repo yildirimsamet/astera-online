@@ -20,7 +20,7 @@ import { nameNeutrals } from '../src/i18n/neutralName.js';
 import { pirateBlock, pirateCrew, pirateHaul } from '../src/lib/pirateFleet.js';
 import { logOutcome } from '../src/v2base/battleLog.js';
 import { baseLaunchPlan } from '../src/v2base/launchPlan.js';
-import { beginBattle, commitPlan, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { beginBattle, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { BURN_S, DOORS_S, MOTHER_ORDER, FALL_S, FLEE_HOLD_MS, MOTHER_LENGTH, escortFrame, holdPieces, landOf, motherAt, motherSpot, pieceAt } from '../src/v2base/motherShip.js';
 import { attackWon, outcomeOf } from '../src/v2base/outcome.js';
 import { RaidEnd } from '../src/v2base/RaidEnd.js';
@@ -30,6 +30,7 @@ import { replayAgain, replayOf } from '../src/v2base/replay.js';
 import { leavingOf } from '../src/v2base/useLiftoffHold.js';
 import { PirateFleetChip } from '../src/screens/PirateFleetHud.js';
 import { planetView } from './fixtures.js';
+import { commitWhole } from './wholeFleet.js';
 
 /** THE ROAMING PIRATE FLEET ON THE PHONE (owner 2026-12-26, docs/v2-buyume/faz-10-korsan-filosu.md). */
 const api = vi.hoisted(() => ({
@@ -192,7 +193,7 @@ const loot = { ALLOY: 900, CRYSTAL: 700, DEUTERIUM: 30 };
 const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'w-1', opponent: 'Korsan filosu', neutral: true, pirate: true, arrivesAt: '', orbitExpiresAt: '', busy: false, aborted: null, result: null, fleet: mine };
 const given = { seed: 3, layout: [], garrisons: [{ buildingId: 'PIRATES', ships: defence.fleet }], formation: 'STANDARD' as const, silenced: false, fieldOnly: true, loot: { perBuilding: {}, total: loot, cap: loot }, hold: loot };
 const session = () => scoutSession({ raidId: 'r1', layout: [], fleet: mine, offer: loot, hold: loot, defence, fieldOnly: true });
-const fought = (): LiveRaid => { const s = session(); commitPlan(s); beginBattle(s, given); while (!s.battle!.finished) stepBattle(s.battle!); return s; };
+const fought = (): LiveRaid => { const s = session(); commitWhole(s); beginBattle(s, given); while (!s.battle!.finished) stepBattle(s.battle!); return s; };
 
 describe('a battle with no base behind the field', () => {
   it('has no side to choose: the line-up opens with the first card in hand', () => {

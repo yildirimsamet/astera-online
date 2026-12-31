@@ -6,7 +6,7 @@ import { newTally, siegeBefore, tallyField, tallySiege, type FieldTally } from '
 import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
   SCOUT_STEP_S, SIEGE, battleResult, bodiesOf, commanderFits, createBattle, createField, fieldToWorld, formationPlaces, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips,
-  isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand, landPlaces, nearestSpot, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked,
+  isCapsuleCommand, isFocusCommand, isHeroAbilityCommand, isPlanCommand, nearestSpot, onBattleGround, orderShips, placeFits, placeRoom, commanderAbilityBlocked,
   queueBattleCapsules, queueHeroAbility, stepBattle, surrenderBattle, takesCapsule, takesOrders, type BaseSide, type BattleCommand, type AbilityBlock,
   type BattleCommander, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation, type SiegeEvent,
   type FieldShip, type FocusCommand, type HeroAbilityCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -304,31 +304,18 @@ export function tapShip(s: LiveRaid, k: number): void {
   s.selectedCapsule = null;
 }
 
+/** Whether a ship of the fleet stands on the field yet: without one there is no attack. The Commander Ship does not attack alone. */
+export const anyPlaced = (s: LiveRaid): boolean => s.places.some((p) => p !== null);
+
 /**
- * Every ship not placed by hand onto its standard place, or the nearest free spot to it: the whole fleet's places. If the
- * hand-placed ships leave no room for the rest (a full fleet spread wide), the whole fleet takes its standard line-up, so
- * the plan always passes the server's line-up rule and a raid is never thrown away.
+ * "Attack": the plan goes to the server (once); the battle waits for its answer. What stands on the field fights, and
+ * nothing else (owner 2026-12-31): a ship left on its card stays out, the Commander Ship too, and flies home as it came.
  */
-function landAll(s: LiveRaid): FieldPlace[] {
-  const standard = formationPlaces(s.fleet, 'STANDARD', 'ATTACK');
-  const landed = landPlaces(s.fleet, s.places, standard) ?? standard;
-  s.places = [...landed];
-  // The ships that landed on their own may have taken the Commander Ship's place: it steps aside, or the rules place it.
-  const lead = s.commanderPlace;
-  if (lead) s.commanderPlace = freeSpot(s, COMMANDER, lead.x, lead.y, MEYDAN.width);
-  return landed;
-}
-
-/** Whether anything of mine stands on the field yet, a fleet ship or the Commander Ship: with nothing there is no attack to start. */
-export const anyPlaced = (s: LiveRaid): boolean => s.commanderPlace !== null || s.places.some((p) => p !== null);
-
-/** "Attack": the plan goes to the server (once); the battle waits for its answer. Ships not placed by hand land on
- * their standard places, or the nearest free spot to them, so a raid is never thrown away. */
 export function commitPlan(s: LiveRaid): PlanCommand | null {
-  if (s.phase !== 'SCOUT') return null;
+  if (s.phase !== 'SCOUT' || !anyPlaced(s)) return null;
   s.dragged = null;
-  const places = landAll(s);
-  const plan: PlanCommand = { tick: 0, side: s.side, places, ...(s.commanderPlace ? { commanderPlace: s.commanderPlace } : {}) };
+  s.held = null;
+  const plan: PlanCommand = { tick: 0, side: s.side, places: [...s.places], ...(s.commander ? { commanderPlace: s.commanderPlace } : {}) };
   s.commands = [plan];
   s.sent = 1;
   s.phase = 'COMMITTING';
@@ -352,7 +339,7 @@ export function beginBattle(s: LiveRaid, battle: BattleGiven): void {
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
   s.commander = battle.attackerCommander ?? null;
-  const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: landAll(s) };
+  const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: formationPlaces(s.fleet, s.formation, 'ATTACK') };
   s.battle = createBattle({
     layout: battle.layout, seed: battle.seed, fleet: s.fleet, plan, held: battle.garrisons, formation: battle.formation,
     silenced: s.silenced, ...(s.fieldOnly ? { fieldOnly: true } : {}), ...(battle.boosts ? { boosts: battle.boosts } : {}),
@@ -477,20 +464,42 @@ export function openBattle(s: LiveRaid): void {
   s.carry = -OPENING_MS * 30 - 1000;
 }
 
+/** Ships that go on under another number: the old one to the new. What is remembered of a ship by its number moves along. */
+export type Renumbering = ReadonlyMap<number, number>;
+
+/**
+ * The line-up numbers the whole fleet, on the field or not, and both sides' Commander Ships after it; the battle numbers
+ * only what fights. Null: everything came, and every number stays.
+ */
+export function numbersAtStart(s: LiveRaid): Renumbering | null {
+  if (!s.battle) return null;
+  const { ships, commanderRuntime } = s.battle.field;
+  if (ships.length === 0 || (s.battle.fleet.every((_, k) => ships.some((u) => u.team === 'ATTACK' && u.fleetIdx === k)) && (!s.commander || commanderRuntime?.ATTACK))) return null;
+  const first: number[] = [];
+  const whole = s.fleet.reduce((n, f) => { first.push(n); return n + bodiesOf(f.ship); }, 0);
+  const home = ships.filter((u) => u.team === 'DEFENSE' && u.commander === undefined);
+  const lead = new Map<number, number>();
+  return new Map(ships.map((u) => {
+    if (u.commander !== undefined) return [whole + home.length + (u.team === 'DEFENSE' && s.commander ? 1 : 0), u.idx];
+    if (u.team === 'DEFENSE') return [whole + u.idx - home[0]!.idx, u.idx];
+    if (!lead.has(u.fleetIdx)) lead.set(u.fleetIdx, u.idx);
+    return [first[u.fleetIdx]! + u.idx - lead.get(u.fleetIdx)!, u.idx];
+  }));
+}
+
 /**
  * The Commander Ship's number on the field and the one it takes in the siege: the rules number it after both fleets there,
- * after its own fleet here, where a foe's stood. What is remembered of a ship by its number moves along with it. Null:
- * there is no ship, or its number stays.
+ * after its own fleet here, where a foe's stood. Null: there is no ship, or its number stays.
  */
-export function numberMoved(b: BattleState): { from: number; to: number } | null {
+export function numbersAtSiege(b: BattleState): Renumbering | null {
   const from = b.field.commanderRuntime?.ATTACK?.shipIdx, to = b.siege.commanderRuntime?.unitIdx;
-  return from === undefined || to === undefined || from === to ? null : { from, to };
+  return from === undefined || to === undefined || from === to ? null : new Map([[from, to]]);
 }
-/** What was kept under one number, kept under the other. */
-export function moveNumber<T>(kept: Map<number, T>, { from, to }: { from: number; to: number }): void {
-  const was = kept.get(from);
-  kept.delete(from);
-  if (was === undefined) kept.delete(to); else kept.set(to, was);
+/** What was kept under the old numbers, kept under the new. */
+export function moveNumbers<T>(kept: Map<number, T>, moved: Renumbering): void {
+  const was = [...moved].map(([from, to]) => ({ to, had: kept.has(from), value: kept.get(from) as T }));
+  for (const [from, to] of moved) { kept.delete(from); kept.delete(to); }
+  for (const { to, had, value } of was) if (had) kept.set(to, value);
 }
 
 /** One step of the battle, the field's news of it kept; `quiet`, it is counted but not shown. */
@@ -500,8 +509,8 @@ function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
   const siege = onField ? null : siegeBefore(b.siege);
   stepBattle(b);
   if (siege) tallySiege(s.tally, b.tick, siege, b.siege);
-  const moved = onField && b.phase === 'SIEGE' ? numberMoved(b) : null;
-  if (moved) moveNumber(s.before, moved);
+  const moved = onField && b.phase === 'SIEGE' ? numbersAtSiege(b) : null;
+  if (moved) moveNumbers(s.before, moved);
   if (onField && b.field.events.length > 0) {
     tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
     if (!quiet) s.fieldEvents.push(...b.field.events);

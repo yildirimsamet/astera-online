@@ -5,10 +5,11 @@ import { sampleKm5Base, sampleShips } from '@astera/rules/siege2d';
 import { LAST_KILL } from '../src/v2base/battleTime.js';
 import { useBattleShot, useLiftoffShot } from '../src/v2base/battleShot.js';
 import type { Focus } from '../src/v2base/CameraRig.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, endBattle, scoutSession } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, endBattle, scoutSession } from '../src/v2base/liveRaid.js';
 import { rocketSpotOf } from '../src/v2base/rocket.js';
 import { FIELD } from '../src/v2base/terrain.js';
 import { FIELD_HOLD_MS, LIFTOFF_HOLD_MS, useLiftoffHold } from '../src/v2base/useLiftoffHold.js';
+import { commitWhole } from './wholeFleet.js';
 
 /** THE RESULT WAITS FOR THE ROCKET (owner 2026-12-05): the end screen shows only after the rocket has had time to lift off. */
 beforeEach(() => { vi.useFakeTimers(); });
@@ -50,7 +51,7 @@ describe('useLiftoffShot', () => {
     const layout = sampleKm5Base();
     const s = scoutSession({ raidId: 'r', layout, fleet: sampleShips('SNIPER', 1, 4) });
     chooseSide(s, 'E');
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 7, layout, garrisons: [], formation: 'STANDARD' });
     for (let i = 0; i < 600 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
     expect(s.battle!.phase).toBe('SIEGE');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeNew, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { advanceLive, chooseSide, chooseType, confirmSide, focusAt, placeAt } from '../src/v2base/liveRaid.js';
+import { advanceLive, chooseFormation, chooseSide, chooseType, confirmSide, focusAt } from '../src/v2base/liveRaid.js';
 import { deedsOf } from '../src/v2base/fieldStory.js';
 import {
   PRACTICE_DEFENCE,
@@ -195,13 +195,7 @@ describe('v2 first battle (3 Swarm + 1 Bulwark + 1 Sniper vs 1 Swarm + 1 Bulwark
     expect(s.phase).toBe('SCOUT');
     chooseSide(s, 'W');
     confirmSide(s);
-    placeAt(s, 5, 18);
-    placeAt(s, 10, 18);
-    placeAt(s, 15, 18);
-    chooseType(s, 'BULWARK');
-    placeAt(s, 4, 21);
-    chooseType(s, 'SNIPER');
-    placeAt(s, 16, 22);
+    chooseFormation(s, 'STANDARD');
     practiceBattle(s);
     expect(s.phase).toBe('LIVE');
     expect(s.battle!.side).toBe('W');

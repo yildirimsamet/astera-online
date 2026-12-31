@@ -89,6 +89,7 @@ describe('the result\'s report card (savaş kalbi §5.3)', () => {
     const story = { top: { ship: 'SWARM' as const, amount: 1240 }, blocked: 7, deflected: 0, shrapnel: 0, moment: { tick: 14 * 30, team: 'ATTACK' as const, ship: 'SNIPER' as const, lost: 3, overload: true, by: null } };
     render(<RaidEnd outcome={outcome} fleet={[]} story={story} onDone={vi.fn()} />);
     const list = screen.getByRole('list', { name: i18n.t('base2.live.storyTitle') });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.live.storyTitle') }));
     const text = list.textContent;
     expect(text).toContain(i18n.t('base2.ships.SWARM'));
     expect(text).toContain('0:14');

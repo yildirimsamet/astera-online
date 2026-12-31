@@ -1,6 +1,6 @@
 import type { BattleShare } from '../../api/battleShareSchemas.js';
 
-/** LINK: X was opened with a film and its link has not come back. CHECKING: the day is over, the server has yet to look. */
+/** LINK: X was opened with a film, posted or not, and no link has come back. CHECKING: the day is over, the server has yet to look. */
 export type ShareState = 'OPEN' | 'LINK' | 'WAITING' | 'CHECKING' | 'LOST' | 'DONE';
 
 /** `sent`: this phone opened X with a battle (`sentPost.ts`). */

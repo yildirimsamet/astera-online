@@ -4,7 +4,8 @@ import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { flightHeight } from '../src/v2base/shipLook.js';
 import { canStream, gripShip, offLimits, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
 import { chosenRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, chooseSide, clearChoice, chooseType, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, clearChoice, chooseType, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06). Scouting: a tap on another side's field moves the attack there,
@@ -23,7 +24,7 @@ function lining(): LiveRaid {
 }
 function siege(): LiveRaid {
   const s = scouted();
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 2, layout, garrisons: [], formation: 'STANDARD' });
   for (let i = 0; i < 6000 && s.battle!.phase !== 'SIEGE'; i++) advanceLive(s, 1000 / 30);
   return s;
@@ -115,7 +116,7 @@ describe('v2 battle touch', () => {
     const spot = fieldToWorld('S', 20, FRONT + 4);
     tapBattle(s, spot.x, spot.y);
     tapBattle(s, spot.x, spot.y);
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
     advanceLive(s, 1000);
     expect(s.chosen.length).toBeGreaterThan(0);
@@ -167,7 +168,7 @@ describe('v2 battle touch', () => {
     const spot = fieldToWorld('S', 20, FRONT + 4);
     tapBattle(s, spot.x, spot.y);
     expect(tapBattle(s, spot.x, spot.y)).toEqual({ did: 'CHOSEN' });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
     advanceLive(s, 1000);
     expect(s.battle!.phase).toBe('FIELD');
@@ -229,7 +230,7 @@ describe('v2 battle touch', () => {
   });
   it('the field won, the siege begins with each ship drawn where it stood, off the base, and a tap on a building sends it there (owner 2026-12-17)', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 2, layout, garrisons: [], formation: 'STANDARD' });
     for (let i = 0; i < 6000 && s.battle!.phase !== 'SIEGE'; i++) advanceLive(s, 1000 / 30);
     const b = s.battle!;

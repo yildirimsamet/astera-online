@@ -111,7 +111,7 @@ async function openScout(tx: Tx, { raid, atk, target }: LockedRaid, now: Date): 
 
 /** The battle opens with its plan, by hand or on its own. Attacking a player costs the attacker's own shield. `own`: what a battle nobody leads has different. */
 async function openBattle(tx: Tx, { raid, atk, target }: LockedRaid, plan: BattlePlan, now: Date, own: Partial<typeof v2Raids.$inferInsert> = {}): Promise<RaidRow> {
-  const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places, ...(plan.commanderPlace ? { commanderPlace: plan.commanderPlace } : {}) }], 0, 0);
+  const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places, ...(plan.commanderPlace !== undefined ? { commanderPlace: plan.commanderPlace } : {}) }], 0, 0);
   if (target.kind === 'PLAYER' && atk.shieldUntil) {
     await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime())) })
       .where(eq(v2Bases.accountId, atk.accountId));

@@ -8,8 +8,11 @@ export const ads = {
   leftShort: 'restantes',
   free: 'Gratuit',
   collectorShort: '1 heure de production',
-  comebackWhy: 'Bonus de retour : ces dernières 24 h, tu as perdu plus que tu n’as gagné.',
-  comebackShort: '+25 % de butin',
+  /** Under the amounts on the key at a raid's end; `Robbed`: they are the larger comeback bonus (owner 2026-12-31). */
+  moreLoot: 'Regarde une pub vidéo, gagne plus',
+  moreLootRobbed: 'Bonus de retour : regarde une pub vidéo',
+  /** After the amounts, once paid: "+18,7K +12,9K deponda". */
+  moreLootTaken: 'dans tes entrepôts',
   /** The one window of every ad: loading, being confirmed, and what it paid (owner 2026-12-22). */
   window: {
     opening: 'La pub se prépare',

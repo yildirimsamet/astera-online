@@ -2,7 +2,7 @@ const KEY = 'astera:share:sent';
 /** The server takes no older post (`RECENT_MS`). */
 const KEPT_MS = 7 * 86_400_000;
 
-/** X was opened with a battle: until its link is brought back, the Rewards page asks for it. Kept on this phone. */
+/** X was opened with a battle: until its link is brought back, the Rewards page takes it, beside sharing again (X may have been left without a post). Kept on this phone. */
 export const keepSent = (): void => { localStorage.setItem(KEY, String(Date.now())); };
 export const forgetSent = (): void => { localStorage.removeItem(KEY); };
 /** When X was opened with it (ms); 0: it was not. */

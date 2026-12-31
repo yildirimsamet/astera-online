@@ -1839,6 +1839,10 @@ fleet flies or waits: how the switch stands when the ten minutes are up decides.
   clan mate; anything else reads as a wait that ran out. While somebody else fights there, the fleet's clock stands still.
 - **The defender is never told** that nobody led the attack: not in the raid list, the log, the replay or a push, and the galaxy
   shows the fight as long as any other.
+- **Led by hand, only what stands on the field fights** (owner 2026-12-31). A ship left on its card stays out of the field and the
+  siege, the Commander Ship too, and flies home as it came: no loss, no wound, no XP. One ship of the fleet must stand on the
+  field; the Commander Ship does not attack alone. The time to line up over, what is placed attacks; with nothing placed the
+  whole fleet attacks on its own in the ready line-up.
 - **The ready line-up** puts the toughest ships of the attacker's front rank first and in the middle, by hull points. The home
   fleet's line-up is unchanged: its places are not stored with a battle, so they may only change with the engine's version.
 

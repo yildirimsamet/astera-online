@@ -7,14 +7,14 @@ import {
   AD_SHOP_GEMS_REWARD,
   type AdPlacementId,
 } from '@astera/rules';
-import { collectorHour, queueRemainingMs, reduceQueueTime, storageCapacity, type BaseDoc, type QueueSpeedupTarget, type StoredResource } from '@astera/rules/base2d';
+import { collectorHour, queueRemainingMs, reduceQueueTime, type BaseDoc, type QueueSpeedupTarget } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { docOf, lockBases, saveBase, settleRow, type BaseRow } from '../v2/base.js';
 import { creditAccountGems, creditSettledGems } from '../v2/gems.js';
 import { readHome } from '../v2/world.js';
-import { comebackQuote, pays } from './comeback.js';
+import { comebackQuote, pays, readDoc } from './comeback.js';
 
 /**
  * WHAT EACH WATCH-TO-EARN PLACEMENT DOES, ONE HANDLER PER PLACEMENT.
@@ -134,11 +134,6 @@ async function gemStandIn(tx: Tx, seat: AdSeat, now: Date, base?: { row: BaseRow
   return { kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } };
 }
 
-async function readDoc(tx: Tx, accountId: string) {
-  const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId)).limit(1);
-  return row ? docOf({ ...row, home: await readHome(tx, row.planetId) }) : null;
-}
-
 /** Owner 2026-12-19: every working collector's hour of output lands in storage now, up to 2/day. */
 const v2CollectorBoost: AdPlacementHandler = {
   context: z.object({}).strict(),
@@ -163,30 +158,22 @@ const v2CollectorBoost: AdPlacementHandler = {
 const comebackContext = z.object({ raidId: z.string().uuid() }).strict();
 
 /**
- * Owner 2026-12-19: a commander robbed of more than they won in the last 24 h takes +25 % of a won raid's loot
- * from the system, never past that net loss; once per raid, up to 3/day. It lands in storage as far as it has room.
+ * Owner 2026-12-31: a raid that brought loot pays 15 % more of it from the system, into storage as far as it has room;
+ * a commander robbed of more than they won in the last 24 h keeps the larger comeback bonus (owner 2026-12-19).
  */
 const v2ComebackBonus: AdPlacementHandler = {
   context: comebackContext,
   precondition: async (tx, seat, rawContext, now) => {
     const { raidId } = comebackContext.parse(rawContext);
-    const quote = await comebackQuote(tx, seat.accountId, raidId, now);
-    if (!pays(quote.bonus)) return 'AD_NO_COMEBACK';
-    const doc = await readDoc(tx, seat.accountId);
-    if (!doc) return 'AD_TARGET_NOT_ACTIVE';
-    const cap = storageCapacity(doc.econ);
-    return (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).some((r) => quote.bonus[r] > 0 && doc.econ.resources[r] < cap[r]) ? null : 'AD_STORAGE_FULL';
+    return pays((await comebackQuote(tx, seat.accountId, raidId, now)).bonus) ? null : 'AD_NO_COMEBACK';
   },
   grant: async (tx, seat, rawContext, now) => {
     const { raidId } = comebackContext.parse(rawContext);
     const [row] = await lockBases(tx, [seat.accountId]);
     if (!row) return gemStandIn(tx, seat, now);
     if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
-    const quote = await comebackQuote(tx, seat.accountId, raidId, now, seat.watchId);
+    const { bonus } = await comebackQuote(tx, seat.accountId, raidId, now, seat.watchId);
     const settled = await settleRow(tx, row, now);
-    const cap = storageCapacity(settled.econ);
-    const bonus: Record<StoredResource, number> = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
-    for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) bonus[r] = Math.max(0, Math.min(quote.bonus[r], cap[r] - settled.econ.resources[r]));
     if (!pays(bonus)) return gemStandIn(tx, seat, now, { row, settled });
     const resources = { ...settled.econ.resources };
     for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) resources[r] += bonus[r];

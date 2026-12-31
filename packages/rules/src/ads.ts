@@ -19,13 +19,13 @@ export const AD_LIMITS = { perHour: 3, perDay: 10, minGapMs: 30_000 } as const;
  * Every watch-to-earn placement. A placement adds its own daily cap and cooldown
  * on top of the account caps. `testOnly` placements exist on dev and stage only.
  *
- * Owner decisions (2026-12-18; gems 5 → 3 on 2026-12-23):
- *   - `v2.shop_gems`: 3 gems per ad, up to 3/day (9 gems/day).
+ * Owner decisions (2026-12-18; gems 5 → 3 on 2026-12-23, back to 5 on 2026-12-31):
+ *   - `v2.shop_gems`: 5 gems per ad, up to 3/day (15 gems/day).
  *   - `v2.queue_speedup`: 30 min off an active building/research/module queue,
  *     up to 5/day; if the job finished while the ad played, 3 gems fallback. The
  *     fallback never pays more than the gem ad.
  */
-export const AD_SHOP_GEMS_REWARD = 3;
+export const AD_SHOP_GEMS_REWARD = 5;
 export const AD_QUEUE_SPEEDUP_MS = 30 * 60_000;
 export const AD_QUEUE_SPEEDUP_MIN_REMAINING_MS = 60_000;
 export const AD_QUEUE_SPEEDUP_FALLBACK_GEMS = 3;
@@ -34,9 +34,12 @@ export const AD_QUEUE_SPEEDUP_FALLBACK_GEMS = 3;
  * Owner decisions (2026-12-19):
  *   - `v2.collector_boost`: every working collector's hour of output lands in storage now, up to 2/day.
  *   - `v2.comeback_bonus`: a commander robbed of more than they won in the last 24 h takes +25 % of a won
- *     raid's loot from the system (the defender loses nothing more), never past that net loss, up to 3/day.
+ *     raid's loot from the system (the defender loses nothing more), never past that net loss.
+ * Owner 2026-12-31: the same ad stands at the end of every raid that brought loot and pays 15 % of it, or the
+ * comeback bonus where that is larger; once per raid, up to 5/day. The player is told the amounts, never the share.
  */
 export const AD_COMEBACK_SHARE = 0.25;
+export const AD_LOOT_SHARE = 0.15;
 export const AD_COMEBACK_WINDOW_MS = AD_DAY_MS;
 
 export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus'] as const;
@@ -47,7 +50,7 @@ export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: 
   'v2.shop_gems': { perDay: 3, cooldownMs: 0, testOnly: false },
   'v2.queue_speedup': { perDay: 5, cooldownMs: 0, testOnly: false },
   'v2.collector_boost': { perDay: 2, cooldownMs: 0, testOnly: false },
-  'v2.comeback_bonus': { perDay: 3, cooldownMs: 0, testOnly: false },
+  'v2.comeback_bonus': { perDay: 5, cooldownMs: 0, testOnly: false },
 };
 
 export const isAdPlacementId = (value: string): value is AdPlacementId => AD_PLACEMENT_IDS.some((id) => id === value);

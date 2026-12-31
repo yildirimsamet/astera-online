@@ -102,8 +102,8 @@ One release carries ten migrations, battle engine v5.3 and two operator commands
 2. Back up, then migrate with the new image while the old APIs serve. All ten are applied in one transaction. They add
    tables, columns and an enum value and widen two checks (`neutral_planet_state.tier`, `planets_controller_kind_check`);
    nothing is dropped or rewritten. The second check scans `planets`.
-3. Wait for a moment without a running battle ("A new battle engine"), then roll the APIs, then the worker, and publish web and
-   OTA at once: until then "Refresh the game" on the update screen brings the old page back, and the fleet's ten minutes run on.
+3. Wait for a moment without a running battle ("A new battle engine"), then roll the worker (an old one would not know the new
+   events the new APIs write), then the APIs, and publish web and OTA at once: until then "Refresh the game" on the update screen brings the old page back, and the fleet's ten minutes run on.
    Let no new galaxy open while an old API still serves: a galaxy opened by the new image has tier 0 bases from its first moment.
 4. Prove that every API and worker runs the new image.
 5. `pnpm season open-neutrals`, then the same with `--yes` (next section).

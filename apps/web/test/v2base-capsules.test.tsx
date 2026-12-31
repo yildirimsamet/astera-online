@@ -13,7 +13,7 @@ import { armyView, capsuleEffect } from '../src/v2base/armyModel.js';
 import { itemArt } from '../src/v2base/art.js';
 import { BattleHud } from '../src/v2base/BattleHud.js';
 import { KIT_MODELS } from '../src/v2base/kitModels.js';
-import { advanceLive, beginBattle, capsuleTrayOf, commitPlan, scoutSession, selectCapsule, throwAt } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, capsuleTrayOf, scoutSession, selectCapsule, throwAt } from '../src/v2base/liveRaid.js';
 import { refusalKey } from '../src/v2base/names.js';
 import { replaySession } from '../src/v2base/replay.js';
 import { SHOP_TABS } from '../src/v2base/shopModel.js';
@@ -25,6 +25,7 @@ import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
 import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
 import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { planetView } from './fixtures.js';
+import { commitWhole } from './wholeFleet.js';
 
 const mockApi = vi.hoisted(() => ({ launch: vi.fn(), v2Base: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => mockApi }));
@@ -244,7 +245,7 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'NOT_COMMITTED' });
     expect(refusalKey('NOT_COMMITTED')).toBe('NOT_COMMITTED');
 
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 7, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
     selectCapsule(s, 'RAGE');
     expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'FIELD_FIRST' });
@@ -262,7 +263,7 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
   it('a Shield Breaker thrown on the field is refused with its own words, and stays in hand and in the tray (audit 2026-12-24, P4)', () => {
     const layout = sampleKm5Base();
     const s = scoutSession({ raidId: 'r1', layout, fleet: sampleShips('SHIELD', 2, 2), capsules: { BREAKER: 1 } });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 7, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
     const field = fieldToWorld(s.side, MEYDAN.width / 2, MEYDAN.depth / 2);
     for (const at of [field, { x: 20, y: 20 }]) {

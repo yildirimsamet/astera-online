@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type FieldEvent, type FleetShip } from '@astera/rules/siege2d';
 import { newTally, siegeBefore, storyOf, storyTold, tallyField, tallySiege, type FieldTally } from '../src/v2base/fieldStory.js';
-import { advanceLive, beginBattle, commitPlan, confirmSide, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, confirmSide, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE BREAKING MOMENT OVER THE WHOLE BATTLE (v2 growth phase 5): in the live sample most of the heaviest losses fell in the
@@ -127,7 +128,7 @@ describe('a real battle’s tally', () => {
   const fight = (attack: FleetShip[], garrisons: { buildingId: string; ships: FleetShip[] }[], seed: number): LiveRaid => {
     const live = scoutSession({ raidId: 'x', layout: sampleKm5Base(), fleet: attack });
     confirmSide(live);
-    commitPlan(live);
+    commitWhole(live);
     beginBattle(live, { seed, layout: sampleKm5Base(), garrisons, formation: 'STANDARD' });
     while (!live.battle!.finished) advanceLive(live, 1000);
     return live;

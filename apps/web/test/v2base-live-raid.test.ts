@@ -5,11 +5,13 @@ import {
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
+import { battleSprites } from '../src/v2base/battleView.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
-import { OPENING_MS, openBattle, shipsAt,
-  advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+import { OPENING_MS, anyPlaced, commitPlan, moveNumbers, numbersAtStart, openBattle, shipsAt,
+  advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitRefused, drawnAt, endBattle,
   fleetTray, holdOver, moveChosen, moveShip, orderAt, placeAt, quitsEarly, roomOf, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE LIVE RAID ON THE PHONE (meydan plan 2026-12-06). Scouting the base the attacker picks a side and lines its
@@ -58,7 +60,7 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     expect(s).toMatchObject({ side: 'E', asking: false, step: 'FORM' });
     chooseSide(s, 'W');
     expect(s.side).toBe('E');
-    commitPlan(s);
+    commitWhole(s);
     commitRefused(s);
     expect(s.step).toBe('FORM');
   });
@@ -158,7 +160,7 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     tapShip(s, 0);
     expect(moveChosen(s, 0, 34, 2)).toBe(false);
     expect(s.dragged).toEqual([{ k: 0, x: 34, y: 2 }, { k: 1, x: 22, y: 2 }]);
-    commitPlan(s);
+    commitWhole(s);
     expect(s.dragged, 'the time ran out with the ship in the hand').toBeNull();
     expect(moveChosen(s, 0, 34, 2)).toBe(false);
     expect(s.dragged).toBeNull();
@@ -183,19 +185,44 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     expect(moveShip(s, 2, 20, 5)).toBe(false);
     expect(s.places[2]).toEqual(spot);
   });
-  it('attack lands every ship not placed by hand on its standard place, or the nearest free spot to it', () => {
+  /** Owner 2026-12-31: "Saldıra bastığımda yere ne kadar filo koyduysam sadece onlar savaşa girer. Yerde hiç gemim yoksa Saldır'a basamam." */
+  it('attack takes only what stands on the field; a ship left on its card is sent as kept back', () => {
     const s = lining('E');
-    const standard = formationPlaces(FLEET, 'STANDARD', 'ATTACK');
-    expect(commitPlan(s)).toEqual({ tick: 0, side: 'E', places: standard });
-    commitRefused(s);
-    s.places = FLEET.map(() => null);
+    expect(anyPlaced(s)).toBe(false);
+    expect(commitPlan(s), 'nothing on the ground, nothing sent').toBeNull();
+    expect(s.phase).toBe('SCOUT');
     chooseType(s, 'SNIPER');
-    placeAt(s, standard[0]!.x, standard[0]!.y);
-    const plan = commitPlan(s)!;
-    expect(plan.places.every((p) => inDeployZone('ATTACK', p.x, p.y))).toBe(true);
-    plan.places.forEach((p, i) => { plan.places.forEach((q, j) => { if (i < j) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(1.5); }); });
+    placeAt(s, 24, FRONT + 6);
+    const at = s.places[2];
+    expect(commitPlan(s)).toEqual({ tick: 0, side: 'E', places: [null, null, at, null, null] });
     expect(commitPlan(s)).toBeNull();
-    expect(s.phase).toBe('COMMITTING');
+    battle(s, []);
+    expect(new Set(s.battle!.field.ships.map((u) => u.fleetIdx))).toEqual(new Set([2]));
+    expect(fleetTray(s).map((c) => [c.ship, c.alive, c.total])).toEqual(expect.arrayContaining([['SWARM', 0, 2], ['SNIPER', 1, 2], ['SHIELD', 0, 1]]));
+  });
+  it('refused, the ships left on their cards are still there', () => {
+    const s = lining();
+    chooseType(s, 'SHIELD');
+    placeAt(s, 24, FRONT + 6);
+    commitPlan(s);
+    commitRefused(s);
+    expect(scoutTray(s).map((c) => c.left)).toEqual(expect.arrayContaining([2, 2, 0]));
+  });
+  it('the battle numbers only what fights: what is remembered of a ship by its number moves with it, the home fleet too', () => {
+    const s = lining();
+    s.defence = { fleet: sampleShips('SNIPER', 1, 2), formation: 'STANDARD' };
+    chooseType(s, 'SNIPER');
+    placeAt(s, 24, FRONT + 6);
+    const before = new Map(battleSprites(s).map((u) => [u.idx, `${u.team} ${u.ship} ${u.x.toFixed(1)} ${u.y.toFixed(1)}`]));
+    commitPlan(s);
+    battle(s, [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }]);
+    moveNumbers(before, numbersAtStart(s)!);
+    expect(before.size).toBe(3);
+    for (const u of battleSprites(s)) expect(before.get(u.idx)).toBe(`${u.team} ${u.ship} ${u.x.toFixed(1)} ${u.y.toFixed(1)}`);
+    const whole = scouted();
+    commitWhole(whole);
+    battle(whole, []);
+    expect(numbersAtStart(whole), 'everything came: every number stays').toBeNull();
   });
   it('a formation still lines the fleet up whole (kept for later; not shown)', () => {
     const s = scouted();
@@ -207,7 +234,7 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
 describe('v2 live raid: the battle', () => {
   it('fights once the server answers: the field, then the siege, as the server will fight it', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     const held = [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 1) }];
     battle(s, held);
     expect(s.phase).toBe('LIVE');
@@ -227,7 +254,7 @@ describe('v2 live raid: the battle', () => {
   it('the ship cards are shut on the field once it takes no focus order, open while lining up and from the siege on', () => {
     const s = scouted();
     expect(cardsLocked(s)).toBe(false);
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     expect(s.battle!.phase).toBe('FIELD');
     // A focus order can be given on the field (owner 2026-12-15): the cards stay open until they are spent.
@@ -243,7 +270,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('orders go to the ships chosen, or every living ship of the type chosen; not to a fallen building', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     until(s, (x) => x.battle!.phase === 'SIEGE');
     chooseType(s, 'SNIPER');
@@ -264,13 +291,13 @@ describe('v2 live raid: the battle', () => {
     tapShip(s, 0);
     chooseType(s, 'SNIPER');
     expect(s.chosenType).toBe('SNIPER');
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     expect(s).toMatchObject({ chosen: [0, 1], chosenType: null });
   });
   it('in the battle too: a tap chooses one ship, again its whole living type, again on one of them that one alone', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     until(s, (x) => x.battle!.phase === 'SIEGE');
     tapShip(s, 2);
@@ -282,7 +309,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('a capsule goes on the chosen field while the fleets fight there, never elsewhere, as many as were brought', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s);
     selectCapsule(s, 'RAGE');
     const north = fieldToWorld('N', 20, 15);
@@ -295,7 +322,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('what the server has not heard goes in the next checkpoint, once', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     until(s, (x) => x.battle!.phase === 'SIEGE');
     orderAt(s, 'cc', [0]);
@@ -304,7 +331,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('ends where the attacker gave up, with what the server has not heard yet', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s);
     for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
     const end = endBattle(s);
@@ -315,7 +342,7 @@ describe('v2 live raid: the battle', () => {
   it('ending in the first 30 s without a star is an early quit; later, or a star taken, is not (owner 2026-12-08)', () => {
     // A Shield against a Shield: nobody falls, nothing is taken for the first 30 s.
     const s = scoutSession({ raidId: 'r', layout, fleet: sampleShips('SHIELD', 1, 1) });
-    commitPlan(s);
+    commitWhole(s);
     battle(s, [{ buildingId: 'fh1', ships: sampleShips('SHIELD', 1, 1) }]);
     expect(quitsEarly(s)).toBe(true);
     for (let i = 0; i < 899; i++) advanceLive(s, 1000 / 30);
@@ -332,12 +359,12 @@ describe('v2 live raid: the battle', () => {
     // Two rows of twelve Swarms a third and two thirds back: one thin row fits between them, not the twenty-four left.
     const top = MEYDAN.depth - MEYDAN.deploy;
     for (let i = 0; i < 12; i++) { s.places[i] = { x: 2.2 + i * 3.9, y: top + MEYDAN.deploy / 3 + 0.5 }; s.places[i + 12] = { x: 2.2 + i * 3.9, y: top + (MEYDAN.deploy * 2) / 3 - 0.5 }; }
-    const plan = commitPlan(s)!;
+    const plan = commitWhole(s)!;
     expect(validatePlan({ side: plan.side, places: plan.places }, fleet)).toBeNull();
   });
   it('the battle plays out to the end when the attacker does not give up: no end tick', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s);
     for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
     expect(endBattle(s, false).endTick).toBeUndefined();
@@ -345,7 +372,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('a checkpoint that does not get through is never a surrender: a lost line sends again, a settled battle is read', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s, []);
     until(s, (x) => x.battle!.phase === 'SIEGE');
     orderAt(s, 'cc', [0]);
@@ -361,7 +388,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('a live battle keeps to the wall clock: time lost in a hitch or a hidden tab is caught up, without its effects', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 11, layout, garrisons: [], formation: 'STANDARD', startedAt: 50_000 });
     advanceLive(s, 16, 50_000 + 1000);
     advanceLive(s, 16, 50_000 + 1000);
@@ -377,7 +404,7 @@ describe('v2 live raid: the battle', () => {
   it('opens with every ship standing where it was set: the first step is worked out at once, the clock runs after OPENING_MS', () => {
     for (const startedAt of [50_000, undefined]) {
       const s = scouted();
-      commitPlan(s);
+      commitWhole(s);
       beginBattle(s, { seed: 11, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD', ...(startedAt === undefined ? {} : { startedAt }) });
       const set = new Map([...shipsAt(s.battle!)].map(([idx, p]) => [idx, { ...p }]));
       openBattle(s);
@@ -394,7 +421,7 @@ describe('v2 live raid: the battle', () => {
   });
   it('the field\'s effects are taken once: none again after the field is over (R2 F2)', () => {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s, [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }]);
     until(s, (x) => x.battle!.phase !== 'FIELD');
     // The field's last ticks are its last shots landing (since v4.0.2): what they did is waiting to be taken.
@@ -407,7 +434,7 @@ describe('v2 live raid: the battle', () => {
     for (const side of BASE_SIDES) {
       const s = scouted();
       chooseSide(s, side);
-      commitPlan(s);
+      commitWhole(s);
       battle(s, []);
       until(s, (x) => x.battle!.phase === 'SIEGE');
       expect(s.battle!.side).toBe(side);
@@ -435,7 +462,7 @@ describe('v2 live raid wire', () => {
 describe('smooth motion between battle steps (owner 2026-12-05)', () => {
   function live(): LiveRaid {
     const s = scouted();
-    commitPlan(s);
+    commitWhole(s);
     battle(s);
     return s;
   }
@@ -466,7 +493,7 @@ describe('smooth motion between battle steps (owner 2026-12-05)', () => {
 
 describe('v2 live raid: the report card is kept while it fights (savaş kalbi §5.3)', () => {
   it('every ship lost on the field is in the tally, also those a catch-up stepped without drawing', () => {
-    const s = scouted(); chooseSide(s, 'S'); confirmSide(s); commitPlan(s);
+    const s = scouted(); chooseSide(s, 'S'); confirmSide(s); commitWhole(s);
     beginBattle(s, { seed: 11, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD', startedAt: 0 });
     for (let now = 0; now <= 400_000 && s.battle?.phase === 'FIELD'; now += 1000) advanceLive(s, 0, now + 120_000);
     // Counted as ships, not craft (owner 2026-12-22): a Swarm falls once, with the last of its five.

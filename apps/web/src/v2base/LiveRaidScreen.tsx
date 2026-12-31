@@ -30,11 +30,11 @@ import {
 import { ESCORT_LOOK_MS, landOf } from './motherShip.js';
 import { shieldCost } from './ownShield.js';
 import { attackWon, fleetReport, outcomeOf, rocketFull } from './outcome.js';
-import { ComebackOffer } from './ComebackOffer.js';
 import { useBaseGame } from './baseGame.js';
 import { wonField } from './clip.js';
 import { ShareOffer } from './share/ShareOffer.js';
 import { foughtAgain, ReplayStage, type ReplayBattle } from './ReplayScreen.js';
+import { MoreLoot } from './MoreLoot.js';
 import { RaidEnd } from './RaidEnd.js';
 import { deedsOf, storyTold } from './fieldStory.js';
 import { avengerOf, raidShowsTrophies } from './raidModel.js';
@@ -416,10 +416,9 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result && <RaidEnd commander={heroEnd} story={s ? storyTold(s, 'ATTACK', attackWon(result)) : undefined} onWatchMoment={s ? () => { setReplayed(foughtAgain(s, { result, target: door.target, skins })); } : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} avenger={raid === null ? undefined : avengerOf(raid, result)} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
-        hold={cargo} room={room} full={rocketFull(result.loot, cargo)} offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined) : <>
-          {(result.stars ?? 0) > 0 && <ComebackOffer raidId={raid.id} />}
-          {game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />}
-        </>} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onDone={onHome} />}
+        hold={cargo} room={room} full={rocketFull(result.loot, cargo)} more={raid && <MoreLoot raidId={raid.id} />}
+        offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined)
+          : game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onDone={onHome} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} target={door.target} mock={raid === null} gone={gone} onDone={onHome} />

@@ -8,8 +8,11 @@ export const ads = {
   leftShort: '残り',
   free: '無料',
   collectorShort: '1時間分の生産',
-  comebackWhy: '巻き返しボーナス：直近24時間で奪われた量が獲得量を上回っています。',
-  comebackShort: '戦利品+25%',
+  /** Under the amounts on the key at a raid's end; `Robbed`: they are the larger comeback bonus (owner 2026-12-31). */
+  moreLoot: '動画広告を見て追加で獲得',
+  moreLootRobbed: '巻き返しボーナス：動画広告を見る',
+  /** After the amounts, once paid: "+18,7K +12,9K deponda". */
+  moreLootTaken: '倉庫に追加',
   /** The one window of every ad: loading, being confirmed, and what it paid (owner 2026-12-22). */
   window: {
     opening: '広告を準備中',

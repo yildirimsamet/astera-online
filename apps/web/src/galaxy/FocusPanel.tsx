@@ -3485,7 +3485,6 @@ export function ThreadFocus({
       open={open}
       onToggle={onToggle}
       onClose={onClose}
-      peek={thread.admiral ? <FlightEscort admiral={thread.admiral} /> : undefined}
       summary={<span>{countdown(remainingMs)}</span>}
       actions={(recallable && onRecall) || canRetarget ? (
         <div className="gk-focus__wide flex flex-col gap-2">
@@ -3666,7 +3665,6 @@ export function ContactFocus({
       open={open}
       onToggle={onToggle}
       onClose={onClose}
-      peek={contact.kind === 'fleet' && !contact.effectOnly && contact.admiral ? <FlightEscort admiral={contact.admiral} /> : undefined}
       summary={
         mining ? (
           <span className="gk-tone-warn">

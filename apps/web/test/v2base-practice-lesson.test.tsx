@@ -20,7 +20,8 @@ vi.mock('../src/lib/battleMusic.js', () => ({
 
 import '../src/i18n/index.js';
 import { PracticeRaidScreen } from '../src/v2base/PracticeRaidScreen.js';
-import { advanceLive, beginBattle, chooseType, commitPlan, focusAt, scoutSession, selectCapsule, throwAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseType, focusAt, scoutSession, selectCapsule, throwAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 const layout = sampleKm5Base();
 const settle = () => new Promise((done) => { setTimeout(done, 60); });
@@ -28,7 +29,7 @@ const STEP = 1000 / 30;
 
 function begun(garrison: boolean): LiveRaid {
   const s = scoutSession({ raidId: 'practice', layout, fleet: [...sampleShips('SWARM', 3, 4), ...sampleShips('SHIELD', 3, 6)], capsules: { RAGE: 1, MEND: 1 } });
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 1, layout, garrisons: garrison ? [{ buildingId: 'fh1', ships: [...sampleShips('BULWARK', 3, 4), ...sampleShips('SNIPER', 3, 2)] }] : [], formation: 'STANDARD' });
   return s;
 }

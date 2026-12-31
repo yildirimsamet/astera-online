@@ -16,7 +16,7 @@ export const share = {
   boardChecking: "24 Stunden sind um. Dein Beitrag wird geprüft.",
   boardLost: "Wir haben deinen Beitrag auf X nicht gefunden. Ist er noch online, füge den Link noch einmal ein. Sonst teile eine neue Schlacht.",
   boardDone: "Die Belohnung dieser Woche hast du. Die nächste gibt es in {{time}}.",
-  boardLink: "Du hast geteilt. Bring den Link und verdiene {{gems}} Edelsteine.",
+  boardLink: "Auf X gepostet? Bring den Link und verdiene {{gems}} Edelsteine. Noch nicht? Teile noch einmal.",
   rule: "Die Belohnung gibt es einmal pro Woche. Teile dein Schlachtvideo öffentlich und mit der fertigen Nachricht. Ist der Beitrag nach 24 Stunden noch online, bekommst du {{gems}} Edelsteine.",
   ruleAbout: "Belohnung fürs Teilen",
   forX: "Event nur für X-Nutzer",

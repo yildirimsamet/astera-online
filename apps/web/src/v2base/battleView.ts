@@ -8,7 +8,7 @@ import { rocketSpotOf } from './rocket.js';
 import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
-import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, moveNumber, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
+import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, moveNumbers, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid, type Renumbering } from './liveRaid.js';
 import { BIG_BLOW, barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
@@ -101,9 +101,9 @@ const CARRIED = 0.3;
 export class Landings {
   private age = new Map<number, number>();
 
-  /** A ship flies on under another number (`numberMoved`): it is down already. */
-  renumber(from: number, to: number): void {
-    moveNumber(this.age, { from, to });
+  /** Ships fly on under other numbers: they are down already. */
+  renumber(moved: Renumbering): void {
+    moveNumbers(this.age, moved);
   }
 
   over(units: readonly UnitSprite[], seconds: number): UnitSprite[] {

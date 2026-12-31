@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeEach, expect, it } from 'vitest';
-import { RADIATION_BOMB, honorResourceValue } from '@astera/rules';
+import { GALAXY, RADIATION_BOMB, honorResourceValue } from '@astera/rules';
 import { honorEvents, planets, seasons, strategicAssets, units } from '../src/db/schema.js';
 import { prepareHonorSeason } from '../src/services/honorLedger.js';
 import { launchRadiationBomb, resolveRadiationBomb } from '../src/services/radiationBomb.js';
@@ -72,6 +72,10 @@ it('empty or civilian-only target cannot provide positive military credit', asyn
 });
 it('a real interceptor stops radiation entirely and earns only its actual defensive interception credit', async () => {
   const { giveInstrument, giveSatellite } = await import('./helpers.js');
+  // The seeded worlds stand closer than any galaxy allows, which leaves no drawn leg to intercept on.
+  const [origin] = await f.db.select().from(planets).where(eq(planets.id, f.planetIds[0]!));
+  await f.db.update(planets).set({ x: origin!.x + GALAXY.minSeparation, y: origin!.y, z: origin!.z })
+    .where(eq(planets.id, f.planetIds[1]!));
   await giveSatellite(f.db, f.planetIds[1]!, 'UPLINK');
   await giveInstrument(f.db, f.planetIds[1]!, 'RADAR', 5);
   await f.db.insert(strategicAssets).values({ planetId: f.planetIds[1]!, type: 'INTERCEPTOR', status: 'READY',

@@ -129,10 +129,10 @@ const WEIGHT_STEP = { down: 1.8636, up: 1.7073 } as const;
  * 0.471 / 0.8775 / 1.498. Owner instruction on 2026-10-16 reduces each by 20%:
  * 0.377 / 0.702 / 1.199. Owner instruction on 2026-11-04 removes the final
  * season reduction, restoring these sizes while preserving the shape and clamping.
- * Owner instruction on 2026-12-31 adds 30% again ("gözle seçmekte zorlanılabiliyor"):
- * 0.490 / 0.913 / 1.558.
+ * Owner instructions on 2026-12-31 add 30% ("gözle seçmekte zorlanılabiliyor") and, the same
+ * day, 15% more ("ne olup ne bitiyor fark etmiyor olabilir"): 0.563 / 1.049 / 1.792.
  */
-const WEIGHT_SCALE = 1.25 * 1.3 * 0.8 * 1.3;
+const WEIGHT_SCALE = 1.25 * 1.3 * 0.8 * 1.3 * 1.15;
 
 const WEIGHT_RADIUS: Record<1 | 2 | 3, number> = {
   1: (WEIGHT_MIDDLE * WEIGHT_SCALE) / WEIGHT_STEP.down,

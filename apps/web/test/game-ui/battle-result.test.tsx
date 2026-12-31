@@ -30,11 +30,29 @@ describe('BattleResult', () => {
     expect(home).toHaveBeenCalledTimes(1);
   });
 
-  it('says in a few lines what happened, under its own heading (savaş kalbi §5.3)', () => {
-    render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} story={{ title: 'Neler oldu?', lines: ['En çok hasarı Sürü verdi: 1.240', '0:14 · Kalkanın çöktü, 3 Nişancı kaybettin'] }} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+  /** Owner 2026-12-31: "win/lose sheet iyice büyümeye başladı" — the line that decided it stands, the rest is a press away. */
+  it('tells what decided the battle, and the rest once its heading is pressed (savaş kalbi §5.3)', () => {
+    render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} story={{ title: 'Neler oldu?', lines: ['0:14 · Kalkanın çöktü, 3 Nişancı kaybettin', 'En çok hasarı Sürü verdi: 1.240'] }} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
     const list = screen.getByRole('list', { name: 'Neler oldu?' });
+    expect(list).toHaveTextContent(/^0:14 · Kalkanın çöktü, 3 Nişancı kaybettin$/);
+    const head = screen.getByRole('button', { name: 'Neler oldu?' });
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(head);
+    expect(head).toHaveAttribute('aria-expanded', 'true');
     expect(list.querySelectorAll('li')).toHaveLength(2);
-    expect(screen.getByText('0:14 · Kalkanın çöktü, 3 Nişancı kaybettin')).toBeTruthy();
+  });
+
+  it('has no key on its heading when one line is all there is', () => {
+    render(<BattleResult tone="win" title="Zafer" rows={[]} story={{ title: 'Neler oldu?', lines: ['En çok hasarı Sürü verdi: 1.240'] }} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    expect(screen.queryByRole('button', { name: 'Neler oldu?' })).toBeNull();
+  });
+
+  it('keeps what adds to the loot right under it, and when the fleet lands beside how much of it came through', () => {
+    const { container } = render(<BattleResult tone="win" title="Zafer" stars={1} starsLabel="x" cargo="Kargo" note="Filo 2 dk sonra üste" more={<button type="button">+600</button>} action={{ label: 'Üsse dön', onPress: () => undefined }}
+      rows={[{ label: 'Alaşım', value: 9, format: String, of: { value: 10, text: '10', tone: 'alloy' } }]} ships={{ title: 'Filo', back: 'Dönen gemi: 3/4', list: [{ art: '/a.webp', label: 'Sürü', used: 4, lost: 1 }] }} />);
+    expect(container.querySelector('.gk-result__cargo')?.contains(screen.getByRole('button', { name: '+600' }))).toBe(true);
+    expect(container.querySelector('.gk-result__fleethead')).toHaveTextContent('Dönen gemi: 3/4Filo 2 dk sonra üste');
+    expect(screen.getAllByText('Filo 2 dk sonra üste')).toHaveLength(1);
   });
 
   it('a loss wears the hostile tone and lights no star', () => {

@@ -25,8 +25,8 @@
 
 /* ── the offer on the victory screen ───────────────────────────────────────── */
 .share-offer {
-  position: relative; display: flex; align-items: center; gap: var(--gk-s2); width: 100%; min-height: 64px; margin-bottom: var(--gk-s2);
-  padding: 7px 10px 7px 78px; overflow: hidden; text-align: left; font: inherit; color: var(--gk-ink); cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: var(--gk-s2); width: 100%; min-height: 44px; margin-bottom: 6px;
+  padding: 5px 10px 5px 62px; overflow: hidden; text-align: left; font: inherit; color: var(--gk-ink); cursor: pointer;
   border: 1px solid var(--gk-metal-edge); border-left: 3px solid var(--gk-self);
   background: linear-gradient(100deg, var(--gk-metal-3) 0 24%, var(--gk-metal-1) 24.3%, var(--gk-metal-2));
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
@@ -35,12 +35,10 @@
 }
 .share-offer[data-pays] { border-left-color: var(--gk-gem); }
 .share-offer:active { transform: scale(0.98); }
-.share-offer .share-drone { position: absolute; left: 5px; top: 50%; width: 68px; margin-top: -26px; }
-.share-offer__words { display: grid; flex: 1; gap: 1px; min-width: 0; }
-.share-offer__words b { display: flex; align-items: center; justify-content: space-between; gap: var(--gk-s2); font-size: var(--gk-t-lead); line-height: 1.12; }
+.share-offer .share-drone { position: absolute; left: 4px; top: 50%; width: 52px; margin-top: -20px; }
+.share-offer > b { flex: 1; min-width: 0; font-size: var(--gk-t-lead); line-height: 1.12; }
 .share-offer .share-prize { animation: share-stamp 180ms cubic-bezier(0.2, 0.9, 0.25, 1) 380ms backwards; margin: -2px 0; padding: 1px 7px 1px 4px; font-size: var(--gk-t-lead); }
 .share-offer .share-prize img { width: 18px; height: 18px; }
-.share-offer__words > span { font-size: var(--gk-t-small); line-height: 1.22; color: var(--gk-ink-2); }
 /* The deck lights running over the plate: a hard band, once in a while. */
 .share-offer[data-pays]::after {
   content: ''; position: absolute; inset: 0 auto 0 0; width: 26px; pointer-events: none; opacity: 0;

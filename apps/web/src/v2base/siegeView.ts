@@ -1,5 +1,5 @@
 import { applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
-import { moveNumber } from './liveRaid.js';
+import { moveNumbers, type Renumbering } from './liveRaid.js';
 import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeEvent, type SiegeMark, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -369,9 +369,9 @@ export class Headings {
     }
   }
 
-  /** A ship flies on under another number (`numberMoved`), its nose where it was. */
-  renumber(from: number, to: number): void {
-    moveNumber(this.at, { from, to });
+  /** Ships fly on under other numbers, their noses where they were. */
+  renumber(moved: Renumbering): void {
+    moveNumbers(this.at, moved);
   }
 
   /** A ship on the meydan: it turns toward the yaw its nose has there (the field engine already turns it smoothly). */

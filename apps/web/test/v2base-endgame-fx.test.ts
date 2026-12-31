@@ -6,9 +6,10 @@ import { SHIP_TYPES } from '@astera/rules/base2d';
 import { battleCables, battleCharges, battleSprites, fieldMoments } from '../src/v2base/battleView.js';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { jetsOf } from '../src/v2base/exhaust.js';
-import { beginBattle, chooseSide, commitPlan, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { beginBattle, chooseSide, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { SHIP_H, cableMotes, chargeMotes, motesOf, shakeOf, type Place } from '../src/v2base/siegeFx.js';
 import { SiegeWatcher, unitSprites, type SiegeMoment } from '../src/v2base/siegeView.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE MID AND END GAME IN SIGHT (docs/orta-son-oyun-savas-plani-2026-12-24.md §6): whatever the Hook, the Mirror, the
@@ -21,7 +22,7 @@ const layout = sampleKm5Base();
 function live(): LiveRaid {
   const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
   chooseSide(s, 'E');
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: [...sampleShips('SNIPER', 1, 2), ...sampleShips('COLOSSUS', 1, 1)] }], formation: 'STANDARD' });
   return s;
 }

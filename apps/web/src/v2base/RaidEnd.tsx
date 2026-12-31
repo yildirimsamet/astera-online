@@ -22,7 +22,7 @@ const CARRIED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, offer, prize, onAgain, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, more, offer, prize, onAgain, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
   mock?: boolean;
@@ -42,7 +42,9 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   room?: Readonly<Record<StoredResource, number>> | undefined;
   /** How long until the fleet lands with it. */
   homeMs?: number | undefined;
-  /** Over the way home: the comeback bonus ad of a won raid. */
+  /** Under the loot, where there is any: the ad that adds to it. */
+  more?: ReactNode;
+  /** Over the way home. */
   offer?: ReactNode;
   /** What this win paid, still to be taken: told over the keys, and taking it is the key the player most likely wants. */
   prize?: { told: ReactNode; label: string; onTake: () => void } | undefined;
@@ -88,7 +90,7 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? (outcome.fieldOnly ? 'base2.pirate.won' : 'base2.live.victory') : 'base2.live.defeat')}
       {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
-        : { stars: outcome.stars, starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: t('base2.live.destroyed', { percent: outcome.percent }) })} rows={rows} cargo={t('base2.live.cargo')}
+        : { stars: outcome.stars, starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: t('base2.live.destroyed', { percent: outcome.percent }) })} rows={rows} cargo={t('base2.live.cargo')} {...(taken ? { more } : {})}
       {...(aside === '' ? {} : { aside })}
       {...(homeMs === undefined ? {} : { note: t(sent > lost ? (homeMs > 0 ? (taken ? 'base2.live.homeIn' : 'base2.live.homeInEmpty') : taken ? 'base2.live.homeNow' : 'base2.live.homeNowEmpty') : commander ? (homeMs > 0 ? 'base2.commander.result.landsIn' : 'base2.commander.result.landed') : homeMs > 0 ? 'base2.live.rocketIn' : 'base2.live.rocketNow', { time: countdown(homeMs) }) })}
       {...(commander ? { hero: {

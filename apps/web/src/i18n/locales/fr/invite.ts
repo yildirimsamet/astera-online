@@ -33,7 +33,7 @@ export const invite = {
   mineGone: "Un ami t’a invité",
   use: "Utiliser ce code",
   what: "tes invitations",
-  tab: "Amis",
+  tab: "Invitations",
   rewardTitle: "Récompense d’invitation",
   rewardLine: "Les gemmes sont sur ton compte.",
 } as const;

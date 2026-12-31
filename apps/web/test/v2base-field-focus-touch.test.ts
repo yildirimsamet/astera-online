@@ -6,8 +6,9 @@ import { battlePick, fieldPick } from '../src/v2base/BattleHud.js';
 import i18n from '../src/i18n/index.js';
 import { refusalKey } from '../src/v2base/names.js';
 import {
-  FOCUS_KIN, advanceLive, beginBattle, canFocus, cardsLocked, chooseType, commitPlan, focusLeft, focusWait, scoutSession, shipsAt, type LiveRaid,
+  FOCUS_KIN, advanceLive, beginBattle, canFocus, cardsLocked, chooseType, focusLeft, focusWait, scoutSession, shipsAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE FOCUS ORDER BY TOUCH (owner 2026-12-15, docs/meydan-odak-emri-plani-2026-12-15.md W1–W3). On the field, while an
@@ -21,7 +22,7 @@ const layout = sampleKm5Base();
 
 function field(): LiveRaid {
   const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, capsules: {} });
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 2, layout, garrisons: HELD, formation: 'STANDARD' });
   wait(s, 0.5);
   expect(s.battle!.phase).toBe('FIELD');
@@ -74,7 +75,7 @@ describe('sending the chosen at a foe', () => {
   it('Repair ships take no order: alone they are refused and no order is spent, among others they stay with the fleet', () => {
     const fleet: FleetShip[] = [...sampleShips('BULWARK', 3, 6), ...sampleShips('REPAIR', 2, 2)];
     const s = scoutSession({ raidId: 'r', layout, fleet, capsules: {} });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
     wait(s, 0.5);
     chooseType(s, 'REPAIR');
@@ -218,7 +219,7 @@ describe('the field says what a finger does there (W3)', () => {
   /** Owner's review 2026-12-28: every battle says it, a raid, practice and a chapter alike. */
   it('in the siege it says that a finger sends the chosen at a building, and nothing while none is chosen', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: [...sampleShips('BULWARK', 3, 6)], capsules: {} });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
     wait(s, 0.5);
     expect(battlePick(s, t)).toBe(fieldPick(s, t));

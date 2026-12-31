@@ -34,7 +34,8 @@ describe('the escort bonus in the selected fleet', () => {
   });
 });
 
-it('shows the bonus on the first collapsed focus without another tap', () => {
+/** Owner 2026-12-31: the shut card says where the fleet goes; who leads it stands inside. */
+it('leaves the escort to the open card', () => {
   render(<ThreadFocus {...props} open={false} thread={{ ...flight, admiral: escort }} minutesRemaining={1} />);
-  expect(screen.getByText(/damage \+5%/i)).toBeInTheDocument();
+  expect(document.querySelector('[data-flight-escort]')).toBeNull();
 });

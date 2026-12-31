@@ -105,7 +105,7 @@ describe('the offer on a won battle (owner 2026-12-25)', () => {
     cleanup();
     offer(view({ open: false, waiting }));
     expect(screen.getByRole('button')).not.toHaveTextContent('+50');
-    expect(screen.getByRole('button')).toHaveTextContent('5h');
+    expect(screen.getByRole('button')).toHaveAccessibleName(/5h/);
   });
 });
 
@@ -130,11 +130,24 @@ describe('the card on the Rewards page', () => {
     expect(onShare).toHaveBeenCalledWith(BATTLE);
   });
 
-  it('asks for the link of a post that went out', async () => {
+  /** Owner 2026-12-31: X was opened, nothing was posted, and the page stood at "bring the link" for a week. */
+  it('takes no post for granted because X was opened: the link can be brought, or the battle shared again', async () => {
     keepSent();
     const { onShare } = board(view({ battle: BATTLE }));
+    expect(screen.getByText(/If you posted it on X, bring the link/)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step');
     await userEvent.click(screen.getByRole('button', { name: 'Bring the link' }));
-    expect(onShare).toHaveBeenCalledWith(null);
+    expect(onShare).toHaveBeenLastCalledWith(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Share your last win' }));
+    expect(onShare).toHaveBeenLastCalledWith(BATTLE);
+  });
+
+  it('with X opened and no win left to share, the way is a new battle or the link', async () => {
+    keepSent();
+    const { onBattle } = board(view());
+    expect(screen.getByRole('button', { name: 'Bring the link' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Go to battle' }));
+    expect(onBattle).toHaveBeenCalledTimes(1);
   });
 
   it('says who can take part until the week has paid (owner 2026-12-25)', () => {
@@ -297,6 +310,7 @@ describe('the studio', () => {
   it('films the last win again when X was left without a post', async () => {
     keepSent();
     studio(view({ battle: BATTLE }), null);
+    expect(screen.getAllByRole('listitem')[0]).not.toHaveAttribute('data-state', 'done');
     await press('I haven’t posted yet');
     expect(await screen.findByTestId('share-message')).toHaveTextContent('/i/ABCD2345');
   });

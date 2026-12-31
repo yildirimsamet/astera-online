@@ -8,8 +8,11 @@ export const ads = {
   leftShort: 'hak',
   free: 'Bedava',
   collectorShort: '1 saatlik üretim',
-  comebackWhy: 'Toparlanma bonusu: son 24 saatte senden çalınan, kazandığından fazla.',
-  comebackShort: '+%25 ganimet',
+  /** Under the amounts on the key at a raid's end; `Robbed`: they are the larger comeback bonus (owner 2026-12-31). */
+  moreLoot: 'Reklam videosu izle, fazladan kazan',
+  moreLootRobbed: 'Toparlanma bonusu: reklam videosu izle',
+  /** After the amounts, once paid: "+18,7K +12,9K deponda". */
+  moreLootTaken: 'deponda',
   /** The one window of every ad: loading, being confirmed, and what it paid (owner 2026-12-22). */
   window: {
     opening: 'Reklam hazırlanıyor',

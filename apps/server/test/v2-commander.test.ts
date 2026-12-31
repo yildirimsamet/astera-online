@@ -401,6 +401,33 @@ describe('v2 Commander Ship server integration (Faz 1.3)', () => {
     expect([again.stars, again.percent, again.ticks]).toEqual([raid.result?.stars, raid.result?.percent, raid.result?.ticks]);
   });
 
+  /** Owner 2026-12-31: only what stands on the field fights. */
+  it('ships and a Commander Ship kept back from the battle fly home whole: no loss, no damage, no XP', async () => {
+    await t.setHome(def, { doc: withShip('HISAR', 6, 7), army: Array.from({ length: 20 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })) });
+    await t.setHome(atk, { doc: withShip('AKINCI', 6, 1), army: RAID_ARMY, resources: { DEUTERIUM: 5000 } });
+    const id = await inOrbit();
+    await atk.call('POST', `/api/v2/raids/${id}/scout`);
+    const { side, places } = await t.plan(id);
+    const send = (plan: object) => atk.call('POST', `/api/v2/raids/${id}/commit`, { plan: { side, ...plan } });
+    expect((await send({ places: places.map(() => null), commanderPlace: null })).json(), 'nobody on the field').toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_PLAN' } });
+    const kept = await send({ places: places.map((p, k) => (k === 0 ? p : null)), commanderPlace: null });
+    expect(kept.statusCode, kept.body).toBe(200);
+    t.later(10_000);
+    const done = await atk.call('POST', `/api/v2/raids/${id}/finish`, { commands: [] });
+    expect(done.statusCode, done.body).toBe(200);
+    const raid = await raidNow();
+    expect(raid.fleet).toHaveLength(15);
+    expect(raid.result?.survivors).toEqual(raid.fleet.slice(1));
+    expect(raid.result).not.toHaveProperty('commanderSurvived');
+    expect(raid.result).not.toHaveProperty('commanderXp');
+    const home = (await flight())!;
+    expect(home).toMatchObject({ kind: 'return', commander: { hull: 'AKINCI', level: 1 } });
+    expect(home.commander).not.toHaveProperty('hurt');
+    expect((await t.row(atk)).doc.commander?.xp).toBe(0);
+    const again = await watched(id);
+    expect([again.stars, again.percent, again.ticks]).toEqual([raid.result?.stars, raid.result?.percent, raid.result?.ticks]);
+  });
+
   it('B8: a ship that fell flies home damaged, for its commander and for the galaxy, and lands whole', async () => {
     await t.setHome(def, { doc: withShip('HISAR', 6, 7), army: Array.from({ length: 20 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })) });
     await t.setHome(atk, { doc: withShip('AKINCI', 6, 1), army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 5000 } });

@@ -60,18 +60,18 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const hold = applyWideHold(room, atkSettled.tree);
   const taken = capTaken(lootTaken(snap.loot, fought.destroyed), room);
 
-  const hasAtkCommander = Boolean(snap.attackerCommander ?? r.commander);
-  const commanderSurvived = hasAtkCommander ? (fought.attackerCommanderSurvived ?? false) : undefined;
+  // Undefined: none came, or its commander kept it back from the battle (owner 2026-12-31): no XP, and no damage either.
+  const commanderSurvived = fought.attackerCommanderSurvived;
   const attackerKm = commandCenterLevel(atkSettled.econ);
   const defenderKm = target.kind === 'NEUTRAL' ? neutralKm(target.tier) : target.kind === 'PIRATE' ? pirateKm(target.fleet) : commandCenterLevel(docOf(target.base).econ);
-  const earnedXp = hasAtkCommander
+  const earnedXp = commanderSurvived !== undefined
     ? commanderBattleXp({
       mode: target.kind === 'PLAYER' ? (await avenges(tx, r) ? 'REVENGE' : 'PLAYER_RAID') : target.kind,
       attackerKm,
       defenderKm,
       // A pirate fleet has no base to destroy: beating it counts as a base brought down for one star.
       ...(target.kind === 'PIRATE' ? { destructionPct: fought.won === true ? 100 : 0, stars: 1 } : { destructionPct: fought.percent, stars: fought.stars }),
-      commanderSurvived: commanderSurvived === true,
+      commanderSurvived,
       quit,
     })
     : undefined;

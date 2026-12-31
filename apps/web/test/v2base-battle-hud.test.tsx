@@ -8,10 +8,11 @@ import { base2 as en } from '../src/i18n/locales/en/base2.js';
 import { base2 as tr } from '../src/i18n/locales/tr/base2.js';
 import { BattleHud, battlePick, foeLine, scoutHud, type BattleHudProps } from '../src/v2base/BattleHud.js';
 import { ABILITY_ART } from '../src/v2base/commanderRunway.js';
-import { COMMANDER_CARD, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, placeAt, scoutSession } from '../src/v2base/liveRaid.js';
+import { COMMANDER_CARD, beginBattle, cancelSide, chooseSide, chooseType, confirmSide, placeAt, scoutSession } from '../src/v2base/liveRaid.js';
 import { Hush } from '../src/v2base/dropFeel.js';
 import { dropPoint } from '../src/v2base/baseView.js';
 import { fleetReport } from '../src/v2base/outcome.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE BATTLE'S SCREEN (owner 2026-12-03, 7). One layout for the live raid, the practice and the replay: the haul top
@@ -115,8 +116,11 @@ describe('the battle screen', () => {
       expect(scoutHud(s, t, on).pickText).toContain('Akıncı');
       expect(scoutHud(s, t, on).plan?.disabled).toBe(true);
       placeAt(s, 20, MEYDAN.depth - 6);
+      expect(scoutHud(s, t, on), 'it does not fight alone, and the line says so').toMatchObject({ pickText: t('base2.battle.notAlone'), plan: { disabled: true } });
+      chooseType(s, s.fleet[0]!.ship);
+      placeAt(s, 30, MEYDAN.depth - 6);
       expect(scoutHud(s, t, on).plan?.disabled).toBe(false);
-      commitPlan(s);
+      commitWhole(s);
       beginBattle(s, { seed: 5, layout: s.layout, garrisons: [{ buildingId: 'h', ships: sampleShips('SWARM', 1, 2) }], formation: 'STANDARD', attackerCommander: { hull: 'AKINCI', level: 2 } });
       chooseType(s, COMMANDER_CARD);
       expect(battlePick(s, t)).toContain('Akıncı');

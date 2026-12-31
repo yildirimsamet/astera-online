@@ -9,9 +9,9 @@ import { GameError } from '../../services/planet.js';
 import { requireAuth } from '../auth.js';
 
 export const raidParams = z.object({ id: z.string().uuid() });
-/** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship. */
+/** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship; null: it is kept back (owner 2026-12-31). */
 const fieldPoint = z.object({ x: z.number().finite(), y: z.number().finite() });
-export const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(fieldPoint).max(400), commanderPlace: fieldPoint.optional() });
+export const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(fieldPoint.nullable()).max(400), commanderPlace: fieldPoint.nullable().optional() });
 /** A ship by its place in its fleet; -1: that side's Commander Ship. */
 const fleetPlace = z.number().int().min(-1).max(399);
 const order = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(fleetPlace).min(1).max(401), building: z.string().min(1).max(64) });
@@ -46,7 +46,7 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
   app.get('/api/v2/raids/log', { preHandler: requireAuth }, async (req) => raidLog(app.db, req.accountId!, app.clock));
   app.post('/api/v2/raids/:id/abort', { preHandler: requireAuth }, async (req) =>
     abortRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
-  // What the comeback bonus ad would pay for this raid now (owner 2026-12-19); all zero when it pays nothing.
+  // What the ad at this raid's end would pay now (owner 2026-12-19, 2026-12-31); all zero when it pays nothing.
   app.get('/api/v2/raids/:id/comeback', { preHandler: requireAuth }, async (req) =>
     app.db.transaction((tx) => comebackQuote(tx, req.accountId!, raidParams.parse(req.params).id, app.clock.now())));
   app.get('/api/v2/raids/:id/replay', { preHandler: requireAuth }, async (req) =>

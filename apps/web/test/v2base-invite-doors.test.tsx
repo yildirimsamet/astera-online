@@ -59,26 +59,26 @@ function harness({ open = true, invites = view(), claimable = 0, answer }: { ope
 beforeEach(async () => { await i18n.changeLanguage('en'); });
 afterEach(() => { cleanup(); releaseGems(); });
 
-describe('the doors to the Friends tab (owner 2026-12-23)', () => {
+describe('the doors to the Invites tab (owner 2026-12-23, named so 2026-12-31)', () => {
   it('stands beside the goals, marked with what waits behind each', () => {
     const { wrapper } = harness({ claimable: 2, invites: view({ claimable: 1, friends: [line({ state: 'READY' })] }) });
     render(<RewardsScreen commander="Vantage" />, { wrapper });
     const tabs = within(screen.getByRole('tablist'));
     expect(tabs.queryByRole('tab', { name: /^Daily/ })).toBeNull();
     expect(within(tabs.getByRole('tab', { name: /^Goals/ })).getByText('2')).toBeInTheDocument();
-    expect(within(tabs.getByRole('tab', { name: /^Friends/ })).getByText('1')).toBeInTheDocument();
+    expect(within(tabs.getByRole('tab', { name: /^Invites/ })).getByText('1')).toBeInTheDocument();
     expect(tabs.getByRole('tab', { name: /^Goals/ })).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(tabs.getByRole('tab', { name: /^Friends/ }));
+    fireEvent.click(tabs.getByRole('tab', { name: /^Invites/ }));
     expect(screen.getByRole('button', { name: 'Send invite' })).toBeInTheDocument();
   });
 
   it('opens on the friends when the only reward that waits is there, or when it was asked for', () => {
     const { wrapper } = harness({ invites: view({ claimable: 1, friends: [line({ state: 'READY' })] }) });
     const first = render(<RewardsScreen commander="Vantage" />, { wrapper });
-    expect(screen.getByRole('tab', { name: /^Friends/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Invites/ })).toHaveAttribute('aria-selected', 'true');
     first.unmount();
     render(<RewardsScreen commander="Vantage" initialTab="friends" />, { wrapper: harness({ claimable: 1 }).wrapper });
-    expect(screen.getByRole('tab', { name: /^Friends/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Invites/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('is not there, and nothing is asked, where the server has invites closed', () => {

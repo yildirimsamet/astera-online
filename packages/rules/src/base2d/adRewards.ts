@@ -1,4 +1,4 @@
-import { AD_COMEBACK_SHARE } from '../ads.js';
+import { AD_COMEBACK_SHARE, AD_LOOT_SHARE } from '../ads.js';
 import { settleDoc, type BaseDoc } from './doc.js';
 import { collectorPerHour, collectorResource, storageCapacity, type StoredResource } from './settle.js';
 
@@ -40,5 +40,15 @@ export function comebackBonus({ loot, stolen, won, paid }: { loot: Amounts; stol
     const room = Math.max(0, stolen[r] - won[r] - paid[r]);
     out[r] = Math.min(Math.floor(loot[r] * AD_COMEBACK_SHARE), room);
   }
+  return out;
+}
+
+/**
+ * What the ad at a raid's end pays (owner 2026-12-31): 15 % of its `loot`, or the `comeback` bonus where that is
+ * larger, per resource never past the `room` the stores have for it.
+ */
+export function extraLoot({ loot, comeback, room }: { loot: Amounts; comeback: Amounts; room: Amounts }): Amounts {
+  const out: Amounts = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
+  for (const r of RESOURCES) out[r] = Math.max(0, Math.min(Math.max(Math.floor(loot[r] * AD_LOOT_SHARE), comeback[r]), Math.floor(room[r])));
   return out;
 }

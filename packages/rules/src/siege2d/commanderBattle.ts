@@ -99,9 +99,9 @@ export function commanderFits(hull: CommanderHull, fleet: readonly FleetShip[], 
 }
 
 /** Its place when none is named: the clear one nearest to where its hull likes to stand (only a full strip has none left). */
-export function commanderSpot(hull: CommanderHull, fleet: readonly FleetShip[], places: readonly FieldPlace[], team: SiegeTeam): FieldPlace {
+export function commanderSpot(hull: CommanderHull, fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], team: SiegeTeam): FieldPlace {
   const mirror = (p: FieldPlace): FieldPlace => (team === 'ATTACK' ? p : { x: p.x, y: MEYDAN.depth - p.y });
-  const mine = places.map(mirror), liked = likedPlace(hull);
+  const mine = places.map((p) => p && mirror(p)), liked = likedPlace(hull);
   return mirror(nearestSpot((x, y) => commanderFits(hull, fleet, mine, x, y), liked.x, liked.y, MEYDAN.width) ?? liked);
 }
 

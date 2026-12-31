@@ -3,10 +3,11 @@ import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, WELL, fieldToWorld, mendFati
 import { SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, stripArmed, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, clearChoice, holdOver, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, clearChoice, holdOver, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 import { ROCKET_H, SCALE, liftoffAt, rocketSpotOf } from '../src/v2base/rocket.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE MEYDAN ON SCREEN (plan 2026-12-06). Before the battle the fleet hovers where it will line up; on the field
@@ -22,7 +23,7 @@ function scouted(): LiveRaid {
 function live(side: 'S' | 'E' = 'S'): LiveRaid {
   const s = scouted();
   chooseSide(s, side);
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
   return s;
 }
@@ -35,7 +36,7 @@ describe('v2 battle view: the fleets on the field', () => {
     expect(battleSprites(s).filter((u) => u.team === 'DEFENSE'), 'no field chosen yet').toEqual([]);
     chooseSide(s, 'E');
     const seen = battleSprites(s).filter((u) => u.team === 'DEFENSE');
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: held }], formation: 'PINCER' });
     const start = battleSprites(s).filter((u) => u.team === 'DEFENSE');
     expect(seen.length).toBe(2);
@@ -300,7 +301,7 @@ describe('v2 battle view: one shot, one outcome (savaş okunabilirliği R1, R6)'
     const fleet: FleetShip[] = [...sampleShips('BULWARK', 1, 1)];
     const s = scoutSession({ raidId: 'r', layout, fleet });
     chooseSide(s, 'S');
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 3) }], formation: 'STANDARD' });
     const b = s.battle!;
     const bulwark = b.field.ships.find((u) => u.ship === 'BULWARK')!;
@@ -336,7 +337,7 @@ describe('v2 battle view: the big moments, and an Assassin\'s first strike (sava
     const fleet: FleetShip[] = [...sampleShips('LANCER', 1, 1), ...sampleShips('BOMBER', 1, 1), ...sampleShips('HUNTER', 1, 1)];
     const s = scoutSession({ raidId: 'r', layout, fleet });
     chooseSide(s, 'S');
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 3) }], formation: 'STANDARD' });
     const b = s.battle!;
     const of = (ship: string) => b.field.ships.find((u) => u.ship === ship)!;
@@ -562,7 +563,7 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
   const fight = (side: BaseSide, fleet = FLEET, held = [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }]): LiveRaid => {
     const s = scoutSession({ raidId: 'r', layout, fleet });
     chooseSide(s, side);
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 7, layout, garrisons: held, formation: 'STANDARD' });
     return s;
   };
@@ -765,7 +766,7 @@ describe('v2 battle view: what a Shield does, on the ground (owner 2026-12-06: t
   });
   it('on the field both sides\' Shields show it; a jammed one does not; in the siege none do', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: SHIELDED });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SHIELD', 1, 1) }], formation: 'STANDARD' });
     expect(tauntRings(s).map((r) => r.team).sort()).toEqual(['ATTACK', 'ATTACK', 'DEFENSE']);
     const first = s.battle!.field.ships.find((u) => u.ship === 'SHIELD' && u.team === 'ATTACK')!;
@@ -781,7 +782,7 @@ describe('v2 battle view: what a Shield does, on the ground (owner 2026-12-06: t
 describe('v2 battle view: capsules thrown on the field are seen there', () => {
   it('a field zone is drawn where it lies, in base tiles, with its own start and end', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, capsules: { RAGE: 1 } });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
     const at = fieldToWorld('S', 20, 25);
     queueBattleCapsules(s.battle!, [{ tick: 0, capsule: 'RAGE', x: at.x, y: at.y }]);

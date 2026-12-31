@@ -33,7 +33,7 @@ export const invite = {
   mineGone: "Bir arkadaşın seni davet etti",
   use: "Bu kodu kullan",
   what: "davetlerine",
-  tab: "Arkadaşlar",
+  tab: "Davet",
   rewardTitle: "Davet ödülü",
   rewardLine: "Elmaslar hesabında.",
 } as const;

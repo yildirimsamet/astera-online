@@ -307,7 +307,7 @@ export const errors = {
   AD_TARGET_NOT_ACTIVE: 'Hızlandırılacak aktif bir işlem yok.',
   AD_TARGET_ALMOST_DONE: 'Bu işlem bitmek üzere; reklama gerek yok.',
   AD_STORAGE_FULL: 'Depoda yer yok; önce kaynak harca ya da depoyu büyüt.',
-  AD_NO_COMEBACK: 'Bu baskın için toparlanma bonusu yok.',
+  AD_NO_COMEBACK: 'Bu baskın için ek ganimet yok.',
   RESEARCH_CEILING: "Döteryum Sentezinin {{rung}}. seviyesi, Döteryum Rafinerisini en fazla {{ceiling}}. seviyeye açıyor. Önce araştırmayı ilerlet.",
   RESEARCH_ALREADY_COMPLETE: 'Bu araştırmayı zaten tamamladın',
   RESEARCH_NOT_DISCOVERED: 'Bu araştırmayı henüz keşfetmedin',

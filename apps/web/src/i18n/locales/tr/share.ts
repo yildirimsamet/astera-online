@@ -16,7 +16,7 @@ export const share = {
   boardChecking: "24 saat doldu. Gönderin kontrol ediliyor.",
   boardLost: "Gönderini X’te bulamadık. Hâlâ yayındaysa linkini yeniden yapıştır, değilse yeni bir savaş paylaş.",
   boardDone: "Bu haftanın ödülünü aldın. Yenisi {{time}} sonra.",
-  boardLink: "Gönderini paylaştın. Linkini getir, {{gems}} elması kazan.",
+  boardLink: "X’te paylaştıysan linkini getir, {{gems}} elması kazan. Paylaşmadıysan yeniden paylaş.",
   rule: "Ödül haftada bir kez verilir. Savaş videonu hazır mesajla, herkese açık paylaş. Gönderin 24 saat sonra hâlâ yayındaysa {{gems}} elmas hesabına gelir.",
   ruleAbout: "Paylaşım ödülü",
   forX: "X kullanıcılarına özel etkinlik",

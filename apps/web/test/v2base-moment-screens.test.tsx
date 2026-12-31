@@ -61,11 +61,13 @@ describe('the result', () => {
     fireEvent.click(line());
     expect(onWatch).toHaveBeenCalledOnce();
   });
-  it('stands first of what is told: the longest result scrolls, and it is not what falls off', () => {
+  it('is the one line told until the heading is pressed, and the first of them then', () => {
     end(0, 10, { story: { ...story(), top: { ship: 'SNIPER', amount: 900 }, blocked: 4 } });
-    const told = within(screen.getByRole('list', { name: t('base2.live.storyTitle') })).getAllByRole('listitem');
-    expect(told).toHaveLength(3);
-    expect(told[0]).toContainElement(line());
+    const told = () => within(screen.getByRole('list', { name: t('base2.live.storyTitle') })).getAllByRole('listitem');
+    expect(told()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: t('base2.live.storyTitle') }));
+    expect(told()).toHaveLength(3);
+    expect(told()[0]).toContainElement(line());
   });
   it('a won raid that cost half the fleet stands out too; one that cost less is plain and still opens', () => {
     end(2, 5);

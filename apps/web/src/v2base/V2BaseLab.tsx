@@ -18,7 +18,7 @@ import { SHOP_TABS, type ShopTab } from './shopModel.js';
 import { cardOf } from './cardModel.js';
 import { itemAt, nearestTile, sceneItems, type SceneItem } from './baseView.js';
 import { workMotion } from './machines.js';
-import { beginBattle, commitPlan, confirmSide, scoutSession, type LiveRaid } from './liveRaid.js';
+import { beginBattle, chooseFormation, commitPlan, confirmSide, scoutSession, type LiveRaid } from './liveRaid.js';
 import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
@@ -158,6 +158,7 @@ function km5Battle(s: LiveRaid): void {
 /** A field the raiders win against the home fleet alone, as a shared battle is. */
 function fought(s: LiveRaid, home: FleetShip[]): LiveRaid {
   confirmSide(s);
+  chooseFormation(s, 'STANDARD');
   commitPlan(s);
   beginBattle(s, { seed: 7, layout: s.layout, garrisons: [{ buildingId: 'fh1', ships: home }], formation: 'STANDARD' });
   return s;

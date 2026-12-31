@@ -17,6 +17,7 @@ const HOUR = 3_600_000;
  * Owner 2026-12-19: two new watch-to-earn placements. The collector boost pays each working collector's
  * hour of output into storage; the comeback bonus pays +25 % of a won raid's loot to a commander robbed
  * of more than they won in the last 24 h, never past that net loss, from the system (no one else loses).
+ * Owner 2026-12-31: every other raid that brought loot earns 15 % of it.
  */
 describe('v2 collector boost and comeback bonus', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
@@ -112,24 +113,45 @@ describe('v2 collector boost and comeback bonus', () => {
 
     it('quotes the bonus before the ad, and nothing for someone else\'s raid', async () => {
       const [me, robber, victim] = [await founded('Quote'), await founded('Thief'), await founded('Mark')];
+      await t.setHome(me.who, { resources: res(0, 0, 0) });
       await raid(robber, me, res(20000), 2, HOUR);
       const won = await raid(me, victim, res(4000), 1);
       const quote = await me.who.call('GET', `/api/v2/raids/${won}/comeback`);
       expect(quote.statusCode).toBe(200);
-      expect(quote.json()).toEqual({ bonus: res(1000), netLoss: res(16000) });
+      expect(quote.json()).toEqual({ bonus: res(1000), netLoss: res(16000), comeback: true });
       const theirs = await robber.who.call('GET', `/api/v2/raids/${won}/comeback`);
-      expect(theirs.json()).toEqual({ bonus: res(0), netLoss: res(0) });
+      expect(theirs.json()).toEqual({ bonus: res(0), netLoss: res(0), comeback: false });
     });
 
-    it('is refused for a lost raid, for a commander without a net loss, and for loss older than a day', async () => {
-      const [me, robber, victim] = [await founded('Plain'), await founded('Bandit'), await founded('Prey')];
+    it('is refused for a raid that brought nothing, and for one older than a day', async () => {
+      const [me, victim] = [await founded('Plain'), await founded('Prey')];
       const handler = AD_HANDLERS['v2.comeback_bonus'];
       const lost = await raid(me, victim, res(0), 0);
-      await raid(robber, me, res(5000), 2, 25 * HOUR);
-      const won = await raid(me, victim, res(4000), 2);
+      const old = await raid(me, victim, res(4000), 2, 25 * HOUR);
       const ask = (raidId: string) => run((tx) => handler.precondition(tx, seat(me.row.accountId), { raidId }, t.clock.now()));
       expect(await ask(lost)).toBe('AD_NO_COMEBACK');
-      expect(await ask(won)).toBe('AD_NO_COMEBACK');
+      expect(await ask(old)).toBe('AD_NO_COMEBACK');
+    });
+
+    it('pays 15 % of what was won to a commander nobody robbed, stars or none', async () => {
+      const [me, robber, victim] = [await founded('Winner'), await founded('Bandit'), await founded('Rich')];
+      await t.setHome(me.who, { resources: res(0, 0, 0) });
+      await raid(robber, me, res(5000), 2, 25 * HOUR);
+      const won = await raid(me, victim, res(4000, 2000), 0);
+      expect((await me.who.call('GET', `/api/v2/raids/${won}/comeback`)).json()).toEqual({ bonus: res(600, 300), netLoss: res(0), comeback: false });
+      const out = await run((tx) => AD_HANDLERS['v2.comeback_bonus'].grant(tx, seat(me.row.accountId), { raidId: won }, t.clock.now()));
+      expect(out).toMatchObject({ kind: 'granted', outcome: { kind: 'comeback', bonus: res(600, 300) } });
+      expect(await held(me.who)).toMatchObject({ ALLOY: 600, CRYSTAL: 300 });
+    });
+
+    it('offers only what the stores can take beside the loot still flying home', async () => {
+      const [me, victim] = [await founded('Tight'), await founded('Loaded')];
+      const cap = storageCapacity(me.row.doc.econ);
+      await t.setHome(me.who, { resources: res(cap.ALLOY - 4100, cap.CRYSTAL - 4000) });
+      const won = await raid(me, victim, res(4000, 4000), 2);
+      const homeAt = new Date(t.clock.now().getTime() + HOUR).toISOString();
+      await t.db.update(v2Raids).set({ result: { stars: 2, percent: 66, loot: res(4000, 4000), homeAt } }).where(eq(v2Raids.id, won));
+      expect((await me.who.call('GET', `/api/v2/raids/${won}/comeback`)).json()).toMatchObject({ bonus: res(100, 0) });
     });
 
     it('a raid earns one bonus, and the loot just won counts against the net loss', async () => {
@@ -144,12 +166,13 @@ describe('v2 collector boost and comeback bonus', () => {
       expect(out).toMatchObject({ outcome: { kind: 'comeback', bonus: res(1000) } });
       await t.db.update(adWatches).set({ status: 'GRANTED', grantedAt: t.clock.now(), outcome: out.kind === 'granted' ? out.outcome : null }).where(eq(adWatches.id, watch!.id));
       expect(await run((tx) => handler.precondition(tx, seat(me.row.accountId), { raidId: won }, t.clock.now()))).toBe('AD_NO_COMEBACK');
-      // Robbed of 6000, won 8000 back: nothing left to make up.
+      // Robbed of 6000, won 8000 back: nothing left to make up, so the last raid earns the plain 15 %.
       const [other] = [await founded('Calm')];
+      await t.setHome(other.who, { resources: res(0, 0, 0) });
       await raid(robber, other, res(6000), 2, HOUR);
       await raid(other, victim, res(4000), 1, HOUR);
       const last = await raid(other, victim, res(4000), 1);
-      expect(await run((tx) => handler.precondition(tx, seat(other.row.accountId), { raidId: last }, t.clock.now()))).toBe('AD_NO_COMEBACK');
+      expect((await other.who.call('GET', `/api/v2/raids/${last}/comeback`)).json()).toEqual({ bonus: res(600), netLoss: res(0), comeback: false });
     });
 
     it('caps the bonus at what is left of the net loss after bonuses already paid', async () => {
@@ -159,9 +182,9 @@ describe('v2 collector boost and comeback bonus', () => {
       const won = await raid(me, victim, res(4000), 1);
       await t.db.insert(adWatches).values({ accountId: me.row.accountId, placement: 'v2.comeback_bonus', context: { raidId: 'earlier' },
         status: 'GRANTED', issuedAt: t.clock.now(), expiresAt: t.clock.now(), verifiedAt: t.clock.now(), grantedAt: t.clock.now(), transactionId: 'tx-earlier',
-        outcome: { kind: 'comeback', bonus: res(600) } });
+        outcome: { kind: 'comeback', bonus: res(200) } });
       const out = await run((tx) => AD_HANDLERS['v2.comeback_bonus'].grant(tx, seat(me.row.accountId), { raidId: won }, t.clock.now()));
-      expect(out).toMatchObject({ outcome: { kind: 'comeback', bonus: res(400) } });
+      expect(out).toMatchObject({ outcome: { kind: 'comeback', bonus: res(800) } });
     });
   });
 });

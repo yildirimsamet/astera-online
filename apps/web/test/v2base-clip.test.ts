@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { sampleKm3Fleets, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { TURN_MS, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
 import { CLIP, FILM, fieldCount, wonField, planClip, seekClip } from '../src/v2base/clip.js';
-import { advanceLive, beginBattle, commitPlan, confirmSide, drawnAt, scoutSession, takeFieldEvents, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, confirmSide, drawnAt, scoutSession, takeFieldEvents, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { LANDING_S, SHIP_H } from '../src/v2base/siegeFx.js';
 import { FIELD, FIELD_REACH, zoomRange } from '../src/v2base/terrain.js';
 import { fieldToWorld } from '@astera/rules/siege2d';
+import { commitWhole } from './wholeFleet.js';
 
 /** THE BATTLE CLIP (owner 2026-12-25): the field's fight, from a second before its first shot, 10–15 s, held in the middle. */
 const battle = (fleet: FleetShip[], home: FleetShip[], seed = 7) => (): LiveRaid => {
   const live = scoutSession({ raidId: 'clip', layout: sampleKm5Base(), fleet, defence: { fleet: home, formation: 'STANDARD' } });
   confirmSide(live);
-  commitPlan(live);
+  commitWhole(live);
   beginBattle(live, { seed, layout: sampleKm5Base(), garrisons: home.length > 0 ? [{ buildingId: 'fh1', ships: home }] : [], formation: 'STANDARD' });
   return live;
 };

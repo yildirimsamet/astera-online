@@ -3,7 +3,8 @@ import { BATTLE_ENGINE, challengeFleet, challengeOf, type ChallengePick, type Pl
 import { ApiError, type Api } from '../src/api/client.js';
 import type { ChallengeView, MockBattleView, MockResumeView, MockScoutView, MockView, RaidView } from '../src/api/v2Schemas.js';
 import { mockDoor, raidDoor, type BattleDoor } from '../src/v2base/battleDoor.js';
-import { chooseFormation, commitPlan, confirmSide, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { chooseFormation, confirmSide, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * ONE BATTLE SCREEN, THREE DOORS (C3 item 2). The door is what the screen talks to: the raid's makes the calls it always
@@ -56,7 +57,7 @@ async function lineUp(door: BattleDoor): Promise<LiveRaid> {
   return opened.live;
 }
 const press = (door: BattleDoor, live: LiveRaid) => {
-  const at = commitPlan(live);
+  const at = commitWhole(live);
   if (!at) throw new Error('no plan');
   return door.commit(live, at);
 };

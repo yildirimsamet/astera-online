@@ -338,7 +338,7 @@ export const errors = {
   AD_TARGET_NOT_ACTIVE: 'Es läuft kein aktiver Auftrag zum Beschleunigen.',
   AD_TARGET_ALMOST_DONE: 'Dieser Auftrag ist fast fertig; keine Werbung nötig.',
   AD_STORAGE_FULL: 'Dein Lager ist voll; gib erst etwas aus oder baue mehr Lager.',
-  AD_NO_COMEBACK: 'Für diesen Raubzug gibt es keinen Comeback-Bonus.',
+  AD_NO_COMEBACK: 'Für diesen Raubzug gibt es keine Extra-Beute.',
   RESEARCH_CEILING: "Deuteriumsynthese Stufe {{rung}} erlaubt eine Deuterium-Raffinerie bis Stufe {{ceiling}}. Erhöhe zuerst die Forschungsstufe.",
   RESEARCH_ALREADY_COMPLETE: 'Diese Forschung ist bereits abgeschlossen',
   RESEARCH_NOT_DISCOVERED: 'Diese Forschung wurde nicht entdeckt',

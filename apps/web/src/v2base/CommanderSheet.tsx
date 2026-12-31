@@ -9,7 +9,7 @@ import { CommanderFigure } from './CommanderFigure.js';
 import { RisePlates, useRise, useRoll } from './CommanderRise.js';
 import { CommanderWon } from './CommanderWon.js';
 import { ABILITY_ART, COMMANDER_PORTRAIT } from './commanderRunway.js';
-import { beatenBy, beats, commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
+import { commanderBars, sheetState, type CommanderBar, type SheetState } from './commanderView.js';
 
 const RESOURCE_WORD = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const satisfies Record<StoredResource, string>;
 
@@ -19,7 +19,7 @@ const figure = (id: CommanderBar['id'], n: number): string =>
 
 /**
  * THE COMMANDER SHIP'S SHEET (phase 14D, owner 2026-12-29): the ship on the hangar's stage, the three to compare, what
- * the shown one does and whom it beats; under them its figures and its XP. One key at the foot: choose it (once, for
+ * the shown one does (whom it beats is told where two meet, owner 2026-12-31); under them its figures and its XP. One key at the foot: choose it (once, for
  * good), or raise it. Without a runway the sheet only shows them; `onPad` leads to building one.
  */
 export function CommanderSheet({ doc, held, onCommand, onPad, onChosen, onClose }: {
@@ -77,11 +77,6 @@ export function CommanderSheet({ doc, held, onCommand, onPad, onChosen, onClose 
             <p className="gk-sub m-0">{t(`base2.commander.hulls.${hull}.ability.text`)}</p>
           </div>
         </div>
-        <div className="gk-cship__edge">
-          <Rival tone="good" word={t('base2.commander.beats')} hull={beats(hull)} name={name(beats(hull))} />
-          <Rival tone="bad" word={t('base2.commander.losesTo')} hull={beatenBy(hull)} name={name(beatenBy(hull))} />
-        </div>
-        <p className="gk-sub m-0">{t('base2.commander.edgeNote')}</p>
         <Bars {...(rise.from !== null && (rising === 'strike' || rising === 'count')
           ? { bars: commanderBars(hull, rise.from, level), rolling: rising === 'count' }
           : { bars: commanderBars(hull, level, state.kind === 'MINE' ? state.promotion?.next ?? null : null) })} />
@@ -107,10 +102,6 @@ export function CommanderSheet({ doc, held, onCommand, onPad, onChosen, onClose 
 export function CommanderDoor({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   return <GameButton tone="self" wide onPress={onOpen}>{t('base2.commander.open')}</GameButton>;
-}
-
-function Rival({ tone, word, hull, name }: { tone: 'good' | 'bad'; word: string; hull: CommanderHull; name: string }) {
-  return <div className="gk-cship__rival" data-tone={tone}><span><small>{word}</small><b>{name}</b></span><img src={COMMANDER_PORTRAIT[hull]} alt="" draggable={false} /></div>;
 }
 
 /** `rolling`: the level was just gained, and each figure runs over its next piece to the new one. */

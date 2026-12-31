@@ -102,7 +102,7 @@ const nameOf = (s: LiveRaid, k: number, t: TFunction): string =>
 
 /**
  * The scout's HUD (owner 2026-12-07): no buttons for the field, the ground is touched; a field touched is asked about;
- * lining up, the cards hold the ships still to place and "attack" lands the rest. One place for both raid screens.
+ * lining up, the cards hold the ships still to place, and only what is placed attacks (owner 2026-12-31). One place for both raid screens.
  */
 export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null; shield?: ShieldCost | null; spends?: PlanStep['spends'] }): {
   pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[]; commander: ReturnType<typeof commanderCard>; foe: FoeLine | null;
@@ -119,7 +119,8 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
   const card = s.chosenType === COMMANDER_CARD ? lead && { name: nameOf(s, COMMANDER, t), left: lead.left }
     : tray.filter((c) => c.ship === s.chosenType).map((c) => ({ name: t(`base2.ships.${c.ship}`), left: c.left }))[0];
   return {
-    pickText: card ? t('base2.battle.placeHow', { name: card.name, left: card.left })
+    // The Commander Ship down and no ship with it: why the key is shut comes before what to place.
+    pickText: s.commanderPlace && !anyPlaced(s) && s.chosenType === null ? t('base2.battle.notAlone') : card ? t('base2.battle.placeHow', { name: card.name, left: card.left })
       : t([...tray, ...lead ? [lead] : []].some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
     plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !anyPlaced(s), shield: on.shield ?? null, spends: on.spends ?? null }, ask: null, tray, commander: lead, foe: foeLine(s, t),
   };

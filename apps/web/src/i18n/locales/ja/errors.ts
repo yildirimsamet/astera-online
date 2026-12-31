@@ -338,7 +338,7 @@ export const errors = {
   AD_TARGET_NOT_ACTIVE: '短縮できる進行中の作業がありません。',
   AD_TARGET_ALMOST_DONE: 'この作業はもうすぐ完了するため広告は不要です。',
   AD_STORAGE_FULL: '倉庫がいっぱいです。先に資源を使うか倉庫を増やしてください。',
-  AD_NO_COMEBACK: 'この襲撃には巻き返しボーナスがありません。',
+  AD_NO_COMEBACK: 'この襲撃には追加の戦利品がありません。',
   RESEARCH_CEILING: "重水素合成L{{rung}}では、重水素精製所をL{{ceiling}}まで建設できます。先に研究レベルを上げてください。",
   RESEARCH_ALREADY_COMPLETE: "その研究はすでに完了しています",
   RESEARCH_NOT_DISCOVERED: "その研究は発見されていません",

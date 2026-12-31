@@ -192,10 +192,11 @@ export function ShareStudio({ battle: asked, commander, onClose }: { battle: Bat
     desk = (<>
       <h2 className="share-studio__title gk-display">{t('share.linkTitle')}</h2>
       <ol className="share-path">
+        {/* A step is ticked once its proof is in: the link in hand says it was shared, X having been opened does not. */}
         {SHARE_STEPS.map(({ key }, i) => {
           const at = step === 'CHECKING' ? 2 : 1;
           return (
-            <li key={key} data-state={i === 1 && problem === 'NO_LINK_COPIED' ? 'wrong' : i < at ? 'done' : i === at ? 'now' : 'next'} {...(i === at ? { 'aria-current': 'step' as const } : {})}>
+            <li key={key} data-state={i === 1 && problem === 'NO_LINK_COPIED' ? 'wrong' : i === at ? 'now' : i < at && step === 'CHECKING' ? 'done' : 'next'} {...(i === at ? { 'aria-current': 'step' as const } : {})}>
               <b>{t(key, { gems })}</b>
               {i === at && <span>{t(i === 1 ? 'share.howCopy' : 'share.checking')}</span>}
               {i === 2 && at === 1 && <span>{t('share.howBring')}</span>}
@@ -207,7 +208,7 @@ export function ShareStudio({ battle: asked, commander, onClose }: { battle: Bat
       {step === 'CHECKING' ? <GameButton tone="action" heavy wide glyph="check" pending onPress={() => undefined}>{t('share.checking')}</GameButton> : (<>
         <GameButton tone="action" heavy wide glyph="share" onPress={toX}>{t('share.openX')}</GameButton>
         <GameButton tone="steel" wide glyph="check" onPress={() => { void bring(); }}>{t('share.copied')}</GameButton>
-        {(film ?? battle) && <button type="button" className="share-studio__other" onClick={() => { tell({ kind: film ? 'BACK' : 'FILM' }); }}>{t('share.notShared')}</button>}
+        {(film ?? battle) && <GameButton tone="steel" size="sm" wide glyph="refresh" onPress={() => { tell({ kind: film ? 'BACK' : 'FILM' }); }}>{t('share.notShared')}</GameButton>}
       </>)}
     </>);
   } else if (step === 'WAITING') {

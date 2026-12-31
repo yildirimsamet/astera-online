@@ -7,7 +7,7 @@ import { useAdSlot } from '../ui/AdButton.js';
 import { V2_ART } from '../ui/assets.js';
 
 /**
- * THE DAY'S FREE GEMS (owner 2026-12-19, 2026-12-22, 2026-12-23): 3 gems for an ad, three a day. They stand in two places, first
+ * THE DAY'S FREE GEMS (owner 2026-12-19, 2026-12-31): 5 gems for an ad, three a day. They stand in two places, first
  * on the gem shelf and in a row of their own on the rewards page, and count the rights left ("2/3"). Spent, they stay
  * where they are and say when the next one opens. A device without ads sees neither.
  */

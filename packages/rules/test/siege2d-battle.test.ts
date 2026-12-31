@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_SIDES, FORMATIONS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips, packedPlaces, placeRoom,
+  BASE_SIDES, FORMATIONS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, fleetAfterBattle, formationPlaces, orderShips, packedPlaces, placeRoom,
   MAX_BATTLE_COMMANDS, STEALTH_SECONDS, hashBattle, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, takesCapsule, takesOrders, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem, type SiegeUnit,
 } from '../src/siege2d/index.js';
@@ -44,6 +44,56 @@ describe('the plan the attacker sends', () => {
     expect(validatePlan({ side: 'S', places: plan(FLEET).places.map((p, i) => (i === 0 ? { x: p.x, y: 2 } : p)) }, FLEET)).toBe('BAD_PLAN');
     expect(validatePlan({ side: 'S', places: plan(FLEET).places.map((p, i) => (i === 0 ? { x: Number.NaN, y: p.y } : p)) }, FLEET)).toBe('BAD_PLAN');
     expect(validatePlan({ side: 'Q' as BaseSide, places: plan(FLEET).places }, FLEET)).toBe('BAD_PLAN');
+  });
+});
+
+/** Owner 2026-12-31: "Saldıra bastığımda yere ne kadar filo koyduysam sadece onlar savaşa girer". */
+describe('ships kept back from the battle', () => {
+  const held = [{ buildingId: 'fh', ships: sampleShips('SNIPER', 1, 1) }];
+  /** Every second ship stays out. */
+  const half = (fleet: readonly FleetShip[]) => ({ side: 'S' as const, places: formationPlaces(fleet, 'STANDARD', 'ATTACK').map((p, k) => (k % 2 === 0 ? p : null)) });
+  const fight = (fleet: readonly FleetShip[], p: Parameters<typeof validatePlan>[0], commander?: { hull: 'AKINCI'; level: number }) => runAll(createBattle({
+    layout: sampleKm5Base(), seed: 9, fleet, plan: p, held, formation: 'STANDARD', ...(commander ? { attackerCommander: commander } : {}),
+  }));
+
+  it('a plan may leave ships out, never all of them, and the rest still keep the line-up rule', () => {
+    const { places } = half(FLEET);
+    expect(validatePlan({ side: 'S', places }, FLEET)).toBeNull();
+    expect(validatePlan({ side: 'S', places: FLEET.map(() => null) }, FLEET)).toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'S', places: places.slice(1) }, FLEET), 'one entry per ship, out or not').toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'S', places: places.map((p) => p && places[0]!) }, FLEET), 'stacked').toBe('BAD_PLAN');
+  });
+  it('the Commander Ship alone is no attack: it does not go alone', () => {
+    const at = { x: MEYDAN.width / 2, y: MEYDAN.depth - 8 };
+    expect(validatePlan({ side: 'S', places: FLEET.map(() => null), commanderPlace: at }, FLEET, { hull: 'AKINCI', level: 1 })).toBe('BAD_PLAN');
+  });
+  it('only the ships on the ground fight, on the field and in the siege, under their own fleet numbers', () => {
+    const b = createBattle({ layout: sampleKm5Base(), seed: 9, fleet: FLEET, plan: half(FLEET), held, formation: 'STANDARD' });
+    const out = FLEET.flatMap((_, k) => (k % 2 === 0 ? [k] : []));
+    expect([...new Set(b.field.ships.filter((u) => u.team === 'ATTACK').map((u) => u.fleetIdx))]).toEqual(out);
+    runTo(b, 'SIEGE');
+    expect([...new Set(b.siege.units.map((u) => u.drop))]).toEqual(out);
+    for (const u of b.siege.units) expect(u.ship).toBe(FLEET[u.drop]!.ship);
+  });
+  it('they come home as they came, whatever became of the others', () => {
+    const fleet = FLEET.map((f, k) => ({ ...f, hpLost: k % 2 === 1 ? 7 : 0 }));
+    const lost = [{ buildingId: 'fh', ships: sampleShips('SHIELD', 8, 30) }];
+    const beaten = battleResult(runAll(createBattle({ layout: sampleKm5Base(), seed: 9, fleet, plan: half(fleet), held: lost, formation: 'STANDARD' })));
+    expect(beaten.stars).toBe(0);
+    expect(fleetAfterBattle(fleet, beaten)).toEqual(fleet.filter((_, k) => k % 2 === 1));
+    const over = fight(fleet, half(fleet));
+    expect(over.phase, 'as it ended over the base').toBe('SIEGE');
+    const won = battleResult(over);
+    const home = fleetAfterBattle(fleet, won);
+    expect(home.filter((f) => f.hpLost === 7)).toHaveLength(fleet.filter((_, k) => k % 2 === 1).length);
+    expect(home.length).toBe(fleet.length - won.ships.filter((o) => !o.alive).length);
+  });
+  it('a Commander Ship kept back is not in the battle and has no fate in it; one with no place named still comes', () => {
+    const hull = { hull: 'AKINCI' as const, level: 2 };
+    const kept = fight(FLEET, { ...half(FLEET), commanderPlace: null }, hull);
+    expect(kept.field.ships.some((u) => u.commander)).toBe(false);
+    expect(battleResult(kept).attackerCommanderSurvived).toBeUndefined();
+    expect(battleResult(fight(FLEET, half(FLEET), hull)).attackerCommanderSurvived).toBeDefined();
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldToWorld, hashBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
-import { advanceLive, beginBattle, commitPlan, confirmSide, endBattle, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, confirmSide, endBattle, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { LEAD_TICKS, findMoment, marksAt, momentFrame, openMoment, slowAt, underMark } from '../src/v2base/replayMoment.js';
 import { replayAgain } from '../src/v2base/replay.js';
 import { windInSlices } from '../src/v2base/wind.js';
@@ -8,12 +8,13 @@ import { screenOf } from '../src/v2base/cameraView.js';
 import { raidPose } from '../src/v2base/battleView.js';
 import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { FIELD } from '../src/v2base/terrain.js';
+import { commitWhole } from './wholeFleet.js';
 
 /** THE BREAKING MOMENT PLAYED AGAIN (v2 growth phase 5): the battle is wound to it unseen, and its outcome never changes. */
 const begin = (n: number, ship: 'SNIPER' | 'SWARM' = 'SNIPER', home = false) => (): LiveRaid => {
   const live = scoutSession({ raidId: 'm', layout: sampleKm5Base(), fleet: sampleShips(ship, 1, n) });
   confirmSide(live);
-  commitPlan(live);
+  commitWhole(live);
   beginBattle(live, { seed: 7, layout: sampleKm5Base(), garrisons: home ? sampleKm5Garrisons() : [], formation: 'STANDARD' });
   return live;
 };

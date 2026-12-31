@@ -4,9 +4,10 @@ import { canStream, gripShip, tapBattle } from '../src/v2base/battleTouch.js';
 import { Landings, battleSprites, chosenRings, commanderTags, fieldYaw, landingMoments } from '../src/v2base/battleView.js';
 import { Headings } from '../src/v2base/siegeView.js';
 import {
-  COMMANDER, COMMANDER_CARD, advanceLive, anyPlaced, beginBattle, chooseSide, chooseType, commanderCard, commitPlan, commitRefused, confirmSide, drawnAt, focusAt, holdOver, moveChosen, moveShip, numberMoved, orderAt, orderable, placeAt, scoutSession,
+  COMMANDER, COMMANDER_CARD, advanceLive, anyPlaced, beginBattle, commitPlan, chooseSide, chooseType, commanderCard, commitRefused, confirmSide, drawnAt, focusAt, holdOver, moveChosen, moveShip, numbersAtSiege, orderAt, orderable, placeAt, scoutSession,
   shipsAt, tapShip, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * THE COMMANDER SHIP IN THE LINE-UP AND IN THE FIGHT (phase 14 D2, owner 2026-12-29): the first card of the strip, put down
@@ -29,7 +30,7 @@ function lining(commander: BattleCommander | null = MINE, fleet = FLEET): LiveRa
 }
 function fighting(over: { theirs?: BattleCommander; held?: FleetShip[] } = {}): LiveRaid {
   const s = lining();
-  commitPlan(s);
+  commitWhole(s);
   beginBattle(s, { seed: 5, layout, garrisons: [{ buildingId: 'h', ships: over.held ?? sampleShips('SWARM', 1, 2) }], formation: 'STANDARD', attackerCommander: MINE, ...(over.theirs ? { defenderCommander: over.theirs } : {}) });
   return s;
 }
@@ -50,7 +51,7 @@ describe('lining up with the Commander Ship', () => {
     const s = lining(null);
     expect(commanderCard(s)).toBeNull();
     expect(s.chosenType).toBe('SWARM');
-    expect(commitPlan(s)).not.toHaveProperty('commanderPlace');
+    expect(commitWhole(s)).not.toHaveProperty('commanderPlace');
   });
   it('dragged from its card it is carried to where it would stand', () => {
     const s = lining();
@@ -106,24 +107,18 @@ describe('lining up with the Commander Ship', () => {
   it('the plan carries its place, and the server takes the plan', () => {
     const s = lining();
     placeAt(s, 4, MEYDAN.depth - 2);
-    const plan = commitPlan(s)!;
+    const plan = commitWhole(s)!;
     expect(plan.commanderPlace).toEqual({ x: 4, y: MEYDAN.depth - 2 });
     expect(validatePlan(plan, s.fleet, MINE)).toBeNull();
     commitRefused(s);
     expect(s.commanderPlace).toEqual({ x: 4, y: MEYDAN.depth - 2 });
   });
-  it('not placed by hand, the rules place it', () => {
-    const plan = commitPlan(lining())!;
-    expect(plan).not.toHaveProperty('commanderPlace');
-  });
-  it('ships that land on their own never throw the plan away: the ship steps aside', () => {
-    // The fleet's own standard place is where the ship was put.
-    const spot = formationPlaces(FLEET, 'STANDARD', 'ATTACK')[2]!;
+  it('left on its card it stays out, and the plan says so (owner 2026-12-31)', () => {
     const s = lining();
-    expect(placeAt(s, spot.x, spot.y)).toBe(COMMANDER);
+    s.places = formationPlaces(FLEET, 'STANDARD', 'ATTACK');
     const plan = commitPlan(s)!;
+    expect(plan.commanderPlace).toBeNull();
     expect(validatePlan(plan, s.fleet, MINE)).toBeNull();
-    expect(plan.commanderPlace).toBeDefined();
   });
 });
 
@@ -134,7 +129,7 @@ describe('both ships are seen before the fight', () => {
     placeAt(s, 20, FRONT + 6);
     const mine = battleSprites(s).find((u) => u.commander === 'AKINCI')!;
     expect(mine).toMatchObject({ team: 'ATTACK', ...fieldToWorld('S', 20, FRONT + 6) });
-    commitPlan(s);
+    commitWhole(s);
     beginBattle(s, { seed: 5, layout, garrisons: [{ buildingId: 'h', ships: s.defence!.fleet }], formation: 'STANDARD', attackerCommander: MINE, defenderCommander: THEIRS });
     expect(battleSprites(s).find((u) => u.commander === 'AKINCI')!.idx).toBe(mine.idx);
   });
@@ -215,21 +210,22 @@ describe('orders to the Commander Ship', () => {
   });
 });
 
-it('the raid can start once anything stands on the field, my ship alone too', () => {
-  const none = lining();
-  expect(anyPlaced(none)).toBe(false);
-  for (const s of [lining(), lining(MINE, [])]) {
-    s.chosenType = COMMANDER_CARD;
-    placeAt(s, 10, MEYDAN.depth - 4);
-    expect(anyPlaced(s)).toBe(true);
-    expect(commitPlan(s)).toMatchObject({ commanderPlace: { x: expect.any(Number) as number } });
-  }
+it('the Commander Ship alone starts no raid, as it does not fly alone; with one ship beside it, it does', () => {
+  const s = lining();
+  s.chosenType = COMMANDER_CARD;
+  placeAt(s, 10, MEYDAN.depth - 4);
+  expect(anyPlaced(s)).toBe(false);
+  expect(commitPlan(s)).toBeNull();
+  s.chosenType = FLEET[0]!.ship;
+  placeAt(s, 24, MEYDAN.depth - 8);
+  expect(anyPlaced(s)).toBe(true);
+  expect(commitPlan(s)).toMatchObject({ commanderPlace: { x: 10 } });
 });
 
 it('the field the picture lines up on is the one the battle opens on', () => {
   const s = lining();
   placeAt(s, 4, MEYDAN.depth - 2);
-  const plan = commitPlan(s)!;
+  const plan = commitWhole(s)!;
   const field = createField({ seed: 5, attack: { fleet: s.fleet, places: plan.places }, defence: { fleet: [], formation: 'STANDARD' }, attackerCommander: MINE, commanderPlace: plan.commanderPlace! });
   expect(field.ships.find((u) => u.commander)).toMatchObject({ x: 4 });
 });
@@ -252,11 +248,10 @@ describe('the Commander Ship flies on from the field into the siege', () => {
     const b = s.battle!;
     expect(b.phase).toBe('SIEGE');
     const ship = battleSprites(s).find((u) => u.commander && u.team === 'ATTACK')!;
-    const moved = numberMoved(b)!;
-    expect(moved).toEqual({ from: b.field.commanderRuntime!.ATTACK!.shipIdx, to: ship.idx });
-    expect(moved.from).not.toBe(moved.to);
-    headings.renumber(moved.from, moved.to);
-    landings.renumber(moved.from, moved.to);
+    const moved = numbersAtSiege(b)!;
+    expect([...moved]).toEqual([[b.field.commanderRuntime!.ATTACK!.shipIdx, ship.idx]]);
+    headings.renumber(moved);
+    landings.renumber(moved);
 
     const at = drawnAt(s, ship);
     expect(Math.hypot(at.x - shown.x, at.y - shown.y)).toBeLessThan(0.5);
@@ -266,6 +261,6 @@ describe('the Commander Ship flies on from the field into the siege', () => {
   it('has no number to move where no fleet stood against it', () => {
     const s = fighting({ held: [] });
     until(s, () => s.battle!.phase === 'SIEGE');
-    expect(numberMoved(s.battle!)).toBeNull();
+    expect(numbersAtSiege(s.battle!)).toBeNull();
   });
 });

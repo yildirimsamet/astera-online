@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
-import { playSound } from '../lib/sound.js';
+import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
 import { starRate } from './battle.js';
 import { GameButton } from './buttons.js';
@@ -49,8 +49,10 @@ export interface BattleResultProps {
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
-  /** The name over the bars. */
+  /** The name of the bars, for a reader: the pictures say it. */
   cargo?: string;
+  /** Right under what was won: the key that adds to it (owner 2026-12-31). */
+  more?: ReactNode;
   /** A warning about the battle itself (the fleet pulled out early): an icon beside `detail`, its words a press away. */
   aside?: string;
   /** Where the won things are now (the fleet carries them home). */
@@ -60,7 +62,7 @@ export interface BattleResultProps {
   ships?: { title: string; back?: string; hint?: string; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card); a line may be a key to what it tells. */
   story?: { title: string; lines: readonly (string | StoryKey)[] };
-  /** One offer over the way home (the comeback bonus ad, owner 2026-12-19). */
+  /** One offer over the way home (sharing the battle, a prize to take). */
   offer?: ReactNode;
   /** The key the player most likely wants next: home, unless it says otherwise. */
   action: { label: string; glyph?: GlyphId; onPress: () => void };
@@ -70,13 +72,16 @@ export interface BattleResultProps {
  * THE END OF A BATTLE (UI-07 three beats, UI-08 a rare moment gets its own panel): the field darkens,
  * the outcome is named, the earned stars are stamped in one by one, each ringing higher, with a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home. What the rocket brings is a bar each,
- * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17).
+ * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17). It is kept short enough
+ * that a full raid's end stands on one phone screen (owner 2026-12-31).
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, aside, note, hero, ships, story, offer, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, more, aside, note, hero, ships, story, offer, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars ?? 0)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   const chips = rows.filter((r) => r.of === undefined);
   const bars = rows.filter((r) => r.of !== undefined);
+  const fleet = ships !== undefined && ships.list.length > 0;
+  const landing = note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>;
   const figure = detail !== undefined && <span className="gk-result__detail gk-num">{detail}</span>;
   useEffect(() => {
     const timers = Array.from({ length: earned }, (_, i) => window.setTimeout(() => { playSound('starWon', { rate: starRate(i + 1) }); haptic('commit'); }, 250 + i * STAR_STEP_MS));
@@ -105,13 +110,13 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
             {chips.length > 0 && <ul className="gk-result__rows">{chips.map((r) => <Won key={r.label} row={r} counted={counted} />)}</ul>}
           </div>
         )}
-        {bars.length > 0 && (
+        {(bars.length > 0 || more) && (
           <div className="gk-result__cargo">
-            {cargo !== undefined && <span className="gk-label" aria-hidden="true">{cargo}</span>}
-            <ul {...(cargo === undefined ? {} : { 'aria-label': cargo })}>{bars.map((r) => <Won key={r.label} row={r} counted={counted} />)}</ul>
+            {bars.length > 0 && <ul {...(cargo === undefined ? {} : { 'aria-label': cargo })}>{bars.map((r) => <Won key={r.label} row={r} counted={counted} />)}</ul>}
+            {more}
           </div>
         )}
-        {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
+        {!fleet && landing}
         {hero && (
           <div className="gk-result__hero" data-hurt={hero.hurt || undefined}>
             <img src={hero.art} alt="" draggable={false} />
@@ -125,9 +130,9 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
             </div>
           </div>
         )}
-        {ships && ships.list.length > 0 && (
+        {fleet && (
           <div className="gk-result__fleet">
-            <span className="gk-result__fleethead"><span className="gk-label">{ships.title}</span>{ships.back !== undefined && <b className="gk-num">{ships.back}</b>}</span>
+            <div className="gk-result__fleethead">{ships.back !== undefined && <b className="gk-num">{ships.back}</b>}{landing}</div>
             <ul aria-label={ships.title}>
               {ships.list.map((s) => {
                 const face = (<>
@@ -146,20 +151,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
             {ships.hint !== undefined && <span className="gk-result__hint">{ships.hint}</span>}
           </div>
         )}
-        {story && story.lines.length > 0 && (
-          <div className="gk-result__story">
-            <span className="gk-label">{story.title}</span>
-            <ul aria-label={story.title}>
-              {story.lines.map((l) => (typeof l === 'string' ? <li key={l}>{l}</li> : (
-                <li key={l.text} className="gk-result__keyline">
-                  <button type="button" data-strong={l.strong || undefined} aria-label={`${l.label}: ${l.text}`} onClick={() => { playSound('tap'); haptic('tap'); l.onPress(); }}>
-                    <span>{l.text}</span><b>{l.label}<Glyph id="play" /></b>
-                  </button>
-                </li>
-              )))}
-            </ul>
-          </div>
-        )}
+        {story && story.lines.length > 0 && <Story {...story} />}
         </div>
         <div className="gk-result__foot">
           {offer}
@@ -167,6 +159,28 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
         </div>
       </div>
       </section>
+    </div>
+  );
+}
+
+/** What happened: its first line, the one that decided it, and the rest behind the heading, so the plate stays short (owner 2026-12-31). */
+function Story({ title, lines }: NonNullable<BattleResultProps['story']>) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? lines : lines.slice(0, 1);
+  return (
+    <div className="gk-result__story">
+      {lines.length > 1
+        ? <button type="button" {...OWN_SOUND} className="gk-result__storyhead gk-label" aria-expanded={open} onClick={() => { playSound('tap'); haptic('tap'); setOpen((was) => !was); }}>{title}<Glyph id={open ? 'up' : 'down'} /></button>
+        : <span className="gk-label">{title}</span>}
+      <ul aria-label={title}>
+        {shown.map((l) => (typeof l === 'string' ? <li key={l}>{l}</li> : (
+          <li key={l.text} className="gk-result__keyline">
+            <button type="button" {...OWN_SOUND} data-strong={l.strong || undefined} aria-label={`${l.label}: ${l.text}`} onClick={() => { playSound('tap'); haptic('tap'); l.onPress(); }}>
+              <span>{l.text}</span><b>{l.label}<Glyph id="play" /></b>
+            </button>
+          </li>
+        )))}
+      </ul>
     </div>
   );
 }

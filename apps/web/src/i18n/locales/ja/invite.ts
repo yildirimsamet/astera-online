@@ -33,7 +33,7 @@ export const invite = {
   mineGone: "友だちから招待が届いています",
   use: "このコードを使う",
   what: "招待",
-  tab: "友だち",
+  tab: "招待",
   rewardTitle: "招待の報酬",
   rewardLine: "ジェムはアカウントに追加されました。",
 } as const;

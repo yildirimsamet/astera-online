@@ -18462,7 +18462,7 @@ html[data-hud-stage="2"] [data-dock] {
   min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  padding: 36px 0 0;
+  padding: 30px 0 0;
   border: 11px solid transparent;
   border-image: url('/assets/v2base/kit/window.webp') 192 176 187 178 fill / 38px 35px 37px 36px stretch;
 }
@@ -18490,10 +18490,10 @@ html[data-hud-stage="2"] [data-dock] {
   color: var(--gk-self);
 }
 .gk-result[data-tone='loss'] .gk-result__title { color: var(--gk-hostile); }
-.gk-result__crest { position: relative; z-index: 1; width: 104px; height: 104px; margin-bottom: -50px; object-fit: contain; filter: drop-shadow(0 3px 0 var(--gk-outline)); }
+.gk-result__crest { position: relative; z-index: 1; width: 96px; height: 96px; margin-bottom: -50px; object-fit: contain; filter: drop-shadow(0 3px 0 var(--gk-outline)); }
 .gk-result__stars { display: flex; align-items: flex-end; gap: 6px; }
-.gk-result__star { position: relative; display: block; width: 50px; height: 50px; }
-.gk-result__star:nth-child(2) { width: 68px; height: 68px; }
+.gk-result__star { position: relative; display: block; width: 46px; height: 46px; }
+.gk-result__star:nth-child(2) { width: 62px; height: 62px; }
 .gk-result__star img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .gk-result__won { transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 /* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
@@ -18518,11 +18518,17 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__note .gk-glyph { width: 13px; height: 13px; flex: none; }
 .gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
 .gk-result__value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-lead); line-height: 1.1; color: var(--gk-ink); }
-.gk-comeback { display: grid; gap: var(--gk-s1); padding: var(--gk-s2); border-radius: var(--gk-r-sm); background: var(--gk-metal-3); border: 1px solid var(--gk-metal-edge); }
-.gk-comeback__why { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
-.gk-comeback__pays { display: flex; flex-wrap: wrap; gap: var(--gk-s2); margin: 0; font-weight: 700; color: var(--gk-good); }
-.gk-comeback__pays span { display: inline-flex; align-items: center; gap: 3px; }
-.gk-comeback__pays img { width: 18px; height: 18px; }
+/* The key that adds to the loot (owner 2026-12-31): its face is the amounts, and it rises once they have been counted. */
+.gk-more { margin-top: 5px; animation: gk-more-in 260ms var(--gk-pop) 1.5s backwards; }
+.gk-more > .grid { gap: 1px; }
+.gk-more .gk-btn__detail { line-height: 1.15; }
+.gk-more__sums { display: flex; align-items: center; gap: 9px; letter-spacing: 0; line-height: 1; }
+.gk-more__sums > span { display: inline-flex; align-items: center; gap: 2px; }
+.gk-more__sums img { width: 19px; height: 19px; object-fit: contain; }
+.gk-more-taken { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; margin: 5px 0 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-more-taken > .gk-glyph { width: 14px; height: 14px; color: var(--gk-good); }
+.gk-more-taken .gk-more__sums { font-weight: 700; font-size: var(--gk-t-body); color: var(--gk-good); }
+@keyframes gk-more-in { from { transform: translateY(10px) scale(0.94); opacity: 0; } }
 .gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }
 .gk-result__row[data-tone='bad'] .gk-result__value { color: var(--gk-hostile); }
 @keyframes gk-result-fade { from { opacity: 0; } }
@@ -18976,18 +18982,22 @@ html[data-hud-stage="2"] [data-dock] {
 }
 @keyframes gk-floatword { 0% { transform: scale(0.7); opacity: 0; } 8% { transform: scale(1.06); opacity: 1; } 14% { transform: none; } 78% { transform: translateY(-4px); opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
 
-.gk-result__fleet { display: grid; gap: 9px; justify-items: center; }
-.gk-result__fleet ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.gk-result__fleet li { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg); background: linear-gradient(180deg, var(--gk-steel), var(--gk-steel-lo)); }
+.gk-result__fleet { display: grid; gap: 6px; justify-items: center; width: 100%; }
+/* Seven kinds stand on one line. */
+.gk-result__fleet ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gk-result__fleet li { position: relative; display: grid; place-items: center; width: 38px; height: 40px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-sm); background: linear-gradient(180deg, var(--gk-steel), var(--gk-steel-lo)); }
 .gk-result__fleet li[data-best] { border-color: var(--gk-self); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-self) 45%, transparent); }
 .gk-result__ship { position: absolute; inset: -1px; display: grid; place-items: center; padding: 0; border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; transition: transform var(--gk-press) var(--gk-ease); }
 .gk-result__ship:active { transform: scale(0.94); }
 .gk-result__ship:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
-.gk-result__best { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--gk-self); color: var(--gk-outline); box-shadow: 0 0 0 2px var(--gk-outline); }
-.gk-result__best .gk-glyph { width: 12px; height: 12px; }
+.gk-result__best { position: absolute; top: -8px; right: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--gk-self); color: var(--gk-outline); box-shadow: 0 0 0 2px var(--gk-outline); }
+.gk-result__best .gk-glyph { width: 10px; height: 10px; }
 .gk-result__hint { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
-.gk-result__fleet img { width: 42px; height: 36px; object-fit: contain; }
+.gk-result__fleet img { width: 34px; height: 30px; object-fit: contain; }
 .gk-result__story { display: grid; gap: 3px; width: 100%; }
+/* The heading is its key: a press opens the other lines. */
+.gk-result__storyhead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.gk-result__storyhead .gk-glyph { width: 13px; height: 13px; color: var(--gk-ink-2); }
 .gk-result__story ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .gk-result__story li { padding: 3px 8px; border-left: 2px solid var(--gk-metal-edge); background: color-mix(in srgb, var(--gk-steel-lo) 70%, transparent); font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
 .gk-result__story li.gk-result__keyline { padding: 0; border: 0; background: none; }
@@ -20496,7 +20506,7 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 /* G-30: a gem pack that cannot be bought yet keeps its picture. */
 .gk-bshop[data-family='gem'][data-state='locked'] .gk-bshop__art { filter: brightness(0.45); }
 /* G-22: how many came back stands across from the fleet's title. */
-.gk-result__fleethead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gk-result__fleethead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; width: 100%; }
 .gk-result__fleethead > b { font-size: var(--gk-t-body); color: var(--gk-ink); }
 
 /* G-16: what waits is taken from under the title, wherever the list stands. */
@@ -20750,14 +20760,6 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-cship__ability img { width: 52px; height: 52px; object-fit: contain; }
 .gk-cship__name { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 1px; font: 700 13px/1.2 var(--gk-font-text); }
 .gk-cship__name small { flex: none; color: var(--gk-ink-2); font: 500 11px/1.4 var(--gk-font-text); }
-.gk-cship__edge { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.gk-cship__rival { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; padding: 3px 4px 3px 9px; border-left: 3px solid var(--gk-good); background: color-mix(in srgb, var(--gk-good) 12%, var(--gk-plate)); }
-.gk-cship__rival[data-tone='bad'] { border-color: var(--gk-hostile); background: color-mix(in srgb, var(--gk-hostile) 12%, var(--gk-plate)); }
-.gk-cship__rival span { display: grid; }
-.gk-cship__rival small { color: var(--gk-good); font: 700 11px/1.2 var(--gk-font-text); }
-.gk-cship__rival[data-tone='bad'] small { color: var(--gk-hostile); }
-.gk-cship__rival b { font: 700 13px/1.2 var(--gk-font-text); overflow-wrap: anywhere; }
-.gk-cship__rival img { width: 44px; height: 40px; object-fit: contain; }
 .gk-cship__say { margin: 0; color: var(--gk-ink); font: 600 13px/1.35 var(--gk-font-text); text-align: center; }
 .gk-cship__closed { color: var(--gk-warn); }
 .gk-cwon { position: relative; overflow: hidden; cursor: pointer; }
@@ -20810,6 +20812,10 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-cgoes__name span { flex: none; padding: 1px 7px; border: 1px solid var(--gk-metal-edge); background: var(--gk-metal-3); font: 700 var(--gk-t-small) / 1.35 var(--gk-font-text); }
 .gk-cgoes__ability { display: flex; align-items: center; gap: 6px; font: 700 var(--gk-t-small) / 1.2 var(--gk-font-text); }
 .gk-cgoes__ability img { flex: none; width: 30px; height: 30px; object-fit: contain; }
+/* On a flight's card: it is told, not asked. */
+.gk-cgoes--aboard { grid-template-columns: 92px minmax(0, 1fr); padding: 5px; border: 1px solid var(--gk-metal-edge); background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3)); }
+.gk-cgoes--aboard .gk-cgoes__berth { height: 74px; }
+.gk-cgoes--aboard .gk-cgoes__berth img { width: 88px; height: 70px; }
 .gk-cgoes__stats { display: flex; gap: 12px; font: 700 var(--gk-t-small) / 1.2 var(--gk-font-text); }
 .gk-cgoes__stats span { display: inline-flex; align-items: center; gap: 3px; }
 .gk-cgoes__stats .gk-glyph { width: 12px; height: 12px; }

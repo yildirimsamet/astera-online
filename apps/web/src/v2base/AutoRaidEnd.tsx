@@ -8,12 +8,12 @@ import { GameButton } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { useRoomBefore, useV2Base } from './baseQuery.js';
 import { commanderEnd } from './commanderView.js';
-import { ComebackOffer } from './ComebackOffer.js';
 import type { FieldStory } from './fieldStory.js';
 import { attackWon, loggedFleet, outcomeOf, rocketFull } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { findMoment } from './replayMoment.js';
 import { replayOf } from './replay.js';
+import { MoreLoot } from './MoreLoot.js';
 import { avengerOf, raidShowsTrophies } from './raidModel.js';
 
 /** The report card of a battle nobody saw: fought again behind the card, in slices; none until it is known, or for an older engine's. */
@@ -49,10 +49,8 @@ export function AutoRaidEnd({ entry, onWatch, onWatchMoment, onDone }: { entry: 
     <div className="gk">
       <RaidEnd commander={heroEnd} outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}
         hold={result?.hold} room={room} full={rocketFull(result?.loot, result?.hold)}
-        offer={<>
-          {(result?.stars ?? 0) > 0 && <ComebackOffer raidId={entry.id} />}
-          <GameButton tone="steel" size="sm" glyph="history" wide onPress={onWatch}>{t('base2.log.watch')}</GameButton>
-        </>}
+        more={<MoreLoot raidId={entry.id} />}
+        offer={<GameButton tone="steel" size="sm" glyph="history" wide onPress={onWatch}>{t('base2.log.watch')}</GameButton>}
         onDone={onDone} />
     </div>,
     document.body,

@@ -6,7 +6,8 @@ import { battleCues } from '../src/v2base/battleSound.js';
 import { flashesOf } from '../src/v2base/battleLight.js';
 import { motesOf, type Mote } from '../src/v2base/siegeFx.js';
 import { SiegeWatcher, siegeMoments, strikeSpot, type SiegeMoment } from '../src/v2base/siegeView.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, scoutSession, takeSiegeEvents } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, scoutSession, takeSiegeEvents } from '../src/v2base/liveRaid.js';
+import { commitWhole } from './wholeFleet.js';
 
 /**
  * The siege strikes as the field does (owner 2026-12-29: "Kuşatma aşamasını Meydandaki yapıya çevir",
@@ -235,7 +236,7 @@ describe('the live raid keeps the siege\'s news for the picture', () => {
     const layout = sampleKm5Base();
     const live = scoutSession({ raidId: 'r', layout, fleet: sampleShips('SWARM', 3, 12) });
     chooseSide(live, 'S');
-    commitPlan(live);
+    commitWhole(live);
     beginBattle(live, { seed: 5, layout, garrisons: [], formation: 'STANDARD' });
     const seen: SiegeEvent[] = [];
     for (let i = 0; i < 900 && !live.battle!.finished; i++) { advanceLive(live, 100); seen.push(...takeSiegeEvents(live)); }
