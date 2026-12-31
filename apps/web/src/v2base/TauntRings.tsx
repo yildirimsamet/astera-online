@@ -3,6 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
+import { uploadFirst } from './instanceUpload.js';
 import { MOST_TAUNTS } from './Fleet.js';
 import { FOE_RIM } from './kitModels.js';
 import type { TauntRing } from './battleView.js';
@@ -102,8 +103,11 @@ const LURE_FRAGMENT = /* glsl */`
 /**
  * A GUARDIAN'S DOME (owner K2, docs/savas-zekasi-plani-2026-12-16.md §6 G3). VFX brief:
  * - What happens: the Guardian's generator holds a dome of hard hex plates round it, over the ships beside it; foe fire
- *   from outside stops on it (`domeHitOf` lights the plate struck). As it wears its plates go out one by one; broken, it
- *   bursts off (`domeShatterOf`); back up, its plates come on again row by row from the deck.
+ *   from outside stops on it: the plates struck light, and the blow runs over the shell from there. Its lowest row is its
+ *   charge, a ring of plates that empties round the circle as it wears; the last ones stutter; broken, it bursts off
+ *   (`domeShatterOf`) and nothing is left; back up, the ring fills again.
+ * - One look whatever happens (owner 2026-12-31): it came up as a whole dome and turned into a bare ring half a second
+ *   later, and nobody could tell which meant what. Now the shell is always there, faint, and only the ring says how much.
  * - Library: `assets/source/battle-fx/guardian-dome/guardian-dome-raw.glb` (91 plates with gaps, each vertex carrying its
  *   plate's id and centre), tinted as the Shield's front. No texture: the plates and their rims are the cells.
  * - Why: the player sees which ships the dome covers, how much it has left, and when it falls — the moment to dive in.
@@ -150,23 +154,31 @@ const DOME_FRAGMENT = /* glsl */`
   float hash(float n) { return fract(sin(n * 12.9898 + 1.7) * 43758.5453); }
   void main() {
     float h = hash(vCell);
-    // worn, its plates go out one by one; raised again, rows come on from the deck up
-    if (h > vLeft || vCentre.y > vRise * 1.02) discard;
+    // the ring's plates, counted round the circle: those within its charge are lit, the spent ones only outlined
+    float round = atan(vCentre.x, vCentre.z) / 6.2831853 + 0.5;
+    float ring = step(vCentre.y, 0.3);
+    float lit = step(round, vLeft * vRise + 0.001);
+    // nearly spent, the lit ones stutter: hard on and off, each plate in its own time
+    lit *= mix(1.0, step(0.35, fract(h * 5.0 + uTime * 3.5)), step(vLeft, 0.3));
     float d = length(vLocal - vCentre) / max(vCorner, 1e-4);
     float rim = smoothstep(0.72, 0.9, d);
     // a charge steps from plate to plate: a hard on/off, nothing that swells
     float charge = step(0.9, fract(h * 7.0 + uTime * 0.3));
-    // at rest only its lowest plates show, a thin edge on the deck: the ships under it, and under the next dome, must
-    // read through it (owner 2026-12-09 "Effect'e boğmamalıyız"; 2026-12-22 GF-15); coming up, every plate is seen
-    float edge = max(step(vCentre.y, 0.3), 1.0 - step(1.0, vRise));
-    // the plates round the stop light, each plate whole, and go out
-    float struck = vHit.z * smoothstep(0.86, 0.97, dot(normalize(vCentre), normalize(vec3(vHit.x, 0.35, vHit.y))));
-    gl_FragColor = vec4(vInk * (edge * (0.015 + rim * 0.2 + charge * 0.06) + struck * (0.12 + rim * 0.6)), 1.0);
+    // the shell over the ships is a trace: they, and those under the next dome, must read through it (owner 2026-12-09
+    // "Effect'e boğmamalıyız"; 2026-12-22 GF-15)
+    float shell = (1.0 - ring) * rim * 0.016;
+    float gauge = ring * (rim * 0.06 + lit * (0.05 + rim * 0.26 + charge * 0.06));
+    // the plates round the stop light, each plate whole, and go out; the blow runs over the shell from there
+    float toward = dot(normalize(vCentre), normalize(vec3(vHit.x, 0.35, vHit.y)));
+    float struck = vHit.z * smoothstep(0.86, 0.97, toward);
+    float gone = acos(clamp(toward, -1.0, 1.0)) / 3.1415927;
+    float wave = vHit.z * step(abs(gone - (1.0 - vHit.z) * 0.9), 0.09);
+    gl_FragColor = vec4(vInk * (shell + gauge + struck * (0.12 + rim * 0.6) + wave * (0.01 + rim * 0.12)), 1.0);
     #include <colorspace_fragment>
   }`;
 /** The dome's height over its reach: it stands over the ships flying in it (`SHIP_H`), not as high as it is wide. */
 const DOME_RISE = 0.75;
-/** Seconds a dome takes to come on again, deck to top. */
+/** Seconds a dome's ring takes to fill when it comes up. */
 const DOME_RAISE_S = 0.5;
 
 export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
@@ -249,7 +261,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
           n++;
         }
         if (r.dome > 0) {
-          // The dome: on the deck under the Guardian, round it; what is left of it is how many plates still stand.
+          // The dome: on the deck under the Guardian, round it; what is left of it is how much of its ring is lit.
           if (r.guard <= 0) { domes.raisedAt.delete(r.idx); continue; }
           const since = domes.raisedAt.get(r.idx) ?? clock.t;
           standing.add(r.idx);
@@ -276,17 +288,17 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       }
       for (const idx of domes.raisedAt.keys()) if (!standing.has(idx)) domes.raisedAt.delete(idx);
       domes.mesh.count = d;
-      domes.mesh.instanceMatrix.needsUpdate = true;
-      if (domes.mesh.instanceColor) domes.mesh.instanceColor.needsUpdate = true;
-      domes.left.needsUpdate = true;
-      domes.rise.needsUpdate = true;
-      domes.hit.needsUpdate = true;
+      uploadFirst(domes.mesh.instanceMatrix, d);
+      if (domes.mesh.instanceColor) uploadFirst(domes.mesh.instanceColor, d);
+      uploadFirst(domes.left, d);
+      uploadFirst(domes.rise, d);
+      uploadFirst(domes.hit, d);
       fronts.mesh.count = f;
-      fronts.mesh.instanceMatrix.needsUpdate = true;
-      if (fronts.mesh.instanceColor) fronts.mesh.instanceColor.needsUpdate = true;
+      uploadFirst(fronts.mesh.instanceMatrix, f);
+      if (fronts.mesh.instanceColor) uploadFirst(fronts.mesh.instanceColor, f);
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      uploadFirst(mesh.instanceMatrix, n);
+      if (mesh.instanceColor) uploadFirst(mesh.instanceColor, n);
     },
   }), [mesh, clock, fronts, domes, time]);
   return <><primitive object={mesh} /><primitive object={fronts.mesh} /><primitive object={domes.mesh} /></>;

@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { SceneItem } from './baseView.js';
 import { BUILDING_MODELS, BUILDING_TIER_MODELS, CONSTRUCTION_SITE_MODELS, type BuildingModelEntry } from './buildingModels.generated.js';
 import type { Live } from './spriteModel.js';
@@ -160,6 +161,17 @@ export function shadowMoved(seen: Float32Array, now: ArrayLike<number>): boolean
   }
   return moved;
 }
+
+/**
+ * Lets a draw of many copies be left out while none of them is in the picture (owner 2026-12-31: over the field the base
+ * behind the road cost a fifth of every frame, unseen): bounds round the copies standing now, with room for a part that turns.
+ */
+export function coverInstances(mesh: THREE.InstancedMesh): void {
+  mesh.computeBoundingSphere();
+  mesh.boundingSphere!.radius += TURN_ROOM;
+  mesh.frustumCulled = true;
+}
+const TURN_ROOM = 1;
 
 /** V-02 (review 2026-12-11, EN-19): cap continuous idle shadow map redraws at 8 Hz (every 125 ms); reset immediately if R3F rewinds clock on frameloop switch. */
 export const SHADOW_MIN_GAP_S = 0.125;

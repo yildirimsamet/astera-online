@@ -30,6 +30,7 @@ import {
 } from './meydanSim.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { SiegeMotion, fieldItems, fieldKey, type SiegeMoment } from './siegeView.js';
+import { usePowerCut } from './usePowerCut.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { useBattleTouch } from './useBattleTouch.js';
 import './meydanSim.css';
@@ -127,6 +128,7 @@ export function MeydanSimScreen() {
 
   const siege = live.siege;
   const fieldState = siege ? fieldKey(siege) : '';
+  const lights = usePowerCut(siege);
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const move = useMemo(() => {
     const of = siegeMotion.of(siege);
@@ -439,7 +441,7 @@ export function MeydanSimScreen() {
 
   return (
     <div className="msim" data-testid="meydan-sim" data-compact={compact}>
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
+      <BaseScene items={items} live={lights} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         <Suspense fallback={null}>
           <SiegeLayer key={runKey} motion={siegeMotion} live={live} speed={effectiveSpeed} onFrame={onFrame} />
         </Suspense>

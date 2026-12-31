@@ -8,7 +8,9 @@ import type { LiveRaid } from './liveRaid.js';
 import { ICON_ART, ICON_TILES } from './lootCargo.js';
 import { BURN_S, HALF, MOTHER_ORDER, MOTHER_SCALE, fieldBeaten, holdPieces, landingDust, motherAt, motherSpot, motherYaw, pieceAt, type Piece } from './motherShip.js';
 import { raiseMother, useMotherShipLook } from './motherShipLook.js';
-import { FLAME_VERTEX, SHADOW_DISC } from './rocketLook.js';
+import { FLAME_VERTEX } from './rocketLook.js';
+import { SHADE_ROOM, SHADE_SLIDE } from './shipLook.js';
+import { SHADE_CELL, shapeOf } from './shipShade.js';
 import type { Mote } from './siegeFx.js';
 
 const KINDS: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
@@ -21,19 +23,26 @@ export function MotherShip({ live, speed = 1, spawn, sound }: { live: LiveRaid; 
   const built = useMemo(() => {
     const owned: { dispose: () => void }[] = [];
     const root = new THREE.Group();
+    // Her own shape on the ground, as the ships' round her (owner 2026-12-31).
+    const { cell, across } = shapeOf(ship);
+    const shape = new THREE.DataTexture(cell, SHADE_CELL, SHADE_CELL, THREE.RedFormat);
+    shape.minFilter = shape.magFilter = THREE.LinearFilter;
+    shape.needsUpdate = true;
     const shadowMaterial = new THREE.ShaderMaterial({
-      vertexShader: FLAME_VERTEX, uniforms: { uAlpha: { value: 0.5 } }, transparent: true, depthWrite: false, toneMapped: false,
+      vertexShader: FLAME_VERTEX, uniforms: { uAlpha: { value: 0.5 }, uShape: { value: shape } }, transparent: true, depthWrite: false, toneMapped: false,
       fragmentShader: /* glsl */`
         uniform float uAlpha;
+        uniform sampler2D uShape;
         varying vec2 vUv;
-        void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * ${SHADOW_DISC}); }`,
+        void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * texture2D(uShape, vUv).r); }`,
     });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial);
     shadow.renderOrder = MOTHER_ORDER.shadow;
     shadow.frustumCulled = false;
     shadow.raycast = () => undefined;
     root.add(shadow);
-    owned.push(shadowMaterial, shadow.geometry);
+    shadow.scale.set((across * MOTHER_SCALE) / SHADE_ROOM, 1, (across * MOTHER_SCALE) / SHADE_ROOM);
+    owned.push(shape, shadowMaterial, shadow.geometry);
 
     const quad = new THREE.PlaneGeometry(1, 1);
     owned.push(quad);
@@ -57,7 +66,7 @@ export function MotherShip({ live, speed = 1, spawn, sound }: { live: LiveRaid; 
     root.add(clear);
     owned.push(clear.geometry, clear.material);
     return { root, clear, shadow, shadowMaterial, hold, owned, at: new THREE.Vector3(), scale: new THREE.Vector3(), turn: new THREE.Quaternion(), matrix: new THREE.Matrix4() };
-  }, [icons]);
+  }, [icons, ship]);
   useLayoutEffect(() => { ship.rotation.order = 'YXZ'; ship.scale.setScalar(MOTHER_SCALE); }, [ship]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
 
@@ -86,10 +95,9 @@ export function MotherShip({ live, speed = 1, spawn, sound }: { live: LiveRaid; 
     ship.visible = built.shadow.visible = !pose.gone;
     ship.position.set(x, pose.h, z);
     ship.rotation.set(pose.pitch, yaw + Math.PI * pose.turn, pose.bank);
-    built.shadow.position.set(x, 0.06, z);
+    built.shadow.position.set(x + SHADE_SLIDE.x * pose.h, 0.06, z + SHADE_SLIDE.z * pose.h);
     built.shadow.rotation.y = yaw + Math.PI * pose.turn;
-    built.shadow.scale.set(MOTHER_SCALE * 0.95, 1, MOTHER_SCALE * 1.8);
-    built.shadowMaterial.uniforms.uAlpha!.value = 0.5 / (1 + pose.away * 0.3);
+    built.shadowMaterial.uniforms.uAlpha!.value = 0.6 / (1 + pose.away * 0.3);
     burn(pose.throttle, clock.elapsedTime);
     if (t !== null && t >= BURN_S && !st.burned) { st.burned = true; sound('rocketBurn', { seconds: 2.4 }); }
     // The pieces face the viewer, as the cargo's icons do.

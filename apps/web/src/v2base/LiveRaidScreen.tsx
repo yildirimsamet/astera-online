@@ -45,6 +45,7 @@ import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type Scr
 import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, cargoFill, fieldItems, fieldKey, hauled, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
+import { usePowerCut } from './usePowerCut.js';
 import { refusalOf, type Refusal } from './useBaseCommand.js';
 import { ChallengeStanding } from './ChallengeStanding.js';
 import { raidMusic, useBattleMusic } from '../lib/battleMusic.js';
@@ -337,6 +338,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
+  const lights = usePowerCut(siege);
   const silenced = s?.silenced ?? false;
   const items = useMemo(() => (layout ? fieldItems(layout, siege, silenced) : []), [layout, siege, fieldState, silenced]);
   // The cargo rocket is full: said once, the first time a resource reaches its hold (owner 2026-12-04, L10).
@@ -389,7 +391,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
 
   return (
     <div className="v2-base">
-      {!filmed && <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH} landAt={landOf(live.current)} onWarm={warmed}>
+      {!filmed && <BaseScene items={items} live={lights} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH} landAt={landOf(live.current)} onWarm={warmed}>
         {s && (open || (over && !lifted)) && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />

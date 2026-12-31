@@ -286,7 +286,7 @@ export const base2 = {
       emp: "Vuruşu hedefinin çevresindeki kuleleri {{n}} saniye susturur", vortex: "Vuruşu hedefinin çevresindeki kuleleri {{n}} saniye yavaşlatır",
       huntsShips: "Binalardan önce yakındaki gemileri avlar",
       armor: "{{n}} zırh: ona gelen her vuruştan {{n}} hasar düşer", shield: "Önden gelen atışları tutan {{n}} puanlık enerji kalkanı açar",
-      dome: "Çevresine {{n}} puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur",
+      dome: "Çevresine {{n}} puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur. Halkası azaldıkça zayıflar; bitince kırılır, sonra yeniden açılır",
       crush: "Kuyusu kapanınca içinde kalan gemilere vuruşunun {{n}} katı hasar verir",
       lance: "Mızrağı hattaki bütün gemilerden geçer; geçtiği her gövdede hasarı yarıya iner",
       hook: "Kablosu yoluna çıkan ilk gemiyi çeker. Üste bir kuleyi {{n}} saniye tutar: kule yalnız Çengel’e ateş eder",

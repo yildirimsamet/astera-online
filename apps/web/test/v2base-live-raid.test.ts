@@ -7,7 +7,8 @@ import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { battleSprites } from '../src/v2base/battleView.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
-import { OPENING_MS, anyPlaced, commitPlan, moveNumbers, numbersAtStart, openBattle, shipsAt,
+import { moveNumbers } from '../src/v2base/renumber.js';
+import { OPENING_MS, anyPlaced, commitPlan, numbersAtStart, openBattle, shipsAt,
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitRefused, drawnAt, endBattle,
   fleetTray, holdOver, moveChosen, moveShip, orderAt, placeAt, quitsEarly, roomOf, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';

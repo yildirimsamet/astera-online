@@ -1,11 +1,11 @@
 /**
  * WHERE A GUARDIAN'S DOME IS STRUCK (owner 2026-12-22, GF-15). In the siege several domes stood over one another and hid
- * the ships under them. Now a dome is a thin row of plates along the deck, and only the plates a shot stops on light up.
+ * the ships under them. Now its shell is a trace over a ring of plates along the deck, and the plates a shot stops on light up.
  */
 export interface DomeHit { x: number; y: number; /** When the round arrives (s, the drawing clock's). */ at: number }
 
 /** How long the struck plates stay lit (s). */
-export const DOME_HIT_S = 0.35;
+export const DOME_HIT_S = 0.45;
 /** How near a dome's edge a stop has to be to be its own (tiles): the Guardian moves while the round flies. */
 const NEAR = 1.5;
 

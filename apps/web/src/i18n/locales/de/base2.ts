@@ -286,7 +286,7 @@ export const base2 = {
       emp: "Der Treffer legt die Türme um sein Ziel {{n}} Sekunden lahm", vortex: "Der Treffer bremst die Türme um sein Ziel {{n}} Sekunden",
       huntsShips: "Jagt nahe Schiffe vor Gebäuden",
       armor: "Panzerung {{n}}: jeder Treffer verliert {{n}} Schaden", shield: "Baut einen Energieschild mit {{n}} Punkten auf, der Schüsse von vorn abfängt",
-      dome: "Baut eine Kuppel mit {{n}} Punkten um sich auf: Schüsse von außen bleiben an ihr hängen",
+      dome: "Baut eine Kuppel mit {{n}} Punkten um sich auf: Schüsse von außen bleiben an ihr hängen. Der Ring leert sich, je schwächer sie wird; ist er leer, bricht sie und baut sich später wieder auf",
       crush: "Schließt sich sein Sog, nehmen Schiffe darin das {{n}}-Fache seines Treffers",
       lance: "Seine Lanze geht durch jedes Schiff in der Linie; jeder Rumpf halbiert ihren Schaden",
       hook: "Sein Seil zieht das erste Schiff auf seinem Weg heran. In einer Basis hält es einen Turm {{n}} Sekunden: Er kann nur auf den Greifer schießen",

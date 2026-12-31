@@ -287,7 +287,7 @@ export const base2 = {
       emp: "Its blow silences the towers round its target for {{n}} seconds", vortex: "Its blow slows the towers round its target for {{n}} seconds",
       huntsShips: "Hunts nearby ships before buildings",
       armor: "Armour {{n}}: every hit on it loses {{n}} damage", shield: "Raises a {{n}}-point energy shield that stops shots from the front",
-      dome: "Raises a {{n}}-point dome around itself: shots from outside stop on it",
+      dome: "Raises a {{n}}-point dome around itself: shots from outside stop on it. Its ring empties as it weakens; once empty it breaks, then comes back",
       crush: "When its well closes, ships still inside take {{n}}× its blow",
       lance: "Its lance runs through every ship in line; each hull it passes halves its damage",
       hook: "Its cable drags the first ship in its way. At a base it holds a tower for {{n}} seconds: the tower can fire only at the Grappler",

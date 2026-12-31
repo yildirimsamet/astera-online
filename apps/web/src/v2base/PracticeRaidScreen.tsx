@@ -19,6 +19,7 @@ import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
+import { usePowerCut } from './usePowerCut.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { foughtAgain, ReplayStage, type ReplayBattle } from './ReplayScreen.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -97,6 +98,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
+  const lights = usePowerCut(siege);
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const { observe: watchPhase, word: opening } = useSiegeOpening(shoot);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
@@ -221,7 +223,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH} onWarm={warmed}>
+      <BaseScene items={items} live={lights} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH} onWarm={warmed}>
         {!ended && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={live} speed={frozen ? 0 : 1} onFrame={onFrame} clanFlag={clanFlag} skins={skins} />

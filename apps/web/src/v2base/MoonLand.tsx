@@ -37,7 +37,7 @@ export function MoonLand({ still, toys }: { still: boolean; toys: Ref<LandHands>
   const land = useLoader(LandLoader, landFile('land.bin'));
   return (
     <>
-      <Relief land={land} />
+      <Relief land={land} battle={still} />
       <Rocks land={land} />
       <LandLife land={land} still={still} ref={toys} />
     </>
@@ -66,24 +66,49 @@ function reliefGeometry(land: LandData): THREE.BufferGeometry {
   return g;
 }
 
-/** The picture as it is, a little darker the farther it lies from the base, under the battle's grade and flashes. */
-function litMaterial(picture: THREE.Texture): THREE.ShaderMaterial {
+/**
+ * THE GROUND OF A BATTLE (owner 2026-12-31: between the flat picture it was and a sharp, stony one): the land's picture is
+ * 12 pixels a tile and a battle looks at it from twice as near, so soft swells and worn craters (`relief.webp`) are lit
+ * over it from the scene's sun side, and what bursts lights them too. `field` and `siege`: how much of that light and
+ * shade shows under each camera. The ground is a little brighter where the eye rests and darker at the picture's edges.
+ */
+const RELIEF = { tiles: 21, wide: 37, field: 0.5, siege: 0.3, middle: 1.22, edge: 0.78 } as const;
+const RELIEF_PARS = /* glsl */`
+      uniform sampler2D uRelief;
+      varying vec3 vSeen;`;
+/** Only on open ground: not on the sunken road or the deck. Leaves which way the ground faces in `up`. */
+const RELIEF_LIGHT = /* glsl */`
+        vec3 near = texture2D(uRelief, vAt.xz / ${RELIEF.tiles.toFixed(1)}).rgb;
+        vec3 broad = texture2D(uRelief, mat2(0.8, 0.6, -0.6, 0.8) * vAt.xz / ${RELIEF.wide.toFixed(1)}).rgb;
+        float open = smoothstep(${(LAND.wall + 0.4).toFixed(1)}, ${(LAND.wall + 2).toFixed(1)}, away);
+        vec2 slope = ((near.xy - 0.5) + (broad.xy - 0.5) * 0.8) * 1.5 * open;
+        up = normalize(vec3(slope.x, 1.0, slope.y));
+        float sun = dot(up, normalize(vec3(-0.62, 0.55, 0.56))) / 0.55;
+        col *= mix(1.0, clamp(sun, 0.35, 1.8), mix(${RELIEF.siege.toFixed(2)}, ${RELIEF.field.toFixed(2)}, war)) * mix(1.0, 0.92 + 0.16 * near.z, open);
+        vec2 off = (vSeen.xy / vSeen.z - vec2(0.0, 0.12)) * vec2(0.4, 0.5);
+        col *= mix(1.0, mix(${RELIEF.middle.toFixed(2)}, ${RELIEF.edge.toFixed(2)}, smoothstep(0.05, 0.62, length(off))), war);`;
+
+/** The picture as it is, a little darker the farther it lies from the base, under the battle's grade and flashes; over a battle with its `relief`. */
+function litMaterial(picture: THREE.Texture, relief: THREE.Texture | null): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uLit: { value: picture }, ...warUniforms() },
+    uniforms: { uLit: { value: picture }, ...(relief ? { uRelief: { value: relief } } : {}), ...warUniforms() },
     vertexShader: /* glsl */`
       varying vec2 vUv;
       varying vec3 vAt;
+      varying vec3 vSeen;
       void main() {
         vUv = uv;
         vec4 at = modelMatrix * vec4(position, 1.0);
         vAt = at.xyz;
         gl_Position = projectionMatrix * viewMatrix * at;
+        vSeen = gl_Position.xyw;
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uLit;
       varying vec2 vUv;
       varying vec3 vAt;
       ${WAR_LIGHT_PARS}
+      ${relief ? RELIEF_PARS : ''}
       void main() {
         vec3 col = texture2D(uLit, vUv).rgb;
         float away = max(abs(vAt.x), abs(vAt.z));
@@ -91,8 +116,10 @@ function litMaterial(picture: THREE.Texture): THREE.ShaderMaterial {
         // The plain past its last bluffs falls into the dark.
         col *= 1.0 - 0.6 * smoothstep(110.0, 190.0, away);
         ${WAR_GRADE}
+        vec3 up = vec3(0.0, 1.0, 0.0);
+        ${relief ? RELIEF_LIGHT : ''}
         vec3 shone = vec3(0.0);
-        ${WAR_LIGHT('vAt', 'vec3(0.0, 1.0, 0.0)')}
+        ${WAR_LIGHT('vAt', 'up')}
         gl_FragColor = vec4(col + shone, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -100,12 +127,18 @@ function litMaterial(picture: THREE.Texture): THREE.ShaderMaterial {
   });
 }
 
-function Relief({ land }: { land: LandData }) {
-  const lit = useLoader(THREE.TextureLoader, landFile('land.webp'));
+function Relief({ land, battle }: { land: LandData; battle: boolean }) {
+  const [lit, relief] = useLoader(THREE.TextureLoader, battle ? [landFile('land.webp'), landFile('relief.webp')] : [landFile('land.webp')]);
   const geometry = useMemo(() => reliefGeometry(land), [land]);
-  const material = useMemo(() => litMaterial(picture(lit, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 })), [lit]);
+  const material = useMemo(() => litMaterial(
+    picture(lit!, { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }),
+    relief ? picture(relief, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }) : null,
+  ), [lit, relief]);
   useLayoutEffect(() => () => { geometry.dispose(); }, [geometry]);
-  useLayoutEffect(() => () => { (material.uniforms.uLit!.value as THREE.Texture).dispose(); material.dispose(); }, [material]);
+  useLayoutEffect(() => () => {
+    for (const name of ['uLit', 'uRelief']) (material.uniforms[name]?.value as THREE.Texture | undefined)?.dispose();
+    material.dispose();
+  }, [material]);
   return <mesh geometry={geometry} material={material} renderOrder={LAYER.ground} frustumCulled={false} raycast={() => undefined} />;
 }
 

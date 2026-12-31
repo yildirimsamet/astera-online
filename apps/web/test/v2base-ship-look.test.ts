@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, BATTLE_HULL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TEAM_SHAPE, TRANSIT_LIFT, alongHull, BAR_GHOST, BAR_HOLD_S, BAR_LOW, barGhost, barShown, refillDashes, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullDim, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook, TEAM_TINT } from '../src/v2base/shipLook.js';
+import { AT_WALL, BATTLE_HULL, CLOAK_LOOK, COMMANDER_MARK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TEAM_SHAPE, TRANSIT_LIFT, alongHull, BAR_GHOST, BAR_HOLD_S, BAR_LOW, barGhost, barShown, refillDashes, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullDim, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook, TEAM_TINT } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -87,11 +87,14 @@ describe('how a ship looks and flies', () => {
   });
 });
 
-describe('hulls in battle are calmer metal (savaş okunabilirliği R9, owner 2026-12-17: "beğenmezsem geri alırız")', () => {
-  it('in battle a white hull is a fifth darker, the others as painted; at the base every hull as painted', () => {
-    expect(BATTLE_HULL).toEqual({ white: 0.8, saturation: 0.75 });
-    expect(hullDim('SWARM', true)).toBe(0.8);
-    expect(hullDim('GUARDIAN', true)).toBe(0.8);
+describe('hulls in battle wear their own paint (owner 2026-12-31, instead of the calmer metal of 2026-12-17)', () => {
+  it('a hull keeps all its colour and more; a white one a little under full so it does not outshine the fire; at the base every hull as painted', () => {
+    expect(BATTLE_HULL.saturation).toBeGreaterThan(1);
+    expect(BATTLE_HULL.saturation).toBeLessThanOrEqual(1.5);
+    expect(BATTLE_HULL.white).toBeGreaterThan(0.85);
+    expect(BATTLE_HULL.white).toBeLessThan(1);
+    expect(hullDim('SWARM', true)).toBe(BATTLE_HULL.white);
+    expect(hullDim('GUARDIAN', true)).toBe(BATTLE_HULL.white);
     expect(hullDim('HUNTER', true)).toBe(1);
     expect(hullDim('SWARM', false)).toBe(1);
   });
@@ -314,26 +317,27 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
       expect(over).toBeGreaterThan(2);
       expect(over).toBeLessThan(2 + shipLook(ship));
     }
+    // A Commander Ship's stays as large as it was: one ship a side, looked for in the crowd.
+    expect(COMMANDER_MARK.max).toBeGreaterThan(MARK_MAX_PX * 2);
     expect(MARK_MAX_PX).toBeLessThanOrEqual(14);
   });
 
   /** Owner 2026-12-09: "mavi ve kırmızı badge'ler neredeyse gözükmüyor", the example a small solid dot, "çok fazla da büyük olmasın". */
-  it('the mark is a solid dot a few pixels across at the battle\'s usual zoom, a little smaller than 8 px (M4)', () => {
+  it('the mark is a solid dot a few pixels across at the battle\'s usual zoom, about 40 % smaller than 6 px (owner 2026-12-31: it covered the nose)', () => {
     // A field framed round a big fleet (60+ ships): about 11.5 px a tile (measured in the game, 2026-12-09).
-    // Review B2 (docs/savas-review-2026-12-15.md, e954341d): the marks drew more than the threat, so they top out at 6 px.
     expect(markPx(11.5)).toBe(MARK_MAX_PX);
-    expect(MARK_MAX_PX).toBeGreaterThanOrEqual(5);
-    expect(MARK_MAX_PX).toBeLessThan(8);
+    expect(MARK_MAX_PX).toBeGreaterThanOrEqual(3.5);
+    expect(MARK_MAX_PX).toBeLessThanOrEqual(4);
   });
 
   /** Owner 2026-12-09 M7: zoomed out the ships shrank and the marks did not, "gemi boyutu/badge oranı saçma". */
   it('the mark grows and shrinks with the ships as the camera comes in or goes out, never lost, never shouting', () => {
-    // Between its floor and its B2 ceiling the mark keeps the ships' scale.
-    expect(markPx(9) / markPx(6)).toBeCloseTo(1.5, 6);
-    expect(markPx(6) / markPx(9)).toBeCloseTo(6 / 9, 6);
+    // Between its floor and its ceiling the mark keeps the ships' scale.
+    expect(markPx(10) / markPx(9)).toBeCloseTo(10 / 9, 6);
     expect(markPx(1)).toBe(MARK_MIN_PX);
     expect(markPx(500)).toBe(MARK_MAX_PX);
-    expect(MARK_MIN_PX).toBeGreaterThanOrEqual(3);
+    // Over the siege the mark hangs clear of its ship, so it covers nothing there and need not shrink further.
+    expect(MARK_MIN_PX).toBeGreaterThanOrEqual(3.2);
   });
 
   /** Owner 2026-12-09 M4: "mavi kırmızı badgelerin rengi çok çirkin. Daha hoş kırmızı ve mavi seç". */

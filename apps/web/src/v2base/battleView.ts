@@ -8,7 +8,8 @@ import { rocketSpotOf } from './rocket.js';
 import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
-import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, moveNumbers, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid, type Renumbering } from './liveRaid.js';
+import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
+import { moveNumbers, type Renumbering } from './renumber.js';
 import { BIG_BLOW, barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**

@@ -12,7 +12,7 @@ describe('a v2 ship dressed in its commander\'s skin', () => {
   it('wears its own hull, card and icon when no skin is worn', () => {
     for (const ship of SHIP_TYPES) {
       const asset = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]];
-      expect(shipDress(ship)).toEqual({ model: asset.model, facing: asset.facing, pose: asset.pose, card: asset.card, icon: asset.icon, skin: null });
+      expect(shipDress(ship)).toEqual({ model: asset.model, lod: asset.lodModel, facing: asset.facing, pose: asset.pose, card: asset.card, icon: asset.icon, skin: null });
       expect(shipDress(ship, {})).toEqual(shipDress(ship));
     }
   });
@@ -22,6 +22,8 @@ describe('a v2 ship dressed in its commander\'s skin', () => {
     const dress = shipDress('SNIPER', { SNIPER: 'ship-red-dragon' });
     expect(dress).toMatchObject({ model: dragon.model, facing: '-z', skin: 'ship-red-dragon' });
     expect(dress.pose.rotation).toEqual([0, 0, 0]);
+    // The battle flies the light copy of the same ship (owner 2026-12-31).
+    expect(dress.lod).toBe(dragon.lodModel);
     for (const url of [dress.card, dress.icon]) {
       expect(url).toMatch(/^\/assets\/images\/ships\/(icons\/)?skins\/red-dragon\.webp\?v=[a-f0-9]{10}$/);
       expect(existsSync(resolve('public', url.split('?')[0]!.slice(1))), url).toBe(true);

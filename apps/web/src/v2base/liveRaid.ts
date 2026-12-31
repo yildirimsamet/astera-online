@@ -2,6 +2,7 @@ import {
   CAPSULE_TYPES, COMMANDER_HULL_SPECS, SHIP_TYPES, isEarlyQuit,
   type CapsuleCounts, type CapsuleType, type CommanderHull, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
+import { moveNumbers, type Renumbering } from './renumber.js';
 import { newTally, siegeBefore, tallyField, tallySiege, type FieldTally } from './fieldStory.js';
 import {
   HERO_ABILITY_CD_TICKS, HERO_ABILITY_INITIAL_TICKS,
@@ -464,9 +465,6 @@ export function openBattle(s: LiveRaid): void {
   s.carry = -OPENING_MS * 30 - 1000;
 }
 
-/** Ships that go on under another number: the old one to the new. What is remembered of a ship by its number moves along. */
-export type Renumbering = ReadonlyMap<number, number>;
-
 /**
  * The line-up numbers the whole fleet, on the field or not, and both sides' Commander Ships after it; the battle numbers
  * only what fights. Null: everything came, and every number stays.
@@ -494,12 +492,6 @@ export function numbersAtStart(s: LiveRaid): Renumbering | null {
 export function numbersAtSiege(b: BattleState): Renumbering | null {
   const from = b.field.commanderRuntime?.ATTACK?.shipIdx, to = b.siege.commanderRuntime?.unitIdx;
   return from === undefined || to === undefined || from === to ? null : new Map([[from, to]]);
-}
-/** What was kept under the old numbers, kept under the new. */
-export function moveNumbers<T>(kept: Map<number, T>, moved: Renumbering): void {
-  const was = [...moved].map(([from, to]) => ({ to, had: kept.has(from), value: kept.get(from) as T }));
-  for (const [from, to] of moved) { kept.delete(from); kept.delete(to); }
-  for (const { to, had, value } of was) if (had) kept.set(to, value);
 }
 
 /** One step of the battle, the field's news of it kept; `quiet`, it is counted but not shown. */

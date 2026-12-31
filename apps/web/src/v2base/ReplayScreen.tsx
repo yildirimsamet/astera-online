@@ -27,6 +27,7 @@ import { findMoment, momentFrame, openMoment, slowAt, underMark, type Moment, ty
 import { ScenePending } from './sceneReady.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
+import { usePowerCut } from './usePowerCut.js';
 
 /**
  * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8; owner 2026-12-04, P3). The stored battle plays
@@ -157,6 +158,7 @@ export function ReplayStage({ battle: given, from, viewer, clanFlag = null, home
     return of && ((item: SceneItem, seconds: number) => of(item, seconds, performance.now()));
   }, [run, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
+  const lights = usePowerCut(siege);
   const items = useMemo(() => (live ? fieldItems(live.layout, siege, live.silenced) : []), [live, siege, fieldState]);
   const moment = run?.moment ?? null;
   const told = useRef('');
@@ -182,7 +184,7 @@ export function ReplayStage({ battle: given, from, viewer, clanFlag = null, home
   return (
     <div className="v2-base">
       {run && (
-        <BaseScene items={items} {...(move ? { motion: move } : {})} focus={liftoff ?? run.focus} pose={raidPose(live)} reach={FIELD_REACH} landAt={landOf(live)} awake={!busy} onWarm={warmed}>
+        <BaseScene items={items} live={lights} {...(move ? { motion: move } : {})} focus={liftoff ?? run.focus} pose={raidPose(live)} reach={FIELD_REACH} landAt={landOf(live)} awake={!busy} onWarm={warmed}>
           {!held && (
             <Suspense fallback={<ScenePending />}>
               <SiegeLayer key={run.n} motion={run.motion} live={run.live} wound={moment !== null} moment={moment} speed={pace} onFrame={onFrame} clanFlag={clanFlag} {...(given.skins ? { skins: given.skins } : {})} />

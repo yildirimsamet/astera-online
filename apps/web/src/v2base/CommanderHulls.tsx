@@ -9,9 +9,11 @@ import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js
 import { bakeLight, bakeSky } from './bakedLight.js';
 import { DROP_FROM, type FleetHandle } from './Fleet.js';
 import { COMMANDER_ENGINES } from './commanderEngines.js';
+import { commanderBurn } from './exhaust.js';
 import { COMMANDER_LIGHT_MODEL } from './commanderRunway.js';
 import { Banking, bakeHull, hullMatrix } from './hullModel.js';
 import { ORDER, OUTLINE_VERTEX } from './Hulls.js';
+import { commanderShade, type ShadeSheet } from './shipShade.js';
 import { uploadFirst } from './instanceUpload.js';
 import { OUTLINE_FRAGMENT } from './outlineShader.js';
 import { SHIP_H } from './siegeFx.js';
@@ -19,7 +21,7 @@ import {
   BARRED,
   COMMANDER_LOOK,
   HULL_METAL,
-  MARK_SIZE,
+  COMMANDER_MARK,
   OUTLINE_PX,
   TEAM_MARK,
   TEAM_SHAPE,
@@ -27,6 +29,7 @@ import {
   cloakMaterial,
   cloakTint,
   commanderBorder,
+  flashFrom,
   flashOf,
   hullTint,
   knockOf,
@@ -93,8 +96,9 @@ interface HullSlot {
   cloak: THREE.InstancedMesh;
 }
 
-function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
+function CommanderHullLoaded({ ref, hull, lift, scale, largest, shade }: {
   ref: Ref<FleetHandle>;
+  shade?: ShadeSheet | undefined;
   hull: CommanderHull;
   lift: number;
   scale: number;
@@ -111,7 +115,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     const owned: { dispose: () => void }[] = [];
     const screen = new THREE.Vector2(1, 1);
     const px = { value: OUTLINE_PX * RIM };
-    const markPx = { value: new THREE.Vector2(MARK_SIZE.min * 2.1, MARK_SIZE.max * 1.85) };
+    const markPx = { value: new THREE.Vector2(COMMANDER_MARK.min, COMMANDER_MARK.max) };
 
     const rimMaterial = new THREE.ShaderMaterial({
       vertexShader: OUTLINE_VERTEX,
@@ -127,7 +131,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     const markMaterial = new THREE.ShaderMaterial({
       vertexShader: MARK_VERTEX,
       fragmentShader: MARK_FRAGMENT,
-      uniforms: { uScreen: { value: screen }, uTiles: { value: MARK_SIZE.tiles * 1.9 }, uPx: markPx },
+      uniforms: { uScreen: { value: screen }, uTiles: { value: COMMANDER_MARK.tiles }, uPx: markPx },
       transparent: true,
       depthWrite: false,
       depthTest: false,
@@ -159,6 +163,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
 
     // Polished Commander Ship GLBs face -Z with +Y up; facing '-z' aligns nose onto canonical +Z.
     const { geometry, material, fit } = bakeHull(gltf.scene, '-z');
+    shade?.add(COMMANDER_LIGHT_MODEL[hull], geometry, [commanderShade(hull)]);
     // Fastened to the hull, so the fire turns, dives and leans with it.
     const mouths = COMMANDER_ENGINES[hull].mouths.map((at) => new THREE.Matrix4().setPosition(new THREE.Vector3(...at).applyMatrix4(fit)));
     const unit = fit.getMaxScaleOnAxis();
@@ -194,12 +199,12 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     owned.push(geometry, skin);
 
     return { root, slot, owned, screen, px, markPx, marks, reach, cloakTime, flames, mouths, unit };
-  }, [gltf, gl, noise, hull]);
+  }, [gltf, gl, noise, hull, shade]);
 
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
     built.px.value = OUTLINE_PX * RIM * dpr;
-    built.markPx.value.set(MARK_SIZE.min * 2.1 * dpr, MARK_SIZE.max * 1.85 * dpr);
+    built.markPx.value.set(COMMANDER_MARK.min * dpr, COMMANDER_MARK.max * dpr);
   }, [built, size, dpr]);
 
   useLayoutEffect(() => () => {
@@ -239,7 +244,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
         const before = state.health.get(side);
-        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(side, seconds);
+        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(side, flashFrom(state.hitAt.get(side) ?? -1, seconds));
         state.health.set(side, u.health);
         const since = seconds - (state.hitAt.get(side) ?? -1);
         const flash = flashOf(since);
@@ -271,14 +276,14 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
         }
 
         if (!u.faded) {
+          const burn = commanderBurn(u.pace ?? 0, u.flare ?? 0, u.charged === true);
           for (let ni = 0; ni < built.mouths.length && flameIdx < MAX_BATTLE_FLAMES; ni++) {
-            const throttle = u.charged ? 0.94 : 0.74 + 0.06 * Math.sin(seconds * 5.0 + ni * 1.9);
             built.flames.set(flameIdx, {
               variant: engines.variant,
               matrix: state.nozzle.multiplyMatrices(state.matrix, built.mouths[ni]!),
-              length: engines.length * built.unit * (u.charged ? 1.35 : 1),
+              length: engines.length * built.unit * burn.length,
               nozzleRadius: engines.radius * built.unit,
-              throttle,
+              throttle: burn.throttle + 0.05 * Math.sin(seconds * 5.0 + ni * 1.9),
               seed: 11 + side * 7 + ni * 17,
             });
             flameIdx++;
@@ -319,8 +324,10 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
  * Renders Akıncı, Hisar, and Kılavuz with their dedicated polished 3D GLBs in Meydan & Kuşatma.
  * Downloads zero bytes in battles without Commanders (KM 1–3). Each hull loads on its own: a file that does not come leaves out that ship alone.
  */
-export function CommanderHulls({ ref, commanders, lift = SHIP_H, scale = 1, largest = Infinity }: {
+export function CommanderHulls({ ref, commanders, lift = SHIP_H, scale = 1, largest = Infinity, shade }: {
   ref: Ref<FleetHandle>;
+  /** Where the hulls' shapes are cut for their shadows. */
+  shade?: ShadeSheet;
   commanders: readonly CommanderHull[];
   lift?: number;
   scale?: number;
@@ -330,7 +337,7 @@ export function CommanderHulls({ ref, commanders, lift = SHIP_H, scale = 1, larg
   useImperativeHandle(ref, () => ({ draw: (...frame) => { for (const part of parts.current.values()) part.draw(...frame); } }), []);
   return commanders.map((hull) => (
     <SkinAssetBoundary key={hull} fallback={null}>
-      <CommanderHullLoaded hull={hull} lift={lift} scale={scale} largest={largest}
+      <CommanderHullLoaded hull={hull} lift={lift} scale={scale} largest={largest} shade={shade}
         ref={(part) => { if (part) parts.current.set(hull, part); else parts.current.delete(hull); }} />
     </SkinAssetBoundary>
   ));

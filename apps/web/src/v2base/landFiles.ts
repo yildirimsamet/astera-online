@@ -5,6 +5,7 @@ export const LAND_FILES = {
   'floor.webp': 'fea70544',
   'land.bin': 'd338049a',
   'land.webp': '2b4a97f0',
+  'relief.webp': '093f9cf2',
   'rocks.glb': '5760ea24',
   'rocks.webp': '31c2ff7a',
 } as const;

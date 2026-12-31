@@ -286,7 +286,7 @@ export const base2 = {
       emp: "Son coup coupe les tours autour de sa cible {{n}} secondes", vortex: "Son coup ralentit les tours autour de sa cible {{n}} secondes",
       huntsShips: "Chasse les vaisseaux proches avant les bâtiments",
       armor: "Blindage {{n}} : chaque coup reçu perd {{n}} dégâts", shield: "Déploie un bouclier d’énergie de {{n}} points qui arrête les tirs de face",
-      dome: "Déploie autour de lui un dôme de {{n}} points : les tirs venus de l’extérieur s’y arrêtent",
+      dome: "Déploie autour de lui un dôme de {{n}} points : les tirs venus de l’extérieur s’y arrêtent. Son anneau se vide à mesure qu’il faiblit ; une fois vide, il se brise, puis revient",
       crush: "Quand son puits se referme, les vaisseaux encore dedans subissent {{n}} fois son coup",
       lance: "Sa lance traverse tous les vaisseaux en ligne ; chaque coque traversée divise ses dégâts par deux",
       hook: "Son câble tire le premier vaisseau sur son chemin. Sur une base, il retient une tour {{n}} secondes : elle ne peut tirer que sur le Grappin",

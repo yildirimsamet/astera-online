@@ -6,22 +6,24 @@ import type { ShipCosmeticEquipment } from '@astera/rules';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { bakeLight, bakeSky } from './bakedLight.js';
+import { paintCorners } from './cornerPaint.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
-import { Banking, bakeHull, hullMatrix } from './hullModel.js';
+import { battlePaint } from './battlePaint.js';
+import { Banking, HullSlots, bakeHull, hullMatrix } from './hullModel.js';
 import { uploadFirst } from './instanceUpload.js';
+import type { ShadeSheet } from './shipShade.js';
 import { shipDress, type ShipDress } from './shipSkin.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
-import { BARRED, HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, TEAM_SHAPE, bobOf, cloakMaterial, cloakTint, flashOf, hullDim, hullTint, knockOf, BATTLE_HULL, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { BARRED, HULL_METAL, MARK_ALONG, MARK_SIZE, OUTLINE_PX, TEAM_MARK, TEAM_SHAPE, alongHull, battleOutline, bobOf, cloakMaterial, cloakTint, flashFrom, flashOf, hullDim, hullTint, knockOf, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
-/** A hull drawn too small to see (its slot kept, nothing shown). */
-const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 /**
  * THE SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04; 2026-12-05: "galakside havada giderken göründükleri gibi
  * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its border in its own colour, lit by the
  * base's sun and mirroring the galaxy's own sky as bare titanium. A ship turns smoothly, leans into its turns and bobs on its
- * engines. Its own paint says its type; a small mark over it says its side (owner 2026-12-08). A ship in stealth is only its
+ * engines. Its own paint says its type; a small mark over it says its side (owner 2026-12-08). In a battle (`flying`) it is
+ * its light copy in its own paint (`battlePaint`, owner 2026-12-31). A ship in stealth is only its
  * border, beating in its side's colour. A flying one is drawn over the painted base (its
  * buildings are pictures standing up), and over one another as solid bodies do; a parked one (`flying` false) is
  * drawn `nearer` the viewer by that much, past its own pad's painting. Their soft shadows stay `Fleet`'s.
@@ -31,7 +33,8 @@ type Team = 'ATTACK' | 'DEFENSE';
 const TEAMS: readonly Team[] = ['ATTACK', 'DEFENSE'];
 /** Each side's ship skins (owner 2026-12-16: the opponent sees them too); none, every hull its own. */
 export type SideSkins = Partial<Record<Team, ShipCosmeticEquipment>>;
-const lookKey = (team: Team, ship: ShipType): string => `${team}|${ship}`;
+/** A side's ship by name: the look it wears, and its shadow's shape (`ShadeSheet`). */
+export const lookKey = (team: Team, ship: ShipType): string => `${team}|${ship}`;
 /** How far behind the hull its border is pushed (× the ship's size), so it never shows inside its own silhouette. */
 const OUTLINE_BACK = 0.7;
 /** The rocket's rim (`rocketLook`): this many device pixels outside its hull, this bright (additive, as the galaxy's). */
@@ -117,8 +120,10 @@ interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh; cloak: THR
 /** The marks are one draw for every ship. */
 const MARK_ORDER = ORDER + 0.5;
 
-export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true, skins }: {
+export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true, skins, shade }: {
   ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean; skins?: SideSkins;
+  /** Where the hulls' shapes are cut for their shadows. */
+  shade?: ShadeSheet;
 }) {
   // One drawn hull for each model in play: a type's own, and each skin a side wears on it.
   const looks = useMemo(() => {
@@ -128,7 +133,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     for (const dress of byKey.values()) models.set(dress.model, dress);
     return { byKey, models: [...models.values()] };
   }, [skins]);
-  const gltfs = useLoader(GLTFLoader, looks.models.map((d) => d.model), meshopt);
+  const gltfs = useLoader(GLTFLoader, looks.models.map((d) => (flying ? d.lod : d.model)), meshopt);
   const size = useThree((s) => s.size);
   const gl = useThree((s) => s.gl);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -171,14 +176,15 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     marks.visible = flying;
     root.add(marks);
     owned.push(rimMaterial, markMaterial, cloak, marks.geometry);
-    const sky = bakeLight(gl, bakeSky);
-    owned.push(sky);
+    const sky = flying ? null : bakeLight(gl, bakeSky);
+    if (sky) owned.push(sky);
     const hulls = new Map<string, Hull>();
     looks.models.forEach((asset, i) => {
       const gltf = gltfs[i];
       if (!gltf) return;
       const { geometry, material } = bakeHull(gltf.scene, asset.facing, asset.pose);
-      const skin = material.clone();
+      shade?.add(asset.model, geometry, [...looks.byKey].filter(([, d]) => d.model === asset.model).map(([key]) => key));
+      const skin = flying ? battlePaint(material, paintCorners(geometry, material)) : material.clone();
       if (skin instanceof THREE.MeshStandardMaterial) {
         // Bare titanium (owner 2026-12-08): the hull's own paint, shiny metal catching the galaxy's sky, barely self-lit.
         skin.roughness = HULL_METAL.roughness;
@@ -189,13 +195,6 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         skin.emissive = new THREE.Color().setScalar(HULL_METAL.selfLit);
       }
       configureOpaqueTransparentBody(skin);
-      // In battle the paint keeps `BATTLE_HULL.saturation` of its colour (R9): the effects own the strong colours.
-      if (flying && BATTLE_HULL.saturation < 1) {
-        skin.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-            `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${BATTLE_HULL.saturation.toFixed(3)});`);
-        };
-      }
       if (nearer !== 0) {
         skin.onBeforeCompile = (shader) => {
           shader.uniforms.uNearer = { value: nearer };
@@ -219,7 +218,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       owned.push(geometry, skin);
     });
     return { root, hulls, owned, screen, px, markPx, marks, reach, cloakTime };
-  }, [gltfs, gl, flying, nearer, looks]);
+  }, [gltfs, gl, flying, nearer, looks, shade]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
     built.px.value = OUTLINE_PX * dpr;
@@ -227,14 +226,14 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
   }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   const banking = useMemo(() => new Banking(), []);
-  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<string, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
+  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), slots: new HullSlots(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
       built.cloakTime.value = seconds;
-      state.counts.clear();
+      state.slots.clear();
       let marked = 0;
       const alive = new Set<number>();
       for (const u of units) {
@@ -242,16 +241,15 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const model = looks.byKey.get(lookKey(u.team, u.ship))?.model;
         const hull = model === undefined ? undefined : built.hulls.get(model);
         if (!model || !hull) continue;
-        const i = state.counts.get(model) ?? 0;
-        if (i >= MOST) continue;
-        state.counts.set(model, i + 1);
+        const i = state.slots.take(model, u.faded, MOST);
+        if (i === null) continue;
         alive.add(u.idx);
         // The lean follows where the ship is going, not a hull's own spin (the Vortex, the EMP), which would tilt it for good.
         const lean = banking.lean(u.idx, headings.yaw(u.idx), dt);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
         const before = state.health.get(u.idx);
-        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
+        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, flashFrom(state.hitAt.get(u.idx) ?? -1, seconds));
         state.health.set(u.idx, u.health);
         const since = seconds - (state.hitAt.get(u.idx) ?? -1);
         const flash = flashOf(since);
@@ -259,14 +257,19 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const knock = knockOf(since) * scale;
         hullMatrix(state.matrix, u.x - HALF + Math.cos(yaw) * knock, height, u.y - HALF - Math.sin(yaw) * knock, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0, lean);
         // In stealth only the cloak's shimmering edges are drawn (shipLook `cloakMaterial`), with no border and no mark.
-        hull.cloak.setMatrixAt(i, u.faded ? state.matrix : HIDDEN);
-        hull.cloak.setColorAt(i, cloakTint(u.team));
-        hull.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
-        hull.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
+        if (u.faded) {
+          hull.cloak.setMatrixAt(i, state.matrix);
+          hull.cloak.setColorAt(i, cloakTint(u.team));
+          continue;
+        }
+        hull.body.setMatrixAt(i, state.matrix);
+        hull.rim.setMatrixAt(i, state.matrix);
         hull.body.setColorAt(i, u.barred ? BARRED.hull : hullTint(u.team, flash, hullDim(u.ship, flying)));
-        hull.rim.setColorAt(i, u.barred ? BARRED.rim : outlineOf(u.ship));
-        if (!u.faded && flying && marked < built.marks.instanceMatrix.count) {
-          built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, markHeight(height, u.ship), u.y - HALF));
+        hull.rim.setColorAt(i, u.barred ? BARRED.rim : flying ? battleOutline(u.ship) : outlineOf(u.ship));
+        if (flying && marked < built.marks.instanceMatrix.count) {
+          // Behind the middle, so the nose and the cockpit stay clear (owner 2026-12-31).
+          const on = alongHull(u.x, u.y, yaw, shipLook(u.ship), MARK_ALONG);
+          built.marks.setMatrixAt(marked, state.mark.makeTranslation(on.x - HALF, markHeight(height, u.ship), on.y - HALF));
           built.marks.setColorAt(marked, state.tone[u.team]);
           built.reach.setX(marked, TEAM_SHAPE[u.team].reach);
           marked++;
@@ -280,8 +283,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       banking.keep(alive);
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [model, hull] of built.hulls) {
-        const n = state.counts.get(model) ?? 0;
         for (const mesh of [hull.body, hull.rim, hull.cloak]) {
+          const n = state.slots.taken(model, mesh === hull.cloak);
           mesh.count = n;
           mesh.visible = n > 0;
           uploadFirst(mesh.instanceMatrix, n);

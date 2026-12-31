@@ -104,6 +104,15 @@ describe('what lasts is drawn for as long as it lasts', () => {
     const lit = (done: number): number => chargeMotes([{ ...c!, done }], 0).length;
     expect(lit(0.9)).toBeGreaterThan(lit(0.1));
     expect(chargeMotes([c!], 0).every((h) => h.mote.ground)).toBe(true);
+    // One drawn wedge, not loose dashes that read as shots (owner 2026-12-31): each edge a single line, its outer half out to the reach.
+    const edges = chargeMotes([{ ...c!, done: 0 }], 0).map((h) => h.mote);
+    expect(edges).toHaveLength(2);
+    for (const m of edges) {
+      expect(m.size[0]).toBeLessThan(0.15);
+      const long = m.size[0] * m.wide, middle = Math.hypot(m.from[0] - c!.x, m.from[1] - c!.y);
+      expect(middle + long / 2).toBeCloseTo(c!.reach, 6);
+      expect(middle - long / 2).toBeCloseTo(c!.reach * 0.45, 6);
+    }
   });
 
   it('a cable is drawn taut between the two hulls, its links shorter in number the nearer they are', () => {

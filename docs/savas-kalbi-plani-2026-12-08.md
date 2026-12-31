@@ -722,6 +722,7 @@ Durum:
   0 px oynadı. `fieldFollow` / `FOLLOW_STEP` artık kullanılmıyor; silinmesi owner onayı bekliyor.
 - R3: yapıldı (M4/M7, 0f99d211): mavi #3f8cff / kırmızı #ff3352, 0,6 karo, zoomla ölçekli.
 - 2026-12-17 (okunabilirlik R7, R9): takım işareti artık biçimle de ayrılır — saldıran yuvarlak, savunan eşkenar dörtgen (`TEAM_SHAPE`, aynı alan). Savaşta gövde boyası `BATTLE_HULL` ile hafif titanyuma çekilir (beyaz 0,8, doygunluk 0,75): güçlü renkler efektlerin. Geri almak: ikisini 1 yap. Owner beğenmezse geri alınacak.
+- 2026-12-31 (owner): savaşta titanyum yerine geminin kendi boyası, koyu kenarlık, küçük takım işareti (3,8 px), gemi şeklinde gölge. Ayrıntı: `savas-okunabilirlik-plani-2026-12-17.md`, R9.
 - R6 sürüyor: owner "Hepsini B2i gibi yaptır". agy zinciri `astera-agy/runb2j.sh` 18:47'de başladı: B2j1–B2j6, 29 bina,
   kimlik rengi korunur, üçgen sınırları boyuta göre; yedek `astera-agy/backup-pre-B2j/`. Her grup bitince oyunda
   fotoğraf + `tools/v2-buildings.mjs` dışa aktarma (SHARP listesi genişler) + commit.

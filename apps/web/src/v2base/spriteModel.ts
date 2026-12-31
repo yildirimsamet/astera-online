@@ -41,7 +41,7 @@ export function gunView(yaw: number, dirs: readonly string[]): { dir: string; fl
 }
 
 /** What a thing is doing that its picture shows; `site`: a new building still being built, shown as its site. */
-export interface Live { fill?: number; heading?: number; away?: boolean; site?: 'START' | 'FRAME' }
+export interface Live { fill?: number; heading?: number; away?: boolean; /** Struck until its power went: its lights are out. */ dark?: boolean; site?: 'START' | 'FRAME' }
 /** The painted site is squared to a footprint this wide (`tools/v2-base-sprites.py`, `SITE`). */
 const SITE_SIZE = 3;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }

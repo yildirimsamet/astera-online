@@ -42,6 +42,10 @@ export const bobOf = (idx: number, seconds: number): number => Math.sin(seconds 
 /** Where a hull's nose and tail are: `along` = +0.42 nose, −0.45 tail, of its drawn width, along its yaw (0 points +y, π/2 points +x). */
 export const alongHull = (x: number, y: number, yaw: number, width: number, along: number): { x: number; y: number } =>
   ({ x: x + Math.sin(yaw) * width * along, y: y + Math.cos(yaw) * width * along });
+/** A hull hit again within this long keeps its first flash and jolt (s): under heavy fire it blinks, it does not stay white (review 2026-12-31). */
+const FLASH_REST_S = 0.35;
+/** When the flash shown began, now that the hull is hit `now` and last flashed `last`. */
+export const flashFrom = (last: number, now: number): number => (now - last < FLASH_REST_S ? last : now);
 /** 1 at the moment of a hit, 0 a sixth of a second later. */
 export const flashOf = (sinceHit: number): number => Math.max(0, 1 - sinceHit / 0.15);
 /**
@@ -97,6 +101,23 @@ export function groundShadow(ship: ShipType, h: number, commander?: CommanderHul
   return { width: 0.8 * span, length: 0.55 * span, alpha: Math.max(0.42, 0.62 * (1 - h / 8)) };
 }
 
+/** A shadow cut to the ship's shape (`shipShade`): how much of its picture's cell the hull's circle fills, the rest an empty edge. */
+export const SHADE_ROOM = 0.9;
+/**
+ * How far a battle's shadow slides from under the ship for each tile it flies up: away from the scene's sun (-16, 34, 24),
+ * well under half as far as the sun would send it, so the ship's true spot still reads.
+ */
+export const SHADE_SLIDE = { x: 0.2, z: -0.2 } as const;
+/**
+ * The shadow of a ship in a battle (owner 2026-12-31, instead of the ellipse of 2026-12-06): the hull's own shape, as wide
+ * as the hull, `dx`, `dz` from under it. VFX brief: the hull blocks the sun and its shape lies on the ground (what); cut
+ * from the hull itself, no library asset (library); it says which ship, how high and where, and sits it in the scene (why).
+ */
+export function castShade(ship: ShipType, h: number, commander?: CommanderHull): { size: number; dx: number; dz: number; alpha: number } {
+  const span = commander ? COMMANDER_LOOK[commander] : shipLook(ship);
+  return { size: span / SHADE_ROOM, dx: SHADE_SLIDE.x * h, dz: h === 0 ? 0 : SHADE_SLIDE.z * h, alpha: Math.max(0.54, 0.68 * (1 - h / 12)) };
+}
+
 /**
  * A SHIP'S LOOK IN A FIGHT (owner 2026-12-08 night): the type reads from the hull's own paint, the side from a small
  * mark over it, the shape from a border in its own colour round its silhouette; the metal is bare titanium catching the sky, not
@@ -108,12 +129,12 @@ export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky
 /** The hull's instance tint: its own paint on either side, `dim` of it (`hullDim`), flashing brighter for a sixth of a second when hit. */
 export const hullTint = (_team: Side, flash: number, dim = 1): THREE.Color => new THREE.Color(dim, dim, dim).multiplyScalar(1 + 1.6 * flash);
 /**
- * The hulls in battle (savaş okunabilirliği R9, owner 2026-12-17: "yapalım ama beğenmezsem geri alırız"; 1 and 1 put it
- * back): a white hull is bare titanium, `white` of its paint, so it no longer outshines the fire and the marks; every
- * hull keeps `saturation` of its colour, so the effects own the strong colours.
+ * The hulls in battle (owner 2026-12-31, instead of R9's calmer metal of 2026-12-17, which read as grey): a hull shows
+ * its own paint, `saturation` of its colour, since small and far off it loses some; a white one `white` of it, so it does
+ * not outshine the fire. `battlePaint` draws them.
  */
-export const BATTLE_HULL: { readonly white: number; readonly saturation: number } = { white: 0.8, saturation: 0.75 };
-/** How much of its paint a hull shows: a white one a fifth less in battle, any hull all of it at the base. */
+export const BATTLE_HULL: { readonly white: number; readonly saturation: number } = { white: 0.92, saturation: 1.35 };
+/** How much of its paint a hull shows: a white one a little less in battle, any hull all of it at the base. */
 export const hullDim = (ship: ShipType, battle: boolean): number => (battle && WHITE_HULLS.has(ship) ? BATTLE_HULL.white : 1);
 /** Each side's mark over its ships: a clean azure and a crimson, lighter so they do not jar (owner 2026-12-09 M4, 2026-12-11). */
 export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const satisfies Record<Side, string>;
@@ -135,22 +156,27 @@ export const TEAM_SHAPE = { ATTACK: { diamond: false, reach: 1 }, DEFENSE: { dia
 export const TEAM_TINT = { reach: 0.72, strength: 0.1, under: 0.4 } as const;
 /**
  * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
- * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is
- * never smaller than a dot can be seen, nor bigger than a dot.
+ * (owner 2026-12-09 M7); about 3.8 px at a big fleet's usual 11.5 px a tile (owner 2026-12-31: at 6 it covered the nose
+ * and the cockpit). It is never smaller than a dot can be seen (over the siege it hangs clear
+ * of its ship), nor bigger than a dot.
  */
-const MARK_TILES = 0.6;
-export const MARK_MIN_PX = 3;
-export const MARK_MAX_PX = 6;
+const MARK_TILES = 0.37;
+export const MARK_MIN_PX = 3.2;
+export const MARK_MAX_PX = 3.8;
 /** The mark's size in CSS pixels where a tile is `pxPerTile` across (the shader does the same per mark). */
 export const markPx = (pxPerTile: number): number => Math.min(MARK_MAX_PX, Math.max(MARK_MIN_PX, MARK_TILES * pxPerTile));
 /** The same numbers for the shader. */
 export const MARK_SIZE = { tiles: MARK_TILES, min: MARK_MIN_PX, max: MARK_MAX_PX } as const;
+/** A Commander Ship's mark: one ship a side, looked for in the crowd, so far larger. */
+export const COMMANDER_MARK = { tiles: 1.14, min: 6.3, max: 11.1 } as const;
 /**
  * A ship's health bar (tiles; owner 2026-12-09 R4): wider and thicker than 1.1 × 0.24 so it reads, and set off the hull
  * toward the screen's top by `lift` from its middle. Seen straight down heights collapse, so a bar only raised over the
  * hull sat on its mark; standing off past the hull's edge it never covers the hull or the mark.
  */
 export const SHIP_BAR = { wide: 1.5, high: 0.22, lift: (ship: ShipType): number => shipLook(ship) / 2 + 0.4 } as const;
+/** Where along the hull the mark stands (`alongHull`): a little behind its middle. */
+export const MARK_ALONG = -0.1;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
 /**
@@ -173,6 +199,18 @@ const BLACK_RIM = '#0c0f13';
 export function outlineOf(ship: ShipType): THREE.Color {
   return WHITE_HULLS.has(ship) ? new THREE.Color().setStyle(BLACK_RIM, THREE.SRGBColorSpace) : rimOf(HULL_COLOR[ship]);
 }
+/** The same border in a battle: the hull's own colour, dark (owner 2026-12-31), so it closes the shape and leaves the colour to the paint. */
+export function battleOutline(ship: ShipType): THREE.Color {
+  let rim = BATTLE_RIMS.get(ship);
+  if (!rim) {
+    const own = new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    rim = WHITE_HULLS.has(ship) ? outlineOf(ship) : new THREE.Color().setHSL(own.h, Math.min(1, own.s * 1.1), own.l * 0.6, THREE.SRGBColorSpace);
+    BATTLE_RIMS.set(ship, rim);
+  }
+  return rim;
+}
+/** Asked for by every ship every frame, so worked out once a type. */
+const BATTLE_RIMS = new Map<ShipType, THREE.Color>();
 
 /**
  * A ship held where it cannot stand (owner 2026-12-27): the card's own refusing red (`.v2-drag-ghost--invalid`), its hull

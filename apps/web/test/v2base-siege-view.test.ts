@@ -3,7 +3,7 @@ import { applyWideHold, capTaken, lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { Headings, RECOIL, SiegeMotion, SiegeWatcher, buildingBars, wallBars, fieldItems, fieldKey, gunAims, holdReached, cargoFill, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, RECOIL, SiegeMotion, SiegeWatcher, buildingBars, powerCut, wallBars, fieldItems, fieldKey, gunAims, holdReached, cargoFill, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -442,5 +442,15 @@ describe('how full the cargo rocket is', () => {
   it('never runs past full, and a raid with nothing to take is empty', () => {
     expect(cargoFill({ ALLOY: 5000, CRYSTAL: 0, DEUTERIUM: 0 }, most)).toBe(1);
     expect(cargoFill({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 })).toBe(0);
+  });
+});
+
+describe('a struck building goes dark (review 2026-12-31)', () => {
+  it('at half its health, while it stands: not before, not as a ruin', () => {
+    const siege = { buildings: [
+      { id: 'a', alive: true, hp: 60, maxHp: 100 }, { id: 'b', alive: true, hp: 50, maxHp: 100 }, { id: 'c', alive: true, hp: 1, maxHp: 100 }, { id: 'd', alive: false, hp: 0, maxHp: 100 },
+    ] } as unknown as Parameters<typeof powerCut>[0];
+    expect(powerCut(siege)).toBe('b|c');
+    expect(powerCut(null)).toBe('');
   });
 });

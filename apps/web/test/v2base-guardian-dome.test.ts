@@ -138,7 +138,7 @@ describe('the Guardian\'s card', () => {
     expect(traits).toContainEqual({ key: 'dome', n: FIELD_ROLE.GUARDIAN.dome });
     expect(traits.map((t) => t.key)).not.toContain('shield');
     const tr = i18n.getFixedT('tr');
-    expect(tr('base2.shipInfo.traits.dome', { n: 220 })).toBe('Çevresine 220 puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur');
+    expect(tr('base2.shipInfo.traits.dome', { n: 220 })).toBe('Çevresine 220 puanlık kubbe açar: dışarıdan gelen atışlar kubbede durur. Halkası azaldıkça zayıflar; bitince kırılır, sonra yeniden açılır');
     expect(tr('base2.shipInfo.role.GUARDIAN')).toBe('Ağır refakatçi. Dostlarının yanında durur; kubbesi dışarıdan gelen atışları tutar.');
   });
 });

@@ -1,5 +1,5 @@
 import { applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
-import { moveNumbers, type Renumbering } from './liveRaid.js';
+import { moveNumbers, type Renumbering } from './renumber.js';
 import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeEvent, type SiegeMark, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -294,6 +294,8 @@ export function wallBars(s: SiegeState): WallBar[] {
   return out;
 }
 
+/** The buildings that smoke, by id: half gone, their power is cut and their lights are out (review 2026-12-31; `Live.dark`). */
+export const powerCut = (s: SiegeState | null): string => (s ? s.buildings.filter((b) => b.alive && b.maxHp > 0 && b.hp / b.maxHp <= 0.5).map((b) => b.id).join('|') : '');
 /** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes, at a quarter it burns. */
 export interface BuildingBar { id: string; x: number; y: number; size: number; health: number; smoking: boolean; burning: boolean }
 
@@ -304,7 +306,7 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; /** Commander Ship hull when this unit is a flagship (rendered with its dedicated 3D GLB). */ commander?: CommanderHull; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** Its next blow is loaded (a full Run-up, an Avenger's three fallen): its engines burn longer. */ charged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** Held over a place it cannot have: drawn red. */ barred?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; /** Commander Ship hull when this unit is a flagship (rendered with its dedicated 3D GLB). */ commander?: CommanderHull; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** Its next blow is loaded (a full Run-up, an Avenger's three fallen): its engines burn longer. */ charged?: boolean; /** In the player's hand over the field, not yet set down. */ held?: boolean; /** Held over a place it cannot have: drawn red. */ barred?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; /** What it asks of its drives (`Thrust`), and how far they leap at the order to attack. */ pace?: number; flare?: number; }
 
 /** A ship whose next blow is loaded: run up all the way (`full` tiles), or enough of its side fallen near it. */
 export const loadedBlow = (u: PartState, full: number): boolean => (u.runUpPct > 0 && u.run >= full) || avenges(u);

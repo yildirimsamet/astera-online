@@ -30,7 +30,7 @@ const rolls = (motes: readonly Mote[], after = -1): Mote[] => motes.filter((m) =
 
 describe('a ship lost beside the deck', () => {
   it('its burning rest and the scorch it leaves lie on what is under them: the sunken road, not the air over it', () => {
-    const scorch = (x0: number, y0: number): Mote => motesOf(moment({ kind: 'LOSS', by: 'SWARM', x0, y0 }), () => undefined).find((m) => m.art === 'SCORCH')!;
+    const scorch = (x0: number, y0: number): Mote => motesOf(moment({ kind: 'LOSS', by: 'SWARM', x0, y0 }), () => undefined).find((m) => m.ground)!;
     expect(scorch(21, 10).from[2]).toBeCloseTo(0.07, 6);
     expect(scorch(10, 60).from[2]).toBeCloseTo(0.07, 6);
     expect(scorch(8, 43.2).from[2]).toBeCloseTo(LAND.level + 0.07, 6);
@@ -361,7 +361,8 @@ describe('v2 battle effects', () => {
     for (const kind of kinds) for (const by of [...SHIP_TYPES, ...DEFENSES, 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP']) {
       for (const m of motesOf(moment({ kind, by }), none)) {
         expect(m.life).toBeGreaterThan(0.03);
-        expect(m.life).toBeLessThan(9);
+        // A lost ship's burn alone stays, for the rest of the fight (owner 2026-12-31).
+        expect(m.life).toBeLessThan(kind === 'LOSS' && m.ground && m.glow === 0 ? 90 : 9);
         expect(m.delay).toBeLessThan(0.8);
         expect(Object.keys(FX_ART)).toContain(m.art);
       }
@@ -676,15 +677,50 @@ describe('v2 battle: a ship wears its state', () => {
     expect(other.age).not.toBeCloseTo(arc.age, 3);
   });
 
-  it('a hurt heavy ship trails dark smoke from half its health and sparks from a quarter; a Swarm drone shows neither', () => {
+  it('a hurt heavy ship trails smoke from half its health, burns from a third and sparks from a quarter; a Swarm drone shows none (owner 2026-12-31)', () => {
     const arts = (over: Partial<Parameters<typeof statusMotes>[0][number]>) => statusMotes([ship(over)], 1).map((h) => h.mote.art).sort();
     expect(arts({ health: 0.6 })).toEqual([]);
     expect(arts({ health: 0.5 })).toEqual(['SMOKE']);
-    expect(arts({ health: 0.2 })).toEqual(['SMOKE', 'SPARK']);
+    expect(arts({ health: 0.33 })).toEqual(['SMOKE', 'SMOKE', 'TONGUE']);
+    expect(arts({ health: 0.2 })).toEqual(['SMOKE', 'SMOKE', 'SPARK', 'TONGUE']);
     expect(arts({ ship: 'SWARM', health: 0.2 })).toEqual([]);
     const smoke = statusMotes([ship({ health: 0.4 })], 1)[0]!.mote;
     expect(smoke.glow).toBe(0);
     expect(smoke.to[2]).toBeGreaterThan(smoke.from[2]);
+    // It is left behind: nose along +y (yaw 0), the smoke goes to −y, and its fire licks that way from the hull.
+    const astern = statusMotes([ship({ health: 0.3, yaw: 0 })], 1).map((h) => h.mote);
+    for (const m of astern) expect(m.to[1], m.art).toBeLessThan(m.from[1]);
+    for (const m of astern.filter((x) => x.art === 'TONGUE')) { expect(m.heat).toBe(true); expect(m.size[1]).toBeLessThan(1.6); }
+  });
+});
+
+describe('v2 battle: the field keeps its scars (owner 2026-12-31)', () => {
+  it('where a ship digs in, the ground glows and cools, and its burn stays for the rest of the fight', () => {
+    const lost = motesOf(moment({ kind: 'LOSS', by: 'SHIELD' }), none);
+    const burn = lost.find((m) => m.art === 'SMOKE' && m.ground)!, slag = lost.find((m) => m.art === 'CRACK')!;
+    expect(burn.life).toBeGreaterThanOrEqual(30);
+    expect(burn.glow).toBe(0);
+    expect(burn.play).toBe(false);
+    expect(slag.ground).toBe(true);
+    expect(slag.life).toBeLessThan(6);
+    expect([slag.from[0], slag.from[1]]).toEqual([burn.from[0], burn.from[1]]);
+    // Ash, warmer than the ground: black, it read as the shadow of a ship that is not there (review 2026-12-31).
+    const tone = Number.parseInt(burn.color.slice(1), 16);
+    expect(tone >> 16).toBeGreaterThan(tone & 255);
+    // A drone is too small to melt the ground.
+    expect(motesOf(moment({ kind: 'LOSS', by: 'SWARM' }), none).some((m) => m.art === 'CRACK')).toBe(false);
+  });
+});
+
+describe('v2 battle: the Colossus\'s beam is a blade, not a wall (owner 2026-12-31)', () => {
+  const swept = motesOf(moment({ kind: 'SWEEP', by: 'COLOSSUS', arc: [-0.5, 0.5], reach: 8, flight: 0.8 }), none).filter((m) => m.reach === 'BEAM');
+  it('is thin enough to see the ships in it, and only a few strokes of it show at once', () => {
+    for (const m of swept) expect(Math.max(...m.size)).toBeLessThanOrEqual(1.7);
+    for (let t = 0; t < 0.8; t += 0.05) {
+      const showing = swept.filter((m) => m.art === 'RAIL' && t >= m.delay && t < m.delay + m.life);
+      expect(showing.length, String(t)).toBeLessThanOrEqual(3);
+      expect(showing.length, String(t)).toBeGreaterThan(0);
+    }
   });
 });
 

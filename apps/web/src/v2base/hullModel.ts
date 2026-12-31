@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { posedCraft, type CraftPose, type Facing } from '../galaxy/model.js';
+import { moveNumbers, type Renumbering } from './renumber.js';
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
 
@@ -94,6 +95,54 @@ export class Banking {
   keep(alive: ReadonlySet<number>): void {
     for (const idx of this.at.keys()) if (!alive.has(idx)) this.at.delete(idx);
   }
+}
+
+/**
+ * A HULL UNDER THRUST (owner 2026-12-31: "uçuş kalitesi"; GF-07): picking up speed its nose dips, braking it lifts, and at
+ * a steady pace it flies level. It follows how far the pace has run ahead of its own third-of-a-second average, so the
+ * small shoves of a crowd cancel out, and it tips at most `SURGE_RATE`: no rocking (owner 2026-12-11).
+ */
+export const SURGE_MOST = 0.14;
+const SURGE_SMOOTH = 0.35;
+const SURGE_PER_PACE = 0.08;
+const SURGE_RATE = 0.5;
+
+export class Surge {
+  private readonly at = new Map<number, { mean: number; pitch: number }>();
+
+  /** Nose down (radians, up when negative) of ship `idx` now that it makes `pace` tiles a second, `seconds` after the last. */
+  pitch(idx: number, pace: number, seconds: number): number {
+    const was = this.at.get(idx) ?? { mean: pace, pitch: 0 };
+    const mean = was.mean + (pace - was.mean) * (1 - Math.exp(-seconds / SURGE_SMOOTH));
+    const want = Math.max(-SURGE_MOST, Math.min(SURGE_MOST, (pace - mean) * SURGE_PER_PACE));
+    const most = SURGE_RATE * seconds;
+    const pitch = was.pitch + Math.max(-most, Math.min(most, want - was.pitch));
+    this.at.set(idx, { mean, pitch });
+    return pitch;
+  }
+
+  /** The battle numbered its ships anew (`numbersAtStart`): each keeps its own flight. */
+  renumber(moved: Renumbering): void { moveNumbers(this.at, moved); }
+
+  /** Only the ships still flying are remembered. */
+  keep(alive: ReadonlySet<number>): void {
+    for (const idx of this.at.keys()) if (!alive.has(idx)) this.at.delete(idx);
+  }
+}
+
+/** The places taken in each model's draws this frame: a ship in stealth takes one in its cloak's alone, any other in its hull's and border's. */
+export class HullSlots {
+  private readonly plain = new Map<string, number>();
+  private readonly cloaked = new Map<string, number>();
+  /** The next free place, or null when the draw is full (`most`). */
+  take(model: string, cloaked: boolean, most: number): number | null {
+    const next = this.taken(model, cloaked);
+    if (next >= most) return null;
+    (cloaked ? this.cloaked : this.plain).set(model, next + 1);
+    return next;
+  }
+  taken(model: string, cloaked: boolean): number { return (cloaked ? this.cloaked : this.plain).get(model) ?? 0; }
+  clear(): void { this.plain.clear(); this.cloaked.clear(); }
 }
 
 const TURN = new THREE.Quaternion();

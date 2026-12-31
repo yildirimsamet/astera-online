@@ -286,7 +286,7 @@ export const base2 = {
       emp: "Su golpe silencia las torres alrededor de su objetivo {{n}} segundos", vortex: "Su golpe ralentiza las torres alrededor de su objetivo {{n}} segundos",
       huntsShips: "Caza naves cercanas antes que edificios",
       armor: "Blindaje {{n}}: cada golpe que recibe pierde {{n}} de daño", shield: "Despliega un escudo de energía de {{n}} puntos que detiene los disparos frontales",
-      dome: "Despliega a su alrededor una cúpula de {{n}} puntos: los disparos de fuera se detienen en ella",
+      dome: "Despliega a su alrededor una cúpula de {{n}} puntos: los disparos de fuera se detienen en ella. Su anillo se vacía al debilitarse; cuando se agota se rompe y luego vuelve",
       crush: "Al cerrarse su pozo, las naves que siguen dentro reciben {{n}} veces su golpe",
       lance: "Su lanza atraviesa todas las naves en línea; cada casco atravesado reduce su daño a la mitad",
       hook: "Su cable arrastra la primera nave en su camino. En una base retiene una torre {{n}} segundos: solo puede disparar al Garfio",

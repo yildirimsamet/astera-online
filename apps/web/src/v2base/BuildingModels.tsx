@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeLight, renewLights } from './bakedLight.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
+import { clipOf, coverInstances, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
 import { BUILDING_OUTLINE, BUILDING_OUTLINE_FRAGMENT, BUILDING_OUTLINE_VERTEX, MATT_PAD, VIVID_PAINT, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
@@ -36,7 +36,7 @@ interface Props {
   onSpot?: OnSpot | undefined;
 }
 export type OnSpot = (key: string, kind: SpotKind, at: THREE.Vector3, seconds: number, seed: number) => void;
-/** A building's lights while it is stopped or has nothing to do (spriteLive `off`): out, all but a glimmer. */
+/** A building's lights while it is stopped or has nothing to do (spriteLive `off`), or struck until its power went (`powerCut`): out, all but a glimmer. */
 const LIGHTS_OFF = 0.2;
 
 /**
@@ -198,7 +198,6 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
       mesh.setColorAt(0, new THREE.Color(1, 1, 1));
       mesh.castShadow = !lifted;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
       mesh.raycast = () => undefined;
       return mesh;
     });
@@ -214,7 +213,6 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
       const rim = new THREE.InstancedMesh(part.geometry, rimMaterial, room);
       rim.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       rim.setColorAt(0, ink);
-      rim.frustumCulled = false;
       rim.raycast = () => undefined;
       return rim;
     });
@@ -254,7 +252,7 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
         for (const { spot, kind } of spots) onSpot(`${item.id}:${spot.name}`, kind, rig.spotAt(spot, place.spot).applyMatrix4(place.at), seconds, (phase / (Math.PI * 2) + spot.name.length * 0.137) % 1);
       }
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;
-      const lit = site ? 1 : l.mode === 'off' && !lifted ? LIGHTS_OFF : 1;
+      const lit = site ? 1 : (l.mode === 'off' || l.dark === true) && !lifted ? LIGHTS_OFF : 1;
       place.tone.setScalar(tone);
       if (ink) place.rim.copy(ink).multiplyScalar(tone);
       rig.parts.forEach((part, j) => {
@@ -280,6 +278,7 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
   const clock = useThree((s) => s.clock);
   useLayoutEffect(() => {
     draw(clock.elapsedTime);
+    for (const mesh of [...built.meshes, ...built.rims]) if (mesh) coverInstances(mesh);
   }, [built, items, live, selectedId, lifted, motion, onSpot, clock]);
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;

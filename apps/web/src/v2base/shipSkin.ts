@@ -7,7 +7,8 @@ import { FLEET_V2_ASSET_MANIFEST, picture } from '../ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from './kitModels.js';
 
 /** How a ship of one type is drawn for one commander: its own hull, or the skin they wear on that type. */
-export interface ShipDress { model: string; facing: Facing; pose: CraftPose; card: string; icon: string; skin: ShipSkinId | null }
+/** `lod`: the same ship in fewer triangles, as a battle flies it (owner 2026-12-31). */
+export interface ShipDress { model: string; lod: string; facing: Facing; pose: CraftPose; card: string; icon: string; skin: ShipSkinId | null }
 
 /**
  * A COMMANDER'S SKIN WHEREVER THEIR SHIPS ARE (owner 2026-12-16: galaxy, battle, base and the ship cards, and the
@@ -16,14 +17,14 @@ export interface ShipDress { model: string; facing: Facing; pose: CraftPose; car
  */
 export function shipDress(ship: ShipType, skins?: ShipCosmeticEquipment): ShipDress {
   const asset = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]];
-  const plain: ShipDress = { model: asset.model, facing: asset.facing, pose: asset.pose, card: asset.card, icon: asset.icon, skin: null };
+  const plain: ShipDress = { model: asset.model, lod: asset.lodModel, facing: asset.facing, pose: asset.pose, card: asset.card, icon: asset.icon, skin: null };
   const id = skins?.[ship];
   const item = shipCosmeticForHull(ship, id);
   const facing = item?.model ? MODEL_FACING[item.model] : undefined;
   if (!id || !item?.model || !facing) return plain;
   const name = id.replace(/^ship-/, '');
   return {
-    model: item.model, facing, pose: { rotation: [0, 0, 0], height: asset.pose.height },
+    model: item.model, lod: item.lodModel ?? item.model, facing, pose: { rotation: [0, 0, 0], height: asset.pose.height },
     card: picture(`images/ships/skins/${name}.webp`), icon: picture(`images/ships/icons/skins/${name}.webp`), skin: id,
   };
 }

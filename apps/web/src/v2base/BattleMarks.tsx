@@ -1,7 +1,8 @@
 import { useLoader } from '@react-three/fiber';
-import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
+import { memo, useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
+import { uploadFirst } from './instanceUpload.js';
 import { MARK, TRAIL, orderTrail, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
 import type { DrawnMarks } from './replayMoment.js';
 import { MOST_CHOSEN } from './Fleet.js';
@@ -58,7 +59,7 @@ export interface BattleMarksHandle {
   draw: (marks: { fields: readonly FieldMark[]; rings: readonly ChosenRing[]; targets: readonly TargetMark[]; moment?: DrawnMarks | null }, seconds: number) => void;
 }
 
-export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
+export const BattleMarks = memo(function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
   const [chevronMap, targetMap, fallenMap] = useLoader(THREE.TextureLoader, [CHEVRON_TEX, TARGET_TEX, FALLEN_TEX]);
   const parts = useMemo(() => {
     const flatMaterial = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
@@ -148,9 +149,9 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       }
       parts.rings.count = n;
       parts.rims.count = n;
-      parts.rings.instanceMatrix.needsUpdate = true;
-      parts.rims.instanceMatrix.needsUpdate = true;
-      if (parts.rings.instanceColor) parts.rings.instanceColor.needsUpdate = true;
+      uploadFirst(parts.rings.instanceMatrix, n);
+      uploadFirst(parts.rims.instanceMatrix, n);
+      if (parts.rings.instanceColor) uploadFirst(parts.rings.instanceColor, n);
       parts.fallen.forEach((s, i) => {
         const f = moment?.fallen[i];
         s.visible = f !== undefined;
@@ -199,4 +200,4 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       {parts.trail.map((c, i) => <primitive key={`t${String(i)}`} object={c.mesh} />)}
     </>
   );
-}
+});

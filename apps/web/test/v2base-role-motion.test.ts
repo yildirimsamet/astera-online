@@ -68,6 +68,18 @@ describe('role motion', () => {
     }
   });
 
+  it('every gun kicks its ship back a little as it fires, the heavier the gun the more; a healer\'s touch does not (owner 2026-12-31)', () => {
+    const kick = (ship: (typeof SHIP_TYPES)[number]): number => -roleMotion(ship, 0, 1, RECOIL_S, 0).dz;
+    for (const ship of ['SWARM', 'HUNTER', 'SHREDDER', 'BULWARK', 'SHIELD', 'GUARDIAN', 'MIRROR', 'COLOSSUS'] as const) {
+      expect(kick(ship), ship).toBeGreaterThan(0.03);
+      expect(horizontal(roleMotion(ship, 0, 1, RECOIL_S + RECOIL_BACK_S + 0.01, 0)), ship).toBe(0);
+    }
+    expect(kick('SWARM')).toBeLessThan(kick('BULWARK'));
+    expect(kick('BULWARK')).toBeLessThan(kick('LANCER'));
+    expect(kick('COLOSSUS')).toBeGreaterThan(kick('LANCER'));
+    for (const ship of ['REPAIR', 'VORTEX', 'EMP', 'ASSASSIN'] as const) expect(kick(ship), ship).toBeCloseTo(0, 9);
+  });
+
   it('lets a Shield and a Guardian only bob, at 0.6 of the usual bob', () => {
     for (const ship of ['SHIELD', 'GUARDIAN'] as const) {
       const m = roleMotion(ship, 4, 7.3, still, 0);

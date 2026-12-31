@@ -1,3 +1,4 @@
+import type { Renumbering } from './renumber.js';
 import { GRID, type ShipType } from '@astera/rules/base2d';
 import { SHELL_RADIUS, WELL } from '@astera/rules/siege2d';
 import type { CapsuleType } from '@astera/rules/base2d';
@@ -58,8 +59,9 @@ export interface Mote {
   heat: boolean;
   /** A fireball that cools as it lives (white, yellow, red, soot) and whose dim edges eat away (`fireOf`). */
   cool: boolean;
-  /** PLAY its frames once over its life, or hold the first. */
+  /** PLAY its frames once over its life, or hold one (`held`). */
   play: boolean;
+  held?: number;
   /** Parts of its life spent coming in and going out. */
   fade: readonly [number, number];
 }
@@ -130,6 +132,15 @@ const death = (at: At, size: number): Mote[] => [
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.55], color: '#2a2420', glow: 0, heat: true, delay: 0.7, life: 1.1, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
 ];
+/** Burnt ground: warm ash. Black, it read as the shadow of a ship that is not there (review 2026-12-31). */
+const ASH = '#27221f';
+/**
+ * Burnt ground (VFX brief). What happens: a blast on the deck leaves soot where it burned. Asset: one puff of `SMOKE`
+ * (`t-smoke01`) laid flat and black, picked of 5 on the battle's own ground: `SCORCH` (a thread, unseen at 350 px), `SLASH`
+ * (a splat with curls), `DUST` (a disc), both together. Why: a ragged black patch reads as burnt, and hides nothing.
+ */
+const soot = (at: At, size: number, delay: number, life: number, turn: number): Mote =>
+  mote('SMOKE', at, { ground: true, color: ASH, glow: 0, delay, life, size: [size, size], turn, play: false, held: 2 + (Math.floor(Math.abs(turn) * 7) % 4), fade: [0.002, 0.3] });
 /** Dust the landing jets press out from under a hull: eight clumps starting at its edge and rolling away along the ground. */
 const blownOut = ([x, y]: readonly [number, number], bulk: number, delay: number): Mote[] => {
   const seed = turnOf(x, y);
@@ -197,7 +208,7 @@ const muzzle = (gun: At, toward: At, length: number, color: string, delay: numbe
   const d = Math.hypot(toward[0] - gun[0], toward[1] - gun[1]) || 1;
   return mote('MUZZLE', gun, {
     to: [gun[0] + ((toward[0] - gun[0]) / d) * length, gun[1] + ((toward[1] - gun[1]) / d) * length, gun[2]], color, delay,
-    life: 0.07, size: [length * 0.45, length * 0.55], reach: 'BEAM', play: false, glow: 1, fade: [0, 0.6],
+    life: 0.09, size: [length * 0.75, length * 0.4], reach: 'BEAM', play: false, glow: 0.75, fade: [0, 0.7],
   });
 };
 /**
@@ -213,7 +224,7 @@ const muzzle = (gun: At, toward: At, length: number, color: string, delay: numbe
 const hit = (at: At, size: number, delay: number, turn: number): Mote[] => {
   const small = Math.min(1.1, size * 0.75);
   return [
-    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, delay, life: 0.32, size: [small * 1.08, small * 1.08], turn, fade: [0, 0.2] }),
+    mote('HULL', at, { color: '#ff7a2a', heat: true, cool: true, glow: 0.15, delay, life: 0.32, size: [small * 1.08, small * 1.08], turn, fade: [0, 0.2] }),
     ...shards(at, '#ffc98a', 3, small * 1.2, delay, turn),
   ];
 };
@@ -242,7 +253,7 @@ function impactOf(at: At, weight: number, turn: number, scale = 1, bits = true):
   const band = bandOf(weight);
   const size = HIT_SIZE[band] * scale;
   return [
-    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
+    mote('HULL', at, { color: '#ff7a2a', heat: true, cool: true, glow: 0.15, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
     ...(bits ? shards(at, '#ffc98a', HIT_BITS[band], size * 1.1, 0, turn) : []),
   ];
 }
@@ -258,7 +269,7 @@ function plateHitOf(at: At, from: readonly [number, number], weight: number, tur
   const band = bandOf(weight), size = HIT_SIZE[band] * 1.15 * scale, count = HIT_BITS[band] + 1;
   const back = Math.atan2(from[1] - at[1], from[0] - at[0]);
   return [
-    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
+    mote('HULL', at, { color: '#ff7a2a', heat: true, cool: true, glow: 0.15, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
     ...Array.from({ length: count }, (_, i) => {
       const way = back + (i / (count - 1) - 0.5) * 1.7 + Math.sin(turn * 7 + i * 5) * 0.15;
       const far = size * (1.5 + 0.7 * Math.abs(Math.sin(turn * 3 + i * 2.3)));
@@ -361,7 +372,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
         const gun = beside(a, i === 0 ? 0.16 : -0.16);
         return [
           muzzle(gun, b, blast, color, i * 0.07),
-          mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
+          mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.17, 0.17], wide: 5.5, reach: 'ALONG', play: false, fade: [0, 0] }),
         ];
       }),
       ...struck(b, 0.55, 0.12, turn),
@@ -733,31 +744,33 @@ export function cableMotes(cables: readonly Cable[], place: (idx: number) => Pla
 
 /** A Colossus charging: the arc it will sweep (ground angles), where from, how far, and how far through its charge (0–1). */
 export interface Charge { idx: number; x: number; y: number; reach: number; arc: readonly [number, number]; done: number; foe: boolean }
-/** Marks across the far edge of the arc, and along each side of it. */
+/** Marks across the far edge of the arc; from which part of the way out its two sides are drawn; how wide its lines are drawn (tiles). */
 const CHARGE_RIM = 9;
-const CHARGE_SIDE = 6;
+const CHARGE_NEAR = 0.45;
+const CHARGE_LINE = 0.11;
 
 /**
  * A COLOSSUS CHARGES (2026-12-24; VFX brief). What happens: its fire control paints the arc it is about to burn on the
- * deck: hard dashes down both edges and along the far rim, the rim filling from the edge the beam starts at. Asset:
- * `PULSE` dashes (`projectile-energy`) flat on the ground, picked in fx-lab `show=charge` over `BLADE` (teeth that point
- * nowhere), `STREAK` and `TEAR` (soft, they run into one glowing line).
+ * deck: a thin line down both edges and the far rim filling from the edge the beam starts at. Asset: `PULSE`
+ * (`projectile-energy`) flat on the ground, picked in fx-lab `show=charge` over `BLADE` (teeth that point nowhere),
+ * `STREAK` and `TEAR` (soft). One line an edge, its outer half (2026-12-31): as loose dashes, or whole, eight Colossi's arcs crossed into a net.
  * Why: the most dangerous blow in the fight is read before it lands: where, whose, and how soon; get out or break it.
  */
 export function chargeMotes(charges: readonly Charge[], now: number): Held[] {
   return charges.flatMap((c): Held[] => {
-    const color = c.foe ? '#ff5a3c' : OURS;
-    const mark = (angle: number, far: number, along: number, lit: boolean): Held => ({
+    // The sides stay dim, so the rim filling is what the eye goes to.
+    const color = c.foe ? '#ff5a3c' : OURS, side = c.foe ? '#8a3a2e' : '#3a6f8c';
+    const mark = (angle: number, far: number, along: number, long: number, lit: boolean, tone = color): Held => ({
       mote: mote('PULSE', [c.x + Math.cos(angle) * far, c.y + Math.sin(angle) * far, 0.08], {
-        ground: true, color, glow: lit ? 0.6 : 0.2, life: HELD_S, size: [0.24, 0.24], wide: 4.2, turn: -along, play: false, fade: [0, 0],
+        ground: true, color: tone, glow: lit ? 0.6 : 0.2, life: HELD_S, size: [CHARGE_LINE, CHARGE_LINE], wide: long / CHARGE_LINE, turn: -along, play: false, fade: [0, 0],
       }),
       age: 0,
     });
-    const sides = c.arc.flatMap((angle) => Array.from({ length: CHARGE_SIDE }, (_, i) => mark(angle, c.reach * ((i + 1.2) / (CHARGE_SIDE + 0.6)), angle, true)));
+    const sides = c.arc.map((angle) => mark(angle, c.reach * (1 + CHARGE_NEAR) / 2, angle, c.reach * (1 - CHARGE_NEAR), false, side));
     const lit = Math.ceil(c.done * CHARGE_RIM);
     const rim = Array.from({ length: lit }, (_, i) => {
       const angle = c.arc[0] + (c.arc[1] - c.arc[0]) * ((i + 0.5) / CHARGE_RIM);
-      return mark(angle, c.reach, angle + Math.PI / 2, i < lit - 1 || now % 0.2 < 0.12);
+      return mark(angle, c.reach, angle + Math.PI / 2, (c.reach * Math.abs(c.arc[1] - c.arc[0]) / CHARGE_RIM) * 0.86, i < lit - 1 || now % 0.2 < 0.12);
     });
     return [...sides, ...rim];
   });
@@ -771,6 +784,8 @@ export function chargeMotes(charges: readonly Charge[], now: number): Held[] {
  * what order they are struck, reads in one look.
  */
 const SWEEP_STROKES = 22;
+/** How many strokes of it burn at once: a blade whose ships show on either side of it (owner 2026-12-31; at 5 it was a white wall). */
+const SWEEP_HELD = 2.4;
 function sweptOf(m: SiegeMoment, from: At, color: string): Mote[] {
   if (!m.arc) return [];
   const [a0, a1] = m.arc, reach = m.reach ?? 1, time = m.flight ?? 0.8;
@@ -778,17 +793,17 @@ function sweptOf(m: SiegeMoment, from: At, color: string): Mote[] {
     const k = i / (SWEEP_STROKES - 1), angle = a0 + (a1 - a0) * k, delay = time * k * 0.96;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     const nose: At = [from[0] + cos * 0.9, from[1] + sin * 0.9, from[2]], end: At = [from[0] + cos * reach, from[1] + sin * reach, 0.4];
-    const life = (time / SWEEP_STROKES) * 5;
+    const life = (time / SWEEP_STROKES) * SWEEP_HELD;
     const beam = [
-      mote('RAIL', nose, { to: end, color, glow: 0.7, delay, life, size: [3.4, 1.6], reach: 'BEAM', play: false, fade: [0.05, 0.9] }),
-      mote('LINE', nose, { to: end, color: '#ffffff', delay, life: life * 0.35, size: [0.3, 0.2], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
+      mote('RAIL', nose, { to: end, color, glow: 0.7, delay, life, size: [1.6, 0.9], reach: 'BEAM', play: false, fade: [0, 0.6] }),
+      mote('LINE', nose, { to: end, color: '#ffffff', delay, life: life * 0.5, size: [0.24, 0.12], reach: 'BEAM', play: false, fade: [0, 0.5] }),
     ];
     if (i % 3 !== 1) return beam;
     const far = reach * (0.55 + 0.4 * Math.abs(Math.sin(i * 2.3)));
     const burn: At = [from[0] + cos * far, from[1] + sin * far, 0.3];
     return [
       ...beam,
-      mote('SCORCH', [burn[0], burn[1], 0.06], { ground: true, color: '#1c1410', glow: 0, delay, life: 2.6, size: [1.6, 1.6], turn: angle, play: false, fade: [0.02, 0.6] }),
+      soot([burn[0], burn[1], floorAt(burn[0] - GRID.size / 2, burn[1] - GRID.size / 2) + 0.06], 2, delay, 12, angle),
       ...shards(burn, '#ffd9a0', 3, 1.5, delay, angle),
     ];
   }).flat();
@@ -1121,7 +1136,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'SHARE': return sharedOf([x0, y0, h0], [x1, y1, h1], m.foe === true ? HOSTILE : OURS);
     case 'EVADE': return leapOf([x0, y0, h0], bulk, m.foe === true ? HOSTILE : OURS);
     case 'AVENGE': return avengedOf(nose ?? [x0, y0, h0], m.to === undefined && !still ? [x1, y1, h1] : dst ? [x1, y1, h1] : [x0 + 2, y0, h0], bulk);
-    // A dome rises on its own, cell row by cell row (`TauntRings`); a Shield's arc fades in.
+    // A dome comes up on its own, its ring filling (`TauntRings`); a Shield's arc fades in.
     case 'RAISE': return m.dome ? [] : [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
@@ -1147,7 +1162,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
           size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
         }),
         ...dust([dx, dy, floor], bulk * 1.5, 0.46, '#7d7468'),
-        mote('SCORCH', [dx, dy, floor + 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
+        // THE FIELD KEEPS ITS SCARS (owner 2026-12-31; VFX brief). What happens: the wreck melts a crater that glows, cools and
+        // leaves ash. Assets: `CRACK` (Astera's render) hot, over `soot`. Why: late in a battle the ground tells where it was fought.
+        ...(heftOf(ship ?? 'SWARM') === 'LIGHT' ? [] : [mote('CRACK', [dx, dy, floor + 0.08], { ground: true, color: '#ff6a2a', glow: 0.7, delay: 0.46, life: 4.5, size: [bulk * 1.1, bulk * 1.1], turn, play: false, fade: [0.02, 0.9] })]),
+        soot([dx, dy, floor + 0.07], bulk * 2, 0.46, SCAR_S, turn),
       ];
     }
     case 'HERO_ACTIVE':
@@ -1196,6 +1214,27 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   }
 }
 
+/** A round of light is drawn as a tracer (`SiegeFx`): a hot head and a thinning tail. A solid thing in flight, one that gives no light (a rocket, a steel cable), keeps its whole picture. */
+export const isTracer = (m: Mote): boolean => m.reach === 'ALONG' && m.glow > 0;
+
+/**
+ * A SHIP UNDER HEAVY FIRE (review 2026-12-31): ten rounds a second each burst on the hull they hit, and the bursts ran into
+ * one white blob over it. A hull bursts once in this long (s); the rounds between only throw their sparks.
+ */
+const POP_REST_S = 0.22;
+export class HitPops {
+  private readonly at = new Map<number, number>();
+  /** Whether the round that lands on ship `idx` now bursts. */
+  shows(idx: number, now: number): boolean {
+    if (now - (this.at.get(idx) ?? Number.NEGATIVE_INFINITY) < POP_REST_S) return false;
+    this.at.set(idx, now);
+    return true;
+  }
+}
+
+/** How long a lost ship's burn stays on the ground (s): the rest of most battles; the oldest go first when the sheet is full (`MOST`). */
+const SCAR_S = 60;
+
 /**
  * How hard a moment shakes the view, 0–1. Only the big ones (GF-05/06, review C6): a building's fall, a big trap, a
  * Shield's barrier breaking, a Lancer's lance, a Colossus's sweep, a well closing; never the crowd of ordinary shots and losses.
@@ -1214,6 +1253,8 @@ export function shakeOf(m: SiegeMoment): number {
   return m.kind === 'TRAP' && m.by !== 'PULSE_SPRING' ? 0.3 : 0;
 }
 
+/** A round's burst on a hull starts this hot: orange with a yellow core. White-hot it hid the hull it struck (review 2026-12-31). */
+const PLATE_HEAT = 0.68;
 /**
  * How hot a cooling fireball still is and how much of its dim edge is eaten, `t` (0–1) through its life (review 2026-12-15
  * C2). `heat` scales the picture's brightness before the fire ramp (1: as drawn, white-hot core); `erode`: brightness under
@@ -1224,7 +1265,33 @@ export function fireOf(m: Mote, t: number): { heat: number; erode: number } {
   const k = Math.min(1, Math.max(0, t));
   const cooled = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
   const eaten = Math.min(1, Math.max(0, (k - 0.3) / 0.7));
-  return { heat: 1 - 0.6 * cooled * cooled * (3 - 2 * cooled), erode: 0.7 * eaten };
+  return { heat: (m.art === 'HULL' ? PLATE_HEAT : 1) * (1 - 0.6 * cooled * cooled * (3 - 2 * cooled)), erode: 0.7 * eaten };
+}
+
+/** A beam that starts farther than this from the hull that fired (tiles) starts somewhere else: a chain's second leg. */
+const ROOT_NEAR = 2;
+/**
+ * Where a beam starts now: it left a ship at `fired`, which is at `now`; its other end stays where it was aimed. Without
+ * this a Colossus that flew on left its beam behind, as if another ship had fired it (owner 2026-12-31).
+ */
+export function beamRoot(m: Mote, fired: Spot, now: Spot): Mote['from'] {
+  if (m.reach !== 'BEAM' || Math.hypot(m.from[0] - fired.x, m.from[1] - fired.y) > ROOT_NEAR) return m.from;
+  return [m.from[0] + (now.x - fired.x), m.from[1] + (now.y - fired.y), m.from[2] + (now.h - fired.h)];
+}
+type Spot = Readonly<{ x: number; y: number; h: number }>;
+/** The ship some motes left, where it was then. `ends`: once it is gone, what has not begun never does (a Colossus shot down in the middle of its sweep). */
+export interface Rider extends Spot { idx: number; ends: boolean; last?: Spot }
+/** The battle numbered its ships anew: a rider keeps to its own ship, and to none if another took its number. */
+export function renumberRider(r: Rider, moved: Renumbering): void {
+  const to = moved.get(r.idx);
+  if (to !== undefined) r.idx = to;
+  else if ([...moved.values()].includes(r.idx)) r.idx = -1;
+}
+/** Where a rider is now, or was last seen; `gone`, it no longer flies. */
+export function seenAt(r: Rider, place: (idx: number) => Spot | undefined): { at: Spot; gone: boolean } {
+  const now = place(r.idx);
+  if (now) r.last = now;
+  return { at: now ?? r.last ?? r, gone: !now };
 }
 
 /** Where a mote is, `t` (0–1) through its life. */
@@ -1346,20 +1413,24 @@ export function spotMotes(kind: SpotKind, at: At, from: number, to: number, seed
 }
 
 /** A ship as its state is drawn on it: where it flies, how whole it is, whether an EMP has it. */
-export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean; shredded?: boolean }
+export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean; shredded?: boolean; /** Where its nose points: its smoke and fire go the other way. */ yaw?: number }
 /** A mote held on a ship this frame, `age` seconds into its loop. */
 export interface Held { mote: Mote; age: number }
 /** The EMP arc's loop: 16 frames at 24 a second (B1 E5). */
 const ARC_LIFE = 16 / 24;
 const SMOKE_LIFE = 1.4;
 const SPARK_LIFE = 0.5;
+const TONGUE_LIFE = 0.55;
+/** From this much of its health a hurt ship burns. */
+const BURNING = 1 / 3;
 
 /**
  * What a ship is going through, drawn on it while it lasts (savaş kalbi §10.5 lane 3; UI-15: a small ship's state is read
  * from smoke and sparks, not from bars). VFX brief:
  * - Jammed: electricity crawls over the disabled hull, arcs jumping between points (`ARC`, B1 E5, Astera's own render,
  *   looping), so the player sees which ships the EMP has silenced and for how long.
- * - Half its health gone (not a Swarm drone): thin dark smoke rises off the hull (`SMOKE`), the breach venting.
+ * - Half its health gone (not a Swarm drone): dark smoke (`SMOKE`) pours from the breach and is left behind as it flies.
+ * - A third left: the breach burns (`TONGUE`, picked over `FLAME`, a four-armed star), licking astern, the smoke thicker (owner 2026-12-31).
  * - A quarter left: sparks spit from it too (`SPARK`): one more hit.
  * Each ship's loops start at their own point, so a jammed line does not crackle in step.
  */
@@ -1490,9 +1561,22 @@ export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
       out.push({ mote: seams, age: loop(CRACK_LIFE) });
     }
     if (s.ship === 'SWARM' || s.health > 0.5) continue;
-    out.push({
-      mote: mote('SMOKE', [s.x, s.y, s.h + 0.2], { to: [s.x, s.y, s.h + 0.2 + bulk * 0.9], color: '#2a2622', glow: 0, heat: true, life: SMOKE_LIFE, size: [bulk * 0.35, bulk * 0.7], fade: [0.15, 0.5] }),
-      age: loop(SMOKE_LIFE),
+    const astern = s.yaw === undefined ? { x: 0, y: 0 } : { x: -Math.sin(s.yaw), y: -Math.cos(s.yaw) };
+    const breach: At = [s.x + astern.x * bulk * 0.12, s.y + astern.y * bulk * 0.12, s.h + 0.2];
+    const burning = s.health <= BURNING;
+    for (let k = 0; k < (burning ? 2 : 1); k++) out.push({
+      mote: mote('SMOKE', breach, {
+        to: [breach[0] + astern.x * bulk * 1.1, breach[1] + astern.y * bulk * 1.1, breach[2] + bulk * 0.7], color: '#3a3430', glow: 0, heat: true,
+        life: SMOKE_LIFE, size: [bulk * 0.35, bulk * 0.85], turn: phase * Math.PI * 2 + k, fade: [0.12, 0.6],
+      }),
+      age: (loop(SMOKE_LIFE) + k * SMOKE_LIFE / 2) % SMOKE_LIFE,
+    });
+    if (burning) out.push({
+      mote: mote('TONGUE', breach, {
+        to: [breach[0] + astern.x * bulk * 0.35, breach[1] + astern.y * bulk * 0.35, breach[2] + 0.1], color: '#ff8a2a', glow: 0.35, heat: true,
+        life: TONGUE_LIFE, size: [bulk * 0.45, bulk * 0.7], turn: phase * Math.PI * 2, fade: [0.15, 0.4],
+      }),
+      age: loop(TONGUE_LIFE),
     });
     if (s.health > 0.25) continue;
     out.push({ mote: mote('SPARK', [s.x, s.y, s.h + 0.1], { color: '#ffb35a', life: SPARK_LIFE, size: [bulk * 0.4, bulk * 0.6], turn: phase * Math.PI * 2, fade: [0, 0.5] }), age: loop(SPARK_LIFE) });
