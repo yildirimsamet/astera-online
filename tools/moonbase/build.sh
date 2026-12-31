@@ -5,6 +5,7 @@
 # land.py     the land, its roads and sites, its rocks, its light   (once small and bare, then with the colony's shadows)
 # colony.py   the road's walls and bridges, the four sites, the trucks and all that moves, on one painted atlas (Blender)
 # floor.py    the deck's plates
+# relief.py   the battle ground's soft relief
 # pack.py     what the game ships: apps/web/public/assets/v2base/land/, apps/web/src/v2base/moonRoads.generated.ts
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -25,3 +26,4 @@ python3 -I tools/moonbase/land.py "$WORK" "$PX"
 pack rocks
 pack colony
 python3 -I tools/moonbase/pack.py "$WORK"
+python3 -I tools/moonbase/relief.py
