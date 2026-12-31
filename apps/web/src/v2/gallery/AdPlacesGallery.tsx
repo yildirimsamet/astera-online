@@ -38,7 +38,7 @@ function FullEnd({ won }: { won: boolean }) {
       commander={{ hull: 'AKINCI', level: 3, hurt: !won, gained: 140, xp: { now: 340, need: 1_000 }, promotable: false }} deeds={{ SWARM: { dealt: 900, taken: 10, healed: 0, blocked: 0, absorbed: 0, kills: 4 } }}
       story={{ top: { ship: 'SWARM', amount: 2_130 }, blocked: 45, deflected: 0, shrapnel: 0, moment: { tick: 240, team: won ? 'DEFENSE' : 'ATTACK', ship: null, lost: 3, overload: true, by: 'SWARM' } }} onWatchMoment={noop}
       more={<MoreLoot raidId="3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b" />}
-      offer={won && <button type="button" className="share-offer" data-pays><ShareDrone src={SHARE_ART.drone} /><b className="gk-display">Savaşını paylaş</b><GemPrize gems={20} /></button>} onDone={noop} />
+      offer={won && <button type="button" className="share-offer" data-pays><ShareDrone src={SHARE_ART.drone} /><b className="gk-display">Savaşını paylaş</b><GemPrize gems={50} /></button>} onDone={noop} />
   );
 }
 

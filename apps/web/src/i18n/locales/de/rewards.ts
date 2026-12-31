@@ -14,9 +14,7 @@
 export const rewards = {
   empty: 'Keine Belohnungsziele verfügbar',
   emptyHint: 'Lade die Belohnungsliste erneut, um nachzusehen.',
-  summaryReady: "Bereit zum Abholen",
   summaryClaimed: "Abgeholte Stufen",
-  allMilestones: "Alle Stufen",
   eyebrow: 'Aufgaben und Ziele',
   title: 'Belohnungen',
   intro:
@@ -56,18 +54,24 @@ export const rewards = {
     goOn: 'Weiter',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: 'Belohnungsbereiche',
-    daily: 'Täglich',
+    today: 'Heute',
+    boxes: 'Kisten',
     goals: 'Ziele',
+    share: 'Teilen',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '{{count}} Belohnung bereit',
+  stageReady_other: '{{count}} Belohnungen bereit',
+  nextUp: 'Nächstes Ziel',
+  more: { title: 'Mehr verdienen', invite: 'Freund einladen' },
   daily: {
     title: 'Tägliche Aufgaben',
     granted: '+{{alloy}} Legierung · +{{crystal}} Kristall · +{{honor}} Honor',
     resets: 'Erneuert sich in {{time}}',
     about: 'So funktionieren tägliche Aufgaben',
-    fact: 'Jede Aufgabe zahlt einmal pro Tag.',
     rule: 'Es zählt, was du heute tust; der Tag beginnt um 00:00 UTC neu, für alle im selben Moment. Hol dir eine erledigte Aufgabe ab: Die Belohnung kommt ins Lager deiner Hauptstadt, wo sie geplündert werden kann. Ein verpasster Tag kostet dich nichts.',
     jobsRule: 'Es zählt, was du heute tust. Ein Raubzug zählt, wenn der Kampf zu Ende ist, auch wenn du verlierst; nicht, wenn du dich in den ersten 30 Sekunden zurückziehst oder die Flotte ohne Kampf umkehrt. Ein Abbauflug zählt, wenn er am Asteroiden etwas abbaut, eine Sonde, wenn sie startet. Der Tag beginnt um 00:00 UTC für alle neu; eine bis dahin nicht abgeholte Belohnung verfällt. Mehr kostet dich ein verpasster Tag nicht.',
     quests: {
@@ -82,10 +86,7 @@ export const rewards = {
   },
   takeAll: 'Alle nehmen · {{count}}',
   go: 'Los',
-  next: 'Als Nächstes: {{name}} · noch {{count}}',
   openPod: 'Kapsel öffnen',
-  podTask: 'Aufgabe',
-  podPrize: 'Belohnung',
   claimed: 'Abgeholt',
   /** What is still between the player and this tier. Never a scolding. */
   toGo: 'Noch {{count}}',

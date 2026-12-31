@@ -2,7 +2,10 @@ export const ads = {
   watchFor: 'Werbung ansehen: {{reward}} (heute noch {{left}})',
   speedupShort: '−{{minutes}} Min.',
   freeGems: 'Gratis-Edelsteine',
-  freeGemsHow: 'Sieh dir eine Werbung an und erhalte {{gems}} Edelsteine.',
+  /** The shelf of the rewards an ad pays and its key on the HUD (owner 2026-12-31): the word "ad" stays in it. */
+  shelf: 'Werbung ansehen, verdienen',
+  watch: 'Ansehen',
+  openNow: '{{count}} bereit',
   /** The day's rights left, said whole and in one word after "2/3". */
   leftToday: 'Heute noch übrige Werbungen',
   leftShort: 'übrig',

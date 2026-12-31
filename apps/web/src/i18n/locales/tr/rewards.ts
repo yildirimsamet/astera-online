@@ -13,9 +13,7 @@
 export const rewards = {
   empty: 'Gösterilecek ödül hedefi yok',
   emptyHint: 'Kontrol etmek için ödül listesini yeniden yükle.',
-  summaryReady: "Alınabilir ödüller",
   summaryClaimed: "Alınan kademeler",
-  allMilestones: "Tüm kademeler",
   eyebrow: 'Görevler ve hedefler',
   title: 'Ödüller',
   intro:
@@ -55,18 +53,24 @@ export const rewards = {
     goOn: 'Devam',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: 'Ödül bölümleri',
-    daily: 'Günlük',
+    today: 'Bugün',
+    boxes: 'Kutular',
     goals: 'Hedefler',
+    share: 'Paylaş',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '{{count}} ödül hazır',
+  stageReady_other: '{{count}} ödül hazır',
+  nextUp: 'Sıradaki hedef',
+  more: { title: 'Daha fazla kazan', invite: 'Arkadaşını davet et' },
   daily: {
     title: 'Günlük görevler',
     granted: '+{{alloy}} alaşım · +{{crystal}} kristal · +{{honor}} Honor',
     resets: '{{time}} sonra yenilenir',
     about: 'Günlük görevler nasıl işler',
-    fact: 'Her görev günde bir kez ödeme yapar.',
     rule: 'Bugün yaptıkların sayılır; gün 00:00 UTC\'de, herkes için aynı anda yenilenir. Hazır olan görevi al: ödül başkentinin deposuna girer, orada çalınabilir. Kaçırdığın gün hiçbir şey kaybettirmez.',
     jobsRule: 'Bugün yaptıkların sayılır. Baskın, savaşı bitince sayılır; kaybetsen de olur. İlk 30 saniyede çekilirsen veya filon savaşmadan dönerse sayılmaz. Maden uçuşu asteroitten kaynak çıkarınca, sonda yola çıkınca sayılır. Gün 00:00 UTC\'de herkes için yenilenir; o ana kadar almadığın ödül silinir. Kaçırdığın gün başka hiçbir şey kaybettirmez.',
     quests: {
@@ -81,10 +85,7 @@ export const rewards = {
   },
   takeAll: "Tümünü al · {{count}}",
   go: 'Git',
-  next: 'Sıradaki: {{name}} · {{count}} kaldı',
   openPod: 'Kapsülü aç',
-  podTask: 'Görev',
-  podPrize: 'Ödül',
   claimed: 'Alındı',
   /** Kalanı söyler, azarlamaz. */
   toGo: '{{count}} tane kaldı',

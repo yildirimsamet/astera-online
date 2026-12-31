@@ -60,14 +60,13 @@ beforeEach(async () => { await i18n.changeLanguage('en'); });
 afterEach(() => { cleanup(); releaseGems(); });
 
 describe('the doors to the Invites tab (owner 2026-12-23, named so 2026-12-31)', () => {
-  it('stands beside the goals, marked with what waits behind each', () => {
+  it('stands beside the other rooms, marked with what waits behind each', () => {
     const { wrapper } = harness({ claimable: 2, invites: view({ claimable: 1, friends: [line({ state: 'READY' })] }) });
     render(<RewardsScreen commander="Vantage" />, { wrapper });
     const tabs = within(screen.getByRole('tablist'));
-    expect(tabs.queryByRole('tab', { name: /^Daily/ })).toBeNull();
     expect(within(tabs.getByRole('tab', { name: /^Goals/ })).getByText('2')).toBeInTheDocument();
     expect(within(tabs.getByRole('tab', { name: /^Invites/ })).getByText('1')).toBeInTheDocument();
-    expect(tabs.getByRole('tab', { name: /^Goals/ })).toHaveAttribute('aria-selected', 'true');
+    expect(tabs.getByRole('tab', { name: /^Today/ })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(tabs.getByRole('tab', { name: /^Invites/ }));
     expect(screen.getByRole('button', { name: 'Send invite' })).toBeInTheDocument();
   });
@@ -84,7 +83,8 @@ describe('the doors to the Invites tab (owner 2026-12-23, named so 2026-12-31)',
   it('is not there, and nothing is asked, where the server has invites closed', () => {
     const { asked, wrapper } = harness({ open: false });
     render(<RewardsScreen commander="Vantage" initialTab="friends" />, { wrapper });
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^Invites/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Today/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('button', { name: 'Send invite' })).toBeNull();
     expect(asked).not.toContain('/api/v2/referrals');
   });

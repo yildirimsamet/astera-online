@@ -11,7 +11,7 @@ import { haptic } from '../src/lib/haptics.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { AdButton, SpeedupAd } from '../src/ui/AdButton.js';
 import { AdWatchProvider } from '../src/ui/AdWatch.js';
-import { FreeGemsRow, FreeGemsTile } from '../src/screens/FreeGems.js';
+import { FreeGemsTile } from '../src/screens/FreeGems.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
 import { MoreLoot } from '../src/v2base/MoreLoot.js';
 import { machinesOf } from '../src/v2base/machines.js';
@@ -142,7 +142,7 @@ describe('the speedup ad beside a Finish press', () => {
   });
 });
 
-describe('the free gems, on the gem shelf and on the rewards page', () => {
+describe('the free gems on the gem shelf', () => {
   const offer = (over: Partial<AdStatus['placements'][number]> = {}) => {
     vi.mocked(api.ads).mockResolvedValue({ ...status(), placements: [{ id: 'v2.shop_gems', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null, ...over }] });
   };
@@ -178,26 +178,9 @@ describe('the free gems, on the gem shelf and on the rewards page', () => {
     expect(api.openAdTicket).not.toHaveBeenCalled();
   });
 
-  it('has a place of its own on the rewards page: what it pays, the same count, and the same ad', async () => {
-    offer({ remainingToday: 2 });
-    draw(<FreeGemsRow />);
-    const row = await screen.findByRole('article', { name: i18n.t('ads.freeGems') });
-    expect(row).toHaveTextContent('2/3');
-    expect(row).toHaveTextContent(i18n.t('ads.freeGemsHow', { gems: 5 }));
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('ads.watchFor', { reward: '+5 Gems', left: 2 }) }));
-    await waitFor(() => { expect(api.openAdTicket).toHaveBeenCalledWith('v2.shop_gems', {}); });
-  });
-
-  it('stays on the rewards page when spent, its press resting on the wait', async () => {
-    spent();
-    draw(<FreeGemsRow />);
-    expect(await screen.findByRole('article', { name: i18n.t('ads.freeGems') })).toHaveTextContent('0/3');
-    expect(screen.getByRole('button')).toBeDisabled();
-  });
-
   it('draws nothing where no ad can run', () => {
     native.available.mockReturnValue(false);
-    const { container } = draw(<><FreeGemsTile /><FreeGemsRow /></>);
+    const { container } = draw(<FreeGemsTile />);
     expect(container.querySelector('button, article')).toBeNull();
   });
 });

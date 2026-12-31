@@ -14,9 +14,7 @@
 export const rewards = {
   empty: 'No hay objetivos de recompensa disponibles',
   emptyHint: 'Vuelve a cargar la lista de recompensas para comprobarlo.',
-  summaryReady: "Listas para reclamar",
   summaryClaimed: "Hitos reclamados",
-  allMilestones: "Todos los hitos",
   eyebrow: 'Misiones y metas',
   title: 'Recompensas',
   intro:
@@ -56,18 +54,24 @@ export const rewards = {
     goOn: 'Continuar',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: 'Secciones de recompensas',
-    daily: 'Diarias',
+    today: 'Hoy',
+    boxes: 'Cajas',
     goals: 'Metas',
+    share: 'Compartir',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '{{count}} recompensa lista',
+  stageReady_other: '{{count}} recompensas listas',
+  nextUp: 'Próxima meta',
+  more: { title: 'Gana más', invite: 'Invita a un amigo' },
   daily: {
     title: 'Misiones diarias',
     granted: '+{{alloy}} aleación · +{{crystal}} cristal · +{{honor}} Honor',
     resets: 'Se renueva en {{time}}',
     about: 'Cómo funcionan las misiones diarias',
-    fact: 'Cada misión paga una vez al día.',
     rule: 'Cuenta lo que haces hoy; el día vuelve a empezar a las 00:00 UTC, en el mismo instante para todos. Recoge una misión terminada: la recompensa entra en el almacén de tu capital, donde pueden saquearla. Un día perdido no te cuesta nada.',
     jobsRule: 'Cuenta lo que haces hoy. Un asalto cuenta cuando termina la batalla, la ganes o la pierdas; no si te retiras en los primeros 30 segundos o si la flota vuelve sin luchar. Un vuelo de extracción cuenta cuando saca algo de su asteroide, y una sonda cuando sale. El día vuelve a empezar a las 00:00 UTC para todos, y la recompensa que no hayas recogido hasta entonces se pierde. Un día perdido no te cuesta nada más.',
     quests: {
@@ -82,10 +86,7 @@ export const rewards = {
   },
   takeAll: 'Tomar todo · {{count}}',
   go: 'Ir',
-  next: 'Siguiente: {{name}} · faltan {{count}}',
   openPod: 'Abrir la cápsula',
-  podTask: 'Tarea',
-  podPrize: 'Recompensa',
   claimed: 'Recogida',
   /** What is still between the player and this tier. Never a scolding. */
   toGo: 'Faltan {{count}}',

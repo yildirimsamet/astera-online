@@ -102,7 +102,7 @@ type RoundFace =
 
 /** A round button: close, back, help. The face is 36 px, the hit area 44. */
 export function RoundButton({
-  glyph, face, art, label, onPress, tone: look = 'steel', small = false, count = 0, gift = false, urgent = false, lit = false,
+  glyph, face, art, label, onPress, tone: look = 'steel', small = false, count = 0, calm = false, gift = false, urgent = false, lit = false,
 }: RoundFace & {
   label: string;
   onPress: () => void;
@@ -110,6 +110,8 @@ export function RoundButton({
   small?: boolean;
   /** News behind it, in the red of news; nothing at zero. */
   count?: number;
+  /** The count is an offer, not news: in your own teal instead of the red. */
+  calm?: boolean;
   /** What waits behind it is a gift: its picture stands where the count would. */
   gift?: boolean;
   /** Something that cannot wait: the button beats. A count alone never does — a bar that always moves is not read. */
@@ -139,7 +141,7 @@ export function RoundButton({
       {art === undefined
         ? <span key={news.rang} className="gk-round__face">{glyph === undefined ? <span className="gk-round__letters gk-display">{face}</span> : <Glyph id={glyph} />}</span>
         : <img key={news.rang} className="gk-round__art" src={art} alt="" draggable={false} />}
-      {count > 0 && <span className="gk-round__count" aria-hidden="true">{gift ? <img className="gk-round__gift" src={artIconSrc('gift')} alt="" draggable={false} /> : <Dot count={count} />}</span>}
+      {count > 0 && <span className="gk-round__count" {...(calm ? { 'data-calm': '' } : {})} aria-hidden="true">{gift ? <img className="gk-round__gift" src={artIconSrc('gift')} alt="" draggable={false} /> : <Dot count={count} />}</span>}
     </button>
   );
 }

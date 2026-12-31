@@ -199,7 +199,7 @@ describe('tapping an alert', () => {
     ['raid_over', { panel: 'planet', open: 'battle', missionId: raid, planetId: world }],
     ['raided', { panel: 'planet', open: 'log', missionId: raid, planetId: world }],
     // Its gems, or the key that takes the link again, are on the Rewards page.
-    ['battle_share', { panel: 'rewards', planetId: world }],
+    ['battle_share', { panel: 'rewards', stop: 'share', planetId: world }],
   ])('sends %s to where it is dealt with', async (kind, expected) => {
     const opened = vi.fn();
     onPushOpened(opened);

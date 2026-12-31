@@ -2,7 +2,7 @@
    (`--look`), cut out of its 3D model; the presses, plates and words are the kit's. The paintings are neutral steel, so one
    picture serves every look: `luminosity` keeps its light and takes the colour under it. */
 
-/* ── the rooms and the rail ── */
+/* ── the rooms (their rail is the kit's `gk-shoprail`) ── */
 /* a look opens the page at its top, the breath over the tabs with it */
 .gk-shopfront { overflow-x: clip; scroll-margin-top: var(--gk-s3); }
 .gk-shopnav { max-width: 42rem; margin: 0 auto; padding: 0 var(--gk-gutter) var(--gk-s3); }
@@ -45,64 +45,6 @@
   38% { transform: scale(1) rotate(30deg); }
   52%, 100% { transform: scale(0) rotate(70deg); }
 }
-.gk-shoprail {
-  position: sticky;
-  /* over the sheet's own breath above its page, so nothing shows past the rail */
-  top: calc(-1 * var(--gk-s3));
-  z-index: 5;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  max-width: 42rem;
-  margin: 0 auto;
-  padding: 4px 6px 0;
-  background: var(--gk-window);
-  box-shadow: inset 0 -1px 0 var(--gk-metal-edge), 0 6px 10px -6px var(--gk-outline);
-}
-.gk-shoprail__place {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 3px 0 6px;
-  border: 0;
-  background: none;
-  color: var(--gk-ink-3);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.gk-shoprail__place img {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  filter: saturate(0.45) brightness(0.72);
-  transition: transform var(--gk-quick) var(--gk-pop), filter var(--gk-quick) var(--gk-ease);
-}
-.gk-shoprail__place span {
-  font: 700 var(--gk-t-tag) var(--gk-font-display);
-  font-stretch: var(--gk-display-stretch);
-  letter-spacing: 0.02em;
-  line-height: 1.1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.gk-shoprail__place::after {
-  content: '';
-  position: absolute;
-  inset: auto 6px 0;
-  height: 3px;
-  background: var(--gk-action);
-  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 100%, 0 100%);
-  transform: scaleX(0);
-  transition: transform var(--gk-quick) var(--gk-ease);
-}
-.gk-shoprail__place[aria-pressed='true'] { color: var(--gk-ink); }
-.gk-shoprail__place[aria-pressed='true'] img { filter: none; transform: translateY(-1px) scale(1.1); }
-.gk-shoprail__place[aria-pressed='true']::after { transform: none; }
-.gk-shoprail__place:active img { transform: scale(0.92); }
-.gk-shoprail__place:focus-visible { outline: 2px solid var(--gk-self); outline-offset: -2px; }
 
 /* ── the showroom: a look on its stage ── */
 .gk-lookstage {

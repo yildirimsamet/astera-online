@@ -13,15 +13,17 @@ import { ToastProvider } from '../src/ui/Toast.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 
 /**
- * THE REWARDS SHEET IN TWO TABS (owner, 2026-11-24): the day's quests under Daily, the standing goals
- * (milestone ladders and the commander's seven boxes) under Goals. The daily list is reached from its own
- * key on the galaxy, so it opens there; every other way in lands on the goals, as the sheet always did.
+ * THE REWARDS SHEET IN ROOMS (owner 2026-12-31: "Ödüller sayfası baştan sona yeniden… Örn: mağaza sayfası"). A painted rail,
+ * as the shop has. Today is the front: the capsule of everything earned, the day's jobs, the ads, the ways to earn more.
+ * The goals, the week's boxes and the invites each have a room; every way in lands on Today unless a box, or only an
+ * invite, waits.
  */
 const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
-const harness = (opts: { goals?: boolean; daily?: DailyQuests | null; claimable?: number; base?: boolean } = {}) => {
+const harness = (opts: { goals?: boolean; daily?: DailyQuests | null; claimable?: number; base?: boolean; welcome?: object } = {}) => {
   const api = new Api({ fetch: vi.fn() as unknown as typeof globalThis.fetch });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (opts.goals !== false) queries.setQueryData(keys.rewards, { chains: [probeChain], claimable: opts.claimable ?? 2 });
+  if (opts.welcome) queries.setQueryData(keys.welcome, { welcome: opts.welcome });
   if (opts.daily) queries.setQueryData(keys.dailyQuests, opts.daily);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queries}><ApiProvider api={api}><ToastProvider><BaseGameContext.Provider value={opts.base ? game : null}>{children}</BaseGameContext.Provider></ToastProvider></ApiProvider></QueryClientProvider>
@@ -40,86 +42,86 @@ const daily = (...states: ('locked' | 'claimable' | 'claimed')[]): DailyQuests =
   return { day: '2026-11-24', resetsAt: new Date(Date.now() + 5 * 3_600_000), quests, claimable: quests.filter((one) => one.state === 'claimable').length };
 };
 
-beforeEach(async () => { await i18n.changeLanguage('en'); localStorage.removeItem('astera.accordion.rewards'); });
+beforeEach(async () => { await i18n.changeLanguage('en'); });
 afterEach(() => { cleanup(); });
+const tab = (name: RegExp) => screen.getByRole('tab', { name });
+const box = (readyInMs: number) => ({ opened: 2, box: 3, readyAt: new Date(Date.now() + readyInMs), preview: { alloy: 160, crystal: 240 } });
 
-describe('the rewards tabs', () => {
-  it('offers Daily and Goals when the server has a daily list, and opens on the goals', async () => {
+describe('the rooms of the rewards sheet', () => {
+  it('opens on Today, with the capsule over the day\'s jobs, and keeps the goals in a room of their own', async () => {
     const Wrapper = harness({ daily: daily('locked', 'locked', 'locked', 'locked') });
     render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const tabs = within(screen.getByRole('tablist'));
-    expect(tabs.getByRole('tab', { name: /^Goals/ })).toHaveAttribute('aria-selected', 'true');
-    expect(tabs.getByRole('tab', { name: /^Daily/ })).toHaveAttribute('aria-selected', 'false');
-    expect(await screen.findByText('3 / 5')).toBeInTheDocument();
-    expect(screen.queryByTestId('daily-quests')).toBeNull();
-  });
-
-  it('shows the daily list and takes the goals away when Daily is pressed, and back again', async () => {
-    const Wrapper = harness({ daily: daily('locked', 'claimable', 'locked', 'locked') });
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: /^Daily/ }));
-    expect(screen.getByTestId('daily-quests')).toBeInTheDocument();
+    expect(tab(/^Today/)).toHaveAttribute('aria-selected', 'true');
+    const stage = await screen.findByTestId('reward-stage');
+    expect(stage.compareDocumentPosition(screen.getByTestId('daily-quests')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('3 / 5')).toBeNull();
-    expect(screen.getByRole('tab', { name: /^Daily/ })).toHaveAttribute('aria-selected', 'true');
-    await user.click(screen.getByRole('tab', { name: /^Goals/ }));
+    await userEvent.setup().click(tab(/^Goals/));
+    expect(tab(/^Goals/)).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('3 / 5')).toBeInTheDocument();
     expect(screen.queryByTestId('daily-quests')).toBeNull();
+  });
+
+  it('marks each room with what waits in it', () => {
+    const Wrapper = harness({ daily: daily('claimable', 'locked', 'locked', 'locked'), welcome: box(-1000) });
+    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    expect(within(tab(/^Today/)).getByText('1')).toBeInTheDocument();
+    expect(within(tab(/^Goals/)).getByText('2')).toBeInTheDocument();
+    expect(within(tab(/^Boxes/)).getByText('1')).toBeInTheDocument();
+  });
+
+  it('opens on the room it was asked for', async () => {
+    const Wrapper = harness({ daily: daily('claimable') });
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
+    expect(tab(/^Goals/)).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('3 / 5')).toBeInTheDocument();
   });
 
-  it('opens on the daily list when the daily key asked for it', () => {
-    const Wrapper = harness({ daily: daily('locked', 'locked', 'locked', 'locked') });
-    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="daily" /></Wrapper>);
-    expect(screen.getByRole('tab', { name: /^Daily/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('daily-quests')).toBeInTheDocument();
+  it('opens on the boxes while one is ready, and has no such room once the week is over', () => {
+    const Ready = harness({ welcome: box(-1000) });
+    render(<Ready><RewardsScreen commander="Vantage" /></Ready>);
+    expect(tab(/^Boxes/)).toHaveAttribute('aria-selected', 'true');
+    cleanup();
+    const Waiting = harness({ welcome: box(5 * 3_600_000) });
+    render(<Waiting><RewardsScreen commander="Vantage" /></Waiting>);
+    expect(tab(/^Today/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/^Boxes/)).toBeInTheDocument();
+    cleanup();
+    const Over = harness({ welcome: { opened: 7, box: null, readyAt: null, preview: null } });
+    render(<Over><RewardsScreen commander="Vantage" /></Over>);
+    expect(screen.queryByRole('tab', { name: /^Boxes/ })).toBeNull();
   });
 
-  it('marks each tab with what waits behind it', () => {
-    const Wrapper = harness({ daily: daily('claimable', 'locked', 'locked', 'locked') });
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(within(screen.getByRole('tab', { name: /^Daily/ })).getByText('1')).toBeInTheDocument();
-    expect(within(screen.getByRole('tab', { name: /^Goals/ })).getByText('2')).toBeInTheDocument();
-  });
-
-  it('draws no tabs, and the goals as before, when the server has no daily list', async () => {
-    const Wrapper = harness();
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(await screen.findByText('3 / 5')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).toBeNull();
-  });
-
-  it('keeps the daily list when the goals cannot be read', async () => {
+  it('keeps the day\'s jobs when the goals cannot be read, and says so in their place', async () => {
     const Wrapper = harness({ goals: false, daily: daily('locked', 'claimable', 'locked', 'locked') });
-    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="daily" /></Wrapper>);
+    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
     expect(screen.getByTestId('daily-quests')).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('tab', { name: /^Goals/ }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('keeps the player in the room they chose when what waited there is taken', async () => {
+    const Wrapper = harness({ welcome: box(-1000) });
+    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    await userEvent.setup().click(tab(/^Goals/));
+    expect(tab(/^Goals/)).toHaveAttribute('aria-selected', 'true');
   });
 });
 
-/** v2's three small jobs (owner 2026-12-26) stand under the same tab. */
-describe('the Daily tab on the base game', () => {
+/** v2's three small jobs (owner 2026-12-26) stand on the same front. */
+describe('Today on the base game', () => {
   const jobs = (...states: ('locked' | 'claimable' | 'claimed')[]): DailyQuests => {
     const quests = states.map((state, index) => ({ ...quest(['RAID', 'MINE', 'PROBE'][index]!, state), honor: 0 }));
     return { day: '2026-12-26', resetsAt: new Date(Date.now() + 5 * 3_600_000), quests, claimable: quests.filter((one) => one.state === 'claimable').length };
   };
-  it('stands beside the goals, with the rewards that wait on its mark', () => {
+  it('lists the three jobs and marks how many wait', () => {
     const Wrapper = harness({ base: true, daily: jobs('claimable', 'locked', 'claimable') });
     render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(within(screen.getByRole('tab', { name: /^Daily/ })).getByText('2')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^Goals/ }), 'a goal waits as well').toHaveAttribute('aria-selected', 'true');
-  });
-  it('opens first when the only reward waiting is there', () => {
-    const Wrapper = harness({ base: true, claimable: 0, daily: jobs('claimable', 'locked', 'locked') });
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(screen.getByRole('tab', { name: /^Daily/ })).toHaveAttribute('aria-selected', 'true');
+    expect(within(tab(/^Today/)).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByTestId('daily-quests')).getAllByRole('listitem')).toHaveLength(3);
   });
-  it('stays away with no word where the API is one release behind and lists none', async () => {
+  it('shows no list, and says nothing of it, where the API is one release behind', async () => {
     const Wrapper = harness({ base: true, claimable: 0, daily: jobs() });
-    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="daily" /></Wrapper>);
-    expect(await screen.findByText('3 / 5')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /^Daily/ })).toBeNull();
+    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    expect(await screen.findByTestId('reward-stage')).toBeInTheDocument();
     expect(screen.queryByTestId('daily-quests')).toBeNull();
   });
 });

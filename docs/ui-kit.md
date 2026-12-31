@@ -51,7 +51,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | İş | Parça |
 | --- | --- |
 | Ekranın hamlesi | `GameButton`. Tonlar: `action` tek birincil hamle, `steel` sıradan, `self`, `danger` bir şey harcar veya kaybettirir, `ghost`. Bedel `cost`, bekleme `pending` ile verilir. Kilitli düğme gizlenmez; `disabledReason` nedenini söyler. |
-| Kapat, geri, yardım | `RoundButton` (36 px yüz, 44 px hedef). Sheet kapatması kırmızı kalır ama 30 px ve sönüktür; ana hamleden önce göze çarpmaz (owner, 2026-12-22). |
+| Kapat, geri, yardım | `RoundButton` (36 px yüz, 44 px hedef). `calm` sayısı turkuazdır: haber değil teklif (izlenecek reklam); kırmızı sayı yalnız bekleyen ödül ve haber içindir. Sheet kapatması kırmızı kalır ama 30 px ve sönüktür; ana hamleden önce göze çarpmaz (owner, 2026-12-22). |
 | MAX, filtre | `Chip` |
 | Geri alınamayan veya harcayan taahhüt | `GameHold` (`weight` ile) |
 | Menünün kapısı | `Medallion` |
@@ -69,7 +69,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Birkaç konumlu şalter | `Lever` |
 | Sayı veya adet | `Slider` |
 | Bir ayarın birkaç seçeneği | `Choices` |
-| Sekmeler | `GameTabs`. Kilitli sekme ne gerektiğini söyler; sekmelerin genişliği eşittir. Seçili sekme aynı koyu plakada parlak yazı ve altta turkuaz çubuktur. Bir ekranda tek sekme satırı olur. |
+| Sekmeler | `GameTabs`. Kilitli sekme ne gerektiğini söyler; sekmelerin genişliği eşittir. Seçili sekme aynı koyu plakada parlak yazı ve altta turkuaz çubuktur. Bir ekranda tek sekme satırı olur. Bir sayfanın odaları (Mağaza, Ödüller) `rail` ile boyalı ikon rayıdır: her sekme `art` alır, sayı ikonun köşesinde durur, ray kaydırınca üstte kalır |
 | Uzun listeden seçim | `Picker` |
 | Metin girişi | `TextField` |
 | Dil seçimi | `LanguagePicker` |
@@ -141,6 +141,8 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Onur rozeti | `HonorBadge` |
 | Klan amblemi ve seviyesi | `ClanEmblem`, `ClanLevelBadge` |
 | Ödül | `RewardPod`. Ödül açılan bir şeydir. |
+| Bir sayfanın sunduğu şey (günün görevi, izlenecek reklam, başka bir odanın kapısı) | `BayCard`: mağazanın plakası; `look` çeliği aydınlatan renk, `size` üçte bir / yarım / tam satır, `tone` `take` (alınacak), `watch` (reklam), `taken` (bitti). Kartın tamamı tek düğmedir; yapılacak bir şey yoksa `onPress` verilmez |
+| Bir hedefin sıralı ödülleri | `RewardTrack`: bütün basamaklar tek yolda, yol ilerleme kadar dolu; kazanılan basamağın kendisi alma düğmesidir |
 | Bir sıralamanın ilk üçü | `Podium`: boyalı kürsü (`kit/podium.webp`), ortada altın, solda gümüş, sağda bronz. Basamakta gezegen, ad, sonuç ve yerin ödülü durur; boş basamak ödülüyle görünür kalır. `press` verilirse basamağın tamamı tek düğmedir |
 | Bir yerin kazandırdığı Elmas | `GemPrize` (0 ise hiç çizilmez) |
 

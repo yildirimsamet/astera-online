@@ -67,7 +67,7 @@ import { planetView } from '../../../test/fixtures.js';
 import type { AirborneItem } from '../../lib/airborne.js';
 import type { DockBadges } from '../../lib/dock.js';
 import { BellSheet } from '../hud/BellSheet.js';
-import { ChatChip, EventChips, GalaxyReadout, HomeChip, SignalBell } from '../hud/GalaxyCorners.js';
+import { ChatChip, EventChips, GalaxyReadout, GiftChip, HomeChip, HudTools, ShopChip, SignalBell } from '../hud/GalaxyCorners.js';
 import { useToast } from '../../ui/Toast.js';
 import { SignalsFeed } from '../../shell/Signals.js';
 import type { GalaxyEvent, NotificationView } from '../../api/schemas.js';
@@ -94,7 +94,10 @@ import { artIconSrc } from '../../game-ui/index.js';
 import { CosmeticTrialBar } from '../../screens/CosmeticTrialBar.js';
 import { ShopierPayButton, ShopierProgress } from '../../screens/ShopierCheckout.js';
 import { Api } from '../../api/client.js';
-import { ApiProvider } from '../../api/context.js';
+import { ApiProvider, useApi } from '../../api/context.js';
+import { settleDoc, starterBase } from '@astera/rules/base2d';
+import { AdWatchProvider } from '../../ui/AdWatch.js';
+import { WatchChip } from '../../ui/WatchChip.js';
 import { MenuPanel } from '../../shell/MenuPanel.js';
 import { LeaderboardScreen } from '../../screens/LeaderboardScreen.js';
 import { SeasonArchiveScreen } from '../../screens/SeasonArchiveScreen.js';
@@ -119,7 +122,7 @@ import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { BUNDLE_TRY_KURUS, EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, WELCOME_WEEK, cosmeticTryKurus, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { BUNDLE_TRY_KURUS, EXTRA_COSMETIC_IDS, GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, V2_REWARD_CHAINS, WELCOME_WEEK, cosmeticTryKurus, v2WelcomeBox, welcomeBox, type CosmeticId, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
@@ -1239,16 +1242,25 @@ function welcomeApi(): Api {
   return api;
 }
 
+/** A base two hours into its day, its refinery rising for another fifty minutes: what the ads' shelf reads. */
+function galleryBase() {
+  const now = Date.now();
+  const doc = settleDoc(starterBase(now - 2 * 3_600_000), now);
+  const buildings = [...doc.econ.buildings, { id: 'ref1', type: 'ALLOY_REFINERY', level: 1, upgradeEndsAt: now + 50 * 60_000 }, { id: 'ext1', type: 'CRYSTAL_EXTRACTOR', level: 3 }];
+  return { km: 4, trophies: 120, shieldUntil: null, guardUntil: null, empUntil: null, planetId: 'p1', version: 1, serverNow: now, doc: { ...doc, econ: { ...doc.econ, buildings, resources: { ALLOY: 400, CRYSTAL: 300, DEUTERIUM: 0 } }, placed: { ...doc.placed, ref1: { x: 24, y: 16 }, ext1: { x: 24, y: 22 } } } };
+}
+
 function GalleryRewards({ state }: { state: string }) {
   const { t } = useTranslation();
   const v2 = new URLSearchParams(window.location.search).get('game') === 'v2';
-  const [api] = useState(welcomeApi);
+  const device = useApi();
+  const [api] = useState(() => Object.assign(welcomeApi(), { ads: device.ads }));
   const [client] = useState(() => {
     const next = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    const chains = REWARD_CHAINS.map((chain) => {
-      const progress = state === 'complete' ? 999 : chain.id === 'PROBE' ? 3 : chain.id === 'CORE' ? 4 : chain.id === 'SOCIAL' ? 0 : 1;
+    const chains = (v2 ? V2_REWARD_CHAINS : REWARD_CHAINS).map((chain) => {
+      const progress = state === 'complete' ? 999 : state === 'none' ? 0 : chain.id === 'PROBE' ? 3 : chain.id === 'CORE' ? 4 : chain.id === 'SOCIAL' ? 0 : 1;
       return { ...chain, progress, tiers: chain.tiers.map((tier, index) => ({
-        id: `${chain.id}:${String(tier.goal)}`, goal: tier.goal, alloy: tier.reward.alloy, crystal: tier.reward.crystal,
+        id: `${chain.id}:${String(tier.goal)}`, goal: tier.goal, alloy: tier.reward.alloy, crystal: tier.reward.crystal, deuterium: tier.reward.deuterium, gems: 'gems' in tier ? tier.gems : 0,
         state: state === 'complete' ? 'claimed' : state === 'ready' && chain.id === 'SOCIAL' ? 'claimable'
           : chain.id !== 'SOCIAL' && progress >= tier.goal ? index === 0 && chain.id === 'CORE' ? 'claimed' : 'claimable' : 'locked',
       })) };
@@ -1257,16 +1269,33 @@ function GalleryRewards({ state }: { state: string }) {
     next.setQueryData(keys.planet, planetView({}, { alloy: 5500, crystal: 2500 }));
     next.setQueryData(keys.welcome, galleryWelcome());
     next.setQueryData(keys.dailyQuests, galleryDailyQuests());
+    if (v2) {
+      next.setQueryData(keys.v2Base, galleryBase());
+      next.setQueryData(keys.authCapabilities, { engineMode: 'v2', referrals: true });
+      next.setQueryData(keys.referrals, { code: 'KH7PQ2XM', taken: 0, claimable: 0, canAccept: false, friends: [], invite: null });
+    }
     return next;
   });
   // `?view=rewards-welcome&game=v2`: the board as the base opens it, in its own dialog.
   if (state === 'welcome') return <QueryClientProvider client={client}><ApiProvider api={api}><BaseGameContext.Provider value={GALLERY_BASE_GAME}>
     <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')} detents={['fit']} placement="dialog" onClose={noop}><WelcomeWeek titled={false} /></Sheet>
   </BaseGameContext.Provider></ApiProvider></QueryClientProvider>;
-  const panel = <QueryClientProvider client={client}><BaseGameContext.Provider value={v2 ? GALLERY_BASE_GAME : null}><div className="[--v2-top-h:3rem]"><Sheet detents={['full']} kit={{ art: artIconSrc('gift') }} title={t('rewards.title')} eyebrow={t('rewards.eyebrow')} onClose={noop}>
-    <RewardsScreen commander="Samet_The_Long_Commander_Name" initialTab={new URLSearchParams(window.location.search).get('tab') === 'daily' ? 'daily' : 'goals'} />
+  const room = (['today', 'boxes', 'goals', 'friends', 'watch'] as const).find((id) => id === new URLSearchParams(window.location.search).get('tab'));
+  const panel = <QueryClientProvider client={client}><BaseGameContext.Provider value={v2 ? GALLERY_BASE_GAME : null}><div className="[--v2-top-h:3rem]"><Sheet detents={['full']} bleed kit={{ art: artIconSrc('gift') }} title={t('rewards.title')} eyebrow={t('rewards.eyebrow')} onClose={noop}>
+    <AdWatchProvider><RewardsScreen commander="Samet_The_Long_Commander_Name" onGo={noop} {...(room ? { initialTab: room } : {})} /></AdWatchProvider>
   </Sheet></div></BaseGameContext.Provider></QueryClientProvider>;
   return v2 ? <ApiProvider api={api}>{panel}</ApiProvider> : panel;
+}
+
+/** `?view=hud-tools&ads=1`: the round keys of the base's corner, the ads' own among them (`&waiting=3` rewards ready). */
+function GalleryHudTools() {
+  const device = useApi();
+  const [client] = useState(() => { const next = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); next.setQueryData(keys.v2Base, galleryBase()); return next; });
+  return <QueryClientProvider client={client}><ApiProvider api={device}><BaseGameContext.Provider value={GALLERY_BASE_GAME}>
+    <div className="relative h-dvh bg-v2-void"><div data-hud-tour="tools" className="absolute right-2 top-16"><HudTools label="tools">
+      <ShopChip onOpen={noop} /><GiftChip waiting={Number(new URLSearchParams(window.location.search).get('waiting') ?? 0)} onOpen={noop} /><WatchChip onOpen={noop} /><SignalBell unseen={2} urgent={false} onOpen={noop} />
+    </HudTools></div></div>
+  </BaseGameContext.Provider></ApiProvider></QueryClientProvider>;
 }
 
 /** `&daily=mixed|fresh|done`: the day's four quests — one ready, one taken, two to do; none done; all taken. With `&game=v2` the day's three jobs. */
@@ -1546,6 +1575,7 @@ function Views({ view }: { view: string }) {
   if (view === 'chat' || view.startsWith('chat-')) return <GalleryChat view={view} />;
   if (view.startsWith('invites')) return <GalleryInvites view={view} />;
   if (view === 'feedback' || view.startsWith('announcements')) return <GalleryCommunity view={view} />;
+  if (view === 'hud-tools') return <GalleryHudTools />;
   if (view.startsWith('rewards')) return <GalleryRewards state={view.replace('rewards-', '')} />;
   if (view === 'landing-rewards' || view === 'landing-rewards-box') return <GalleryLandingRewards tiers={view === 'landing-rewards'} />;
   // The Komutan gemisi hangar; the camera mocks `/arena/hangar` with each state it photographs.

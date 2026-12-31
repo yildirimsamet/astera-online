@@ -385,7 +385,7 @@ describe('one resource snapshot per owned world', () => {
     render(<ToastProvider><Readings /><RewardsScreen commander="Samet" /></ToastProvider>, { wrapper });
     await userEvent.click(screen.getByRole('button', { name: 'Colony' }));
     await waitFor(() => { expect(screen.getByLabelText('header')).toHaveTextContent('"id":"colony"'); });
-    expect(screen.queryByText(/nothing is lost/i) !== null).toBe(overflow);
+    expect(screen.queryByRole('button', { name: /nothing is lost/i }) !== null).toBe(overflow);
   });
 
   it('does not let a stale list response overwrite an authoritative collection', async () => {

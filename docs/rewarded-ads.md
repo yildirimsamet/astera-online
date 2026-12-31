@@ -29,6 +29,14 @@ Mekanik için kesin kaynak kod ve testlerdir: `packages/rules/src/ads.ts`, `apps
 Haklar biriktirilmez, sayılır: `ad_watches.verified_at` satırlarından saf `adAllowance` ile hesaplanır.
 SSV, biletin verilişinden sonraki 60 dk içinde gelirse kabul edilir; izlenmiş reklam yanmaz.
 
+## Oyuncu reklamı nerede görür (owner, 2026-12-31)
+
+Fark edilir ama itmez: bir düğme ve bir raf. Kendiliğinden açılan pencere, yanıp sönen işaret veya kırmızı sayı yoktur.
+
+- **HUD düğmesi** (`ui/WatchChip.tsx`): sağ üstteki düğmeler arasında, üs ekranında ve galakside. Turkuaz sayı şimdi izlenebilecek ödül sayısıdır; Ödüller'i reklam rafında açar. Günün hakkı bitince, KM 2'den önce ve eğitimde görünmez.
+- **Ödüller › Bugün rafı** (`screens/WatchShelf.tsx`): Elmas, 1 saatlik üretim, en yakın bitecek işten 30 dk. Ne kazanılacağı ve kalan hak karttadır; bekleme sırasında kart yerinde kalır ve süresini söyler. Depolar doluysa üretim, hızlanacak iş yoksa 30 dk kartı çizilmez.
+- Hangi tekliflerin açık olduğunu tek yer bilir: `ui/watchOffers.ts`. Bağlam içindeki düğmeler (inşaat, depo, akın sonu) ve mağazanın karesi yerindedir.
+
 ## Yeni bir izle → kazan eklemek
 
 1. `packages/rules/src/ads.ts`: `AD_PLACEMENT_IDS` ve `AD_PLACEMENTS` satırı (`perDay`, `cooldownMs`, `testOnly: false`). Kural testi.

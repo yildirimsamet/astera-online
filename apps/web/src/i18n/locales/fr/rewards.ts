@@ -15,9 +15,7 @@
 export const rewards = {
   empty: 'Aucun objectif de récompense disponible',
   emptyHint: 'Recharge la liste des récompenses pour vérifier.',
-  summaryReady: "À récupérer",
   summaryClaimed: "Paliers récupérés",
-  allMilestones: "Tous les paliers",
   eyebrow: "Missions et objectifs",
   title: "Récompenses",
   intro:
@@ -55,18 +53,24 @@ export const rewards = {
     goOn: 'Continuer',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: 'Sections des récompenses',
-    daily: 'Du jour',
+    today: 'Du jour',
+    boxes: 'Caisses',
     goals: 'Objectifs',
+    share: 'Partage',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '{{count}} récompense prête',
+  stageReady_other: '{{count}} récompenses prêtes',
+  nextUp: 'Prochain objectif',
+  more: { title: 'Gagner plus', invite: 'Invite un ami' },
   daily: {
     title: 'Missions du jour',
     granted: '+{{alloy}} alliage · +{{crystal}} cristal · +{{honor}} Honor',
     resets: 'Renouvelées dans {{time}}',
     about: 'Comment fonctionnent les missions du jour',
-    fact: 'Chaque mission paie une fois par jour.',
     rule: 'Ce que tu fais aujourd\'hui compte ; la journée repart à 00:00 UTC, au même instant pour tous. Récupère une mission terminée : la récompense va dans l\'entrepôt de ta capitale, où elle peut être pillée. Un jour manqué ne te coûte rien.',
     jobsRule: 'Ce que tu fais aujourd\'hui compte. Un raid compte quand le combat est terminé, gagné ou perdu ; pas si tu te retires dans les 30 premières secondes ou si la flotte rentre sans combattre. Un vol de minage compte quand il extrait quelque chose de son astéroïde, une sonde quand elle part. La journée repart à 00:00 UTC pour tous, et une récompense non récupérée d\'ici là est perdue. Un jour manqué ne te coûte rien d\'autre.',
     quests: {
@@ -81,10 +85,7 @@ export const rewards = {
   },
   takeAll: 'Tout prendre · {{count}}',
   go: 'Y aller',
-  next: 'Ensuite : {{name}} · encore {{count}}',
   openPod: 'Ouvrir la capsule',
-  podTask: 'Mission',
-  podPrize: 'Récompense',
   claimed: "Récupérée",
   /** Indique ce qu’il reste, sans réprimander. */
   toGo: "Encore {{count}}",

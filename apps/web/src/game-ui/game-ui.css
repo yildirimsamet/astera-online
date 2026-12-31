@@ -444,8 +444,6 @@
   border-top-color: var(--gk-ink);
   animation: gk-spin 700ms linear infinite;
 }
-/* The day's free gems on the rewards page (owner 2026-12-22): a goal's card with its gem where the mark stands. */
-.gk-freegems .gk-reward__mark img { width: 34px; height: 34px; object-fit: contain; }
 /* A rewarded ad's window (owner 2026-12-22): a wait with its own mark inside the turning ring, then the prize dropping in. */
 .gk-adwin { display: grid; justify-items: center; gap: var(--gk-s3); padding: var(--gk-s3) 0 var(--gk-s1); text-align: center; }
 .gk-adwin .gk-copy { margin: 0; text-wrap: balance; }
@@ -592,6 +590,8 @@
 /* Something that cannot wait beats on, over the swing. */
 .gk-round[data-urgent] .gk-round__face,
 .gk-round[data-urgent] .gk-round__art,
+/* An offer, not news: the count in your own teal. */
+.gk-round__count[data-calm] .gk-dot { background: linear-gradient(180deg, var(--gk-self), var(--gk-self-lo)); color: var(--gk-outline); }
 .gk-round[data-urgent] .gk-round__count {
   transform-origin: 50% 50%;
   animation: gk-round-beat 1.2s var(--gk-ease) infinite;
@@ -6217,10 +6217,10 @@ html:lang(ja) .gk-tab {
   animation: gk-pod-breathe 2.6s ease-in-out infinite;
   pointer-events: none;
 }
-.gk-pod__body {
-  position: relative;
-  width: 151px;
-  height: 151px;
+.gk-pod__press {
+  display: grid;
+  justify-items: center;
+  gap: var(--gk-s2);
   padding: 0;
   border: 0;
   border-radius: 28px;
@@ -6228,12 +6228,17 @@ html:lang(ja) .gk-tab {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.gk-pod__press:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 4px; }
+.gk-pod__press[aria-disabled='true'] { cursor: default; }
+.gk-pod__body {
+  position: relative;
+  width: 151px;
+  height: 151px;
   animation: gk-float 2.6s ease-in-out infinite;
   transition: scale var(--gk-press) var(--gk-ease);
 }
-.gk-pod__body:active:not([aria-disabled='true']) { scale: 0.94; }
-.gk-pod__body:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 4px; }
-.gk-pod__body[aria-disabled='true'] { cursor: default; }
+.gk-pod__press:active:not([aria-disabled='true']) .gk-pod__body { scale: 0.94; }
 .gk-pod__art {
   position: absolute;
   inset: 0;
@@ -15434,7 +15439,7 @@ button.gk-fact__head:active .gk-fact__line {
 .gk-signal__courier .gk-sub { white-space: nowrap; }
 .gk-signal__courier > .gk-btn { margin-left: auto; }
 
-/* ── the reward panel (G6, C34): the next payout a pod to open, every goal a cut plate ── */
+/* ── the reward panel (G6, C34): every goal a cut plate with its prizes along one road; the page's stage and shelves are screens/rewards.css ── */
 
 .gk-rewards {
   display: grid;
@@ -15443,11 +15448,7 @@ button.gk-fact__head:active .gk-fact__line {
   color: var(--gk-ink);
 }
 .gk-rewards--state { padding-top: var(--gk-s3); }
-/* Under the tabs the goals and the daily list stand in one panel: the panel's own padding is not doubled. */
-.gk-rewards--tabs > [role='tabpanel'] > .gk-rewards { padding: 0; }
 .gk-rewards__ghost { height: 83px; opacity: 0.6; }
-.gk-rewards__pod { display: grid; justify-items: center; }
-.gk-rewards__sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gk-rewards__list { display: grid; gap: var(--gk-s3); }
 .gk-reward {
   display: grid;
@@ -15461,30 +15462,7 @@ button.gk-fact__head:active .gk-fact__line {
   align-items: start;
   gap: var(--gk-s3);
 }
-.gk-reward__mark {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 1px solid var(--gk-metal-edge);
-  border-radius: var(--gk-r-sm);
-  background: var(--gk-void);
-  color: var(--gk-ink-3);
-}
-.gk-reward__mark[data-on] {
-  border-color: color-mix(in srgb, var(--gk-self) 55%, transparent);
-  color: var(--gk-self);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--gk-self) 25%, transparent);
-}
-.gk-reward__mark .gk-glyph { width: 20px; height: 20px; }
 .gk-reward__words { display: grid; gap: 3px; min-width: 0; }
-.gk-reward__titleline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px var(--gk-s2);
-}
 .gk-reward__name {
   margin: 0;
   font-size: var(--gk-t-lead);
@@ -15502,63 +15480,6 @@ button.gk-fact__head:active .gk-fact__line {
   line-height: 1.35;
   color: var(--gk-ink-2);
 }
-.gk-reward__steps {
-  display: flex;
-  gap: 3px;
-  margin-top: 5px;
-}
-.gk-reward__steps > span {
-  flex: 1;
-  height: 5px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--gk-ink) 12%, transparent);
-}
-.gk-reward__steps > span[data-state='claimed'] { background: var(--gk-self); }
-.gk-reward__steps > span[data-state='claimable'] {
-  background: color-mix(in srgb, var(--gk-self) 40%, transparent);
-  box-shadow: 0 0 0 1px var(--gk-self);
-}
-.gk-reward__tiers { display: grid; margin: 0; }
-.gk-reward__tier {
-  display: grid;
-  gap: 5px;
-  padding: var(--gk-s2) var(--gk-s3);
-}
-.gk-reward__tier + .gk-reward__tier { border-top: 1px solid color-mix(in srgb, var(--gk-glass-edge) 90%, transparent); }
-.gk-reward__tier[data-state='claimed'] { color: var(--gk-ink-3); }
-.gk-reward__tier[data-state='claimed'] .gk-cost { opacity: 0.55; }
-.gk-reward__tierline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px var(--gk-s2);
-}
-.gk-reward__target { font-size: var(--gk-t-body); }
-.gk-reward__state {
-  font-size: var(--gk-t-small);
-  font-weight: 700;
-  color: var(--gk-ink-2);
-}
-.gk-reward__state[data-on] { color: var(--gk-self); }
-.gk-reward__reach { display: block; }
-.gk-reward__fold {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gk-s2);
-  padding: 0 var(--gk-s1);
-  font-size: var(--gk-t-small);
-  font-weight: 700;
-  color: var(--gk-ink-2);
-  -webkit-tap-highlight-color: transparent;
-}
-.gk-reward__fold:active { color: var(--gk-ink); }
-.gk-reward__fold:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
-.gk-reward__fold .gk-glyph { width: 14px; height: 14px; }
-.gk-reward__foldcount { margin-left: var(--gk-s2); color: var(--gk-ink-3); }
-.gk-reward__prize { padding: var(--gk-s3); font-size: var(--gk-t-lead); }
 .gk-reward__how { display: grid; gap: var(--gk-s2); }
 .gk-reward__step {
   display: grid;
@@ -17708,42 +17629,8 @@ html[data-hud-stage="2"] [data-dock] {
 
 /* ── E5 (owner review 2026-11-16, items 13–14): the pod's light is not boxed in, and it says what it holds ── */
 /* the pod clipped on both axes, so the turning burst stopped at a square edge; it now spills upward
-   and clips only sideways, at the full row's width rather than the pod's own */
+   and clips only sideways */
 .gk-pod { overflow: visible; overflow-x: clip; }
-.gk-rewards__pod .gk-pod { justify-self: stretch; }
-.gk-rewards__podname {
-  justify-self: stretch;
-  display: grid;
-  gap: 6px;
-  padding: 9px 13px;
-  margin-bottom: 4px;
-}
-.gk-rewards__podrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gk-s3);
-}
-.gk-rewards__podkey {
-  color: var(--gk-ink-2);
-  flex: none;
-}
-.gk-rewards__podval {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--gk-t-body);
-  font-weight: 700;
-  color: var(--gk-ink);
-  text-align: right;
-}
-.gk-rewards__podval .gk-glyph {
-  width: 15px;
-  height: 15px;
-  color: var(--gk-self);
-  flex: none;
-}
-
 /* ── the monument sheet (owner 2026-11-17): the monument beside its facts, three pages, the flight on four plates ── */
 .gk-mon__facts {
   grid-template-columns: 76px minmax(0, 1fr);
@@ -20509,9 +20396,6 @@ button.gk-partrow__face:active img { transform: translateY(1px); }
 .gk-result__fleethead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; width: 100%; }
 .gk-result__fleethead > b { font-size: var(--gk-t-body); color: var(--gk-ink); }
 
-/* G-16: what waits is taken from under the title, wherever the list stands. */
-.gk-rewards__all { position: sticky; top: calc(-1 * var(--gk-s3)); z-index: 3; padding-block: 4px; background: var(--gk-window); }
-
 /* G-17: the way out keeps its red, a step quieter and smaller than the page's own press; the 44 px it answers in stays. */
 .gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face,
 .gk-skin [data-sheet-close].gk-round .gk-round__face,
@@ -20834,3 +20718,251 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-ccard__outcome[data-won='false'] { color: var(--gk-warn); }
 .gk-ccard__outcome .gk-glyph { width: 14px; height: 14px; }
 .gk-ccard__outcome .gk-stars__star { width: 17px; height: 17px; }
+
+/* ── the painted rail (owner 2026-12-24, the shop's; 2026-12-31, any page's rooms: `GameTabs rail`) ── */
+.gk-shoprail {
+  position: sticky;
+  /* over the sheet's own breath above its page, so nothing shows past the rail */
+  top: calc(-1 * var(--gk-s3));
+  z-index: 5;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 4px 6px 0;
+  background: var(--gk-window);
+  box-shadow: inset 0 -1px 0 var(--gk-metal-edge), 0 6px 10px -6px var(--gk-outline);
+}
+.gk-shoprail__place {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 3px 0 6px;
+  border: 0;
+  background: none;
+  color: var(--gk-ink-3);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-shoprail__place img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: saturate(0.45) brightness(0.72);
+  transition: transform var(--gk-quick) var(--gk-pop), filter var(--gk-quick) var(--gk-ease);
+}
+.gk-shoprail__place > span:not(.gk-dot) {
+  font: 700 var(--gk-t-tag) var(--gk-font-display);
+  font-stretch: var(--gk-display-stretch);
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.gk-shoprail__place::after {
+  content: '';
+  position: absolute;
+  inset: auto 6px 0;
+  height: 3px;
+  background: var(--gk-action);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 100%, 0 100%);
+  transform: scaleX(0);
+  transition: transform var(--gk-quick) var(--gk-ease);
+}
+.gk-shoprail__place:is([aria-pressed='true'], [aria-selected='true']) { color: var(--gk-ink); }
+.gk-shoprail__place:is([aria-pressed='true'], [aria-selected='true']) img { filter: none; transform: translateY(-1px) scale(1.1); }
+.gk-shoprail__place:is([aria-pressed='true'], [aria-selected='true'])::after { transform: none; }
+.gk-shoprail__place:active img { transform: scale(0.92); }
+.gk-shoprail__place:focus-visible { outline: 2px solid var(--gk-self); outline-offset: -2px; }
+.gk-shoprail__place > .gk-dot { position: absolute; top: 1px; left: calc(50% + 9px); }
+
+/* ── a picture card in a lit bay (owner 2026-12-31): the shop's plate for anything a page offers. `--look` lights the steel. ── */
+.gk-baycard {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 158px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gk-ink);
+  text-align: left;
+  isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--gk-press) ease-out;
+}
+button.gk-baycard { cursor: pointer; }
+.gk-baycard::before,
+.gk-baycard::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--look) 85%, transparent), color-mix(in srgb, var(--look) 30%, var(--gk-metal-edge)));
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+.gk-baycard::after {
+  inset: 1px;
+  background:
+    linear-gradient(180deg, transparent 26%, color-mix(in srgb, var(--gk-void) 84%, transparent) 72%),
+    color-mix(in srgb, var(--look) 60%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') center 66% / 210% auto no-repeat;
+  background-blend-mode: normal, luminosity;
+}
+.gk-baycard__stand { position: relative; display: block; min-height: 0; }
+.gk-baycard__stand img {
+  position: absolute;
+  inset: 8px 6px 2px;
+  width: calc(100% - 12px);
+  height: calc(100% - 10px);
+  object-fit: contain;
+  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--gk-outline) 75%, transparent));
+  transition: transform var(--gk-quick) var(--gk-pop);
+}
+.gk-baycard__words { display: grid; gap: 4px; min-width: 0; padding: 0 7px 6px; }
+.gk-baycard__name {
+  font-size: var(--gk-t-small);
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px var(--gk-outline);
+  overflow-wrap: anywhere;
+}
+.gk-baycard__words .gk-cost { flex-wrap: wrap; gap: 1px 6px; font-size: var(--gk-t-small); }
+.gk-baycard__words .gk-cost__part { gap: 2px; font-weight: 700; }
+.gk-baycard__words .gk-cost__part img { width: 15px; height: 15px; }
+.gk-baycard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 27px;
+  margin: 0 1px 1px;
+  padding: 0 8px 0 10px;
+  background: color-mix(in srgb, var(--gk-outline) 62%, transparent);
+  font: 700 var(--gk-t-small)/1 var(--gk-font-display);
+  font-stretch: var(--gk-display-stretch);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.gk-baycard__foot .gk-glyph { flex: none; width: 12px; height: 12px; }
+/* something to pick up: the foot is a key in your own colour, its corner cut with the plate's */
+.gk-baycard[data-tone='take']::before { background: var(--gk-self); }
+.gk-baycard[data-tone='take']::after { inset: 2px; }
+.gk-baycard[data-tone='take'] .gk-baycard__foot {
+  justify-content: center;
+  margin: 0;
+  background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 45%, var(--gk-self-lo));
+  color: var(--gk-outline);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+/* an ad to play: the play mark and its word in teal over the dark strip, the day's rights across from them */
+.gk-baycard[data-tone='watch'] .gk-baycard__foot { justify-content: flex-start; background: color-mix(in srgb, var(--gk-self-lip) 82%, transparent); color: var(--gk-self-hi); }
+.gk-baycard[data-tone='taken'] .gk-baycard__foot { justify-content: center; color: var(--gk-ink-2); }
+.gk-baycard[data-tone='taken']::before { background: var(--gk-metal-edge); }
+.gk-baycard[data-tone='taken'] :is(.gk-baycard__stand, .gk-baycard__words) { opacity: 0.45; }
+.gk-baycard:disabled { cursor: default; }
+.gk-baycard:disabled .gk-baycard__stand img { filter: brightness(0.6) saturate(0.6); }
+.gk-baycard:disabled .gk-baycard__foot { background: color-mix(in srgb, var(--gk-outline) 62%, transparent); color: var(--gk-ink-2); }
+button.gk-baycard:active:not(:disabled) { transform: scale(0.97); }
+button.gk-baycard:active:not(:disabled) .gk-baycard__stand img { transform: scale(1.07); }
+.gk-baycard:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 1px; }
+.gk-baycard[aria-busy] .gk-baycard__foot > .gk-glyph:first-child { animation: gk-spin 700ms linear infinite; }
+.gk-baycard[data-size='half'] { min-height: 142px; }
+/* wide: the thing fills the right, its words and foot stand at the left */
+.gk-baycard[data-size='wide'] { min-height: 118px; }
+.gk-baycard[data-size='wide'] .gk-baycard__stand img { inset: 4px 4px auto 44%; width: calc(56% - 4px); height: 108px; }
+.gk-baycard[data-size='wide']::after { background-size: auto, 120% auto; background-position: center, center 72%; }
+.gk-baycard[data-size='wide'] .gk-baycard__name { font-size: var(--gk-t-title); }
+.gk-baycard[data-size='wide'] .gk-baycard__words { width: 56%; }
+.gk-baycard[data-size='wide'] .gk-baycard__words .gk-cost__part { font-size: var(--gk-t-number); }
+.gk-baycard[data-size='wide'] .gk-baycard__words .gk-cost__part img { width: 21px; height: 21px; }
+.gk-baycard[data-size='wide'] .gk-baycard__foot { justify-self: start; gap: 8px; min-height: 30px; margin: 0 0 9px 7px; padding: 0 18px 0 11px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+
+/* ── a goal's prizes along one road (owner 2026-12-31). `--stops` columns, the road filled to `--reach`. ── */
+.gk-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gk-track::before,
+.gk-track::after {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  background: color-mix(in srgb, var(--gk-ink) 13%, var(--gk-void));
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+.gk-track::after { width: calc(100% * var(--reach)); background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 55%, var(--gk-self-lo)); }
+.gk-track__stop { position: relative; z-index: 1; display: grid; min-width: 0; }
+.gk-track__stop,
+.gk-track__press { grid-template-rows: 16px 24px auto; justify-items: center; align-content: start; gap: 3px; }
+.gk-track__goal { font-size: var(--gk-t-small); line-height: 16px; color: var(--gk-ink-2); }
+.gk-track__node {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border: 2px solid var(--gk-metal-hi);
+  background: var(--gk-metal-3);
+  color: var(--gk-outline);
+  transform: rotate(45deg);
+}
+.gk-track__node .gk-glyph { width: 12px; height: 12px; transform: rotate(-45deg); }
+.gk-track__stop[data-state='claimed'] .gk-track__node { border-color: var(--gk-self-lo); background: var(--gk-self-lo); }
+.gk-track__stop[data-state='claimable'] .gk-track__node { border-color: var(--gk-self-hi); background: var(--gk-self); }
+.gk-track__stop[data-state='claimable'] .gk-track__goal { color: var(--gk-self-hi); }
+.gk-track__stop[data-state='claimed'] .gk-track__prize { opacity: 0.42; }
+.gk-track__prize .gk-cost { display: grid; justify-items: start; gap: 1px; font-size: var(--gk-t-floor); }
+.gk-track__prize .gk-cost__part { gap: 3px; line-height: 15px; }
+.gk-track__prize .gk-cost__part img { width: 14px; height: 14px; }
+/* an earned stop is its own key, the whole column of it */
+.gk-track__claim { display: grid; width: 100%; grid-row: 1 / -1; }
+.gk-track__press {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 0 27px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--gk-press) ease-out;
+}
+.gk-track__take {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+  padding: 5px 0;
+  letter-spacing: 0;
+  background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 45%, var(--gk-self-lo));
+  color: var(--gk-outline);
+  font-size: var(--gk-t-floor);
+  line-height: 13px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.gk-track__press:active:not(:disabled) { transform: scale(0.95); }
+.gk-track__press:disabled { cursor: default; opacity: 0.55; }
+.gk-track__press:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 1px; }
+.gk-track__press[aria-busy] .gk-track__node .gk-glyph { animation: gk-track-work 700ms linear infinite; }
+@keyframes gk-track-work { from { transform: rotate(-45deg); } to { transform: rotate(315deg); } }

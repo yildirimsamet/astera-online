@@ -198,7 +198,7 @@ import { researchNeedWorld } from '../lib/researchNeed.js';
 import { ResearchPanel } from './ResearchPanel.js';
 import { IntelScreen } from './IntelScreen.jsx';
 import { BattleReportDoor, type ReportDoors } from './BattleReports.jsx';
-import { RewardsScreen, type RewardsTab } from './RewardsScreen.jsx';
+import { RewardsScreen } from './RewardsScreen.jsx';
 import { AnnouncementsScreen } from './AnnouncementsScreen.js';
 import { FeedbackScreen } from './FeedbackScreen.js';
 import { DonateScreen } from './DonateScreen.js';
@@ -253,6 +253,7 @@ import { useCommanderShip } from '../api/commanderShip.js';
 import { homewardShip, parkedShip } from '../galaxy/parkedShip.js';
 import { GalaxyEventsGuide } from './GalaxyEventsGuide.js';
 import { FpsReadout } from '../ui/FpsReadout.js';
+import { WatchChip } from '../ui/WatchChip.js';
 import { setPerfExtra } from '../lib/perfSession.js';
 import type { CountryCode } from '@astera/rules';
 
@@ -339,8 +340,8 @@ export type Panel = 'planet' | 'moon' | 'research' | 'ship' | 'intel' | 'report'
  * notification opens its own report directly (owner instruction), and lands on
  * this shelf only when that exact fight cannot be found.
  */
-/** A shelf inside a page: Intel's probes or battles, the store's gems. */
-export type PanelStop = 'probes' | 'battles' | 'gems' | 'friends';
+/** A shelf inside a page: Intel's probes or battles, the store's gems, the rewards' invites or weekly share. */
+export type PanelStop = 'probes' | 'battles' | 'gems' | 'friends' | 'share';
 
 export function GalaxyView({
   panel,
@@ -595,11 +596,11 @@ export function GalaxyView({
   // F2: clanmate worlds under a raid, ringed on the map from the reader's own bell.
   const bell = useNotifications();
   const rewardsWaiting = useGiftWaiting();
-  /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on the Daily tab. */
+  /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on Today. */
   const dailyQuests = useDailyQuests(!baseGame);
   const dailyKey = baseGame ? null : dailyQuestsKey(dailyQuests.data);
-  const [rewardsTab, setRewardsTab] = useState<RewardsTab>();
-  // Any other way into the rewards leaves the tab to the sheet: the daily key sets its own just before it opens it.
+  const [rewardsTab, setRewardsTab] = useState<'today' | 'watch'>();
+  // Any other way into the rewards leaves the room to the sheet: the daily and the ads' key set their own just before they open it.
   useEffect(() => { if (panel !== 'rewards') setRewardsTab(undefined); }, [panel]);
   const clanAlarms = useMemo(() => activeClanAlarms(bell.data?.notifications ?? [], now), [bell.data, now]);
   /**
@@ -1843,7 +1844,9 @@ export function GalaxyView({
                 {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
                 {!ship && showGuidance && capabilities().shopAvailable && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
-                {showGuidance && !ship && !baseGame && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
+                {showGuidance && !ship && !baseGame && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('today'); onPanel('rewards'); }} />}
+                {/* Owner 2026-12-31: the ads are seen, never pushed. Not over a lesson: the first minutes on the base are the tutorial's. */}
+                {showGuidance && !ship && baseGame && !game?.tutorialLocked && <WatchChip onOpen={() => { setRewardsTab('watch'); onPanel('rewards'); }} />}
                 {!ship && bellButton}
               </HudTools>
               {/* Below the telescope (owner, 2026-11-09): the way out to the universe and back. */}
@@ -2624,6 +2627,7 @@ export function GalaxyView({
       {panel === 'rewards' && (
         <V2Sheet
           detents={['full']}
+          bleed
           {...menuBack}
           eyebrow={t('rewards.eyebrow')}
           kit={{ art: artIconSrc('gift') }}
@@ -2632,7 +2636,7 @@ export function GalaxyView({
             onPanel(null);
           }}
         >
-          <RewardsScreen commander={commander} onGo={goToReward} {...(panelStop?.stop === 'friends' ? { initialTab: 'friends' as const } : rewardsTab ? { initialTab: rewardsTab } : {})} />
+          <RewardsScreen commander={commander} onGo={goToReward} {...(panelStop?.stop === 'friends' || panelStop?.stop === 'share' ? { initialTab: panelStop.stop } : rewardsTab ? { initialTab: rewardsTab } : {})} />
         </V2Sheet>
       )}
 
@@ -2831,7 +2835,7 @@ export function GalaxyView({
           }}
         >
           <IntelScreen
-            {...(panelStop && panelStop.stop !== 'gems' && panelStop.stop !== 'friends' ? { open: { ...panelStop, stop: panelStop.stop } } : {})}
+            {...(panelStop && (panelStop.stop === 'probes' || panelStop.stop === 'battles') ? { open: { ...panelStop, stop: panelStop.stop } } : {})}
             {...reportDoors}
             rivals={rivalMenuRows(season.data?.rivals ?? [], planets)}
             onFocusRival={(planetId) => {

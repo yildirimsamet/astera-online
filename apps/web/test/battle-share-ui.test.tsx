@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { ReactNode } from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,6 +30,9 @@ vi.mock('../src/v2base/share/battleOf.js', () => ({
   useBattleOf: (id: string | null) => (id === null ? null : battleOf.state === 'READY' ? { state: 'READY', make: () => ({}), ships: 96, skins: undefined } : { state: battleOf.state }),
 }));
 
+import { RewardsScreen } from '../src/screens/RewardsScreen.js';
+import { ToastProvider } from '../src/ui/Toast.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 import { ShareBoard } from '../src/v2base/share/ShareBoard.js';
 import { ShareOffer } from '../src/v2base/share/ShareOffer.js';
 import { ShareReward } from '../src/v2base/share/ShareReward.js';
@@ -395,5 +398,25 @@ describe('the game was closed while the commander was in X', () => {
     expect(back(view({ open: false, waiting }), 2 * MINUTE).onLink).not.toHaveBeenCalled();
     phone.can = false;
     expect(back(view(), 2 * MINUTE).onLink).not.toHaveBeenCalled();
+  });
+});
+
+describe('the weekly share among the ways to earn more on the Rewards page', () => {
+  const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), share: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+  const page = (share: BattleShare) => {
+    const { queries, wrapper: Wrapper } = hold(share);
+    queries.setQueryData(keys.rewards, { chains: [], claimable: 0 });
+    render(<Wrapper><ToastProvider><BaseGameContext.Provider value={game}><RewardsScreen commander="Vantage" /></BaseGameContext.Provider></ToastProvider></Wrapper>);
+    return screen.getByTestId('reward-more');
+  };
+
+  it('is a card with its gems that opens the share room, while this week still pays', async () => {
+    await userEvent.setup().click(within(page(view())).getByRole('button', { name: /\+50/u }));
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(/^Share/u);
+  });
+
+  it('promises nothing once this week has paid; its room stays on the rail', () => {
+    expect(within(page(view({ open: false }))).queryByRole('button', { name: /\+50/u })).toBeNull();
+    expect(screen.getByRole('tab', { name: /^Share/u })).toBeInTheDocument();
   });
 });

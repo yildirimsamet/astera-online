@@ -395,7 +395,7 @@ export const DESTINATION: Record<string, { panel: Panel; stop?: PanelStop }> = {
   moon_gate_ready: { panel: 'moon' },
   // A finished laboratory batch: the capital's sheet, where the laboratory stands on the Tactical tab.
   synthesis_ready: { panel: 'planet' },
-  battle_share: { panel: 'rewards' },
+  battle_share: { panel: 'rewards', stop: 'share' },
 };
 
 /**

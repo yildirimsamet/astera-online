@@ -42,6 +42,9 @@ const setup = () => {
   return Wrapper;
 };
 
+/** The capsule's prize is the key to the words; a reader hears them with its name. */
+const said = (words: string) => screen.queryAllByRole('button').filter((button) => button.getAttribute('aria-label')?.includes(words));
+
 afterEach(async () => {
   await i18n.changeLanguage('en');
 });
@@ -58,8 +61,8 @@ describe('v2 base season reward overflow copy', () => {
         </BaseGameContext.Provider>
       </Wrapper>,
     );
-    expect(screen.getByText(i18n.t('rewards.overCapBase'))).toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('rewards.overCap'))).toBeNull();
+    expect(said(i18n.t('rewards.overCapBase'))).toHaveLength(1);
+    expect(said(i18n.t('rewards.overCap'))).toHaveLength(0);
     expect(i18n.t('rewards.overCapBase')).not.toBe('rewards.overCapBase');
 
     rerender(
@@ -67,8 +70,8 @@ describe('v2 base season reward overflow copy', () => {
         <RewardsScreen commander="Vantage" />
       </Wrapper>,
     );
-    expect(screen.getByText(i18n.t('rewards.overCap'))).toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('rewards.overCapBase'))).toBeNull();
+    expect(said(i18n.t('rewards.overCap'))).toHaveLength(1);
+    expect(said(i18n.t('rewards.overCapBase'))).toHaveLength(0);
   });
 
   it('defines rewards.overCapBase in all six locales', () => {

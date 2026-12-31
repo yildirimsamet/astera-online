@@ -1,0 +1,171 @@
+/* THE REWARDS PAGE (owner 2026-12-31), in the shop's hangar: a stage for the one thing that counts now, then shelves of picture
+   cards. The rail, the cards and the roads are the kit's; the steel is lit in each thing's own colour (`--look`). */
+
+/* the sheet runs edge to edge (`bleed`): the stage touches its sides, everything else keeps the gutter */
+.rw { gap: 0; padding: 0 0 calc(22px + env(safe-area-inset-bottom)); }
+.rw-room { display: grid; gap: var(--gk-s3); width: 100%; max-width: 42rem; margin: 0 auto; }
+.rw-room > :not(.rw-stage, .rw-shelf) { margin-inline: var(--gk-gutter); }
+.rw-room:not([data-room='today']) { padding-top: var(--gk-s3); }
+
+/* ── the stage ── */
+.rw-stage {
+  position: relative;
+  height: 246px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.rw-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--gk-void) 66%, transparent), transparent 40%, transparent 72%, var(--gk-window)),
+    color-mix(in srgb, var(--look, var(--gk-info)) 58%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') center 84% / cover no-repeat;
+  background-blend-mode: normal, luminosity;
+}
+/* its words stand on the left: the hangar is darker there */
+.rw-stage[data-state='next']::before {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--gk-void) 74%, transparent), transparent 66%),
+    linear-gradient(180deg, transparent 72%, var(--gk-window)),
+    color-mix(in srgb, var(--look) 58%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') center 84% / cover no-repeat;
+  background-blend-mode: normal, normal, luminosity;
+}
+.rw-stage--ghost { opacity: 0.55; }
+.rw-stage__say { position: absolute; z-index: 2; inset: 9px var(--gk-gutter) auto; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.rw-stage__say h3 { margin: 0; font-size: var(--gk-t-title); line-height: 1.1; text-transform: uppercase; text-shadow: 0 1px 3px var(--gk-outline); }
+.rw-stage__say .gk-cost {
+  gap: 10px;
+  padding: 3px 14px;
+  background: color-mix(in srgb, var(--gk-outline) 66%, transparent);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  font-size: var(--gk-t-lead);
+}
+
+/* the capsule stands on the deck: it does not float, and what it throws is metal, not light */
+.rw-stage__pod { position: absolute; inset: auto 0 9px; }
+.rw-stage__pod .gk-pod { --pod-top: 0px; padding: 0; overflow: visible; }
+.rw-stage__pod :is(.gk-pod__glow, .gk-pod__rays, .gk-pod__flash) { display: none; }
+.rw-stage__pod .gk-pod__press { gap: 0; }
+.rw-stage__pod .gk-pod__body { width: 142px; height: 142px; animation: none; }
+.rw-stage__pod .gk-pod__art { filter: drop-shadow(0 12px 7px color-mix(in srgb, var(--gk-outline) 85%, transparent)); }
+/* one plate, the page's one amber */
+.rw-stage__pod .gk-pod__hint {
+  min-width: 172px;
+  margin-top: 2px;
+  padding: 11px 22px 12px;
+  background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-action) 42%, var(--gk-action-lo));
+  color: var(--gk-action-ink);
+  font-size: var(--gk-t-lead);
+  line-height: 1;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  animation: none;
+  transition: filter var(--gk-press) linear, translate var(--gk-press) ease-out;
+}
+.rw-stage__pod .gk-pod__press:active .gk-pod__hint { filter: brightness(0.92); translate: 0 2px; }
+/* the lid is off: the deck takes the knock, the torn clamps fly and fall back */
+.rw-stage[data-open]::before { animation: rw-knock 320ms ease-out both; }
+@keyframes rw-knock {
+  0% { transform: none; }
+  25% { transform: translateY(5px); }
+  60% { transform: translateY(-2px); }
+  100% { transform: none; }
+}
+.rw-splinter {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 34px;
+  width: 2px;
+  height: 13px;
+  margin-left: -1px;
+  background: linear-gradient(var(--gk-ink), var(--gk-action));
+  transform-origin: 50% 60px;
+  opacity: 0;
+  animation: rw-splinter 620ms cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+.rw-splinter:nth-of-type(3n) { animation-duration: 760ms; height: 8px; }
+.rw-splinter:nth-of-type(3n + 1) { animation-delay: 40ms; width: 3px; }
+@keyframes rw-splinter {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(18px) scaleY(0.4); }
+  45% { opacity: 1; transform: rotate(var(--a)) translateY(-46px) scaleY(1.2); }
+  100% { opacity: 0; transform: rotate(calc(var(--a) * 1.5)) translateY(-22px) scaleY(0.5); }
+}
+
+/* nothing waits: the nearest goal stands on the right, its words and the way to it on the left */
+.rw-stage[data-state='next'] { height: 212px; }
+.rw-stage__art { position: absolute; right: 2px; bottom: 18px; width: 47%; height: 168px; object-fit: contain; filter: drop-shadow(0 13px 8px color-mix(in srgb, var(--gk-outline) 85%, transparent)); }
+.rw-stage__words { position: absolute; inset: 12px 46% 14px var(--gk-gutter); display: grid; align-content: center; justify-items: start; gap: 5px; }
+.rw-stage__words .gk-label { color: color-mix(in srgb, var(--look) 45%, var(--gk-ink)); text-shadow: 0 1px 2px var(--gk-outline); }
+.rw-stage__words h3 { margin: 0; font-size: var(--gk-t-head); line-height: 1.02; text-transform: uppercase; text-shadow: 0 1px 3px var(--gk-outline); overflow-wrap: anywhere; }
+.rw-stage__words .gk-bar { width: 100%; }
+.rw-stage__words .gk-cost { flex-wrap: wrap; font-size: var(--gk-t-body); }
+.rw-stage__words > .gk-btn { margin-top: 3px; min-width: 116px; }
+.rw-stage__line { font-size: var(--gk-t-body); font-weight: 700; color: var(--gk-ink); }
+.rw-stage[data-state='done'] { height: 168px; }
+.rw-stage[data-state='done'] .rw-stage__art { height: 128px; }
+
+/* ── a shelf ── */
+.rw-shelf { display: grid; gap: 7px; padding-inline: var(--gk-gutter); }
+.rw-shelf__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gk-s2); }
+.rw-shelf__head h3 { margin: 0; font-size: var(--gk-t-title); line-height: 1.1; text-transform: uppercase; }
+.rw-shelf__cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rw-shelf__cards > li { position: relative; display: grid; grid-column: span 2; min-width: 0; }
+.rw-shelf__cards > li:has(> [data-size='half']) { grid-column: span 3; }
+.rw-shelf__cards > li:has(> [data-size='wide']) { grid-column: span 6; }
+.rw-shelf__count { margin-left: auto; color: var(--gk-ink-2); }
+.rw-shelf__left { margin-left: 5px; font-size: var(--gk-t-floor); font-weight: 600; color: var(--gk-ink-2); }
+
+/* ── the day's jobs ── */
+.dq__fact { display: inline-flex; align-items: center; gap: 5px; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.dq__fact .gk-glyph { width: 12px; height: 12px; }
+/* The Honor a quest pays: one steady line under the purse, the same ink as the count. */
+.dq__honor { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gk-t-small); font-weight: 700; color: var(--gk-ink-2); }
+.dq__honor .gk-glyph { width: 12px; height: 12px; }
+/* The act that completes a job sends one hard bar across its bay, once. No halo, no pulse. */
+.dq [data-fresh] { overflow: hidden; }
+.dq [data-fresh]::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--gk-self);
+  animation: dq-cross 0.9s var(--gk-ease) 1 both;
+  pointer-events: none;
+}
+@keyframes dq-cross {
+  0% { left: -3px; opacity: 1; }
+  80% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+
+/* ── the goals ── */
+/* the way to take them all stays under the rail while the goals are scrolled */
+.rw-goals__head { position: sticky; top: 46px; z-index: 4; display: flex; align-items: center; gap: var(--gk-s2); padding-block: 5px; background: var(--gk-window); }
+.rw-goals__head > .gk-btn { flex: 1; }
+.rw-goal__bay {
+  position: relative;
+  display: grid;
+  width: 62px;
+  height: 58px;
+  place-items: center;
+  background: color-mix(in srgb, var(--look) 62%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') center 70% / 260% auto no-repeat;
+  background-blend-mode: luminosity;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.rw-goal__bay img { width: 54px; height: 50px; object-fit: contain; filter: drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 80%, transparent)); }
+.rw .gk-reward__head { grid-template-columns: 62px minmax(0, 1fr) auto; }
+.rw .gk-reward__standing { justify-self: start; }
+
+@media (min-width: 768px) {
+  .rw-stage { height: 320px; }
+  .rw-stage__pod .gk-pod__body { width: 208px; height: 208px; }
+  .rw-stage[data-state='next'] { height: 272px; }
+  .rw-stage__art { height: 224px; }
+  .rw-shelf__cards .gk-baycard { min-height: 178px; }
+  .rw-shelf__cards .gk-baycard[data-size='wide'] { min-height: 150px; }
+  .rw-shelf__cards .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 138px; }
+}

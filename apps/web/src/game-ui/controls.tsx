@@ -402,7 +402,7 @@ const stepTo = (key: string, index: number, count: number): number =>
  * switching costs nothing. `lessonMarks` puts `data-tab` on each, which is how a lesson
  * points at one (and lets one be pressed); only the tabs a lesson may use ask for it.
  */
-export function GameTabs<T extends string>({ label, tabs, value, onChange, ids, lessonMarks = false, stacked = false }: {
+export function GameTabs<T extends string>({ label, tabs, value, onChange, ids, lessonMarks = false, stacked = false, rail = false }: {
   label: string;
   tabs: readonly TabItem<T>[];
   value: T;
@@ -412,6 +412,8 @@ export function GameTabs<T extends string>({ label, tabs, value, onChange, ids, 
   lessonMarks?: boolean;
   /** Two storeys: each tab's mark over its name (owner note 3, 2026-11-14: the Base's five tabs). */
   stacked?: boolean;
+  /** The shop's painted rail (owner 2026-12-31): each tab's `art` over a short name, what waits on its corner. It stays at the top of its page. */
+  rail?: boolean;
 }) {
   const [refused, setRefused] = useState<string | null>(null);
   const buttons = useRef(new Map<T, HTMLButtonElement>());
@@ -424,14 +426,15 @@ export function GameTabs<T extends string>({ label, tabs, value, onChange, ids, 
     buttons.current.get(next.id)?.focus();
   };
   return (
-    <div>
-      <div role="tablist" aria-label={label} className={stacked ? 'gk-tabs gk-tabs--stacked' : 'gk-tabs'} {...OWN_SOUND} onKeyDown={walk}>
+    <div {...(rail ? { className: 'contents' } : {})}>
+      <div role="tablist" aria-label={label} className={rail ? 'gk-shoprail' : stacked ? 'gk-tabs gk-tabs--stacked' : 'gk-tabs'} {...OWN_SOUND} onKeyDown={walk}>
         {tabs.map((tab) => (
           <GameTab
             key={tab.id}
             tab={tab}
             selected={tab.id === value}
             marked={lessonMarks}
+            rail={rail}
             {...(ids ? { tabId: ids.tab(tab.id), panelId: ids.panel(tab.id) } : {})}
             onMount={(node) => {
               if (node) buttons.current.set(tab.id, node);
@@ -450,10 +453,11 @@ export function GameTabs<T extends string>({ label, tabs, value, onChange, ids, 
   );
 }
 
-function GameTab<T extends string>({ tab, selected, marked, tabId, panelId, onMount, onPress }: {
+function GameTab<T extends string>({ tab, selected, marked, rail, tabId, panelId, onMount, onPress }: {
   tab: TabItem<T>;
   selected: boolean;
   marked: boolean;
+  rail: boolean;
   tabId?: string;
   panelId?: string;
   onMount: (node: HTMLButtonElement | null) => void;
@@ -467,7 +471,7 @@ function GameTab<T extends string>({ tab, selected, marked, tabId, panelId, onMo
       ref={onMount}
       aria-selected={selected}
       tabIndex={selected ? 0 : -1}
-      className="gk-tab"
+      className={rail ? 'gk-shoprail__place' : 'gk-tab'}
       {...(marked ? { 'data-tab': tab.id } : {})}
       {...(tabId === undefined ? {} : { id: tabId })}
       {...(panelId === undefined ? {} : { 'aria-controls': panelId })}
@@ -480,8 +484,8 @@ function GameTab<T extends string>({ tab, selected, marked, tabId, panelId, onMo
       {tab.glyph && (
         <span className="gk-tab__glyph" aria-hidden="true" data-glyph={tab.glyph.id} {...(tab.glyph.tone === undefined ? {} : { style: { color: `var(--gk-${tab.glyph.tone})` } })}><Glyph id={tab.glyph.id} /></span>
       )}
-      {tab.art !== undefined && <span className="gk-tab__glyph" aria-hidden="true">{tab.art}</span>}
-      {tab.label}
+      {tab.art !== undefined && (rail ? tab.art : <span className="gk-tab__glyph" aria-hidden="true">{tab.art}</span>)}
+      {rail ? <span>{tab.label}</span> : tab.label}
       {tab.mark && <span className="gk-tab__mark"><Glyph id={tab.mark.glyph} /></span>}
       {tab.badge !== undefined && tab.badge > 0 && <Dot count={tab.badge} />}
     </button>

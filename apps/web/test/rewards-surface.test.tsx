@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,36 +59,21 @@ const probeChain = (progress: number, states: ('locked' | 'claimable' | 'claimed
   tiers: [1, 3, 5].map((goal, i) => tier(goal, states[i]!, 'PROBE')),
 });
 
-beforeEach(() => { localStorage.removeItem('astera.accordion.rewards'); });
-
 describe('the concise reward ladder', () => {
   it('measures progress toward the next unearned goal while keeping earned rewards claimable', async () => {
     const { wrapper: Wrapper, queries } = harness();
     queries.setQueryData(['rewards'], rewards([probeChain(3, ['claimable', 'claimable', 'locked'])], 2));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
     expect(await screen.findByText('3 / 5')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^claim$/i })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^claim:/i })).toHaveLength(2);
   });
 
-  it('keeps the next locked milestone visible and lets the commander open later payouts', async () => {
+  it('shows every milestone and what it pays at once, near and far', async () => {
     const { wrapper: Wrapper, queries } = harness();
     queries.setQueryData(['rewards'], rewards([probeChain(0, ['locked', 'locked', 'locked'])]));
-    const first = render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(await screen.findByText('×1')).toBeInTheDocument();
-    expect(screen.queryByText('×5')).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: /all milestones.*probes sent/i }));
-    expect(screen.getByText('×5')).toBeInTheDocument();
-    first.unmount();
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(await screen.findByText('×5')).toBeInTheDocument();
-  });
-
-  it('shows every ready payout even when the full ladder is collapsed', async () => {
-    localStorage.setItem('astera.accordion.rewards', '[]');
-    const { wrapper: Wrapper, queries } = harness();
-    queries.setQueryData(['rewards'], rewards([probeChain(5, ['claimable', 'claimable', 'claimable'])], 3));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    expect(await screen.findAllByRole('button', { name: /^claim$/i })).toHaveLength(3);
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
+    for (const goal of ['×1', '×3', '×5']) expect(await screen.findByText(goal)).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-reward-tier] .gk-cost')).toHaveLength(3);
   });
 
   it('waits for server confirmation, blocks duplicate claims and surfaces a refusal', async () => {
@@ -96,8 +81,8 @@ describe('the concise reward ladder', () => {
     queries.setQueryData(['rewards'], rewards([probeChain(1, ['claimable', 'locked', 'locked'])], 1));
     let refuse: ((reason: Error) => void) | undefined;
     const claim = vi.spyOn(api, 'claimReward').mockImplementation(() => new Promise((_resolve, reject) => { refuse = reject; }));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const button = await screen.findByRole('button', { name: /^claim$/i });
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
+    const button = await screen.findByRole('button', { name: /^claim:/i });
     await userEvent.setup().click(button);
     // The kit's pending press (C34): it spins and swallows a second tap rather than greying out.
     expect(button).toHaveAttribute('aria-busy', 'true');
@@ -116,7 +101,7 @@ describe('the reward panel', () => {
     const { wrapper: Wrapper, queries, api } = harness();
     queries.setQueryData(['rewards'], rewards([]));
     const reload = vi.spyOn(api, 'rewards').mockResolvedValue({ chains: [probeChain(0, ['locked', 'locked', 'locked'])], claimable: 0 });
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
     expect(await screen.findByText('No reward goals available')).toBeInTheDocument();
     expect(screen.queryByText(/everything on offer has been taken/i)).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: /try again/i }));
@@ -130,11 +115,11 @@ describe('the reward panel', () => {
       { id: 'VAULT', metric: 'level', progress: 1, tiers: [tier(1, 'claimable', 'VAULT')] },
       { id: 'PIRATE', metric: 'count', progress: 1, tiers: [tier(1, 'claimable', 'PIRATE')] },
     ], 2));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
     // D190 renamed the building to what it does: the Store.
     expect(await screen.findByText('Store')).toBeInTheDocument();
     expect(screen.getByText('Pirates defeated')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /claim/i })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^claim:/i })).toHaveLength(2);
     expect(document.querySelector('[data-reward-claim="VAULT:1"]')).toBeInTheDocument();
     expect(document.querySelector('[data-reward-claim="PIRATE:1"]')).toBeInTheDocument();
   });
@@ -147,14 +132,13 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
-    expect(await screen.findAllByRole('button', { name: /claim/i })).toHaveLength(2);
-    // The third states what is still missing rather than offering a button the
-    // server would refuse.
-    expect(screen.getByText(/2 to go/i)).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: /^claim:/i })).toHaveLength(2);
+    // The third stands on the road with its prize, with no button the server would refuse.
+    expect(within(document.querySelector<HTMLElement>('[data-reward-tier="PROBE:5"]')!).queryByRole('button')).toBeNull();
   });
 
   it('states progress in the units the chain is measured in', async () => {
@@ -174,7 +158,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -201,11 +185,11 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
-    await userEvent.setup().click(await screen.findByRole('button', { name: /claim/i }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^claim:/i }));
     expect(claim).toHaveBeenCalledWith('PROBE:1');
     await waitFor(() => {
       expect(screen.getByText(/\+200 alloy/i)).toBeInTheDocument();
@@ -239,7 +223,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -259,7 +243,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -284,7 +268,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -305,7 +289,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -330,7 +314,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -359,7 +343,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -383,7 +367,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -402,7 +386,7 @@ describe('the reward panel', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
@@ -436,13 +420,13 @@ describe('claiming into a full store', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
-    expect(await screen.findByText(/nothing is lost/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /nothing is lost/i })).toBeInTheDocument();
     // And it is still claimable: the note explains, it does not block.
-    expect(screen.getByRole('button', { name: /^claim$/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^claim:/i })).toBeEnabled();
   });
 
   it('stays quiet when everything on offer fits', async () => {
@@ -455,12 +439,12 @@ describe('claiming into a full store', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
-    await screen.findByRole('button', { name: /^claim$/i });
-    expect(screen.queryByText(/nothing is lost/i)).not.toBeInTheDocument();
+    await screen.findByRole('button', { name: /^claim:/i });
+    expect(screen.queryByRole('button', { name: /nothing is lost/i })).toBeNull();
   });
 
   /**
@@ -479,18 +463,17 @@ describe('claiming into a full store', () => {
 
     render(
       <Wrapper>
-        <RewardsScreen commander="Vantage" />
+        <RewardsScreen commander="Vantage" initialTab="goals" />
       </Wrapper>,
     );
 
-    await screen.findAllByRole('button', { name: /^claim$/i });
-    expect(screen.queryByText(/nothing is lost/i)).not.toBeInTheDocument();
+    await screen.findAllByRole('button', { name: /^claim:/i });
+    expect(screen.queryByRole('button', { name: /nothing is lost/i })).toBeNull();
   });
 });
 
 /**
- * C34 (2026-11-15): THE REWARD PANEL ON THE KIT. The next ready payout is a supply pod to open;
- * every payout keeps its own claim on the kit's button; nothing of the old plate language stays.
+ * C34 (2026-11-15): THE REWARD PANEL ON THE KIT. Every payout keeps its own claim on its goal's road; nothing of the old plate language stays.
  */
 describe('the reward panel on the kit', () => {
   const oldLook = (root: Element): string[] =>
@@ -500,63 +483,22 @@ describe('the reward panel on the kit', () => {
   it('wears none of the old surface language, the community bonus included', async () => {
     const { wrapper: Wrapper, queries } = harness();
     queries.setQueryData(['rewards'], rewards([social('locked'), probeChain(3, ['claimable', 'claimable', 'locked'])], 2));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const claims = await screen.findAllByRole('button', { name: /^claim$/i });
-    expect(claims[0]).toHaveClass('gk-btn');
-    const panel = document.querySelector('[data-v2-rewards]');
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
+    const claims = await screen.findAllByRole('button', { name: /^claim:/i });
+        const panel = document.querySelector('[data-v2-rewards]');
     expect(panel).toHaveClass('gk-rewards');
     expect(oldLook(panel ?? document.body)).toEqual([]);
-  });
-
-  it('opens the next ready payout as a pod, claiming that tier once', async () => {
-    const { wrapper: Wrapper, queries, api } = harness();
-    queries.setQueryData(['rewards'], rewards([probeChain(3, ['claimable', 'claimable', 'locked'])], 2));
-    const claim = vi.spyOn(api, 'claimReward').mockResolvedValue({
-      granted: { alloy: 200, crystal: 70 },
-      rewards: rewards([probeChain(3, ['claimed', 'claimable', 'locked'])], 1),
-      planet: planetView(),
-    } as never);
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const pod = await screen.findByRole('button', { name: 'Open the pod' });
-    expect(pod.closest('.gk-pod')).not.toBeNull();
-    await userEvent.setup().click(pod);
-    await waitFor(() => { expect(claim).toHaveBeenCalledWith('PROBE:1'); });
-    expect(claim).toHaveBeenCalledTimes(1);
-  });
-
-  // E5 (owner review 2026-11-16, items 13–14): the pod said only "Open the pod" — not which reward it
-  // held — and a claim set every other Claim spinning as if they were all being taken.
-  it('names on a card above the pod which task and reward it holds, before it opens', async () => {
-    const { wrapper: Wrapper, queries } = harness();
-    queries.setQueryData(['rewards'], rewards([probeChain(3, ['claimable', 'claimable', 'locked'])], 2));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const openBtn = await screen.findByRole('button', { name: 'Open the pod' });
-    const caption = document.querySelector<HTMLElement>('[data-pod-reward]')!;
-    expect(caption).toHaveTextContent('Task:');
-    expect(caption).toHaveTextContent('Probes sent');
-    expect(caption).toHaveTextContent('Reward:');
-    expect(caption).toHaveTextContent('200');
-    expect(caption).toHaveTextContent('70');
-    expect(caption.compareDocumentPosition(openBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('spins only the claim being taken; the others rest, not loading', async () => {
     const { wrapper: Wrapper, queries, api } = harness();
     queries.setQueryData(['rewards'], rewards([probeChain(3, ['claimable', 'claimable', 'locked'])], 2));
     vi.spyOn(api, 'claimReward').mockImplementation(() => new Promise(() => undefined));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    const [first, second] = await screen.findAllByRole('button', { name: /^claim$/i });
+    render(<Wrapper><RewardsScreen commander="Vantage" initialTab="goals" /></Wrapper>);
+    const [first, second] = await screen.findAllByRole('button', { name: /^claim:/i });
     await userEvent.setup().click(first!);
     expect(first).toHaveAttribute('aria-busy', 'true');
     expect(second).not.toHaveAttribute('aria-busy');
     expect(second).toBeDisabled();
-  });
-
-  it('draws no pod when nothing is ready', async () => {
-    const { wrapper: Wrapper, queries } = harness();
-    queries.setQueryData(['rewards'], rewards([probeChain(0, ['locked', 'locked', 'locked'])], 0));
-    render(<Wrapper><RewardsScreen commander="Vantage" /></Wrapper>);
-    await screen.findByText('Probes sent');
-    expect(document.querySelector('.gk-pod')).toBeNull();
   });
 });

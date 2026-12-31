@@ -2,7 +2,10 @@ export const ads = {
   watchFor: '広告を見る：{{reward}}（今日あと{{left}}回）',
   speedupShort: '−{{minutes}}分',
   freeGems: '無料ジェム',
-  freeGemsHow: '広告を見るとジェムを{{gems}}個もらえます。',
+  /** The shelf of the rewards an ad pays and its key on the HUD (owner 2026-12-31): the word "ad" stays in it. */
+  shelf: '広告を見て獲得',
+  watch: '見る',
+  openNow: '{{count}}件が視聴可能',
   /** The day's rights left, said whole and in one word after "2/3". */
   leftToday: '今日の残り回数',
   leftShort: '残り',

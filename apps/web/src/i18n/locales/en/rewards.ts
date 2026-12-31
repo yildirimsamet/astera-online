@@ -14,9 +14,7 @@
 export const rewards = {
   empty: 'No reward goals available',
   emptyHint: 'Reload the reward list to check again.',
-  summaryReady: "Ready to claim",
   summaryClaimed: "Claimed milestones",
-  allMilestones: "All milestones",
   eyebrow: 'Quests and goals',
   title: 'Rewards',
   intro:
@@ -56,18 +54,24 @@ export const rewards = {
     goOn: 'Continue',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: 'Reward sections',
-    daily: 'Daily',
+    today: 'Today',
+    boxes: 'Boxes',
     goals: 'Goals',
+    share: 'Share',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '{{count}} reward ready',
+  stageReady_other: '{{count}} rewards ready',
+  nextUp: 'Next goal',
+  more: { title: 'Earn more', invite: 'Invite a friend' },
   daily: {
     title: 'Daily quests',
     granted: '+{{alloy}} alloy · +{{crystal}} crystal · +{{honor}} Honor',
     resets: 'Resets in {{time}}',
     about: 'How daily quests work',
-    fact: 'Each quest pays once a day.',
     rule: 'What you do today counts; the day starts again at 00:00 UTC, at the same moment for everyone. Take a finished quest: the purse goes into your capital\'s store, where it can be raided. A missed day costs you nothing.',
     jobsRule: 'What you do today counts. A raid counts when its battle has ended, won or lost; not if you retreat in the first 30 seconds or the fleet turns home without a fight. A mining run counts when it digs something out of its asteroid, a probe when it leaves. The day starts again at 00:00 UTC for everyone, and a reward you have not taken by then is gone. A missed day costs you nothing else.',
     quests: {
@@ -82,10 +86,7 @@ export const rewards = {
   },
   takeAll: 'Take all · {{count}}',
   go: 'Go',
-  next: 'Next: {{name}} · {{count}} to go',
   openPod: 'Open the pod',
-  podTask: 'Task',
-  podPrize: 'Reward',
   claimed: 'Taken',
   /** What is still between the player and this tier. Never a scolding. */
   toGo: '{{count}} to go',

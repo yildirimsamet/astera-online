@@ -15,7 +15,7 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, LevelStars, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  GemDelivery, GOAL_STAMP_MS, GoalCard, POD_ART, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
+  BayCard, GemDelivery, GOAL_STAMP_MS, RewardTrack, GoalCard, POD_ART, Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, FitCard, FitStage, ForceBalance, PartCard, PartRow, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { full } from '../../lib/format.js';
@@ -1277,6 +1277,20 @@ function Catalog() {
           <GameTabs label="Klan" value={tab} onChange={setTab} tabs={[{ id: 'a', label: 'Genel' }, { id: 'b', label: 'Üyeler', badge: 2 }, { id: 'c', label: 'Savaş', locked: 'Klan seviyesi 2' }]} />
           <TextField label="Klan adı" value={name} onChange={setName} placeholder="En fazla 24 harf" />
           <InfoPeek lead={<Emblem cls="LANCE" hostile />} fact="Hedef Mızrak ağırlıklı" rule="Sur, Mızrak’ı ×1,6 vurur." />
+        </Section>
+
+        <Section title="Ödül odaları">
+          <GameTabs rail label="Ödül odaları" value={tab} onChange={setTab} tabs={[{ id: 'a', label: 'Bugün', art: artIconSrc('hud-daily'), badge: 1 }, { id: 'b', label: 'Hedefler', art: artIconSrc('menu-missions') }, { id: 'c', label: 'Davet', art: artIconSrc('menu-friends') }]} />
+          <div className="grid grid-cols-3 gap-1.5">
+            <BayCard art={artIconSrc('gift')} look="var(--gk-info)" title="Gidilecek iş" spoken="Gidilecek iş" onPress={() => undefined} foot={<><b>1 / 2</b><Glyph id="next" /></>} />
+            <BayCard art={artIconSrc('gift')} look="var(--gk-info)" title="Alınacak ödül" tone="take" spoken="Alınacak ödül" onPress={() => undefined} foot={<b>Al</b>} />
+            <BayCard art={artIconSrc('gift')} look="var(--gk-info)" title="Biten iş" tone="taken" foot={<b>Alındı</b>} />
+          </div>
+          <BayCard art={V2_ART.gem} look="var(--gk-gem)" title="İzlenecek reklam" size="wide" tone="watch" spoken="İzlenecek reklam" onPress={() => undefined} foot={<><Glyph id="play" /><b>İzle</b></>} />
+          <RewardTrack label="Alındı 1 / 4" progress={7} takeWord="Al" onTake={() => undefined} stops={[
+            { id: 'a', goal: 1, mark: '×1', prize: '5', state: 'claimed', spoken: '×1' }, { id: 'b', goal: 5, mark: '×5', prize: '8', state: 'claimable', spoken: '×5: Al' },
+            { id: 'c', goal: 20, mark: '×20', prize: '12', state: 'locked', spoken: '×20' }, { id: 'd', goal: 50, mark: '×50', prize: '20', state: 'locked', spoken: '×50' },
+          ]} />
         </Section>
 
         <Section title="Geri bildirim">

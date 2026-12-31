@@ -261,29 +261,7 @@ describe('the gift count', () => {
   });
 });
 
-// Owner 2026-11-18: a ready box is what the gift icon called the player for, so it stands first on the panel.
-describe('the board on the reward panel', () => {
-  const panel = async (welcome: object) => {
-    const { RewardsScreen } = await import('../src/screens/RewardsScreen.js');
-    const api = new Api({ fetch: (() => new Promise<Response>(() => undefined)) as unknown as typeof globalThis.fetch });
-    const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
-    queries.setQueryData(['rewards'], { chains: [{ id: 'CORE', metric: 'level', scope: 'season', progress: 3, tiers: [{ id: 'CORE:2', goal: 2, alloy: 200, crystal: 70, state: 'claimable' }] }], claimable: 1 });
-    queries.setQueryData(['welcome'], welcome);
-    render(<QueryClientProvider client={queries}><ApiProvider api={api}><ToastProvider><RewardsScreen commander="Vantage" /></ToastProvider></ApiProvider></QueryClientProvider>);
-    const board = await screen.findByTestId('welcome-week');
-    const pod = document.querySelector('.gk-rewards__pod');
-    return board.compareDocumentPosition(pod!) & Node.DOCUMENT_POSITION_FOLLOWING ? 'first' : 'after';
-  };
-  const parsed = (over: Record<string, unknown>) => ({ welcome: { opened: 2, box: 3, readyAt: new Date(Date.now() - 1000), preview: { alloy: 160, crystal: 240 }, ...over } });
-
-  it('stands above the capsule while a box is ready, below it while the next one waits', async () => {
-    expect(await panel(parsed({}))).toBe('first');
-    cleanup();
-    expect(await panel(parsed({ readyAt: new Date(Date.now() + 5 * HOUR) }))).toBe('after');
-  });
-});
-
-/** The reward panel stands the board first while a box is ready (owner 2026-11-18). Opening it there must not lose the moment (found 2026-12-23). */
+/** The rewards sheet opens on the boxes while one is ready (owner 2026-11-18). Opening it there must not lose the moment (found 2026-12-23). */
 describe('the board in the reward panel', () => {
   const chains = [{ id: 'CORE', metric: 'level', scope: 'season', progress: 3, tiers: [{ id: 'CORE:5', goal: 5, alloy: 200, crystal: 70, deuterium: 0, gems: 0, state: 'locked' }] }];
   const panel = (welcome: object, granted: object) => {
@@ -298,7 +276,7 @@ describe('the board in the reward panel', () => {
     queries.setQueryData(['rewards'], { chains, claimable: 0 });
     render(<QueryClientProvider client={queries}><ApiProvider api={new Api({ fetch: fetcher as unknown as typeof globalThis.fetch })}><ToastProvider><RewardsScreen commander="Vantage" /></ToastProvider></ApiProvider></QueryClientProvider>);
   };
-  const boardIsFirst = () => document.querySelector('[data-v2-rewards]')?.firstElementChild === screen.getByTestId('welcome-week');
+  const room = () => screen.getByRole('tab', { selected: true }).textContent;
   const openIt = async () => { fireEvent.keyDown(await within(await screen.findByTestId('welcome-box-3')).findByRole('button'), { key: 'Enter' }); };
 
   it('keeps an opened box in its place and says what it paid', async () => {
@@ -306,7 +284,7 @@ describe('the board in the reward panel', () => {
     await openIt();
     expect(await screen.findByTestId('welcome-poured')).toHaveTextContent('240');
     await waitFor(() => { expect(cell(3).dataset.state).toBe('opened'); }, { timeout: 4000 });
-    expect(boardIsFirst()).toBe(true);
+    expect(room()).toMatch(/^Boxes/u);
   });
 
   it('shows the look that was won', async () => {
@@ -317,9 +295,11 @@ describe('the board in the reward panel', () => {
     expect(screen.getByRole('dialog', { name: 'New look' })).toHaveTextContent(/Helios Ring/u);
   });
 
-  it('stands the board below while its next box waits', async () => {
+  it('leaves the front to the rest of the page while its next box waits, one press away', async () => {
     panel(state({ readyAt: new Date(Date.now() + 5 * HOUR).toISOString() }), {});
-    await screen.findByTestId('welcome-week');
-    expect(boardIsFirst()).toBe(false);
+    const boxes = await screen.findByRole('tab', { name: /^Boxes/u });
+    expect(room()).toMatch(/^Today/u);
+    fireEvent.click(boxes);
+    expect(await screen.findByTestId('welcome-week')).toBeInTheDocument();
   });
 });

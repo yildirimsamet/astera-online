@@ -9,6 +9,7 @@ import { ApiProvider } from '../../api/context.js';
 import { AdWatchProvider } from '../../ui/AdWatch.js';
 import { ToastProvider } from '../../ui/Toast.js';
 import { nativeAds } from '../../platform/ads.js';
+import type { AdStatus } from '../../api/adSchemas.js';
 import { Gallery } from './Gallery.js';
 import { PlanetCardRender } from './PlanetModelsGallery.js';
 import '../../styles.css';
@@ -39,10 +40,13 @@ if (card !== null) {
   document.body.style.background = 'transparent';
 }
 const api = new Api({ fetch: () => new Promise<Response>(() => undefined) });
-/* `&ads=1` plays a device with rewarded ads and a server offering every reward (the watch-to-earn presses, owner 2026-12-19). */
+/* `&ads=1` plays a device with rewarded ads and a server offering every reward (the watch-to-earn presses, owner 2026-12-19); `&ads=wait` in the gap after one, `&ads=spent` with the day's used up. */
 if (params.has('ads')) {
   nativeAds.available = () => true;
-  const place = (id: string, remainingToday: number) => ({ id, available: true, reason: null, retryAt: null, remainingToday, lastWatchedAt: null });
+  const at = params.get('ads');
+  const shut: Partial<AdStatus['placements'][number]> = at === 'wait' ? { available: false, reason: 'MIN_GAP', retryAt: new Date(Date.now() + 28_000).toISOString() }
+    : at === 'spent' ? { available: false, reason: 'PLACEMENT_DAILY_CAP', remainingToday: 0, retryAt: new Date(Date.now() + 5 * 3_600_000).toISOString() } : {};
+  const place = (id: string, remainingToday: number) => ({ id, available: true, reason: null, retryAt: null, remainingToday, lastWatchedAt: null, ...shut });
   api.ads = () => Promise.resolve({
     enabled: true, adUnitId: 'ca-app-pub-3940256099942544/5224354917', limits: { perHour: 3, perDay: 10, minGapSeconds: 30 },
     account: { available: true, reason: null, retryAt: null, hourLeft: 3, dayLeft: 10, lastWatchedAt: null },

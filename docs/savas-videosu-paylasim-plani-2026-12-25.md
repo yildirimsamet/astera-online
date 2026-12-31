@@ -1,16 +1,16 @@
 # Savaş videosu paylaşımı — plan (owner, 2026-12-25)
 
-Oyuncu kazandığı meydan savaşının videosunu tek tuşla X'te paylaşır; gönderi 24 saat durursa haftada bir kez 30 elmas alır. Amaç: yeni oyuncu kazanmak. Yalnız Android uygulaması.
+Oyuncu kazandığı meydan savaşının videosunu tek tuşla X'te paylaşır; gönderi 24 saat durursa haftada bir kez 50 elmas alır. Amaç: yeni oyuncu kazanmak. Yalnız Android uygulaması.
 
 ## 0. Owner kararları (2026-12-25)
 
 1. Paylaş butonu yalnız oyuncu **meydanı kazandıysa** çıkar.
-2. Ödül **haftada bir kez 30 elmas**.
+2. Ödül **haftada bir kez 50 elmas** (owner, 2026-12-31; önce 30).
 3. Gönderi **24 saat sonra** kontrol edilir; duruyorsa ödül o an verilir, push ve oyun içi bildirim gider.
 4. Ödül cezbedici ama ölçülü gösterilir. 5. Bütün durumlar tasarlanır. 6. Ödüller sayfasında küçük bir bölüm.
 7. Her dilde 10 ayrı mesaj, paylaşırken biri rastgele. 8. Yalnız uygulama. 10. Videoya kısa giriş, kapanış ve çerçeve.
 Rakibin adı ve yeri videoda görünmez.
-Oyuncu her ekranda aynı dört adımı görür: X'te paylaş → linkini kopyala → linki buraya getir → 24 saat sonra 30 elmas al. Uyarılar düğmenin hemen üstünde ve belirgindir.
+Oyuncu her ekranda aynı dört adımı görür: X'te paylaş → linkini kopyala → linki buraya getir → 24 saat sonra 50 elmas al. Uyarılar düğmenin hemen üstünde ve belirgindir.
 Gönderi metni: mesaj, boş satır, `🌐 link`, boş satır, `@JoinAstera`.
 Bilgi kutusu: etkinlik X kullanıcılarına özeldir, X hesabı herkese açık olmalıdır. Ödüller kartında (ödül alınana kadar) ve X'e göndermeden hemen önce görünür.
 

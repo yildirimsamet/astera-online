@@ -27,6 +27,8 @@ export { MenuTile, ShopTile, TileGrid, type ShopFamily, type TileFact, type Tile
 export { CLAN_LEVEL_ART, ClanEmblem, ClanLevelBadge, FLAG_IDS, HONOR_ART, HonorBadge, flagTileSrc, type FlagId } from './ranks.js';
 export { GemDelivery, type GemDeliveryProps } from './GemDelivery.js';
 export { GOAL_STAMP_HIT_MS, GOAL_STAMP_MS, GoalCard } from './GoalCard.js';
+export { BayCard, type BayCardProps } from './BayCard.js';
+export { RewardTrack, trackReach, type TrackStop } from './RewardTrack.js';
 export { POD_ART, POD_OPEN_MS, RewardPod, type RewardPodProps } from './RewardPod.js';
 export { BattleResult, STAR_STEP_MS, type BattleResultProps, type BattleResultRow, type BattleResultShip } from './BattleResult.js';
 export { COUNT_UP_S, countUp, useHaulCount } from './haulCount.js';

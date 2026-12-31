@@ -44,7 +44,7 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
     expect(cells![6]?.holds).toMatchObject({ alloy: 25_000, crystal: 25_000, deuterium: 750, gems: 15, cosmeticId: 'engine-titan' });
   });
 
-  it('renders v2 TROPHIES chain with gem badge and hides Daily Quests tab in v2 RewardsScreen', async () => {
+  it('renders the v2 goals with their gems, and no list of daily jobs where the server has none', async () => {
     const rewardsPayload = {
       claimable: 1,
       chains: [
@@ -105,12 +105,12 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
         </ApiProvider>
       </QueryClientProvider>
     );
-    render(<RewardsScreen commander="Orion" />, { wrapper });
-    // TROPHIES chain card is rendered and gem payout uses CostLine .gk-cost__part (not unstyled .gk-cost__art); no Daily Quests tab
+    render(<RewardsScreen commander="Orion" initialTab="goals" />, { wrapper });
+    // TROPHIES chain card is rendered and gem payout uses CostLine .gk-cost__part (not unstyled .gk-cost__art)
     expect(await screen.findByText(i18n.t('rewards.chains.TROPHIES.name'))).toBeVisible();
     expect(screen.getByText(i18n.t('rewards.chains.CORE_V2.name'))).toBeVisible();
     expect(screen.getByText(i18n.t('rewards.chains.RAID_V2.name'))).toBeVisible();
-    expect(screen.queryByRole('tab', { name: i18n.t('rewards.tabs.daily') })).toBeNull();
+    expect(screen.queryByTestId('daily-quests')).toBeNull();
     const gemReward = document.querySelector('[data-reward-tier="TROPHIES:250"] [data-gem-reward]');
     expect(gemReward).not.toBeNull();
     expect(gemReward?.classList.contains('gk-cost__part')).toBe(true);
@@ -135,7 +135,7 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
       },
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<RewardsScreen commander="Orion" />, { wrapper: ({ children }: { children: ReactNode }) => (
+    render(<RewardsScreen commander="Orion" initialTab="goals" />, { wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
         <ApiProvider api={api}>
           <ToastProvider>
@@ -144,7 +144,7 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
         </ApiProvider>
       </QueryClientProvider>
     ) });
-    const tier = await screen.findByText(i18n.t('rewards.claim'));
+    const tier = await screen.findByRole('button', { name: new RegExp(`^${i18n.t('rewards.claim')}:`, 'u') });
     expect(document.querySelectorAll('[data-reward-tier="PROBE:1"] .gk-cost__part')).toHaveLength(1);
     await userEvent.setup().click(tier);
     expect(await screen.findByText(`+5 ${i18n.t('skins.gemsTab')}`)).toBeInTheDocument();

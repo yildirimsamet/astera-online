@@ -800,7 +800,7 @@ One euro price has one lira price and one gem price (owner 2026-12-27): EUR 1.99
 
 ### Shared battle videos (2026-12-25)
 
-`BATTLE_SHARE_ENABLED=true` (needs `REFERRALS_ENABLED=true`) opens the weekly X share that pays 30 gems (`docs/savas-videosu-paylasim-plani-2026-12-25.md`). Migration `0290_v2_battle_shares` only adds a table and a notification kind, so the roles roll one by one. The server must reach `publish.x.com` and `t.co`. The client part is native (`AsteraShare`), so players see it only from the store release that carries it; nothing changes for older apps and the web.
+`BATTLE_SHARE_ENABLED=true` (needs `REFERRALS_ENABLED=true`) opens the weekly X share that pays 50 gems (`docs/savas-videosu-paylasim-plani-2026-12-25.md`). Migration `0290_v2_battle_shares` only adds a table and a notification kind, so the roles roll one by one. The server must reach `publish.x.com` and `t.co`. The client part is native (`AsteraShare`), so players see it only from the store release that carries it; nothing changes for older apps and the web.
 
 To switch it off, set the flag to `false` and recreate the roles: the offer disappears, and the worker still pays the posts that are already waiting.
 

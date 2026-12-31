@@ -285,12 +285,13 @@ describe('where a notification takes you', () => {
 
   /**
    * THE SHELF IS ONLY EVER MEANINGFUL WHERE THERE ARE SHELVES — the Intel centre,
-   * and the report door that falls back into it when the fight cannot be found.
+   * and the report door that falls back into it when the fight cannot be found. The
+   * rewards have rooms since 2026-12-31, and one of them is the weekly share's.
    */
   it('never names a shelf on a panel that has none', () => {
     for (const [kind, where] of Object.entries(DESTINATION)) {
       if (where.panel !== 'intel' && where.panel !== 'report') {
-        expect(where.stop, `${kind} names a shelf outside the Intel centre`).toBeUndefined();
+        expect(where.stop, `${kind} names a shelf its panel does not have`).toBe(where.panel === 'rewards' ? 'share' : undefined);
       }
     }
   });

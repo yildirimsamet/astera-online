@@ -53,17 +53,19 @@ export function RewardPod({ label, onOpen, opened = false, children }: RewardPod
       <button
         type="button"
         {...OWN_SOUND}
-        className="gk-pod__body"
+        className="gk-pod__press"
         aria-label={label}
         aria-disabled={state !== 'closed'}
         onPointerDown={own.onPointerDown}
         onClick={own.onClick}
       >
-        <img className="gk-pod__art gk-pod__art--closed" src={POD_ART.closed} alt="" draggable={false} />
-        <img className="gk-pod__art gk-pod__art--open" src={POD_ART.open} alt="" draggable={false} />
-        <span className="gk-pod__flash" aria-hidden="true" />
+        <span className="gk-pod__body">
+          <img className="gk-pod__art gk-pod__art--closed" src={POD_ART.closed} alt="" draggable={false} />
+          <img className="gk-pod__art gk-pod__art--open" src={POD_ART.open} alt="" draggable={false} />
+          <span className="gk-pod__flash" aria-hidden="true" />
+        </span>
+        {state === 'closed' && <span className="gk-pod__hint gk-display gk-outlined" aria-hidden="true">{label}</span>}
       </button>
-      {state === 'closed' && <span className="gk-pod__hint gk-display gk-outlined" aria-hidden="true">{label}</span>}
       {state === 'open' && children !== undefined && <div className="gk-pod__loot" role="status">{children}</div>}
     </div>
   );

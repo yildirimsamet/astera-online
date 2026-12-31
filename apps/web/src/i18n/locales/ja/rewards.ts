@@ -14,9 +14,7 @@
 export const rewards = {
   empty: '表示できる報酬目標がありません',
   emptyHint: '報酬一覧を再読み込みして確認してください。',
-  summaryReady: "受け取り可能",
   summaryClaimed: "受け取った段階",
-  allMilestones: "すべての段階",
   eyebrow: "クエストと目標",
   title: "報酬",
   intro:
@@ -56,18 +54,24 @@ export const rewards = {
     goOn: '続ける',
   },
   /** GÜNLÜK GÖREVLER (owner, 2026-11-24): four acts, each paying a small purse once a UTC day. */
-  /** Rewards in two tabs (owner 2026-11-24): the day's quests, and the standing goals. */
+  /** The page's rooms, on a painted rail (owner 2026-12-31): one short word each. */
   tabs: {
     label: '報酬のカテゴリ',
-    daily: 'デイリー',
+    today: '今日',
+    boxes: 'ボックス',
     goals: '目標',
+    share: 'シェア',
   },
+  /** What waits in the capsule on the front, and the goal that stands there when nothing does. */
+  stageReady_one: '報酬{{count}}件が受取可能',
+  stageReady_other: '報酬{{count}}件が受取可能',
+  nextUp: '次の目標',
+  more: { title: 'もっと獲得', invite: '友だちを招待' },
   daily: {
     title: 'デイリークエスト',
     granted: '+{{alloy}}合金・+{{crystal}}クリスタル・+{{honor}} Honor',
     resets: '{{time}}後に更新',
     about: 'デイリークエストの仕組み',
-    fact: '各クエストは1日1回報酬を支払います。',
     rule: '今日の行動が数えられます。1日は全員同時に00:00 UTCで切り替わります。達成したクエストを受け取ると、報酬は首都の倉庫に入ります(略奪される可能性があります)。逃した日に失うものはありません。',
     jobsRule: '今日の行動が数えられます。襲撃は、勝っても負けても戦闘が終わった時点で数えられます。開始30秒以内の撤退や、戦わずに戻った場合は数えられません。採掘飛行は小惑星から資源を掘り出した時、プローブは出発した時に数えられます。1日は全員同時に00:00 UTCで切り替わり、それまでに受け取らなかった報酬は消えます。逃した日に、ほかに失うものはありません。',
     quests: {
@@ -82,10 +86,7 @@ export const rewards = {
   },
   takeAll: 'すべて受け取る · {{count}}',
   go: '行く',
-  next: '次：{{name}} · あと{{count}}',
   openPod: 'ポッドを開ける',
-  podTask: 'タスク',
-  podPrize: '報酬',
   claimed: "受取済み",
   /** What is still between the player and this tier. Never a scolding. */
   toGo: "あと{{count}}",

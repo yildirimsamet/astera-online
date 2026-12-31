@@ -11,7 +11,7 @@ import { nativeAds } from '../platform/ads.js';
 import { useAdWatch } from './AdWatch.js';
 
 /** The day is spent: the press leaves the screen until tomorrow instead of counting down for hours. */
-const SPENT: readonly AdRefusal[] = ['DAILY_CAP', 'PLACEMENT_DAILY_CAP'];
+export const SPENT: readonly AdRefusal[] = ['DAILY_CAP', 'PLACEMENT_DAILY_CAP'];
 /** A small margin past the reopening instant, so the server's clock agrees with ours. */
 const REOPEN_SLACK_MS = 250;
 

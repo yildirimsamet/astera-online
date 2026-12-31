@@ -153,15 +153,15 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     expect(await a.gems()).toBe(before);
     t.later(HOUR + MINUTE);
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
-    expect(await t.db.select().from(v2GemLedger).where(eq(v2GemLedger.reason, 'BATTLE_SHARE'))).toMatchObject([{ accountId: a.id, delta: 30 }]);
+    expect(await a.gems()).toBe(before + 50);
+    expect(await t.db.select().from(v2GemLedger).where(eq(v2GemLedger.reason, 'BATTLE_SHARE'))).toMatchObject([{ accountId: a.id, delta: 50 }]);
     expect(pushed).toMatchObject([{ kind: 'battle_share', title: expect.any(String) as string }]);
-    expect(pushed[0]!.body).toContain('30');
-    expect(await a.news()).toMatchObject([{ payload: { paid: true, gems: 30 } }]);
+    expect(pushed[0]!.body).toContain('50');
+    expect(await a.news()).toMatchObject([{ payload: { paid: true, gems: 50 } }]);
 
     t.later(HOUR);
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
+    expect(await a.gems()).toBe(before + 50);
     expect(pushed).toHaveLength(1);
   });
 
@@ -171,7 +171,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     t.later(DAY);
     await sweep();
     const { unseen, waiting, open } = await a.view();
-    expect({ gems: unseen?.gems, waiting, open }).toEqual({ gems: 30, waiting: null, open: false });
+    expect({ gems: unseen?.gems, waiting, open }).toEqual({ gems: 50, waiting: null, open: false });
     const other = await pilot('Bravo');
     expect((await other.seen(unseen!.id)).statusCode).toBe(200);
     expect((await a.view()).unseen).not.toBeNull();
@@ -191,7 +191,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     const before = await a.gems();
     t.later(DAY);
     await sweep();
-    expect(await a.gems()).toBe(before + 60);
+    expect(await a.gems()).toBe(before + 100);
   });
 
   it('a deleted post pays nothing after a second look, and its week is open again', async () => {
@@ -207,7 +207,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     await sweep();
     expect(await a.view()).toMatchObject({ open: true, lost: true, waiting: null, unseen: null });
     expect(await a.gems()).toBe(before);
-    expect(await a.news()).toMatchObject([{ payload: { paid: false, gems: 30 } }]);
+    expect(await a.news()).toMatchObject([{ payload: { paid: false, gems: 50 } }]);
     await a.fought(MINUTE * 5);
     expect((await a.send(post(a.code))).json<View>()).toMatchObject({ open: false, lost: false });
   });
@@ -219,8 +219,8 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     breaks();
     t.later(DAY);
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
-    expect(await a.news()).toMatchObject([{ payload: { paid: true, gems: 30 } }]);
+    expect(await a.gems()).toBe(before + 50);
+    expect(await a.news()).toMatchObject([{ payload: { paid: true, gems: 50 } }]);
   });
 
   it('pays the same post after all when it was only out of sight: it is handed in again and its day is long over', async () => {
@@ -238,7 +238,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     expect(refusal(await b.send(url))).toEqual([409, 'SHARE_REFUSED']);
     expect((await a.send(url)).json<View>()).toMatchObject({ open: false, lost: false, waiting: { url } });
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
+    expect(await a.gems()).toBe(before + 50);
     expect(refusal(await a.send(url))).toEqual([409, 'SHARE_WEEK_DONE']);
   });
 
@@ -266,7 +266,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     x.down = false;
     t.later(DAY);
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
+    expect(await a.gems()).toBe(before + 50);
   });
 
   it('a post lost over the turn of the week can still be handed in again', async () => {
@@ -311,7 +311,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     x.hangs = false;
     t.later(16 * MINUTE);
     await sweep();
-    expect(await a.gems()).toBe(before + 30);
+    expect(await a.gems()).toBe(before + 50);
   });
 
   it('the server shuts down without waiting for X', async () => {
@@ -334,7 +334,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     await a.send(post(a.code));
     t.later(DAY);
     await Promise.all([sweep(), sweep(), sweep()]);
-    expect(await a.gems()).toBe(before + 30);
+    expect(await a.gems()).toBe(before + 50);
   });
 
   it('is swept by the worker itself', async () => {
@@ -343,7 +343,7 @@ describe('a shared battle pays a day later (owner 2026-12-25)', () => {
     await a.send(post(a.code));
     t.later(DAY);
     await t.tick();
-    await vi.waitFor(async () => { expect(await a.gems()).toBe(before + 30); });
+    await vi.waitFor(async () => { expect(await a.gems()).toBe(before + 50); });
   });
 
   describe('a post is refused', () => {

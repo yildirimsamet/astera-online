@@ -79,7 +79,7 @@ const openedSchema = z.object({ notification: z.object({ data: z.object({
  */
 export interface PushDestination {
   panel: 'planet' | 'intel' | 'rewards';
-  stop?: 'probes';
+  stop?: 'probes' | 'share';
   planetId: string;
   /** v2 (owner 2026-12-24): the battle a fleet waits to begin, or the log a fought one stands in. */
   open?: 'battle' | 'log';
@@ -91,7 +91,7 @@ const DOORS: Record<string, Omit<PushDestination, 'planetId' | 'missionId'>> = {
   probe_detected: { panel: 'intel', stop: 'probes' },
   raid_over: { panel: 'planet', open: 'battle' },
   raided: { panel: 'planet', open: 'log' },
-  battle_share: { panel: 'rewards' },
+  battle_share: { panel: 'rewards', stop: 'share' },
 };
 let openedListener: ((to: PushDestination) => void) | null = null;
 /** A tap that opened the app before the game could take it. */

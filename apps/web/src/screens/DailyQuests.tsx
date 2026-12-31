@@ -4,30 +4,32 @@ import { DAILY_QUESTS, type DailyQuestId } from '@astera/rules';
 import { isDailyJob, type DailyJobId } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { useClaimDailyQuest, useDailyQuests } from '../api/queries.js';
-import { CostLine, GameButton, Glyph, InfoPeek, ProgressBar, type GlyphId } from '../game-ui/index.js';
+import { BayCard, CostLine, Glyph, InfoPeek, ProgressBar, artIconSrc } from '../game-ui/index.js';
 import { dailyQuestGate } from '../lib/dailyQuests.js';
 import { compact } from '../lib/format.js';
-import { haptic } from '../lib/haptics.js';
 import { honorScore } from '../lib/honor.js';
 import type { RewardGate } from '../lib/rewardGates.js';
 import { playSound } from '../lib/sound.js';
 import { roughDuration, useNow } from '../lib/time.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { useBaseGame } from '../v2base/baseGame.js';
-import './daily-quests.css';
 
 /*
   VFX brief (owner 2026-11-18: every effect is its own event).
-  - In the world: a row of gate lamps, one segment per act. Each act the commander performs lights its
-    segment; the act that completes the row sends one hard bright bar across it and the row's key lifts.
-    The claim key sinks under the thumb, the crate unseals, and the row dims to a ticked, spent plate.
-  - Assets: none new — the kit's segmented bar, cut plate and resource art; the bar is one hard-edged
-    streak (daily-quests.css), no halo.
-  - Why: a day's list is four acts you could do; a lamp that lights when you do one, and a bar that
-    crosses when the list is whole, is what finishing looks like.
+  - In the world: each job's craft stands in its hangar bay with a row of gate lamps under it, one per act. An act lights
+    its lamp; the act that completes the row sends one hard bright bar across the bay and its foot turns to a key. Taken,
+    the crate unseals and the bay goes dark with a tick.
+  - Assets: the house craft (`/assets/ui/icons/cos-probe.webp`, `cos-miner`, `cos-ship`) in the shop's hangar
+    (`/assets/images/shop/showroom.webp`), the kit's segmented bar; the bar is one hard-edged streak (rewards.css), no halo.
+  - Why: a day's list is a few acts you could do; a lamp that lights when you do one, and a bar that
+    crosses when the row is whole, is what finishing looks like.
 */
 type QuestId = DailyQuestId | DailyJobId;
-const MARK: Record<QuestId, GlyphId> = { PROBES: 'eye', RIFT: 'worm', PIRATE: 'pirate', ASTEROID: 'asteroid', RAID: 'attack', MINE: 'asteroid', PROBE: 'eye' };
+/** What does each job, in the bay's own colour. */
+const PROBE = { art: artIconSrc('cos-probe'), look: 'var(--gk-crystal)' };
+const MINER = { art: artIconSrc('cos-miner'), look: 'var(--gk-alloy)' };
+const HUNT = { art: artIconSrc('cos-ship'), look: 'var(--gk-tile-ships-hi)' };
+const LOOK: Record<QuestId, { art: string; look: string }> = { PROBES: PROBE, PROBE, ASTEROID: MINER, MINE: MINER, RAID: HUNT, PIRATE: HUNT, RIFT: { ...HUNT, look: 'var(--gk-stat-housing)' } };
 /** How long a row that just became ready keeps its crossing bar. */
 const FRESH_MS = 1_400;
 
@@ -49,7 +51,7 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
   const seen = useRef<Map<string, string> | null>(null);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
 
-  // A row that turns ready while the panel is open gets its crossing bar once; the first read gets none.
+  // A job that turns ready while the page is open gets its crossing bar once; the first read gets none.
   useEffect(() => {
     if (!data) return;
     const before = seen.current;
@@ -87,42 +89,29 @@ export function DailyQuests({ onGo }: { onGo?: ((gate: RewardGate) => void) | un
   };
   const claiming = claim.isPending ? claim.variables : null;
 
-  return <section data-testid="daily-quests" className="gk-cut dq" aria-label={t('rewards.daily.title')}>
-    <header className="dq__head">
-      <h3 className="dq__title gk-display">{t('rewards.daily.title')}</h3>
-      <span className="dq__reset gk-num"><Glyph id="clock" />{t('rewards.daily.resets', { time: roughDuration(left) })}</span>
-    </header>
-    <ul className="dq__list">
+  return <section data-testid="daily-quests" className="rw-shelf dq" aria-label={t('rewards.daily.title')}>
+    <header className="rw-shelf__head"><h3 className="gk-display">{t('rewards.daily.title')}</h3></header>
+    <ul className="rw-shelf__cards">
       {rows.map((quest) => {
         const id = quest.id as QuestId;
         const gate = dailyQuestGate(id);
-        return <li key={quest.id} data-quest={quest.id} data-state={quest.state} {...(fresh.has(quest.id) ? { 'data-fresh': '' } : {})} className="dq__row">
-          <span className="dq__mark" aria-hidden="true"><Glyph id={MARK[id]} /></span>
-          <div className="dq__words">
-            <div className="dq__line">
-              <span className="dq__name gk-display">{t(`rewards.daily.quests.${id}`)}</span>
-              <span className="dq__count gk-num">{t('rewards.progressCount', { have: quest.progress, need: quest.goal })}</span>
-            </div>
-            <ProgressBar value={quest.progress} max={quest.goal} segments={quest.goal} />
-          </div>
-          <div className="dq__side">
+        const ready = quest.state === 'claimable';
+        const taken = quest.state === 'claimed';
+        const name = t(`rewards.daily.quests.${id}`);
+        const act = ready ? t('rewards.claim') : t('rewards.go');
+        return <li key={quest.id} data-quest={quest.id} data-state={quest.state} {...(fresh.has(quest.id) ? { 'data-fresh': '' } : {})}>
+          <BayCard size={rows.length === 4 ? 'half' : 'third'} art={LOOK[id].art} look={LOOK[id].look} title={name} tone={ready ? 'take' : taken ? 'taken' : 'plain'}
+            spoken={`${name}. ${act}`} pending={claiming === quest.id} resting={ready && claiming !== null && claiming !== quest.id}
+            onPress={ready ? () => { onClaim(quest.id); } : taken || !gate || !onGo ? undefined : () => { onGo(gate); }}
+            foot={taken ? <><Glyph id="check" /><b>{t('rewards.claimed')}</b></> : ready ? <><Glyph id="crate" /><b>{act}</b></>
+              : <><b className="gk-num">{t('rewards.progressCount', { have: quest.progress, need: quest.goal })}</b>{gate && onGo && <Glyph id="next" />}</>}>
             <CostLine cost={{ alloy: quest.alloy, crystal: quest.crystal, deuterium: quest.deuterium }} />
-            <div className="dq__act">
-              {quest.honor > 0 && <span className="dq__honor gk-num"><Glyph id="star" />{honorScore(quest.honor)} {t('leaderboard.honorTitle')}</span>}
-              {quest.state === 'claimable'
-                ? <GameButton size="sm" tone="self" heavy className="gk-btn--compact" pending={claiming === quest.id}
-                  disabledReason={claim.isPending && claiming !== quest.id ? t('rewards.claim') : null}
-                  onPress={() => { haptic('commit'); onClaim(quest.id); }}>{t('rewards.claim')}</GameButton>
-                : quest.state === 'claimed'
-                  ? <span className="dq__taken"><Glyph id="check" />{t('rewards.claimed')}</span>
-                  : gate && onGo
-                    ? <GameButton size="sm" tone="steel" glyph="next" className="gk-btn--compact" onPress={() => { onGo(gate); }}>{t('rewards.go')}</GameButton>
-                    : null}
-            </div>
-          </div>
+            {quest.honor > 0 && <span className="dq__honor gk-num"><Glyph id="star" />{honorScore(quest.honor)} {t('leaderboard.honorTitle')}</span>}
+            <ProgressBar value={quest.progress} max={quest.goal} segments={quest.goal} />
+          </BayCard>
         </li>;
       })}
     </ul>
-    <InfoPeek about={t('rewards.daily.about')} fact={<span className="dq__fact">{t('rewards.daily.fact')}</span>} rule={<p className="gk-copy">{t(baseGame ? 'rewards.daily.jobsRule' : 'rewards.daily.rule')}</p>} />
+    <InfoPeek about={t('rewards.daily.about')} fact={<span className="dq__fact gk-num"><Glyph id="clock" />{t('rewards.daily.resets', { time: roughDuration(left) })}</span>} rule={<p className="gk-copy">{t(baseGame ? 'rewards.daily.jobsRule' : 'rewards.daily.rule')}</p>} />
   </section>;
 }

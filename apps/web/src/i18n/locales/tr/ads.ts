@@ -2,7 +2,10 @@ export const ads = {
   watchFor: 'Reklam izle: {{reward}} (bugün {{left}} hak)',
   speedupShort: '−{{minutes}} dk',
   freeGems: 'Ücretsiz Elmas',
-  freeGemsHow: 'Bir reklam izle, {{gems}} Elmas kazan.',
+  /** The shelf of the rewards an ad pays and its key on the HUD (owner 2026-12-31): the word "ad" stays in it. */
+  shelf: 'Reklam izle, kazan',
+  watch: 'İzle',
+  openNow: '{{count}} tanesi hazır',
   /** The day's rights left, said whole and in one word after "2/3". */
   leftToday: 'Bugün kalan reklam hakkı',
   leftShort: 'hak',
