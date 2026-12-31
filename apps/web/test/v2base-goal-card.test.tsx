@@ -356,12 +356,16 @@ describe('an attack nobody has read yet', () => {
 describe('the day\'s jobs on the card', () => {
   const name = (id: 'RAID' | 'MINE' | 'PROBE') => i18n.t(`rewards.daily.quests.${id}`);
   const km3 = () => baseOf(KM1, { km: 3 });
-  const tag = (done: number) => i18n.t('base2.goal.today', { done, total: 3 });
+  const tag = i18n.t('base2.goal.today');
+  /** Owner 2026-12-31: "Bir savaş yap 1/3" read as three battles to fight. */
+  it('says whose job it is without counting the day beside it', () => {
+    for (const lng of ['tr', 'en', 'de', 'fr', 'es', 'ja']) expect(i18n.t('base2.goal.today', { lng })).not.toMatch(/\d/);
+  });
   it('from Command Center 3 on names the next job, how far it is and what it pays; the raid leads to the galaxy, to no base', async () => {
     api.dailyQuests.mockResolvedValue(dayOf([['RAID', 'locked'], ['MINE', 'locked'], ['PROBE', 'locked']]));
     show(km3());
     const shown = await cardOf(name('RAID'));
-    expect(shown).toHaveTextContent(tag(0));
+    expect(shown).toHaveTextContent(tag);
     expect(shown).toHaveTextContent(/3\.9K.*3\.6K/);
     expect(shown).toHaveAttribute('data-tone', 'self');
     press(shown);
@@ -372,7 +376,7 @@ describe('the day\'s jobs on the card', () => {
     api.dailyQuests.mockResolvedValue(dayOf([['RAID', 'claimed'], ['MINE', 'locked', 1], ['PROBE', 'locked']]));
     show(km3());
     const shown = await cardOf(name('MINE'));
-    expect(shown).toHaveTextContent(tag(1));
+    expect(shown).toHaveTextContent(tag);
     expect(shown).toHaveTextContent(/1 \/ 2/);
     press(shown);
     expect(showRock).toHaveBeenCalledWith('rock-1');
@@ -392,7 +396,7 @@ describe('the day\'s jobs on the card', () => {
     show(km3());
     const shown = await cardOf(i18n.t('base2.goal.reward'));
     expect(shown).toHaveAttribute('data-tone', 'action');
-    expect(shown).toHaveTextContent(tag(3));
+    expect(shown).toHaveTextContent(tag);
     press(shown);
     await waitFor(() => { expect(card()).toHaveAttribute('data-stamped'); });
     expect(api.claimDailyQuest.mock.calls).toEqual([['PROBE']]);

@@ -31,7 +31,7 @@ export interface LegWorlds { ahead: World | null; behind: World | null; along: V
 const GAP = 0.35;
 /** The shift may never cost more than this share of the craft's own way. */
 const EASE = 3;
-const EASE_FLOOR = 1.5;
+const EASE_FLOOR = 1.4;
 /** How far off a bearing a world's centre may lie and still be the end of that leg. */
 const ON_LINE = 0.02;
 

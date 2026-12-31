@@ -9,6 +9,7 @@ import { BATTLE_CUES, takesOf } from '../src/lib/sound.js';
 import { mostOf, takeFor } from '../src/lib/voices.js';
 import { landHaptic } from '../src/v2base/battleHaptics.js';
 import { battleCues } from '../src/v2base/battleSound.js';
+import { betweenBars, hudClear } from '../src/v2base/battleShot.js';
 import { Landings, battleSprites, landingMoments } from '../src/v2base/battleView.js';
 import { useFormationCardDrag, type ScreenToTile } from '../src/v2base/formationDrag.js';
 import { chooseSide, confirmSide, placeAt, scoutSession, type LiveRaid } from '../src/v2base/liveRaid.js';
@@ -271,6 +272,23 @@ describe('dragging a card', () => {
     expect(s.held, 'over the cards').toBeNull();
     unmount();
     foot.remove();
+  });
+
+  it('the field\'s middle is measured between the clock and the cards, whatever keys stand at the side', () => {
+    const box = (name: string, top: number, bottom: number) => {
+      const el = document.createElement('div');
+      el.className = name;
+      el.getBoundingClientRect = () => ({ left: 0, right: 350, top, bottom, width: 350, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+      document.body.append(el);
+      return el;
+    };
+    const clock = box('v2-battle__clock', 10, 32), foot = box('v2-battle__foot', 500, 812), cards = box('gk-deckband', 716, 812);
+    foot.append(cards);
+    expect(hudClear(812)).toEqual({ top: 32, bottom: 312 });
+    expect(betweenBars(812)).toEqual({ top: 32, bottom: 96 });
+    cards.remove();
+    expect(betweenBars(812), 'no cards: what the keys leave').toEqual({ top: 32, bottom: 312 });
+    clock.remove(); foot.remove();
   });
 
   it('shows the ship over the field and the card\'s picture only off it', () => {

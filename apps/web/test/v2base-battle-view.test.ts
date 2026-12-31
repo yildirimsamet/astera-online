@@ -596,6 +596,18 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     expect(y.hi - (size.height - hud.bottom)).toBeLessThan(3 * frame.zoom);
   });
 
+  /** Owner 2026-12-31: "kamera meydanı dikeyde ortalasın". The keys take only the left corner: the fight stood high on the screen for them. */
+  it('stands in the middle between the top bar and the cards, as near as when it kept clear of the keys too', () => {
+    const between = { top: 32, bottom: 96 };
+    for (const side of BASE_SIDES) {
+      const s = fight(side);
+      const frame = fieldFrame(s.battle!, size, hud, between)!;
+      expect(frame.zoom, side).toBeCloseTo(fieldFrame(s.battle!, size, hud)!.zoom, 9);
+      const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose(side), p).y));
+      expect(Math.abs((y.lo + y.hi) / 2 - (between.top + size.height - between.bottom) / 2), side).toBeLessThan(6);
+    }
+  });
+
   it('a desk, wide and low, still sees both fleets whole', () => {
     const desk = { width: 1400, height: 900 };
     const s = fight('S', BIG, HOME);

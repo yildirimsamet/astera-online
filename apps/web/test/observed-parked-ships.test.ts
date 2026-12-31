@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { galaxySchema } from '../src/api/schemas.js';
-import { observedParkedShips } from '../src/galaxy/parkedShip.js';
+import { circlingShips, observedParkedShips } from '../src/galaxy/parkedShip.js';
 
 const base = { id: 'other', position: { x: 0, y: 0, z: 0 }, isSelf: false, isCapital: true,
   commanderShip: { ship: 'muhafiz', level: 4, docked: true } };
@@ -14,4 +14,12 @@ describe('other commanders parked at visible worlds', () => {
       expect(observedParkedShips(parse(over))).toEqual([]);
     }
   });
+});
+
+/** Owner 2026-12-31: "artık ÜS ekranımız var ve komutan gemisi zaten orada. Aynı anda iki yerde oluyor gibi." */
+it('in the base game no Commander Ship circles its world, mine or another\'s: it stands on its own pad', () => {
+  const mine = { planetId: 'home', ship: 'akinci', level: 3, docked: false, reason: null, until: null } as const;
+  const theirs = parse();
+  expect(circlingShips(theirs, mine, false).map(({ park, own }) => [park.planetId, own])).toEqual([['other', false], ['home', true]]);
+  expect(circlingShips(theirs, mine, true)).toEqual([]);
 });

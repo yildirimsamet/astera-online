@@ -9,7 +9,8 @@ import { galaxySchema, type Contact, type PendingThread, type PirateFleet } from
 import { raidViewSchema, replaySchema, type RaidLogEntry, type RaidView } from '../src/api/v2Schemas.js';
 import { ownFlightClearance, contactClearance, flightBalls } from '../src/galaxy/Fleets.js';
 import { PirateFleetFocus } from '../src/galaxy/PirateFleetFocus.js';
-import { PIRATE_AIM, extentBelow, foeOf, meetingOf, pirateFormation, pirateReach, pirateStop, sideView, tagLook, waitingAt } from '../src/galaxy/pirateFormation.js';
+import { PIRATE_AIM, extentBelow, foeOf, meetingOf, pirateFormation, pirateReach, pirateStop, sideView, waitingAt } from '../src/galaxy/pirateFormation.js';
+import { tagLook as lookOf, tagTall } from '../src/galaxy/tagSize.js';
 import { contactPosition, legStandoff, threadPosition, toWorld } from '../src/galaxy/scene.js';
 import { FLEET_CRAFT, formationAimDirection } from '../src/galaxy/flightVisual.js';
 import { CRAFT_SCALE } from '../src/galaxy/scene.js';
@@ -470,6 +471,7 @@ describe('their tag', () => {
   });
   /** Owner 2026-12-31: zoomed out it stayed as large as near. It goes with the ships, as the numbers on them do. */
   it('shrinks with the ships as the camera goes away, stops growing once it reads, and is gone before it is a speck', () => {
+    const tagLook = (px: number) => lookOf(px, tagTall(true));
     const near = tagLook(400), mid = tagLook(40), far = tagLook(12);
     expect(near.px).toBe(tagLook(4_000).px);
     expect(near.alpha).toBe(1);

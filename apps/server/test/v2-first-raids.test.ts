@@ -86,6 +86,14 @@ describe('the first raids on a base server', () => {
     }
   };
 
+  /** Owner 2026-12-31: "onboarding harici filolar 1dk da gitmemeli". */
+  it('flies as long as its distance asks once the base is past its first steps, though no battle was fought', async () => {
+    await t.setHome(me, { doc: atKm(3), army: ARMY, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 100 } });
+    await t.db.update(v2Bases).set({ km: 3 }).where(eq(v2Bases.accountId, me.id));
+    expect((await t.view(me)).quickRaids).toBe(0);
+    expect((await out(next)).minutes).toBeGreaterThan(1);
+  });
+
   it('goes out in a minute, fights a KM 1 base, comes home in a minute with the rocket full, and the base rests two hours', async () => {
     const shield = new Date(t.clock.now().getTime() + 20 * 60 * MIN);
     await t.db.update(v2Bases).set({ shieldUntil: shield }).where(eq(v2Bases.accountId, me.id));

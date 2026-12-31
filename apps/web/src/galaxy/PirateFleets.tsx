@@ -9,10 +9,11 @@ import { FormationHulls, FormationLightField, HullBatchLayer } from './Fleets.js
 import { screenDisc, standInFront, stepAside } from './inFront.js';
 import { useModelScale } from './modelScale.js';
 import { MOTHER_SHIP_LENGTH } from './pirateArt.js';
-import { MOTHER_HULLS, PIRATE_AIM, PIRATE_HULL, TAG_HEIGHT, centred, extentBelow, foeOf, pirateFormation, pirateYaw, tagLook, type PirateFormation } from './pirateFormation.js';
-import { PirateTag } from './PirateTag.js';
+import { MOTHER_HULLS, PIRATE_AIM, PIRATE_HULL, centred, extentBelow, foeOf, pirateFormation, pirateYaw, type PirateFormation } from './pirateFormation.js';
 import { toWorld, type Vec3Tuple } from './scene.js';
+import { SceneTag } from './SceneTag.js';
 import { SkinAssetBoundary } from './SkinAssetBoundary.js';
+import { tagHeight, tagLook, tagTall } from './tagSize.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
 
@@ -20,8 +21,6 @@ import { useVisualFrame } from './visualFrame.js';
 const LIFT = 999 - 5;
 /** How fast they turn their noses to whoever comes (rad/s). */
 const TURN_RATE = 0.9;
-/** Air between the lowest ship and the tag, in the tag's own height. */
-const TAG_AIR = 0;
 const MOTHER_HALF = (MOTHER_HULLS * PIRATE_HULL) / 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -86,11 +85,11 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
     const middle = screenDisc(point.set(...at).applyMatrix4(camera.matrixWorldInverse), 0, lens, size);
     const low = extentBelow(drawn.map(({ y, radius }) => ({ y, r: radius })), middle.y);
     const unit = Math.max(0.1, middle.depth) / lens;
-    const { px, alpha } = tagLook((TAG_HEIGHT * scale) / unit);
+    const { px, alpha } = tagLook((tagHeight(true) * scale) / unit, tagTall(true));
     tag.current.visible = alpha > 0 && middle.depth > 0;
     tag.current.material.opacity = alpha;
     tag.current.scale.set(px * unit * (tag.current.material.userData.aspect as number), px * unit, 1);
-    tag.current.position.set(0, -(low + px * (0.5 + TAG_AIR)) * unit, 0).applyQuaternion(camera.quaternion);
+    tag.current.position.set(0, -(low + px * 0.5) * unit, 0).applyQuaternion(camera.quaternion);
   });
   const pick = (event: ThreeEvent<PointerEvent>): void => {
     if (!wasTap()) return;
@@ -112,7 +111,7 @@ function PirateFleetBody({ fleet, focused, foe, onSelect }: { fleet: PirateFleet
         </group>
       </group>
       {/* Selected, its card says all of this and the tag would only cover the ships. */}
-      {!focused && <PirateTag sprite={tag} name={fleet.name} time={time} onPointerUp={pick} />}
+      {!focused && <SceneTag sprite={tag} name={fleet.name} time={time} emblem="pirate" onPointerUp={pick} />}
     </group>
   );
 }

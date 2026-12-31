@@ -1799,7 +1799,8 @@ says tier 1, and `neutralBase.km` carries the real Command Center. Who may attac
 **The first raids fly fast.** Until a commander has fought three battles as the attacker, a fleet sent at an abandoned base at
 full speed arrives in one minute and is home in one. A fleet that turned back unfought does not count. The fuel stays the
 distance's. Over a player's base, or at another speed, the usual time holds: the defender's warning must not shrink to a
-minute. `raidMinutes` is the one rule for what the sheet shows and what the server flies; the base view carries the count
+minute. From Command Center 3 on no flight is quick, however few battles were fought (owner 2026-12-31): the minute belongs to
+the first steps. `raidMinutes` is the one rule for what the sheet shows and what the server flies; the base view carries the count
 (`quickRaids`, 3 to 0).
 
 **A raid is offered to a fleet that can win it, and the probe waits for its turn (owner 2026-12-31).** The goal card counts

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEGEND_RING_IDS, orbitStandoff, surfaceStandoff, toGame, worldRadius } from '@astera/rules';
+import { GALAXY, LEGEND_RING_IDS, VIEW, orbitStandoff, surfaceStandoff, toGame, worldRadius } from '@astera/rules';
 import type { Contact, PendingThread } from '../src/api/schemas.js';
 import { clearanceOf, contactWorlds, craftBalls, pathWorlds, type CraftBall } from '../src/galaxy/planetClearance.js';
 import { LEGEND_LOOKS, LEGEND_WORLD_IDS } from '../src/galaxy/legend/legendLooks.js';
@@ -15,7 +15,8 @@ import { towingFormation } from '../src/galaxy/towing.js';
 const BASE = 0.63;
 const node = (id: string, position: Vec3Tuple, core = 1): PlanetNode => ({ id, position, radius: worldRadius(core) }) as PlanetNode;
 const HOME = node('home', [0, 0, 0]);
-const TARGET = node('target', [9, 0, 0]);
+/** As near as two worlds are ever placed: the tightest leg there is. */
+const TARGET = node('target', [GALAXY.minSeparation / VIEW.scale, 0, 0]);
 const nodes = [HOME, TARGET, node('aside', [4, 5, 0], 10)];
 
 const thread = (over: Partial<PendingThread> = {}): PendingThread => ({

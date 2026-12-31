@@ -5,9 +5,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, type CommanderHull } from '@astera/rules/base2d';
 import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
-import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
+import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js';
 import { bakeLight, bakeSky } from './bakedLight.js';
 import { DROP_FROM, type FleetHandle } from './Fleet.js';
+import { COMMANDER_ENGINES } from './commanderEngines.js';
 import { COMMANDER_LIGHT_MODEL } from './commanderRunway.js';
 import { Banking, bakeHull, hullMatrix } from './hullModel.js';
 import { ORDER, OUTLINE_VERTEX } from './Hulls.js';
@@ -25,6 +26,7 @@ import {
   bobOf,
   cloakMaterial,
   cloakTint,
+  commanderBorder,
   flashOf,
   hullTint,
   knockOf,
@@ -42,22 +44,7 @@ const RIM = 1.25;
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const MARK_ORDER = ORDER + 0.55;
 
-
-/** Sleek twin Yarık volumetric EngineFlameBatch nozzles (1 left, 1 right; ~17:1 aspect ratio prevents box clipping). */
-const COMMANDER_BATTLE_FLAME: Readonly<Record<CommanderHull, {
-  variant: EngineFlameVariant;
-  nozzlesX: readonly number[];
-  back: number;
-  radius: number;
-  length: number;
-  seed: number;
-}>> = {
-  AKINCI: { variant: 'solar', nozzlesX: [-0.135, 0.135], back: 0.45, radius: 0.023, length: 0.40, seed: 11 },
-  HISAR: { variant: 'siege', nozzlesX: [-0.155, 0.155], back: 0.46, radius: 0.025, length: 0.44, seed: 23 },
-  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.140, 0.140], back: 0.45, radius: 0.023, length: 0.40, seed: 37 },
-};
-
-const MAX_BATTLE_FLAMES = MAX_PER_HULL * 3 * 4;
+const MAX_BATTLE_FLAMES = MAX_PER_HULL * Math.max(...Object.values(COMMANDER_ENGINES).map((e) => e.mouths.length));
 
 const MARK_VERTEX = /* glsl */`
   uniform vec2 uScreen;
@@ -171,7 +158,10 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     owned.push(sky);
 
     // Polished Commander Ship GLBs face -Z with +Y up; facing '-z' aligns nose onto canonical +Z.
-    const { geometry, material } = bakeHull(gltf.scene, '-z');
+    const { geometry, material, fit } = bakeHull(gltf.scene, '-z');
+    // Fastened to the hull, so the fire turns, dives and leans with it.
+    const mouths = COMMANDER_ENGINES[hull].mouths.map((at) => new THREE.Matrix4().setPosition(new THREE.Vector3(...at).applyMatrix4(fit)));
+    const unit = fit.getMaxScaleOnAxis();
     const skin = material.clone();
     if (skin instanceof THREE.MeshStandardMaterial) {
       skin.envMap = sky;
@@ -203,8 +193,8 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     };
     owned.push(geometry, skin);
 
-    return { root, slot, owned, screen, px, markPx, marks, reach, cloakTime, flames };
-  }, [gltf, gl, noise]);
+    return { root, slot, owned, screen, px, markPx, marks, reach, cloakTime, flames, mouths, unit };
+  }, [gltf, gl, noise, hull]);
 
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -222,22 +212,18 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
     matrix: new THREE.Matrix4(),
     mark: new THREE.Matrix4(),
     nozzle: new THREE.Matrix4(),
-    nozzlePos: new THREE.Vector3(),
-    nozzleRot: new THREE.Quaternion(),
-    nozzleScale: new THREE.Vector3(1, 1, 1),
-    upAxis: new THREE.Vector3(0, 1, 0),
     health: new Map<number, number>(),
     hitAt: new Map<number, number>(),
-    // The side outranks the hull's own colours (owner 2026-12-29): blue is mine, red is theirs, on the border and the mark alike.
     tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) },
-  }), []);
+    border: { ATTACK: commanderBorder(hull, false), DEFENSE: commanderBorder(hull, true) },
+  }), [hull]);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
       built.cloakTime.value = seconds;
-      const { slot } = built;
+      const { slot } = built, engines = COMMANDER_ENGINES[hull];
       let i = 0;
       let marked = 0;
       let flameIdx = 0;
@@ -245,15 +231,17 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
 
       for (const u of units) {
         if (u.commander !== hull || i >= MAX_PER_HULL) continue;
-        alive.add(u.idx);
+        // One ship of a side: its number changes as the siege begins (`numberMoved`), its side does not.
+        const side = u.team === 'ATTACK' ? 0 : 1;
+        alive.add(side);
 
-        const lean = banking.lean(u.idx, headings.yaw(u.idx), dt);
+        const lean = banking.lean(side, headings.yaw(u.idx), dt);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
-        const before = state.health.get(u.idx);
-        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
-        state.health.set(u.idx, u.health);
-        const since = seconds - (state.hitAt.get(u.idx) ?? -1);
+        const before = state.health.get(side);
+        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(side, seconds);
+        state.health.set(side, u.health);
+        const since = seconds - (state.hitAt.get(side) ?? -1);
         const flash = flashOf(since);
         const knock = knockOf(since) * scale;
         const span = Math.min(COMMANDER_LOOK[hull] * scale, largest);
@@ -273,7 +261,7 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
         slot.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         slot.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         slot.body.setColorAt(i, u.barred ? BARRED.hull : hullTint(u.team, flash, 1));
-        slot.rim.setColorAt(i, u.barred ? BARRED.rim : state.tone[u.team]);
+        slot.rim.setColorAt(i, u.barred ? BARRED.rim : state.border[u.team]);
 
         if (!u.faded && marked < built.marks.instanceMatrix.count) {
           built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, height + span * 0.52, u.y - HALF));
@@ -282,28 +270,16 @@ function CommanderHullLoaded({ ref, hull, lift, scale, largest }: {
           marked++;
         }
 
-        // Volumetric Yarık EngineFlameBatch plumes straight from the flagship's multi-nozzle stern
         if (!u.faded) {
-          const fSpec = COMMANDER_BATTLE_FLAME[hull];
-          const fx = Math.sin(yaw);
-          const fy = Math.cos(yaw);
-          state.nozzleRot.setFromAxisAngle(state.upAxis, yaw);
-          for (let ni = 0; ni < fSpec.nozzlesX.length && flameIdx < MAX_BATTLE_FLAMES; ni++) {
-            const side = fSpec.nozzlesX[ni]!;
-            state.nozzlePos.set(
-              u.x - HALF - fx * fSpec.back * span + fy * side * span,
-              height - 0.04 * span,
-              u.y - HALF - fy * fSpec.back * span - fx * side * span,
-            );
-            state.nozzle.compose(state.nozzlePos, state.nozzleRot, state.nozzleScale);
+          for (let ni = 0; ni < built.mouths.length && flameIdx < MAX_BATTLE_FLAMES; ni++) {
             const throttle = u.charged ? 0.94 : 0.74 + 0.06 * Math.sin(seconds * 5.0 + ni * 1.9);
             built.flames.set(flameIdx, {
-              variant: fSpec.variant,
-              matrix: state.nozzle,
-              length: fSpec.length * span * (u.charged ? 1.35 : 1),
-              nozzleRadius: fSpec.radius * span,
+              variant: engines.variant,
+              matrix: state.nozzle.multiplyMatrices(state.matrix, built.mouths[ni]!),
+              length: engines.length * built.unit * (u.charged ? 1.35 : 1),
+              nozzleRadius: engines.radius * built.unit,
               throttle,
-              seed: fSpec.seed + u.idx * 7 + ni * 17,
+              seed: 11 + side * 7 + ni * 17,
             });
             flameIdx++;
           }

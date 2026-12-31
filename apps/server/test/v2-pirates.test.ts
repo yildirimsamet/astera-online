@@ -205,7 +205,7 @@ describe('roaming pirate fleets', () => {
     const replay = (await me.call('GET', `/api/v2/raids/${raid.id}/replay`)).json<Record<string, unknown>>();
     expect(replay).toMatchObject({ replayable: true, pirate: true, fieldOnly: true, layout: [] });
     // It is a raid of the day, and none of the three quick first raids.
-    expect(await quickRaidsOf(t.db, me.id)).toBe(quickRaidsLeft(0));
+    expect(await quickRaidsOf(t.db, { accountId: me.id, km: 1 })).toBe(quickRaidsLeft(0, 1));
     const jobs = (await me.call('GET', '/api/daily-quests')).json<{ quests: { id: string; progress: number }[] }>();
     expect(jobs.quests.find((j) => j.id === 'RAID')?.progress).toBe(1);
 

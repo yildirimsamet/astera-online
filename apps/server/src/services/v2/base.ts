@@ -98,7 +98,7 @@ export function baseView(row: BaseRow, now: number): BaseView {
 export interface OwnBaseView extends BaseView, HelpsGot { quickRaids: number }
 export const ownView = async (q: Queryable, row: BaseRow, now: number): Promise<OwnBaseView> => {
   const view = baseView(row, now);
-  return { ...view, quickRaids: await quickRaidsOf(q, row.accountId), ...await helpsOf(q, row.accountId, view.doc, now) };
+  return { ...view, quickRaids: await quickRaidsOf(q, row), ...await helpsOf(q, row.accountId, view.doc, now) };
 };
 
 export type BaseOp = (doc: BaseDoc, now: number) =>

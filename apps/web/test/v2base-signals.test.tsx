@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SHIPS, starterBase, type BaseDoc } from '@astera/rules/base2d';
@@ -12,8 +11,9 @@ import { analyticsCommand } from '../src/api/analyticsCommands.js';
 import type { MiningRun, NotificationView, PendingThread } from '../src/api/schemas.js';
 import { baseSignalsSchema, type BaseSignal } from '../src/api/v2Schemas.js';
 import { BaseSignals } from '../src/galaxy/BaseSignals.js';
-import { toWorld } from '../src/galaxy/scene.js';
 import { SignalFocus } from '../src/galaxy/SignalFocus.js';
+import { signalSizes } from '../src/galaxy/signalSizes.js';
+import { tagHeight, tagLook, tagTall } from '../src/galaxy/tagSize.js';
 import { BaseSignalChip } from '../src/screens/BaseSignalHud.js';
 import i18n from '../src/i18n/index.js';
 import { firstSignal, firstSignalMet, minerBackAt } from '../src/lib/baseSignal.js';
@@ -29,15 +29,9 @@ import { infoOf } from '../src/v2base/infoModel.js';
 const api = vi.hoisted(() => ({ baseSignals: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: () => null }));
-vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-/** The thing itself needs a WebGL canvas; what it is asked to be is the marker's to say. */
-vi.mock('../src/galaxy/SignalThing.js', () => ({ SignalThing: ({ look }: { look: string }) => <i data-thing={look} /> }));
-/** The frame loop belongs to the canvas: here a test runs it. */
-const frames = vi.hoisted(() => new Set<(state: unknown) => void>());
-vi.mock('../src/galaxy/visualFrame.js', async () => {
-  const { useEffect } = await import('react');
-  return { useVisualFrame: (run: (state: unknown) => void) => { useEffect(() => { frames.add(run); return () => { frames.delete(run); }; }); } };
-});
+/** The thing and its tag need a WebGL canvas; what they are asked to be is the marker's to say. */
+vi.mock('../src/galaxy/SignalThing.js', () => ({ SignalThing: ({ look, onPick }: { look: string | null; onPick: () => void }) => <i data-thing={look ?? 'NONE'} onClick={onPick} /> }));
+vi.mock('../src/galaxy/SceneTag.js', () => ({ SceneTag: ({ name, time, emblem }: { name: string; time: string; emblem?: string }) => <b data-tag={emblem ?? ''}>{`${name}|${time}`}</b> }));
 const { useBaseSignals } = await import('../src/api/queries.js');
 
 const NOW = Date.now();
@@ -84,98 +78,78 @@ describe('the server’s answer', () => {
 });
 
 describe('the marker', () => {
-  const marker = (s: BaseSignal, over: Partial<Parameters<typeof BaseSignals>[0]> = {}) => {
+  const marker = (s: BaseSignal, focusedId: string | null = null) => {
     const onSelect = vi.fn();
-    render(<BaseSignals signals={[s]} focusedId={null} hint={false} onSelect={onSelect} {...over} />);
+    render(<BaseSignals signals={[s]} focusedId={focusedId} onSelect={onSelect} />);
     return onSelect;
   };
-  const text = () => document.querySelector('[data-base-signal]')?.textContent ?? '';
+  const tag = () => document.querySelector('[data-tag]')?.textContent ?? null;
+  const thing = () => document.querySelector('[data-thing]')?.getAttribute('data-thing') ?? null;
 
   it('says as much as is known: nothing, the kind, the amount', () => {
-    marker(signal());
-    expect(text()).toContain('Bilinmeyen sinyal');
-    expect(text()).toContain('1 sa 40 dk');
-    cleanup();
-    marker(signal({ kind: 'FUEL' }));
-    expect(text()).toContain('Yakıt tankı');
-    expect(text()).not.toContain('·');
-    cleanup();
-    marker(signal(FUEL));
-    expect(text()).toContain('Yakıt tankı · 28');
-    cleanup();
-    marker(signal({ kind: 'CARGO', amount: { alloy: 3_000, crystal: 2_200 } }));
-    expect(text()).toMatch(/Kargo · 5[.,]2/);
-    cleanup();
-    marker(signal({ kind: 'WRECK', amount: { ship: 'SWARM' } }));
-    expect(text()).toContain(`Terk edilmiş gemi · ${i18n.t('base2.ships.SWARM')}`);
+    const said = (s: BaseSignal) => { marker(s); const words = tag()!.split('|')[0]; cleanup(); return words; };
+    expect(said(signal())).toBe('Bilinmeyen sinyal');
+    expect(said(signal({ kind: 'FUEL' }))).toBe('Yakıt tankı');
+    expect(said(signal(FUEL))).toBe('Yakıt tankı · 28');
+    expect(said(signal({ kind: 'CARGO', amount: { alloy: 3_000, crystal: 2_200 } }))).toMatch(/^Kargo · 5[.,]2/);
+    expect(said(signal({ kind: 'WRECK', amount: { ship: 'SWARM' } }))).toBe(`Terk edilmiş gemi · ${i18n.t('base2.ships.SWARM')}`);
   });
 
   /** Design audit 2026-12-30 (B8): it was a flat icon, and a bare time beside it. */
-  it('is a thing in the galaxy as far as the radar knows it: an unknown one is the same whatever it holds, an empty echo is nothing', () => {
-    const thing = () => document.querySelector('[data-thing]')?.getAttribute('data-thing') ?? null;
-    for (const [kind, look] of [[undefined, 'ECHO'], ['CARGO', 'CARGO'], ['FUEL', 'FUEL'], ['WRECK', 'WRECK'], ['EMPTY', null]] as const) {
+  it('is a thing in the galaxy as far as the radar knows it: an unknown one is the same whatever it holds, an empty echo is no thing', () => {
+    for (const [kind, look] of [[undefined, 'ECHO'], ['CARGO', 'CARGO'], ['FUEL', 'FUEL'], ['WRECK', 'WRECK'], ['EMPTY', 'NONE']] as const) {
       marker(signal(kind ? { kind } : {}));
       expect([kind, thing()]).toEqual([kind, look]);
-      expect(document.querySelector('.base-signal__mark') !== null).toBe(look === null);
       cleanup();
     }
   });
-  it('says what its time is: when it is gone, or when the Prospector is there', () => {
+
+  /** Owner 2026-12-31: boxes, brackets and words over the picture stayed as large as near when the camera went away. */
+  it('is all in the scene: its tag is the pirates\' tag without their skull, and nothing of it is laid over the picture', () => {
     marker(signal());
-    expect(text()).toContain('1 sa 40 dk sonra kaybolur');
+    expect(document.querySelector('[data-tag]')!.getAttribute('data-tag')).toBe('');
+    expect(document.querySelectorAll('button, p, div[class]')).toHaveLength(0);
+  });
+  it('counts down while it waits; with the Prospector on its way, the flight has the time and the tag only the name', () => {
+    marker(signal());
+    expect(tag()).toMatch(/\|1 sa 40 dk$/);
     cleanup();
     marker(signal({ status: 'outbound', departAt: at(-4.5), arriveAt: at(3.5) }));
-    expect(text()).toMatch(/Kazıcı 3 dk \d+ sn sonra orada/);
+    expect(tag()).toBe('Bilinmeyen sinyal|');
+  });
+  it('selected, its card says all of this and the tag is gone', () => {
+    marker(signal(), 's-1');
+    expect(tag()).toBeNull();
+    expect(thing()).toBe('ECHO');
   });
 
-  it('its tag is whole or not there: gone while the thing is off the screen', () => {
-    marker(signal());
-    const camera = new THREE.PerspectiveCamera(50, 350 / 812, 0.1, 1000);
-    const look = (x: number) => {
-      camera.position.set(toWorld({ x: 400, y: 0, z: 0 })[0] + x, 0, 10);
-      camera.updateMatrixWorld();
-      for (const run of frames) run({ camera, size: { width: 350, height: 812 } });
-      return document.querySelector<HTMLElement>('.base-signal__name')!.style;
-    };
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(140);
-    expect([look(0).visibility, look(0).transform]).toEqual(['', '']);
-    expect(look(1.5).transform).toMatch(/^translateX\(\d+px\)$/);
-    expect(look(8).visibility).toBe('hidden');
-    expect([look(0).visibility, look(0).transform]).toEqual(['', '']);
-  });
-
-  it('an echo known to be empty gets no line that asks to go and look', () => {
-    marker(signal({ kind: 'EMPTY' }), { hint: true });
-    expect(document.querySelector('.base-signal__hint')).toBeNull();
-    cleanup();
-    marker(signal(), { hint: true });
-    expect(document.querySelector('.base-signal__hint')).not.toBeNull();
+  it('goes with the galaxy: near, its echo runs out from round it; far, thing and tag are gone and a small echo is left to find and touch', () => {
+    const near = signalSizes(120), far = signalSizes(4);
+    expect(near.echo).toBeGreaterThan(120);
+    expect(near.hit).toBeGreaterThanOrEqual(120);
+    expect(far.echo).toBeLessThanOrEqual(30);
+    expect(far.echo).toBeGreaterThanOrEqual(20);
+    expect(far.hit).toBeGreaterThanOrEqual(36);
+    expect(tagLook(4, tagTall(false)).alpha).toBe(0);
+    // One size of writing for every tag: the plate alone, without the air for an emblem.
+    expect(tagHeight(false) / tagTall(false)).toBeCloseTo(tagHeight(true) / tagTall(true), 9);
   });
 
   it('a press opens it; one whose time is up or whose Prospector has been there is not drawn', () => {
     const onSelect = marker(signal());
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(document.querySelector('[data-thing]')!);
     expect(onSelect).toHaveBeenCalledWith('s-1');
     cleanup();
     for (const gone of [signal({ expiresAt: at(-1) }), signal({ status: 'returning', arriveAt: at(-1), returnAt: at(7) }), signal({ status: 'recalled', arriveAt: at(3), returnAt: at(2) })]) {
       marker(gone);
-      expect(document.querySelector('[data-base-signal]')).toBeNull();
+      expect(thing()).toBeNull();
       cleanup();
     }
     marker(signal({ status: 'outbound', expiresAt: at(-1), arriveAt: at(3) }));
-    expect(document.querySelector('[data-base-signal]')).not.toBeNull();
+    expect(thing()).toBe('ECHO');
   });
 
-  it('the first one ever explains itself once, until it is opened', () => {
-    const LINE = 'Radarın bir sinyal buldu. Kazıcını gönder, içinde ne olduğunu gör.';
-    marker(signal(), { hint: true });
-    expect(screen.getByText(LINE)).toBeInTheDocument();
-    cleanup();
-    // A radar that has told the amount leaves nothing to go and see.
-    marker(signal(FUEL), { hint: true });
-    expect(screen.queryByText(LINE)).toBeNull();
-    expect(screen.getByText('Radarın bir sinyal buldu. Kazıcını gönder, içindekini getirsin.')).toBeInTheDocument();
-    cleanup();
+  it('the first one ever is the first until it is opened', () => {
     expect(firstSignal('s-1')).toBe(true);
     expect(firstSignal('s-1')).toBe(true);
     // The next signal is not the first, whether or not the first was opened.
@@ -193,6 +167,26 @@ describe('the card', () => {
     return { onSend, onRecall };
   };
   const words = () => document.querySelector('[data-focus-rail]')?.textContent ?? '';
+
+  /** Owner 2026-12-31: over the picture the line lay on the pirates beside it. */
+  it('the first one ever says what to do with it, on its card', () => {
+    const LINE = 'Radarın bir sinyal buldu. Kazıcını gönder, içinde ne olduğunu gör.';
+    card(signal(), { first: true, open: false });
+    expect(words()).toContain(LINE);
+    cleanup();
+    card(signal(), { first: true });
+    expect(words()).toContain(LINE);
+    cleanup();
+    // A radar that has told the amount leaves nothing to go and see; an echo known to be empty asks for nothing.
+    card(signal(FUEL), { first: true });
+    expect(words()).toContain('Radarın bir sinyal buldu. Kazıcını gönder, içindekini getirsin.');
+    cleanup();
+    card(signal({ kind: 'EMPTY' }), { first: true });
+    expect(words()).not.toContain('Radarın bir sinyal buldu');
+    cleanup();
+    card(signal());
+    expect(words()).not.toContain(LINE);
+  });
 
   it('radar 1: unknown, the time left, the flight, and that radar 2 shows the kind', () => {
     const { onSend } = card(signal());

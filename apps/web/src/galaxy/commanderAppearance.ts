@@ -2,23 +2,17 @@ import * as THREE from 'three';
 import { createShipDriveGeometry } from './shipSkinDrive.js';
 import { scorchable } from '../v2base/hullScorch.js';
 
-/** The player's own blue on the hull's painted marks. */
-const OWN_PAINT = new THREE.Color('#1f8dff');
-
-/** Far off, gunmetal reads as a rock: the plates lift by their own colour, the gaps between them stay dark, and the painted marks wear the owner's blue. No light, no halo. */
-function readable(skin: THREE.MeshStandardMaterial, lift: number, own: boolean): void {
+/** Far off, gunmetal reads as a rock: the plates lift by their own colour, the gaps between them stay dark and its paint stays its own (owner 2026-12-31). No light, no halo. */
+function readable(skin: THREE.MeshStandardMaterial, lift: number): void {
   const before = skin.onBeforeCompile.bind(skin), key = skin.customProgramCacheKey.bind(skin);
   skin.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    Object.assign(shader.uniforms, { uLift: { value: lift }, uPaint: { value: OWN_PAINT }, uOwn: { value: own ? 1 : 0 } });
+    Object.assign(shader.uniforms, { uLift: { value: lift } });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uLift;\nuniform vec3 uPaint;\nuniform float uOwn;')
+      .replace('#include <common>', '#include <common>\nuniform float uLift;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float top = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-        float low = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-        float marked = smoothstep(0.22, 0.4, (top - low) / max(top, 0.001)) * smoothstep(0.05, 0.15, top) * uOwn;
-        diffuseColor.rgb = mix(diffuseColor.rgb, uPaint, marked);
-        totalEmissiveRadiance += mix(diffuseColor.rgb / max(top, 0.01) * smoothstep(0.01, 0.3, top) * 0.5, uPaint, marked) * uLift * mix(0.35, 1.0, smoothstep(-0.5, 0.8, normal.y));`);
+        totalEmissiveRadiance += diffuseColor.rgb / max(top, 0.01) * smoothstep(0.01, 0.3, top) * 0.5 * uLift * mix(0.35, 1.0, smoothstep(-0.5, 0.8, normal.y));`);
   };
   skin.customProgramCacheKey = () => `${key()}-readable`;
 }
@@ -26,7 +20,7 @@ function readable(skin: THREE.MeshStandardMaterial, lift: number, own: boolean):
 const isMaterial = (value: unknown): value is THREE.Material => value instanceof THREE.Material;
 
 /** Galaxy-only copies: the hangar and Rift retain the loader's original materials. */
-export function createCommanderHull(source: THREE.Object3D, { burnt = false, lift = 0, own = false }: { burnt?: boolean; lift?: number; own?: boolean } = {}) {
+export function createCommanderHull(source: THREE.Object3D, { burnt = false, lift = 0 }: { burnt?: boolean; lift?: number } = {}) {
   const scene = source.clone(true);
   const materials = new Map<THREE.Material, THREE.Material>();
   const polish = (original: THREE.Material): THREE.Material => {
@@ -45,7 +39,7 @@ export function createCommanderHull(source: THREE.Object3D, { burnt = false, lif
       material = coat;
     } else material = original.clone();
     if (burnt && material instanceof THREE.MeshStandardMaterial) scorchable(material, { value: 1 });
-    if (lift > 0 && material instanceof THREE.MeshStandardMaterial) readable(material, lift, own);
+    if (lift > 0 && material instanceof THREE.MeshStandardMaterial) readable(material, lift);
     materials.set(original, material); return material;
   };
   let coarsest = -1;

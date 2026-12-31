@@ -487,10 +487,9 @@ export const base2 = {
     starCore: "Komuta Merkezi yıkıldı",
     starAll: "Üs tamamen yıkıldı",
     chosen: "{{name}} ×{{count}}: bir binaya dokun",
-    focusReady: "Odak emri {{left}}/{{max}}: gemine dokun, sonra bir düşmana",
+    focusReady: "Odak: {{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}}: bir düşmana dokun ({{left}}/{{max}})",
-    focusWait: "Sonraki odak emri {{seconds}} sn sonra",
-    focusSpent: "Odak emirleri bitti: filo kendi savaşıyor",
+    focusWait: "Odak: {{seconds}} sn",
     ordered: "{{count}} gemi → {{name}}",
     enemyFleet: "Savunma filosu",
     force: "Filon %{{ours}} · Savunma %{{theirs}}",
@@ -837,7 +836,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "Sıradaki hedef", today: "Bugün {{done}}/{{total}}", build: "{{name}} kur", reward: "Ödülün hazır", drones: "Dronlar meşgul: {{time}}", short: "{{need}} {{resource}} gerekiyor, {{have}} var",
+    tag: "Sıradaki hedef", today: "Günlük görev", build: "{{name}} kur", reward: "Ödülün hazır", drones: "Dronlar meşgul: {{time}}", short: "{{need}} {{resource}} gerekiyor, {{have}} var",
     why: {
       COMMAND_PAD: "Üç Komutan Gemisi’nden birini seç",
       LAUNCH_PAD: "Ganimeti onun roketi taşır", ALLOY_STORAGE: "Ganimete yer açılır", MINING_DOCK: "Asteroitlerden kaynak gelir", RADAR_STATION: "Gelen filoyu erken haber verir",

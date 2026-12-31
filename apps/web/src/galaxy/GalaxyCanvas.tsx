@@ -22,7 +22,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { Canvas, useFrame, useStore, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { GalaxyVisualPhase } from './visualFrame.js';
-import { observedParkedShips, type HomewardShip, type ParkedShip } from './parkedShip.js';
+import { circlingShips, type HomewardShip, type ParkedShip } from './parkedShip.js';
 import { UnknownSignalGuide, UnknownSignalGuideTracker } from './UnknownSignalGuide.js';
 import { OutpostFlag, OutpostGuides, OutpostGuideTracker } from './OutpostGuide.js';
 import { GalaxyPostprocessing } from './GalaxyPostprocessing.js';
@@ -293,7 +293,7 @@ export interface GalaxyCanvasProps {
     working?: readonly { system: VesselSystem; module: VesselModule }[] };
   unknownSignals?: readonly UnknownSignalView[];
   /** The base game's own signals (owner 2026-12-26); `hint`: the first one says what to do with it. */
-  baseSignals?: { signals: readonly BaseSignal[]; hint: boolean } | undefined;
+  baseSignals?: readonly BaseSignal[] | undefined;
   /** The pirate fleets of a base season. */
   pirateFleets?: readonly PirateFleet[] | undefined;
   /** Kuruluş Saati (plan §4 An 1): capital refinery furnace burns in 5x overload. */
@@ -634,7 +634,7 @@ export function GalaxyCanvas({
    */
   const resolveSubject = useCallback((target: Focus): (() => [number, number, number] | null) | null => {
     if (target.kind === 'unknownSignal') {
-      const signal = unknownSignals.find(row => row.id === target.id) ?? baseSignals?.signals.find(row => row.id === target.id);
+      const signal = unknownSignals.find(row => row.id === target.id) ?? baseSignals?.find(row => row.id === target.id);
       return signal ? () => toWorld(signal.at) : null;
     }
 
@@ -1175,7 +1175,7 @@ export function GalaxyCanvas({
         {clanAlarms.length > 0 && <AlarmRings nodes={nodes} alarms={clanAlarms} />}
         {unknownSignals.length > 0 && <UnknownSignals signals={unknownSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
           onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
-        {baseSignals && <BaseSignals {...baseSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
+        {baseSignals && <BaseSignals signals={baseSignals} focusedId={focus?.kind === 'unknownSignal' ? focus.id : null}
           onSelect={id => { onFocus({ kind: 'unknownSignal', id }); }} />}
         {pirateFleets && pirateFleets.length > 0 && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><PirateFleets fleets={pirateFleets} focusedId={focus?.kind === 'pirateFleet' ? focus.id : null} pending={pending} contacts={contacts}
           onSelect={id => { onFocus({ kind: 'pirateFleet', id }); }} /></Suspense></SkinAssetBoundary>}
@@ -1280,10 +1280,9 @@ export function GalaxyCanvas({
         </Suspense>}
         {watched && watched.length > 0 && <Suspense fallback={null}><JumpWatch flights={watched} /></Suspense>}
         {flight && <Suspense fallback={null}><LiveJumpScene jump={flight.jump} world={flight.world} offset={toWorld(mainOffset ?? NO_OFFSET)} /></Suspense>}
-        {observedParkedShips(planets).map(park => <SkinAssetBoundary key={park.planetId} fallback={null}><Suspense fallback={null}>
-          <ParkedShipModel park={park} nodes={nodes} own={false} onSelect={() => { onFocus({ kind: 'planet', id: park.planetId }); }} />
+        {circlingShips(planets, onOpenShip && !flight ? parkedShip : null, cargoRocket === true).map(({ park, own }) => <SkinAssetBoundary key={park.planetId} fallback={null}><Suspense fallback={null}>
+          <ParkedShipModel park={park} nodes={nodes} own={own} onSelect={() => { if (own) onOpenShip?.(); else onFocus({ kind: 'planet', id: park.planetId }); }} />
         </Suspense></SkinAssetBoundary>)}
-        {parkedShip && onOpenShip && !flight && <SkinAssetBoundary fallback={null}><Suspense fallback={null}><ParkedShipModel park={parkedShip} nodes={nodes} onSelect={onOpenShip} /></Suspense></SkinAssetBoundary>}
         {homewardShip && onOpenShip && <Suspense fallback={null}><HomewardShipModel home={homewardShip} nodes={nodes} onSelect={onOpenShip} /></Suspense>}
         <Shields nodes={nodes} ownLevel={aegisLevel} ownId={selfId} />
         <OwnFleets

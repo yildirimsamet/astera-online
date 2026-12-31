@@ -4,7 +4,8 @@ import { posedCraft, type CraftPose, type Facing } from '../galaxy/model.js';
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
 
 /** Loaded scenes stay the same object while cached, so a weak scene key shares the bake. */
-interface Baked { geometry: THREE.BufferGeometry; material: THREE.Material }
+/** `fit`: from the model's own space to the baked hull's, for what is fastened to it. */
+interface Baked { geometry: THREE.BufferGeometry; material: THREE.Material; fit: THREE.Matrix4 }
 const BAKED = new WeakMap<THREE.Object3D, Map<string, Baked>>();
 
 /**
@@ -12,7 +13,7 @@ const BAKED = new WeakMap<THREE.Object3D, Map<string, Baked>>();
  * baked once into one geometry each, nose along +z, centred, inside a circle one unit across, the size the baked
  * pictures had, so `SHIP_SIZE` sizes them the same.
  */
-export function bakeHull(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+export function bakeHull(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): Baked {
   // Baked once per model, facing and pose (optimisation 2026-12-18: ~3.4 s of a 4×-throttled battle opening went on
   // baking the same packed hulls again); each caller gets its own copy, so disposing one never touches another.
   const key = JSON.stringify([facing, pose ?? null]);
@@ -20,16 +21,20 @@ export function bakeHull(scene: THREE.Object3D, facing: Facing, pose?: CraftPose
   if (!byPose) BAKED.set(scene, byPose = new Map<string, Baked>());
   let baked = byPose.get(key);
   if (!baked) byPose.set(key, baked = bakeOnce(scene, facing, pose));
-  return { geometry: baked.geometry.clone(), material: baked.material };
+  return { ...baked, geometry: baked.geometry.clone() };
 }
 
-function bakeOnce(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+function meshOf(scene: THREE.Object3D): THREE.Mesh {
+  const meshes: THREE.Mesh[] = [];
+  scene.traverse((node) => { if (isMesh(node)) meshes.push(node); });
+  if (!meshes[0]) throw new Error('A hull without a mesh');
+  return meshes[0];
+}
+
+function bakeOnce(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): Baked {
   const craft = posedCraft(scene, facing, pose);
   craft.updateWorldMatrix(true, true);
-  const meshes: THREE.Mesh[] = [];
-  craft.traverse((node) => { if (isMesh(node)) meshes.push(node); });
-  const mesh = meshes[0];
-  if (!mesh) throw new Error('A hull without a mesh');
+  const mesh = meshOf(craft);
   const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
   geometry.computeBoundingBox();
   const centre = (geometry.boundingBox ?? new THREE.Box3()).getCenter(new THREE.Vector3());
@@ -37,13 +42,18 @@ function bakeOnce(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): { ge
   const p = geometry.getAttribute('position');
   let far = 0;
   for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getZ(i)));
-  if (far > 0) geometry.scale(0.5 / far, 0.5 / far, 0.5 / far);
+  const size = far > 0 ? 0.5 / far : 1;
+  geometry.scale(size, size, size);
   geometry.computeBoundingSphere();
   // The border's corner normals (`smoothNormals`), worked out once with the bake rather than at every battle opening.
   geometry.setAttribute('aSmooth', new THREE.BufferAttribute(smoothNormals(geometry), 3));
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   if (!material) throw new Error('A hull without a material');
-  return { geometry, material };
+  scene.updateWorldMatrix(true, true);
+  const original = meshOf(scene);
+  const fit = new THREE.Matrix4().makeScale(size, size, size).multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z))
+    .multiply(mesh.matrixWorld).multiply(new THREE.Matrix4().copy(original.matrixWorld).invert());
+  return { geometry, material, fit };
 }
 
 /**

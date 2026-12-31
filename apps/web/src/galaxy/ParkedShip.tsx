@@ -1,29 +1,21 @@
-import { Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoader } from '@react-three/fiber';
-import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { ShipClass } from '@astera/rules/arena';
 import { arenaCopy } from '../arena/copy.js';
 import { clockText } from '../arena/hangarDesk.js';
 import { useNow } from '../lib/time.js';
 import { radial, shipDecoders, useGalaxyShipModels, type ShipModel } from '../arena/hangar/shipModels.js';
-import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
+import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js';
 import { HitboxMaterial } from './hitboxDebug.js';
 import { PARK, parkPose, type ParkedShip } from './parkedShip.js';
 import type { PlanetNode } from './scene.js';
 import { markHit, wasTap } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
 import { ShipAssetBoundary } from './ShipAssetBoundary.js';
-import { CommanderShipLabel, GalaxyV2Context } from './CommanderShipLabel.js';
+import { CommanderShipLabel } from './CommanderShipLabel.js';
 export { ShipAssetBoundary } from './ShipAssetBoundary.js';
 import { commanderExhaustScale, createCommanderExhaust, createCommanderExhaustMaterial, createCommanderHull } from './commanderAppearance.js';
-
-const V2_HULL_KEY: Readonly<Record<ShipClass, 'AKINCI' | 'HISAR' | 'KILAVUZ'>> = {
-  akinci: 'AKINCI',
-  muhafiz: 'HISAR',
-  kilavuz: 'KILAVUZ',
-};
 
 /** Past this the ship is a speck beside a dot; the satellites stop at 34 for the same reason. */
 const VISIBLE_WITHIN = 40;
@@ -43,27 +35,26 @@ export default function ParkedShipModel({ park, nodes, onSelect, own = true }: {
     const visible = (camera.position.x - x) ** 2 + (camera.position.y - y) ** 2 + (camera.position.z - z) ** 2 < VISIBLE_WITHIN ** 2;
     if (visible !== nearRef.current) { nearRef.current = visible; setNear(visible); }
   });
-  const v2 = useContext(GalaxyV2Context);
-  const models = useGalaxyShipModels(near, v2);
+  const models = useGalaxyShipModels(near, false);
   const model = models?.[park.ship];
   if (!near || !planet) return null;
-  return <Suspense fallback={null}><Ship model={model} planet={planet} park={park} onSelect={onSelect} own={own} v2={v2} /></Suspense>;
+  return <Suspense fallback={null}><Ship model={model} planet={planet} park={park} onSelect={onSelect} own={own} /></Suspense>;
 }
 
 /**
  * The class model at its coarsest level of detail, engines lit or dark. Shared by the parked ship
  * and the escort at the rear of a flying fleet (Y9).
  */
-export function ShipBody({ model, lit, hurt = false, own = false }: { model: ShipModel | undefined; lit: boolean; hurt?: boolean; own?: boolean }) {
+export function ShipBody({ model, lit, hurt = false }: { model: ShipModel | undefined; lit: boolean; hurt?: boolean }) {
   if (!model) return null;
   return <ShipAssetBoundary key={model.url} onError={() => { useLoader.clear(GLTFLoader, model.url); }} fallback={null}>
-    <Suspense fallback={null}><LoadedShipBody model={model} lit={lit} hurt={hurt} own={own} /></Suspense>
+    <Suspense fallback={null}><LoadedShipBody model={model} lit={lit} hurt={hurt} /></Suspense>
   </ShipAssetBoundary>;
 }
 
-function LoadedShipBody({ model, lit, hurt, own }: { model: ShipModel; lit: boolean; hurt: boolean; own: boolean }) {
+function LoadedShipBody({ model, lit, hurt }: { model: ShipModel; lit: boolean; hurt: boolean }) {
   const gltf = useLoader(GLTFLoader, model.url, loader => { shipDecoders(loader, model); });
-  const body = useMemo(() => createCommanderHull(gltf.scene, { burnt: hurt, lift: model.flameVariant ? 0.8 : 0, own }), [gltf, hurt, model, own]);
+  const body = useMemo(() => createCommanderHull(gltf.scene, { burnt: hurt, lift: model.flame ? 0.8 : 0 }), [gltf, hurt, model]);
   const glow = useMemo(() => {
     const texture = radial([[0, 'rgba(210,250,255,1)'], [0.25, 'rgba(110,220,255,.55)'], [1, 'rgba(40,120,255,0)']]);
     texture.wrapS = THREE.RepeatWrapping; return texture;
@@ -74,14 +65,14 @@ function LoadedShipBody({ model, lit, hurt, own }: { model: ShipModel; lit: bool
     <group rotation={[0, model.normalize?.yaw ?? 0, 0]} scale={model.normalize?.scale ?? 1}>
       <primitive object={body.scene} />
     </group>
-    {lit && (model.flameVariant
-      ? <V2CommanderDrive model={model} variant={model.flameVariant} hurt={hurt} />
+    {lit && (model.flame
+      ? <V2CommanderDrive model={model} flame={model.flame} hurt={hurt} />
       : <CommanderDrive model={model} glow={glow} />)}
   </>;
 }
 
-/** Volumetric Yarık EngineFlameBatch thrusters for v2 Commander Ships orbiting & escorting in Galaxy view. */
-function V2CommanderDrive({ model, variant, hurt }: { model: ShipModel; variant: EngineFlameVariant; hurt: boolean }) {
+/** Volumetric Yarık EngineFlameBatch thrusters for v2 Commander Ships escorting and flying home in Galaxy view. */
+function V2CommanderDrive({ model, flame, hurt }: { model: ShipModel; flame: NonNullable<ShipModel['flame']>; hurt: boolean }) {
   const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
   const built = useMemo(() => {
     noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
@@ -93,17 +84,16 @@ function V2CommanderDrive({ model, variant, hurt }: { model: ShipModel; variant:
     model.engines.slice(hurt ? 1 : 0).forEach((at, i) => {
       m.makeTranslation(at[0], at[1], at[2]);
       batch.set(i, {
-        variant,
+        variant: flame.variant,
         matrix: m,
-        // 17:1 length-to-nozzle aspect ratio tapers cleanly inside the raymarch proxy with zero box clipping.
-        length: Math.max(0.24, model.nozzle * 17),
+        length: flame.length,
         nozzleRadius: model.nozzle,
         throttle: 0.76,
         seed: 17 + i * 31,
       });
     });
     return batch;
-  }, [noise, model, variant, hurt]);
+  }, [noise, model, flame, hurt]);
   useEffect(() => () => { built.mesh.geometry.dispose(); built.mesh.material.dispose(); }, [built]);
   useVisualFrame(({ clock }) => { built.update(clock.elapsedTime); });
   return <primitive object={built.mesh} />;
@@ -131,7 +121,7 @@ function CommanderDrive({ model, glow }: { model: ShipModel; glow: THREE.Texture
   </group>;
 }
 
-function Ship({ model, planet, park, onSelect, own, v2 }: { model: ShipModel | undefined; planet: PlanetNode; park: ParkedShip; onSelect: () => void; own: boolean; v2: boolean }) {
+function Ship({ model, planet, park, onSelect, own }: { model: ShipModel | undefined; planet: PlanetNode; park: ParkedShip; onSelect: () => void; own: boolean }) {
   const { docked } = park;
   const root = useRef<THREE.Group>(null);
   useVisualFrame(({ camera, clock }) => {
@@ -146,8 +136,8 @@ function Ship({ model, planet, park, onSelect, own, v2 }: { model: ShipModel | u
     group.scale.setScalar(planet.radius * PARK.length);
   });
   return <group ref={root} name="commander-ship" userData={{ docked }}>
-    <ShipBody model={model} lit={v2 || !docked} own={own} />
-    <CommanderShipLabel {...(v2 ? { world: planet } : {})}><ShipTag park={park} onSelect={onSelect} own={own} v2={v2} /></CommanderShipLabel>
+    <ShipBody model={model} lit={!docked} />
+    <CommanderShipLabel><ShipTag park={park} onSelect={onSelect} own={own} /></CommanderShipLabel>
     <mesh onPointerUp={event => { if (!wasTap()) return; markHit(); event.stopPropagation(); onSelect(); }}>
       <sphereGeometry args={[0.6, 8, 6]} />
       <HitboxMaterial kind="fleet" />
@@ -159,14 +149,12 @@ function Ship({ model, planet, park, onSelect, own, v2 }: { model: ShipModel | u
  * What the speck is, and when it flies: the class and level, or the repair clock. A button: at the
  * galaxy's usual distance the ship is a few pixels and the tag is what a thumb finds (F16).
  */
-export function ShipTag({ park, onSelect, own = true, v2 = false }: { park: ParkedShip; onSelect: () => void; own?: boolean; v2?: boolean }) {
+export function ShipTag({ park, onSelect, own = true }: { park: ParkedShip; onSelect: () => void; own?: boolean }) {
   const c = arenaCopy();
-  const { t } = useTranslation();
-  const shipName = v2 ? t(`base2.commander.hulls.${V2_HULL_KEY[park.ship]}.name`) : c.classes[park.ship].name;
   return <button type="button" data-scene-tap="" onClick={event => { event.stopPropagation(); onSelect(); }}
-    className={`pointer-events-none -translate-x-1/2 ${v2 ? 'translate-y-0' : 'translate-y-2'} whitespace-nowrap px-2 py-1.5 galaxy-ship-tag ${v2 ? 'galaxy-ship-tag--v2' : 'font-v2-mono text-micro uppercase tracking-label'}`} data-part="commander-ship-tag">
+    className="pointer-events-none -translate-x-1/2 translate-y-2 whitespace-nowrap px-2 py-1.5 galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label" data-part="commander-ship-tag">
     {park.docked && park.until !== null ? <DockClock reason={park.reason === 'service' ? c.servicing : c.repairing} until={park.until} />
-      : <span className={own ? "text-v2-self" : "text-v2-ink-2"}>{shipName} · {c.level(park.level)}</span>}
+      : <span className={own ? "text-v2-self" : "text-v2-ink-2"}>{c.classes[park.ship].name} · {c.level(park.level)}</span>}
   </button>;
 }
 

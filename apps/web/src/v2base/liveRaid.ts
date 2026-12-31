@@ -477,6 +477,22 @@ export function openBattle(s: LiveRaid): void {
   s.carry = -OPENING_MS * 30 - 1000;
 }
 
+/**
+ * The Commander Ship's number on the field and the one it takes in the siege: the rules number it after both fleets there,
+ * after its own fleet here, where a foe's stood. What is remembered of a ship by its number moves along with it. Null:
+ * there is no ship, or its number stays.
+ */
+export function numberMoved(b: BattleState): { from: number; to: number } | null {
+  const from = b.field.commanderRuntime?.ATTACK?.shipIdx, to = b.siege.commanderRuntime?.unitIdx;
+  return from === undefined || to === undefined || from === to ? null : { from, to };
+}
+/** What was kept under one number, kept under the other. */
+export function moveNumber<T>(kept: Map<number, T>, { from, to }: { from: number; to: number }): void {
+  const was = kept.get(from);
+  kept.delete(from);
+  if (was === undefined) kept.delete(to); else kept.set(to, was);
+}
+
 /** One step of the battle, the field's news of it kept; `quiet`, it is counted but not shown. */
 function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
   s.before = shipsAt(b);
@@ -484,6 +500,8 @@ function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
   const siege = onField ? null : siegeBefore(b.siege);
   stepBattle(b);
   if (siege) tallySiege(s.tally, b.tick, siege, b.siege);
+  const moved = onField && b.phase === 'SIEGE' ? numberMoved(b) : null;
+  if (moved) moveNumber(s.before, moved);
   if (onField && b.field.events.length > 0) {
     tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
     if (!quiet) s.fieldEvents.push(...b.field.events);

@@ -440,6 +440,8 @@ body:has(> .v2-npc-scrim) .v2-sandbox-top-wrap { z-index: 59; }
 .v2-cplate[hidden] { display: none; }
 /* What a finger does now and, before the fight, who the enemy's ship is: one plate over the keys (design audit A5). */
 .v2-battle__say { display: grid; justify-self: center; justify-items: center; gap: 3px; max-width: calc(100% - 2 * var(--gk-gutter)); padding: 5px 11px 6px; border-radius: var(--gk-r-lg); text-align: center; background: var(--gk-scrim); }
+/* Under way it stands over the way out, off the fight (owner 2026-12-31). */
+.v2-battle__say[data-live] { justify-self: start; margin-left: var(--gk-gutter); }
 /* The enemy's Commander Ship: who it is, and which of the two beats the other. */
 .v2-battle__foe { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 7px; margin: 0; padding-left: 7px; border-left: 3px solid var(--gk-hostile); font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); }
 .v2-battle__foe b { color: var(--gk-ink); }

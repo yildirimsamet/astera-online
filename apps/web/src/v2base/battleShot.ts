@@ -19,6 +19,13 @@ export function hudClear(height: number): Clear {
   return { top: clock?.height ? clock.bottom : 0, bottom: foot?.height ? height - foot.top : 0 };
 }
 
+/** Between the clock and the cards, the two that span the screen: the field's middle is here (owner 2026-12-31). */
+export function betweenBars(height: number): Clear {
+  const cards = document.querySelector('.v2-battle__foot .gk-deckband')?.getBoundingClientRect();
+  const clear = hudClear(height);
+  return cards?.height ? { ...clear, bottom: height - cards.top } : clear;
+}
+
 function frameOf(live: LiveRaid, shot: Shot): Frame | null {
   const size = { width: window.innerWidth, height: window.innerHeight };
   const clear = hudClear(size.height);
@@ -28,7 +35,7 @@ function frameOf(live: LiveRaid, shot: Shot): Frame | null {
   if (shot === 'LIFTOFF') return live.fieldOnly ? fleeFrame(live, size) : liftoffFrame(live.battle, size);
   // Given up while the siege was being named: the camera is the rocket's by now.
   if (liftoffDue(live)) return null;
-  return shot === 'FIELD' ? fieldFrame(live.battle, size, clear) : siegeFrame(live.battle, size, clear);
+  return shot === 'FIELD' ? fieldFrame(live.battle, size, clear, betweenBars(size.height)) : siegeFrame(live.battle, size, clear);
 }
 
 /**

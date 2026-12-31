@@ -203,15 +203,16 @@ describe('the field says what a finger does there (W3)', () => {
     expect(marks.some((m) => m.from.length > 0)).toBe(true);
   });
 
-  it('one line tells the orders left, the wait, or that the fleet fights on its own', () => {
+  /** Owner 2026-12-31: "Odak: 3/3 yeterli". */
+  it('a few words tell the orders left or the wait; a chosen ship is told what to touch', () => {
     const s = field();
-    expect(fieldPick(s, t)).toContain(`${FIELD_FOCUS_MAX}/${FIELD_FOCUS_MAX}`);
+    expect(fieldPick(s, t)).toBe(`Odak: ${FIELD_FOCUS_MAX}/${FIELD_FOCUS_MAX}`);
     chooseType(s, 'HUNTER');
     expect(fieldPick(s, t)).toMatch(/düşman/i);
     tapOn(s, bodyOf(s, 'DEFENSE', 'BULWARK').idx);
-    expect(fieldPick(s, t)).toMatch(/sn/);
+    expect(fieldPick(s, t)).toMatch(/^Odak: \d+ sn$/);
     s.commands.push({ tick: 0, ships: [0], foes: [0] }, { tick: 0, ships: [0], foes: [0] });
-    expect(fieldPick(s, t)).toMatch(/kendi/i);
+    expect(fieldPick(s, t)).toBe(`Odak: 0/${FIELD_FOCUS_MAX}`);
   });
 
   /** Owner's review 2026-12-28: every battle says it, a raid, practice and a chapter alike. */

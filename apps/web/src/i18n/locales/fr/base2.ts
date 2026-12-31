@@ -487,10 +487,9 @@ export const base2 = {
     starCore: "Centre de commandement détruit",
     starAll: "Base détruite",
     chosen: "{{name}} ×{{count}} : touche un bâtiment",
-    focusReady: "Ordre de focus {{left}}/{{max}} : touche ton vaisseau, puis un ennemi",
+    focusReady: "Focus : {{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}} : touche un ennemi ({{left}}/{{max}})",
-    focusWait: "Prochain ordre de focus dans {{seconds}} s",
-    focusSpent: "Ordres de focus épuisés : ta flotte se bat seule",
+    focusWait: "Focus : {{seconds}} s",
     ordered: "{{count}} vaisseaux → {{name}}",
     enemyFleet: "Flotte de défense",
     force: "Ta flotte {{ours}} % · Défense {{theirs}} %",
@@ -837,7 +836,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "Prochain objectif", today: "Aujourd’hui {{done}}/{{total}}", build: "Construire : {{name}}", reward: "Ta récompense est prête", drones: "Drones occupés : {{time}}", short: "Il faut {{need}} {{resource}}, tu en as {{have}}",
+    tag: "Prochain objectif", today: "Mission du jour", build: "Construire : {{name}}", reward: "Ta récompense est prête", drones: "Drones occupés : {{time}}", short: "Il faut {{need}} {{resource}}, tu en as {{have}}",
     why: {
       COMMAND_PAD: "Choisis un Vaisseau Amiral parmi trois",
       LAUNCH_PAD: "Sa fusée rapporte ton butin", ALLOY_STORAGE: "Fait de la place pour le butin", MINING_DOCK: "Ressources des astéroïdes", RADAR_STATION: "Prévient des flottes en approche",

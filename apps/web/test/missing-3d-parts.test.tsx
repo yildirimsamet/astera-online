@@ -70,7 +70,7 @@ it('pirates without their mother ship keep their escort, their tag and the tap',
   const fleet: PirateFleet = { id: 'w-1', name: 'Pirates', position: { x: 900, y: 0, z: 0 }, km: 3, ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }], formation: 'PINCER', leavesAt: new Date(Date.now() + 3_600_000) };
   const { container } = render(<PirateFleets fleets={[fleet]} focusedId={null} pending={[]} contacts={[]} onSelect={select} />);
   expect(screen.getByTestId('escort')).toBeInTheDocument();
-  fireEvent.pointerUp(container.querySelector('[name="pirate-tag"]')!);
+  fireEvent.pointerUp(container.querySelector('[name="scene-tag"]')!);
   expect(select).toHaveBeenCalledWith('w-1');
 });
 

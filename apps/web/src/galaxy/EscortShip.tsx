@@ -33,7 +33,7 @@ export default function EscortShip({ escort, at, length, own = true, onPointerUp
       <sphereGeometry args={[0.6, 8, 6]} />
       <HitboxMaterial kind={own ? 'fleet' : 'contact'} />
     </mesh>
-    <Suspense fallback={null}><ShipBody model={model} lit hurt={escort.hurt === true} own={own} />{escort.hurt && <SkinAssetBoundary fallback={null}><HurtSmoke /></SkinAssetBoundary>}</Suspense>
+    <Suspense fallback={null}><ShipBody model={model} lit hurt={escort.hurt === true} />{escort.hurt && <SkinAssetBoundary fallback={null}><HurtSmoke /></SkinAssetBoundary>}</Suspense>
     <CommanderShipLabel><EscortTag escort={escort} own={own} v2={v2} /></CommanderShipLabel>
   </group>;
 }

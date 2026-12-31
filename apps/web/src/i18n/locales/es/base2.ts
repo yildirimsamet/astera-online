@@ -487,10 +487,9 @@ export const base2 = {
     starCore: "Centro de Mando destruido",
     starAll: "Base destruida",
     chosen: "{{name}} ×{{count}}: toca un edificio",
-    focusReady: "Orden de foco {{left}}/{{max}}: toca tu nave y luego un enemigo",
+    focusReady: "Foco: {{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}}: toca un enemigo ({{left}}/{{max}})",
-    focusWait: "Siguiente orden de foco en {{seconds}} s",
-    focusSpent: "Órdenes de foco agotadas: tu flota lucha sola",
+    focusWait: "Foco: {{seconds}} s",
     ordered: "{{count}} naves → {{name}}",
     enemyFleet: "Flota defensora",
     force: "Tu flota {{ours}} % · Defensa {{theirs}} %",
@@ -837,7 +836,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "Próximo objetivo", today: "Hoy {{done}}/{{total}}", build: "Construir: {{name}}", reward: "Tu recompensa está lista", drones: "Drones ocupados: {{time}}", short: "Hacen falta {{need}} de {{resource}}, tienes {{have}}",
+    tag: "Próximo objetivo", today: "Misión diaria", build: "Construir: {{name}}", reward: "Tu recompensa está lista", drones: "Drones ocupados: {{time}}", short: "Hacen falta {{need}} de {{resource}}, tienes {{have}}",
     why: {
       COMMAND_PAD: "Elige una de tres Naves de Mando",
       LAUNCH_PAD: "Su cohete trae tu botín a casa", ALLOY_STORAGE: "Hace sitio para el botín", MINING_DOCK: "Los asteroides dan recursos", RADAR_STATION: "Avisa de flotas que se acercan",

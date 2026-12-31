@@ -8,7 +8,7 @@ import { rocketSpotOf } from './rocket.js';
 import { DROP_S, LANDING_S, SHIP_H, type Cable, type Charge, type MendField } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
-import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
+import { ABILITY_REACH, COMMANDER, COMMANDER_CARD, canFocus, leadShip, moveNumber, nextOf, placeOf, roomAt, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { BIG_BLOW, barrierLeft, loadedBlow, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
@@ -100,6 +100,11 @@ const CARRIED = 0.3;
 /** How each ship comes down when it is set on the field (the line-up has it there at once): 1 high above, 0 down. */
 export class Landings {
   private age = new Map<number, number>();
+
+  /** A ship flies on under another number (`numberMoved`): it is down already. */
+  renumber(from: number, to: number): void {
+    moveNumber(this.age, { from, to });
+  }
 
   over(units: readonly UnitSprite[], seconds: number): UnitSprite[] {
     const here = new Set(units.map((u) => u.idx));
@@ -409,9 +414,10 @@ export const SHIP_PX = 10.3;
 
 /**
  * Where the fight opens on screen: both fleets whole and as near as fits (owner 2026-12-06: both fleets first, then the
- * player's), in the tactical pose, in the part the HUD leaves clear (owner 2026-12-22). Null once the field is over.
+ * player's), in the tactical pose: as near as the part the HUD leaves clear allows (owner 2026-12-22), in the middle of
+ * `middle` (owner 2026-12-31: `betweenBars`). Null once the field is over.
  */
-export function fieldFrame(b: BattleState, size: Size, clear: Clear = NO_HUD): Frame | null {
+export function fieldFrame(b: BattleState, size: Size, clear: Clear = NO_HUD, middle: Clear = clear): Frame | null {
   if (b.phase !== 'FIELD') return null;
   const alive = b.field.ships.filter((u) => u.alive);
   if (alive.length === 0) return null;
@@ -421,10 +427,11 @@ export function fieldFrame(b: BattleState, size: Size, clear: Clear = NO_HUD): F
   const R = FRAME_ROOM;
   const corners = ([[lx - R, ly - R], [hx + R, ly - R], [hx + R, hy + R], [lx - R, hy + R]] as const).map(([x, y]) => onGround(fieldToWorld(b.side, x, y)));
   const across = size.width / (hx - lx + 2 * R);
-  const view = framed(corners, pose, size, clear, Math.min(across, SHIP_PX), size.width / FRAME_NEAREST);
+  const { zoom } = framed(corners, pose, size, clear, Math.min(across, SHIP_PX), size.width / FRAME_NEAREST);
+  const view = framed(corners, pose, size, middle, zoom, zoom);
   // A row the largest fleets leave outside is never my Commander Ship's (phase 14 D2).
   const mine = alive.find((u) => u.commander && u.team === 'ATTACK');
-  return inTiles(mine ? broughtIn(view, size, clear, onGround(fieldToWorld(b.side, mine.x, mine.y)), LEAD_ROOM) : view);
+  return inTiles(mine ? broughtIn(view, size, middle, onGround(fieldToWorld(b.side, mine.x, mine.y)), LEAD_ROOM) : view);
 }
 
 /** A battle's place on the ground as the camera counts it, and a camera's view back as a battle's frame. */

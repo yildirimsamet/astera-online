@@ -80,7 +80,6 @@ import { useTranslation } from 'react-i18next';
 import { monumentFinderTargets } from '../galaxy/monuments.js';
 import { BaseSignalChip, SignalFocusHost } from './BaseSignalHud.js';
 import { PirateFleetChip, PirateFleetFocusHost } from './PirateFleetHud.js';
-import { firstSignal } from '../lib/baseSignal.js';
 import { UnknownSignalHud } from './UnknownSignalHud.js';
 import { subscribeUnknownSignal } from '../lib/unknownSignal.js';
 import { subscribeClanAlarm } from '../lib/clanAlarmDoor.js';
@@ -809,10 +808,6 @@ export function GalaxyView({
    * the whole point of it opening closed.
    */
   const [detail, setDetail] = useState(false);
-  // The first signal ever says what to do with it until its card is opened (owner 2026-12-26).
-  const baseSignals = useMemo(() => (nearSignals
-    ? { signals: nearSignals.signals, hint: !(detail && focusedSignalId !== null) && nearSignals.signals.some((signal) => signal.status === 'open' && firstSignal(signal.id)) } : undefined),
-    [nearSignals, focusedSignalId, detail]);
   const [attacking, setAttacking] = useState(false);
   const [fleetLeft, setFleetLeft] = useState(false);
   // A probe, fleet or Prospector that leaves takes the camera with it (owner 2026-11-06 for the starter ship, 2026-12-31 for bases).
@@ -1710,7 +1705,7 @@ export function GalaxyView({
         moonBuildPlanetIds={moonBuildPlanetIds}
         focusDistanceOverride={moonWarps.length > 0 ? 15.5 : moonScans.length > 0 ? 11.5 : undefined}
         unknownSignals={signalData?.signals}
-        baseSignals={baseSignals}
+        baseSignals={nearSignals?.signals}
         pirateFleets={pirateFleets}
         furnaceOverload={furnaceOverload}
         clanAlarms={clanAlarms}

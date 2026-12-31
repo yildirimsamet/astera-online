@@ -5,13 +5,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, type CommanderHull } from '@astera/rules/base2d';
 import { SkinAssetBoundary } from '../galaxy/SkinAssetBoundary.js';
 import { playSound } from '../lib/sound.js';
-import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch, type EngineFlameVariant } from '../vfx/engineFlames.js';
+import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js';
 import { REFLECTION, roomLight } from './BuildingModels.js';
 import { ORDER, OUTLINE_VERTEX } from './Hulls.js';
 import type { SceneItem } from './baseView.js';
 import { bakeHull } from './hullModel.js';
 import { OUTLINE_FRAGMENT } from './outlineShader.js';
-import { OUTLINE_PX, TEAM_MARK } from './shipLook.js';
+import { OUTLINE_PX, commanderBorder } from './shipLook.js';
+import { COMMANDER_ENGINES } from './commanderEngines.js';
 import {
   RUNWAY_DECK_Y,
   COMMANDER_LIGHT_MODEL,
@@ -35,21 +36,6 @@ const HALF = GRID.size / 2;
 /** A ship that fell in its battle smokes and wears its burns this long on the deck, till it is patched up. */
 const PATCH_S = 7;
 const SMOKE_EVERY_S = 0.13;
-/** `HULL_FLAME` was measured on hulls drawn this large. */
-const FLAME_SCALE = 1.14;
-
-/** Sleek twin Yarık volumetric flame nozzles (1 left, 1 right; ~16:1 taper avoids boxy artifacts; Cargo Rocket owns 'cryo'). */
-const HULL_FLAME: Readonly<Record<CommanderHull, {
-  variant: EngineFlameVariant;
-  nozzlesX: readonly number[];
-  radius: number;
-  seed: number;
-}>> = {
-  AKINCI: { variant: 'solar', nozzlesX: [-0.27, 0.27], radius: 0.068, seed: 11 },
-  HISAR: { variant: 'siege', nozzlesX: [-0.32, 0.32], radius: 0.076, seed: 23 },
-  KILAVUZ: { variant: 'vacuum', nozzlesX: [-0.28, 0.28], radius: 0.070, seed: 37 },
-};
-
 interface Move {
   kind: 'TAKEOFF' | 'LANDING';
   start: number;
@@ -57,20 +43,13 @@ interface Move {
 
 /** Times a warship's border: parked it is drawn smaller than in the fight (`CommanderHulls`). */
 const PARKED_BORDER = 1.35;
-/**
- * My ship's border on my pad (design audit A2): its own paint far lighter, as every warship is bordered in a tone of its
- * own; in the paint's own tone the border and the wings ran into one blot. As the shader writes it, so sRGB.
- */
-const PAINT: Readonly<Record<CommanderHull, string>> = { AKINCI: '#ffb48a', HISAR: '#b4d8f5', KILAVUZ: '#d2b6ff' };
-const borderOf = (hull: CommanderHull, foe: boolean): THREE.Color =>
-  foe ? new THREE.Color(TEAM_MARK.DEFENSE) : new THREE.Color().setStyle(PAINT[hull], THREE.LinearSRGBColorSpace);
-
 interface CommanderRig {
   group: THREE.Group;
   ship: THREE.Group;
   flames: EngineFlameBatch;
   flameMatrices: THREE.Matrix4[];
-  flameScale: number;
+  /** Model units to the pad's. */
+  scale: number;
   /** How burnt the hull looks, 0 (whole) to 1. */
   scorch: { value: number };
   shadow: THREE.Mesh;
@@ -123,7 +102,7 @@ function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
     const model = gltf.scene.clone(true);
     model.updateMatrixWorld(true);
     const natural = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-    const scale = shipScaleOnDeck({ width: natural.x, length: natural.z }), flameScale = scale / FLAME_SCALE;
+    const scale = shipScaleOnDeck({ width: natural.x, length: natural.z });
     model.scale.multiplyScalar(scale);
     model.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
@@ -141,27 +120,23 @@ function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
     });
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
-    const border = parkedBorder(gltf.scene, box, borderOf(hull, foe));
+    const border = parkedBorder(gltf.scene, box, commanderBorder(hull, foe));
     owned.push(border.geometry, border.material);
     const size = new THREE.Vector3();
     box.getSize(size);
     const deckLift = -box.min.y + GEAR_CLEARANCE;
     const shadowSpan = Math.max(size.x, size.z) * 0.8;
-    const tailY = (box.min.y + box.max.y) * 0.48;
-    const tailZ = box.max.z + 0.02;
 
-    const spec = HULL_FLAME[hull];
+    const { mouths } = COMMANDER_ENGINES[hull];
     noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
-    const flames = new EngineFlameBatch(noise, { capacity: spec.nozzlesX.length, quality: 'standard' });
+    const flames = new EngineFlameBatch(noise, { capacity: mouths.length, quality: 'standard' });
     flames.mesh.renderOrder = ORDER + 0.5;
     flames.mesh.visible = false;
     owned.push(flames.mesh.geometry, flames.mesh.material);
 
     // Ship GLB has nose along -Z and tail along +Z; rotate each nozzle 180° around Y so exhaust fires behind tail (+Z).
     const flipY = new THREE.Matrix4().makeRotationY(Math.PI);
-    const flameMatrices = spec.nozzlesX.map((nx) =>
-      new THREE.Matrix4().makeTranslation(nx * flameScale, tailY, tailZ).multiply(flipY),
-    );
+    const flameMatrices = mouths.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(x * scale, y * scale, z * scale).multiply(flipY));
 
     const ship = new THREE.Group();
     ship.rotation.order = 'YXZ';
@@ -187,7 +162,7 @@ function useCommanderRig(hull: CommanderHull, foe: boolean): CommanderRig {
 
     const group = new THREE.Group();
     group.add(ship, shadow);
-    return { group, ship, flames, flameMatrices, flameScale, scorch, shadow, shadowMaterial, deckLift, shadowSpan, owned };
+    return { group, ship, flames, flameMatrices, scale, scorch, shadow, shadowMaterial, deckLift, shadowSpan, owned };
   }, [gl, gltf, noise, hull, foe]);
 
   useLayoutEffect(() => () => {
@@ -222,17 +197,17 @@ function applyCommanderPose(
   const burn = !pose.gone && effectiveThrottle > 0.04;
   rig.flames.mesh.visible = burn;
   if (burn) {
-    const spec = HULL_FLAME[hull];
+    const { radius, length, variant } = COMMANDER_ENGINES[hull];
     rig.flameMatrices.forEach((matrix, i) => {
       // A hurt ship comes in on what is left of its engines.
       if (i === 0 && rig.scorch.value > 0) return;
       rig.flames.set(i, {
-        variant: pose.reverseBurn ? 'cryo' : spec.variant,
+        variant: pose.reverseBurn ? 'cryo' : variant,
         matrix,
-        length: (1.15 + 0.85 * effectiveThrottle) * rig.flameScale,
-        nozzleRadius: spec.radius * rig.flameScale,
+        length: length * (0.6 + 0.4 * effectiveThrottle) * rig.scale,
+        nozzleRadius: radius * rig.scale,
         throttle: effectiveThrottle,
-        seed: spec.seed + i * 19,
+        seed: 11 + i * 19,
       });
     });
     rig.flames.update(seconds);

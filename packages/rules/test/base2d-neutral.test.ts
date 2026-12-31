@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   KM1_GUARDS, km1Guard,
   NEUTRAL_REST_MS,
-  QUICK_RAIDS,
   SHIPS,
   SHIP_TYPES,
   V2_NEUTRAL_OPENING,
@@ -244,8 +243,7 @@ describe('neutral ready bases (PvE)', () => {
 describe('quick raids', () => {
   const quick = { neutral: true, pace: 1, left: 3 };
   it('gives a commander three, counted down by fights that were fought', () => {
-    expect(QUICK_RAIDS).toEqual({ count: 3, minutes: 1 });
-    expect([0, 1, 2, 3, 40].map(quickRaidsLeft)).toEqual([3, 2, 1, 0, 0]);
+    expect([0, 1, 2, 3, 40].map((fought) => quickRaidsLeft(fought, 1))).toEqual([3, 2, 1, 0, 0]);
   });
   it('flies one minute at full speed to an abandoned base while one is left, and the usual time otherwise', () => {
     expect(raidMinutes(6.4, quick)).toBe(1);
@@ -253,6 +251,11 @@ describe('quick raids', () => {
     expect(raidMinutes(6.4, { ...quick, left: 0 })).toBe(6.4);
     expect(raidMinutes(6.4, { ...quick, neutral: false })).toBe(6.4);
     for (const pace of [0.5, 1.25, 1.5]) expect(raidMinutes(6.4, { ...quick, pace })).toBe(6.4);
+  });
+  /** Owner 2026-12-31: "onboarding harici filolar 1dk da gitmemeli". */
+  it('ends with the first steps: from KM 3 on none is left, however few were fought', () => {
+    expect(quickRaidsLeft(0, 2)).toBe(3);
+    for (const km of [3, 4, 7]) expect(quickRaidsLeft(0, km)).toBe(0);
   });
   it('never makes a shorter flight longer', () => {
     expect(raidMinutes(0.7, quick)).toBe(0.7);

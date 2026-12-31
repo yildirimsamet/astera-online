@@ -52,11 +52,12 @@ async function assertPairOpen(tx: Tx, attackerId: string, defenderId: string, no
 }
 
 /** How many of a commander's quick first raids are left (`QUICK_RAIDS`): battles over a base count, a pirate fleet's or a fleet that turned back does not. */
-export async function quickRaidsOf(q: Queryable, accountId: string): Promise<number> {
+export async function quickRaidsOf(q: Queryable, { accountId, km }: { accountId: string; km: number }): Promise<number> {
+  if (km >= QUICK_RAIDS.untilKm) return 0;
   const fought = await q.select({ id: v2Raids.id }).from(v2Raids)
     .innerJoin(missions, eq(missions.id, v2Raids.missionId)).innerJoin(planets, eq(planets.id, missions.targetPlanetId))
     .where(and(eq(v2Raids.attackerAccountId, accountId), eq(v2Raids.status, 'RESOLVED'), ne(planets.kind, 'PIRATE'))).limit(QUICK_RAIDS.count);
-  return quickRaidsLeft(fought.length);
+  return quickRaidsLeft(fought.length, km);
 }
 
 /**

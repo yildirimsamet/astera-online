@@ -487,10 +487,9 @@ export const base2 = {
     starCore: "司令センターを破壊",
     starAll: "基地を全て破壊",
     chosen: "{{name}} ×{{count}}：建物をタップ",
-    focusReady: "集中命令 {{left}}/{{max}}：自分の艦をタップし、次に敵をタップ",
+    focusReady: "集中：{{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}}：敵をタップ（{{left}}/{{max}}）",
-    focusWait: "次の集中命令まで {{seconds}} 秒",
-    focusSpent: "集中命令を使い切った：艦隊は自分で戦う",
+    focusWait: "集中：{{seconds}} 秒",
     ordered: "{{count}}隻 → {{name}}",
     enemyFleet: "防衛艦隊",
     force: "自軍 {{ours}}% · 防衛 {{theirs}}%",
@@ -837,7 +836,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "次の目標", today: "今日 {{done}}/{{total}}", build: "{{name}}を建設", reward: "報酬を受け取れます", drones: "ドローン作業中：{{time}}", short: "{{resource}}が{{need}}必要（所持{{have}}）",
+    tag: "次の目標", today: "デイリークエスト", build: "{{name}}を建設", reward: "報酬を受け取れます", drones: "ドローン作業中：{{time}}", short: "{{resource}}が{{need}}必要（所持{{have}}）",
     why: {
       COMMAND_PAD: "3種の司令艦から1隻を選べる",
       LAUNCH_PAD: "ロケットが略奪品を運ぶ", ALLOY_STORAGE: "略奪品の置き場を増やす", MINING_DOCK: "小惑星から資源が届く", RADAR_STATION: "接近する艦隊を知らせる",

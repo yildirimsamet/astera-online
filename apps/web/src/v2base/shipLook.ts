@@ -117,6 +117,11 @@ export const BATTLE_HULL: { readonly white: number; readonly saturation: number 
 export const hullDim = (ship: ShipType, battle: boolean): number => (battle && WHITE_HULLS.has(ship) ? BATTLE_HULL.white : 1);
 /** Each side's mark over its ships: a clean azure and a crimson, lighter so they do not jar (owner 2026-12-09 M4, 2026-12-11). */
 export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const satisfies Record<Side, string>;
+/** A Commander Ship's border: its own paint far lighter; in the paint's own tone the border and the wings ran into one blot. As the shader writes it, so sRGB. */
+const COMMANDER_PAINT: Readonly<Record<CommanderHull, string>> = { AKINCI: '#ffb48a', HISAR: '#b4d8f5', KILAVUZ: '#d2b6ff' };
+/** Mine in its own paint on the pad and in the fight alike (owner 2026-12-31), as every warship is; a rival's in red. The mark over it says the side. */
+export const commanderBorder = (hull: CommanderHull, foe: boolean): THREE.Color =>
+  (foe ? new THREE.Color(TEAM_MARK.DEFENSE) : new THREE.Color().setStyle(COMMANDER_PAINT[hull], THREE.LinearSRGBColorSpace));
 /**
  * Each side's mark's shape (savaş okunabilirliği R7): mine a dot, theirs a diamond, so a side reads without its colour.
  * `reach` is the corner's distance from the middle against the dot's radius 1, the two of the same area (π = 2·reach²).

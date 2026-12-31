@@ -930,7 +930,7 @@ export function PlanetFocus({
   const scoutReport = intel?.probeReports
     .filter((r) => r.targetPlanetId === target.id)
     .reduce<ProbeReport | undefined>((newest, r) => (newest && newest.at >= r.at ? newest : r), undefined);
-  const scoutControl = game?.scout && (scoutReport || !probeShut) && !target.clanmate && !target.isSelf && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
+  const scoutControl = game?.scout && (scoutReport !== undefined || !probeShut) && !target.clanmate && !target.isSelf && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
     <ScoutDoor report={scoutReport} now={now} className="gk-focus__wide"
       onOpen={(at) => { game.scout?.({ ...at, title: target.kind === 'NEUTRAL' || target.owner === target.name ? target.name : `${target.owner} · ${target.name}` }); }} />
   );

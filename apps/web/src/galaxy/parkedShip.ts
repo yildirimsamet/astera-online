@@ -66,6 +66,15 @@ export function parkPose(planet: { position: readonly [number, number, number]; 
   return { x: px + Math.cos(angle) * r, y: py + Math.sin(angle) * r * PARK.tilt, z: pz + Math.sin(angle) * r, yaw: Math.atan2(-Math.sin(angle), Math.cos(angle)) };
 }
 
+/**
+ * The ships that circle their worlds, other commanders' and the player's own. In the base game none do (owner 2026-12-31):
+ * a Commander Ship stands on the pad of its base, and beside the world too it was in two places at once.
+ */
+export function circlingShips(planets: readonly GalaxyPlanet[], own: ParkedShip | null, baseGame: boolean): { park: ParkedShip; own: boolean }[] {
+  if (baseGame) return [];
+  return [...observedParkedShips(planets).map((park) => ({ park, own: false })), ...(own ? [{ park: own, own: true }] : [])];
+}
+
 /** Current foreign appearances only; the owner's separate view keeps its repair clock and hangar action. */
 export function observedParkedShips(planets: readonly GalaxyPlanet[]): ParkedShip[] {
   return planets.flatMap(planet => {

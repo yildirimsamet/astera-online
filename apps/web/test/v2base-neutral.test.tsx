@@ -166,7 +166,9 @@ describe('neutral ready base UI surfaces', () => {
     };
     const radar = [{ id: 'radar', type: 'RADAR_STATION' as const, level: 1 }];
     for (const open of [false, true]) {
-      expect(sheet(1, [], 0, open)).toMatchObject({ shut: true, says: expect.stringContaining(i18n.t('focus.planet.probeLater')), look: false });
+      const early = sheet(1, [], 0, open);
+      expect(early).toMatchObject({ shut: true, look: false });
+      expect(early.says).toContain(i18n.t('focus.planet.probeLater'));
       expect(sheet(2, radar, 0, open)).toMatchObject({ shut: false, look: true });
       expect(sheet(1, [], 1, open)).toMatchObject({ shut: false, look: true });
       expect(sheet(3, [], 0, open)).toMatchObject({ shut: false, look: true });

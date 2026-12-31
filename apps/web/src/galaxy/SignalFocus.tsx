@@ -15,6 +15,8 @@ const KEYS = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as c
 export interface SignalFocusProps {
   signal: BaseSignal;
   now: number;
+  /** The first signal this commander ever found: its card says what to do with it. */
+  first?: boolean;
   /** Where the one Prospector is; `NONE`: there is no Mining Dock yet. */
   miner: 'HOME' | 'OUT' | 'NONE';
   /** When it is home again, while it is out. */
@@ -37,7 +39,7 @@ export interface SignalFocusProps {
  * A SIGNAL'S CARD (owner 2026-12-26): what the radar has read of it, how long it stands, how long the flight is, and what
  * there is room for at home. Facts only; whether to send the one Prospector here or to a rock is the commander's to judge.
  */
-export function SignalFocus({ signal, now, miner, backAt, launchBlock = null, bayFree, room, hangar, busy, open, onToggle, onClose, onSend, onRecall }: SignalFocusProps) {
+export function SignalFocus({ signal, now, first = false, miner, backAt, launchBlock = null, bayFree, room, hangar, busy, open, onToggle, onClose, onSend, onRecall }: SignalFocusProps) {
   const { t, i18n } = useTranslation();
   const shipArt = useShipArt();
   const { kind, amount } = signal;
@@ -74,6 +76,7 @@ export function SignalFocus({ signal, now, miner, backAt, launchBlock = null, ba
   const cargo = amount && !('ship' in amount) ? { alloy: 0, crystal: 0, deuterium: 0, ...amount } : null;
   const spill = cargo && room ? haulAtBase({ resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, caps: room }, cargo).lost : null;
   const line = stores();
+  const told = first && signal.status === 'open' && kind !== 'EMPTY' ? t(amount ? 'base2.signal.firstKnown' : 'base2.signal.first') : null;
   const key = flying ? (
     <GameHold weight="reversible" size="md" tone="steel" glyph="recall" label={t('base2.signal.recall')}
       disabledReason={busy ? t('pendingStrip.recallingProspectors') : null} onCommit={onRecall} />
@@ -87,10 +90,11 @@ export function SignalFocus({ signal, now, miner, backAt, launchBlock = null, ba
     <Shell {...(look ? { art: <img src={SIGNAL_ART[look]} alt="" draggable={false} className="base-signal-art" /> } : {})} glyph={kind ? SIGNAL_GLYPH[kind] : 'help'} tone="self" eyebrow={t('base2.signal.eyebrow')} title={signalName(t, signal)}
       open={open} onToggle={onToggle} onClose={onClose}
       // Open, the same facts stand below with their names.
-      summary={!open && <span>{holds !== null && <><span className="gk-tone-self">{holds}</span>{' · '}</>}
-        {flying ? arrives : <>{t('base2.signal.fades', { time: countdown(left) })}{' · '}{t('base2.signal.flightShort', { time: duration(signal.minutes) })}</>}</span>}
+      summary={!open && (told !== null ? <span>{told}</span> : <span>{holds !== null && <><span className="gk-tone-self">{holds}</span>{' · '}</>}
+        {flying ? arrives : <>{t('base2.signal.fades', { time: countdown(left) })}{' · '}{t('base2.signal.flightShort', { time: duration(signal.minutes) })}</>}</span>)}
       peek={key} actions={key}>
       <div className="gk-mine">
+        {told !== null && <p className="gk-inote" data-tone="self"><Glyph id="mine" />{told}</p>}
         {(!flying || holds !== null) && <div className="gk-well gk-figures gk-figures--well gk-figures--two">
           {cargo ? <div className="gk-figure base-signal-holds"><span className="gk-label">{t('base2.signal.holds')}</span><CostLine cost={cargo} /></div>
             : amount && 'ship' in amount && <div className="gk-figure base-signal-holds"><span className="gk-label">{t('base2.signal.holds')}</span>

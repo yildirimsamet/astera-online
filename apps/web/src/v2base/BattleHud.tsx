@@ -126,15 +126,14 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
 }
 
 /**
- * On the field, the line over the cards says what a finger does there (owner 2026-12-15 focus orders): the orders left,
- * the chosen waiting for a foe, the wait until the next, or that the fleet fights on its own. Off the field: none.
+ * On the field, the focus orders left and the wait until the next in a few words, or the chosen waiting for a foe (owner
+ * 2026-12-15, short 2026-12-31). Off the field: none.
  */
 export function fieldPick(s: LiveRaid, t: TFunction): string | null {
   if (s.battle?.phase !== 'FIELD') return null;
   const left = focusLeft(s);
-  if (left <= 0) return t('base2.battle.focusSpent');
-  if (!canFocus(s)) return t('base2.battle.focusWait', { seconds: Math.ceil(focusWait(s)) });
-  if (s.chosen.length === 0) return t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX });
+  if (left > 0 && !canFocus(s)) return t('base2.battle.focusWait', { seconds: Math.ceil(focusWait(s)) });
+  if (left <= 0 || s.chosen.length === 0) return t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX });
   const going = orderable(s), first = going[0];
   return first === undefined ? t('base2.refuse.REPAIR_ORDER')
     : t('base2.battle.focusChosen', { name: nameOf(s, first, t), count: going.length, left, max: FIELD_FOCUS_MAX });
@@ -200,7 +199,7 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
         {/* What to do comes first, over the keys (owner 2026-12-22, D10-1): under them it stood on the screen's last 12 px.
             One plate with the enemy's ship (design audit A5): bare, both were lost over the rocks and the dashed line. */}
         {((brief === null && pick !== null) || foe) && (
-          <div className="v2-battle__say">
+          <div className="v2-battle__say" data-live={battleOn || undefined}>
             <PickLine text={brief === null ? pick : null} />
             {foe && <FoeShip foe={foe} />}
           </div>

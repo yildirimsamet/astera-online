@@ -11,6 +11,9 @@ import * as THREE from 'three';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { SHIP_CLASSES, type ShipClass } from '@astera/rules/arena';
+import type { CommanderHull } from '@astera/rules/base2d';
+import { COMMANDER_ENGINES } from '../../v2base/commanderEngines.js';
+import { COMMANDER_LIGHT_MODEL } from '../../v2base/commanderRunway.js';
 import type { EngineFlameVariant } from '../../vfx/engineFlames.js';
 import { memoryTight, packsFor, WEBP_PACK } from '../assets/load.js';
 import { parseReferenceManifest } from '../assets/manifest.js';
@@ -28,36 +31,20 @@ export interface ShipModel {
   ktx2: boolean;
   /** Optional visual normalization for static v2 Commander GLBs (nose -Z, span ~2.3 units). */
   normalize?: { yaw?: number; scale?: number };
-  /** Premium Yarık volumetric EngineFlameBatch recipe for v2 Commander Ships. */
-  flameVariant?: EngineFlameVariant;
+  /** The volumetric fire of a v2 Commander Ship. */
+  flame?: { variant: EngineFlameVariant; length: number };
 }
 
-/** Static Meshopt+WebP Commander hulls bundled in `public/assets/v2base/commander/` for v2 servers (no arena backend). */
-const V2_GALAXY_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
-  akinci: {
-    url: '/assets/v2base/commander/commander_akinci_lod.glb',
-    engines: [[-0.068, 0.006, -0.25], [0.068, 0.006, -0.25]],
-    nozzle: 0.015,
-    ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.27 },
-    flameVariant: 'solar',
-  },
-  muhafiz: {
-    url: '/assets/v2base/commander/commander_hisar_lod.glb',
-    engines: [[-0.082, 0.0, -0.26], [0.082, 0.0, -0.26]],
-    nozzle: 0.017,
-    ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.28 },
-    flameVariant: 'siege',
-  },
-  kilavuz: {
-    url: '/assets/v2base/commander/commander_kilavuz_lod.glb',
-    engines: [[-0.072, 0.008, -0.26], [0.072, 0.008, -0.26]],
-    nozzle: 0.015,
-    ktx2: false,
-    normalize: { yaw: Math.PI, scale: 0.27 },
-    flameVariant: 'vacuum',
-  },
+/** The Commander Ships of a v2 server, bundled, with no arena behind them: drawn nose first along +z, a little under one unit long. */
+const galaxyShip = (hull: CommanderHull, scale: number): ShipModel => {
+  const { mouths, radius, length, variant } = COMMANDER_ENGINES[hull];
+  return {
+    url: COMMANDER_LIGHT_MODEL[hull], ktx2: false, normalize: { yaw: Math.PI, scale },
+    engines: mouths.map(([x, y, z]) => [-x * scale, y * scale, -z * scale]), nozzle: radius * scale, flame: { variant, length: length * scale },
+  };
+};
+export const GALAXY_COMMANDER_SHIPS: Readonly<Record<ShipClass, ShipModel>> = {
+  akinci: galaxyShip('AKINCI', 0.27), muhafiz: galaxyShip('HISAR', 0.28), kilavuz: galaxyShip('KILAVUZ', 0.27),
 };
 
 /** A ship's GLTF decoders: meshopt always, and the page's transcoder as it is now for a KTX2 file. */
@@ -118,7 +105,7 @@ export function useGalaxyShipModels(enabled: boolean, v2 = false): Partial<Recor
     refetchInterval: query => query.state.status === 'error' || !query.state.data ? 30_000 : 5 * 3600_000,
     gcTime: 5 * 3600_000, retry: 1,
   });
-  if (v2) return enabled ? V2_GALAXY_SHIPS : null;
+  if (v2) return enabled ? GALAXY_COMMANDER_SHIPS : null;
   return query.isStale ? null : query.data ?? null;
 }
 

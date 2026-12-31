@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { DAILY_JOBS, isDailyJob, settleDoc, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
+import { isDailyJob, settleDoc, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
 import type { LessonId } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { keys } from '../api/keys.js';
@@ -19,7 +19,7 @@ import type { ArmyTab } from './ArmySheet.js';
 import { costOf } from './cost.js';
 import { flyResource } from './flyResource.js';
 import { timeLeft } from './hudModel.js';
-import { cardPlace, dayJobs, goalKey, goalMet, nearestRock, reasonOf, type Goal, type GoalFacts } from './nextGoal.js';
+import { cardPlace, goalKey, goalMet, nearestRock, reasonOf, type Goal, type GoalFacts } from './nextGoal.js';
 import { RaidedCard } from './RaidedCard.js';
 import { quitBans } from './raidModel.js';
 import { hasSpot } from './shopModel.js';
@@ -247,8 +247,7 @@ export function NextGoal({ doc, raw, moment, now, planetId, visible: open, raide
       }
     }
   })();
-  const jobs = dayJobs(daily.data ?? null, now);
-  const tag = drawn.kind === 'JOB' || drawn.kind === 'PURSE' ? t('base2.goal.today', { done: jobs.filter((job) => job.state !== 'locked').length, total: DAILY_JOBS.length }) : t('base2.goal.tag');
+  const tag = drawn.kind === 'JOB' || drawn.kind === 'PURSE' ? t('base2.goal.today') : t('base2.goal.tag');
   return (
     <div key={goalKey(drawn)} className="v2-base__goal" data-goal={goalKey(drawn)}>
       <GoalCard tag={tag} title={face.title} line={line} art={face.art} tone={drawn.kind === 'REWARD' || drawn.kind === 'PURSE' ? 'action' : 'self'} fill={fill} stamped={stamped}

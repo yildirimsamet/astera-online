@@ -83,6 +83,8 @@ describe('v2 radar station and probe battery', () => {
     expect(full).toBeGreaterThan(0);
     const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
     expect(sent.statusCode, sent.body).toBe(200);
+    // One it catches: one in ten slips past.
+    await rollBetween(z.object({ missionId: z.string() }).parse(sent.json()).missionId, 0, probeCatchChance(3, 0, 4));
     const shot = (await t.db.select().from(scheduledEvents).where(eq(scheduledEvents.kind, 'probe_defence')))[0];
     expect(shot, 'the shot is scheduled').toBeDefined();
     t.clock.set(new Date(shot!.resolveAt.getTime() + 1_000));

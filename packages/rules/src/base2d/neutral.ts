@@ -47,10 +47,11 @@ export const neutralOpenTo = (km: number, attackerKm: number): boolean => km > T
 /**
  * THE FIRST RAIDS FLY FAST (owner 2026-12-26). Until a commander has fought this many battles, a fleet sent at full speed
  * at an abandoned base is there in a minute, and home in another. Over a player's base the usual time holds: its owner's
- * warning must not shrink to a minute. The fuel is the distance's, as ever.
+ * warning must not shrink to a minute. The fuel is the distance's, as ever. They belong to the first steps: from `untilKm`
+ * on every flight takes its own time (owner 2026-12-31).
  */
-export const QUICK_RAIDS = { count: 3, minutes: 1 } as const;
-export const quickRaidsLeft = (fought: number): number => Math.max(0, QUICK_RAIDS.count - fought);
+export const QUICK_RAIDS = { count: 3, minutes: 1, untilKm: 3 } as const;
+export const quickRaidsLeft = (fought: number, km: number): number => (km >= QUICK_RAIDS.untilKm ? 0 : Math.max(0, QUICK_RAIDS.count - fought));
 /** One way of a raid's flight, from the `minutes` its ships would need: what the sheet shows and what the server flies. */
 export const raidMinutes = (minutes: number, raid: { neutral: boolean; pace: number; left: number }): number =>
   (raid.neutral && raid.pace === 1 && raid.left > 0 ? Math.min(minutes, QUICK_RAIDS.minutes) : minutes);

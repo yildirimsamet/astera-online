@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, commanderFits, commanderSpot, createField, fieldToWorld, formationPlaces, isFocusCommand, sampleKm5Base, sampleShips, validatePlan, type BattleCommander, type FleetShip } from '@astera/rules/siege2d';
 import { canStream, gripShip, tapBattle } from '../src/v2base/battleTouch.js';
-import { battleSprites, chosenRings, commanderTags, landingMoments } from '../src/v2base/battleView.js';
+import { Landings, battleSprites, chosenRings, commanderTags, fieldYaw, landingMoments } from '../src/v2base/battleView.js';
+import { Headings } from '../src/v2base/siegeView.js';
 import {
-  COMMANDER, COMMANDER_CARD, advanceLive, anyPlaced, beginBattle, chooseSide, chooseType, commanderCard, commitPlan, commitRefused, confirmSide, focusAt, holdOver, moveChosen, moveShip, orderAt, orderable, placeAt, scoutSession,
+  COMMANDER, COMMANDER_CARD, advanceLive, anyPlaced, beginBattle, chooseSide, chooseType, commanderCard, commitPlan, commitRefused, confirmSide, drawnAt, focusAt, holdOver, moveChosen, moveShip, numberMoved, orderAt, orderable, placeAt, scoutSession,
   shipsAt, tapShip, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
@@ -231,4 +232,40 @@ it('the field the picture lines up on is the one the battle opens on', () => {
   const plan = commitPlan(s)!;
   const field = createField({ seed: 5, attack: { fleet: s.fleet, places: plan.places }, defence: { fleet: [], formation: 'STANDARD' }, attackerCommander: MINE, commanderPlace: plan.commanderPlace! });
   expect(field.ships.find((u) => u.commander)).toMatchObject({ x: 4 });
+});
+
+/** Owner 2026-12-31: "Meydandan kuşatmaya geçişte komutan gemisi anlık olarak sapıtıyor, takla atıyor". */
+describe('the Commander Ship flies on from the field into the siege', () => {
+  it('its number moves there, and what is drawn of it moves along: no turn, no jump, no second landing', () => {
+    const s = fighting({ held: sampleShips('SWARM', 1, 1) });
+    const headings = new Headings(), landings = new Landings();
+    let shown = { x: 0, y: 0, yaw: 0 };
+    const look = (): void => {
+      const b = s.battle!;
+      if (b.phase !== 'FIELD') return;
+      for (const u of b.field.ships) if (u.alive) { const at = drawnAt(s, { idx: u.idx, ...fieldToWorld(b.side, u.x, u.y) }); headings.face(u.idx, at.x, at.y, fieldYaw(b, u), 1 / 30); }
+      landings.over(battleSprites(s), 1 / 30);
+      const u = b.field.ships[b.field.commanderRuntime!.ATTACK!.shipIdx]!;
+      shown = { ...drawnAt(s, { idx: u.idx, ...fieldToWorld(b.side, u.x, u.y) }), yaw: headings.yaw(u.idx) };
+    };
+    until(s, () => { look(); return s.battle!.phase === 'SIEGE'; });
+    const b = s.battle!;
+    expect(b.phase).toBe('SIEGE');
+    const ship = battleSprites(s).find((u) => u.commander && u.team === 'ATTACK')!;
+    const moved = numberMoved(b)!;
+    expect(moved).toEqual({ from: b.field.commanderRuntime!.ATTACK!.shipIdx, to: ship.idx });
+    expect(moved.from).not.toBe(moved.to);
+    headings.renumber(moved.from, moved.to);
+    landings.renumber(moved.from, moved.to);
+
+    const at = drawnAt(s, ship);
+    expect(Math.hypot(at.x - shown.x, at.y - shown.y)).toBeLessThan(0.5);
+    expect(headings.yaw(ship.idx)).toBeCloseTo(shown.yaw, 6);
+    expect(landings.over(battleSprites(s), 1 / 30).find((u) => u.idx === ship.idx)!.fall).toBe(0);
+  });
+  it('has no number to move where no fleet stood against it', () => {
+    const s = fighting({ held: [] });
+    until(s, () => s.battle!.phase === 'SIEGE');
+    expect(numberMoved(s.battle!)).toBeNull();
+  });
 });

@@ -111,8 +111,8 @@ const dayTurn = (locale: string, timeZone: string): string => new Intl.DateTimeF
 const turns = (locale: string, timeZone: string, part: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale, { ...part, timeZone }).format(CHALLENGE.epochMs);
 const CHALLENGE_PAGE = { en: 'Weekly Challenge and Friendly Battle', tr: 'Haftalık Meydan Okuma ve Dost Savaşı' } as const;
 const QUICK = {
-  en: `Until you have fought ${String(QUICK_RAIDS.count)} battles, the flight is quick. A fleet sent to an abandoned base at full speed arrives in ${String(QUICK_RAIDS.minutes)} minute, and comes home in ${String(QUICK_RAIDS.minutes)} minute.`,
-  tr: `İlk ${String(QUICK_RAIDS.count)} savaşını yapana kadar uçuş hızlıdır. Terk edilmiş bir üsse tam hızda gönderdiğin filo ${String(QUICK_RAIDS.minutes)} dakikada varır, ${String(QUICK_RAIDS.minutes)} dakikada eve döner.`,
+  en: `Until you have fought ${String(QUICK_RAIDS.count)} battles, or your Command Center reaches level ${String(QUICK_RAIDS.untilKm)}, the flight is quick. A fleet sent to an abandoned base at full speed arrives in ${String(QUICK_RAIDS.minutes)} minute, and comes home in ${String(QUICK_RAIDS.minutes)} minute.`,
+  tr: `İlk ${String(QUICK_RAIDS.count)} savaşını yapana veya Komuta Merkezi seviye ${String(QUICK_RAIDS.untilKm)} olana kadar uçuş hızlıdır. Terk edilmiş bir üsse tam hızda gönderdiğin filo ${String(QUICK_RAIDS.minutes)} dakikada varır, ${String(QUICK_RAIDS.minutes)} dakikada eve döner.`,
 } as const;
 const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
 /** Signals near the base (owner 2026-12-26), beside the other ways to resources. */

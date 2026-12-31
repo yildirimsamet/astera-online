@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { armyRoom, econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseSignalActions, usePlanet } from '../api/queries.js';
@@ -6,7 +6,7 @@ import type { MiningRun } from '../api/schemas.js';
 import type { BaseSignal, BaseSignalsView } from '../api/v2Schemas.js';
 import { SignalFocus } from '../galaxy/SignalFocus.js';
 import { StatusChip } from '../game-ui/index.js';
-import { firstSignalMet, minerBackAt, signalOpened, signalStands } from '../lib/baseSignal.js';
+import { firstSignal, firstSignalMet, minerBackAt, signalOpened, signalStands } from '../lib/baseSignal.js';
 import { launchFault } from '../lib/faults.js';
 import { countdown, duration, useNow } from '../lib/time.js';
 import { describe, useToast } from '../ui/Toast.js';
@@ -47,6 +47,8 @@ export function SignalFocusHost({ id, data, runs, open, onToggle, onClose }: {
   const say = useToast();
   const signal = data?.signals.find((row) => row.id === id);
   const gone = data !== undefined && (!signal || !signalStands(signal, now));
+  // Read once: opening the card is what makes it met, and the line stays while the card does.
+  const first = useMemo(() => firstSignal(id), [id]);
   useEffect(() => { if (open) firstSignalMet(); }, [open]);
   useEffect(() => { signalOpened(id); }, [id]);
   useEffect(() => { if (gone) onClose(); }, [gone]);
@@ -58,7 +60,7 @@ export function SignalFocusHost({ id, data, runs, open, onToggle, onClose }: {
   const fault = launchFault(planet?.faults, 'prospector', planet?.silentSpace === true);
   const refused = (error: unknown): void => { say(describe(error), 'error'); };
   return (
-    <SignalFocus signal={signal} now={now}
+    <SignalFocus signal={signal} now={now} first={first}
       miner={(planet?.fleet.PROSPECTOR ?? 0) > 0 ? 'HOME' : doc?.econ.buildings.some((b) => b.type === 'MINING_DOCK' && b.level > 0) ? 'OUT' : 'NONE'}
       backAt={minerBackAt(runs, data.signals)}
       launchBlock={fault === null ? null : t(`faults.launchBlock.${fault}`)}

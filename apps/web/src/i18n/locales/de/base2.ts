@@ -487,10 +487,9 @@ export const base2 = {
     starCore: "Kommandozentrale zerstört",
     starAll: "Basis ganz zerstört",
     chosen: "{{name}} ×{{count}}: tippe ein Gebäude an",
-    focusReady: "Fokusbefehl {{left}}/{{max}}: tippe dein Schiff an, dann einen Gegner",
+    focusReady: "Fokus: {{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}}: tippe einen Gegner an ({{left}}/{{max}})",
-    focusWait: "Nächster Fokusbefehl in {{seconds}} s",
-    focusSpent: "Fokusbefehle verbraucht: deine Flotte kämpft selbst",
+    focusWait: "Fokus: {{seconds}} s",
     ordered: "{{count}} Schiffe → {{name}}",
     enemyFleet: "Verteidigungsflotte",
     force: "Deine Flotte {{ours}} % · Abwehr {{theirs}} %",
@@ -837,7 +836,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "Nächstes Ziel", today: "Heute {{done}}/{{total}}", build: "{{name}} bauen", reward: "Deine Belohnung ist bereit", drones: "Drohnen im Einsatz: {{time}}", short: "{{need}} {{resource}} nötig, {{have}} im Lager",
+    tag: "Nächstes Ziel", today: "Tägliche Aufgabe", build: "{{name}} bauen", reward: "Deine Belohnung ist bereit", drones: "Drohnen im Einsatz: {{time}}", short: "{{need}} {{resource}} nötig, {{have}} im Lager",
     why: {
       COMMAND_PAD: "Wähle eines von drei Kommandoschiffen",
       LAUNCH_PAD: "Eine Rakete holt deine Beute", ALLOY_STORAGE: "Schafft Platz für Beute", MINING_DOCK: "Asteroiden bringen Rohstoffe", RADAR_STATION: "Meldet Flotten im Anflug",

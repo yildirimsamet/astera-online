@@ -488,10 +488,9 @@ export const base2 = {
     starCore: "Command Center destroyed",
     starAll: "Base destroyed",
     chosen: "{{name}} ×{{count}}: tap a building",
-    focusReady: "Focus order {{left}}/{{max}}: tap your ship, then a foe",
+    focusReady: "Focus: {{left}}/{{max}}",
     focusChosen: "{{name}} ×{{count}}: tap a foe ({{left}}/{{max}})",
-    focusWait: "Next focus order in {{seconds}} s",
-    focusSpent: "Focus orders spent: your fleet fights on its own",
+    focusWait: "Focus: {{seconds}} s",
     ordered: "{{count}} ships → {{name}}",
     enemyFleet: "Defending fleet",
     force: "Your fleet {{ours}}% · Defence {{theirs}}%",
@@ -840,7 +839,7 @@ export const base2 = {
     },
   },
   goal: {
-    tag: "Next goal", today: "Today {{done}}/{{total}}", build: "Build the {{name}}", reward: "Your reward is ready", drones: "Drones busy: {{time}}", short: "{{need}} {{resource}} needed, {{have}} in store",
+    tag: "Next goal", today: "Daily quest", build: "Build the {{name}}", reward: "Your reward is ready", drones: "Drones busy: {{time}}", short: "{{need}} {{resource}} needed, {{have}} in store",
     why: {
       COMMAND_PAD: "Choose one of three Commander Ships",
       LAUNCH_PAD: "Its rocket brings your loot home", ALLOY_STORAGE: "Makes room for loot", MINING_DOCK: "Asteroids bring alloy and crystal", RADAR_STATION: "Warns you of incoming fleets",

@@ -439,8 +439,8 @@ export async function launchAttack(
     }
     const [originBase] = onBase
       ? (requestedCapsules || includeCommander !== false)
-        ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
-        : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
+        ? await tx.select({ accountId: v2Bases.accountId, km: v2Bases.km, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
+        : await tx.select({ accountId: v2Bases.accountId, km: v2Bases.km, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];
     const originSettled = originBase ? settleDoc(originBase.doc, origin.now.getTime()) : undefined;
     const originTechs = originSettled?.tree;
@@ -485,7 +485,7 @@ export async function launchAttack(
     const travel = fleetTravelExact(dist, requested, { ...mods, pace: chosenPace }) * escortTime;
     // A commander's first raids on abandoned bases fly in a minute (owner 2026-12-26); the return takes as long as the way out.
     const oneWay = originBase
-      ? raidMinutes(travel, { neutral: target.kind === 'NEUTRAL', pace: chosenPace, left: await quickRaidsOf(tx, originBase.accountId) })
+      ? raidMinutes(travel, { neutral: target.kind === 'NEUTRAL', pace: chosenPace, left: await quickRaidsOf(tx, originBase) })
       : travel;
     const arriveAt = addMinutes(origin.now, oneWay);
     if (target.kind === 'PIRATE') await assertPiratesStay(tx, targetPlanetId, arriveAt);

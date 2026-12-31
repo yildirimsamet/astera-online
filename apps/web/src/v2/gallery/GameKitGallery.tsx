@@ -563,9 +563,9 @@ function GoalParts() {
       <GoalCard {...site('CRYSTAL_STORAGE')} title={t('base2.items.CRYSTAL_STORAGE')} line={`${t('base2.builder.first')}: ${countdown(45_000)}`} fill={0.4} spoken={spoken(t('base2.items.CRYSTAL_STORAGE'))} onPress={noop} />
       <GoalCard tag={tag} title={t('base2.goal.reward')} tone="action" art={POD_ART.closed} line={<CostLine cost={{ alloy: 1500, crystal: 1500, gem: 5 }} />} spoken={spoken(t('base2.goal.reward'))} onPress={noop} />
       {/* The day's jobs: one half done, and one finished whose reward waits. */}
-      <GoalCard tag={t('base2.goal.today', { done: 1, total: 3 })} title={t('rewards.daily.quests.MINE')} art="/assets/ui/icons/cos-miner.webp" fill={0.5} spoken={t('rewards.daily.quests.MINE')} onPress={noop}
+      <GoalCard tag={t('base2.goal.today')} title={t('rewards.daily.quests.MINE')} art="/assets/ui/icons/cos-miner.webp" fill={0.5} spoken={t('rewards.daily.quests.MINE')} onPress={noop}
         line={<><span className="gk-goal__part">{t('rewards.progressCount', { have: 1, need: 2 })}</span><CostLine cost={{ alloy: 3600, crystal: 3600 }} /></>} />
-      <GoalCard tag={t('base2.goal.today', { done: 3, total: 3 })} title={t('base2.goal.reward')} tone="action" art={POD_ART.closed} line={<CostLine cost={{ alloy: 0, crystal: 0, deuterium: 15 }} />} spoken={t('base2.goal.reward')} onPress={noop} />
+      <GoalCard tag={t('base2.goal.today')} title={t('base2.goal.reward')} tone="action" art={POD_ART.closed} line={<CostLine cost={{ alloy: 0, crystal: 0, deuterium: 15 }} />} spoken={t('base2.goal.reward')} onPress={noop} />
       <GoalCard tone="hostile" tag={t('base2.revenge.tag')} title={t('base2.revenge.took', { name: 'Kerem', amount: full(12_400) })} line={t('base2.revenge.left', { time: countdown(34_800_000) })} art={planetArt('gallery')}
         spoken={t('base2.revenge.tag')} onPress={noop} />
       <GoalCard {...site('LAUNCH_PAD')} line={t('base2.goal.why.LAUNCH_PAD')} stamped spoken={spoken(site('LAUNCH_PAD').title)} onPress={noop} />
