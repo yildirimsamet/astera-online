@@ -190,7 +190,7 @@ describe('the galaxy’s tools', () => {
     // owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them; owner 2026-12-31: the ads' key takes the free place beside it
     expect(corner).toMatch(/<HudTools[\s\S]*<ViewChip[\s\S]*<HomeChip[\s\S]*<ShopChip[\s\S]*<GiftChip[\s\S]*<DailyChip[\s\S]*<WatchChip[\s\S]*bellButton/);
     // Not over a lesson: the first minutes on the base are the tutorial's.
-    expect(corner).toMatch(/!game\?\.tutorialLocked && <WatchChip/);
+    expect(corner).toMatch(/!game\.tutorialLocked && <WatchChip/);
     expect(corner).toMatch(/<GalaxyReadout census=\{Boolean\(ship\)\}/);
     expect(source).not.toMatch(/onlineToday: season\.data\.onlineToday/);
   });
