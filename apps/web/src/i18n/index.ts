@@ -14,7 +14,7 @@ export const MOON_NS = 'moon';
 /**
  * ONE LANGUAGE FOR THE WHOLE GAME, DECIDED BEFORE THE FIRST FRAME.
  *
- * Turkish and English are synchronous, including the Turkish fallback. Other
+ * Turkish and English are synchronous, including the English fallback. Other
  * dictionaries load only when selected. The browser waits for i18nReady before
  * its first render, so a deferred locale never paints translation keys.
  *
@@ -26,9 +26,9 @@ export const MOON_NS = 'moon';
  * choice then `navigator.languages` in the browser's own order of preference, and
  * is directly testable without a DOM.
  *
- * THE FALLBACK IS TURKISH. Owner decision, and it is not the same thing as the
- * default: a device that asks for English gets English, because detection runs
- * first. Turkish is what a device that asked for NEITHER lands on.
+ * THE FALLBACK IS ENGLISH (owner 2027-01-01). It is what a device that asked for none of
+ * our languages lands on; a device that asks for one of them gets it, because detection
+ * runs first.
  */
 
 /**

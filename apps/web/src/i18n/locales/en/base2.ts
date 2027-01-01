@@ -391,6 +391,15 @@ export const base2 = {
     fleet: { title: "Fleet sent", body: "It waits {{minutes}} minutes over the target for your attack order. Shall your phone tell you when it arrives?" },
     raided: { title: "Base attacked", body: "Shall we notify you when the next battle ends? With a Radar Station you also hear of a fleet on its way." },
   },
+  /** The question for a rating after a three-star win (`RateAsk`). Google: no question here, and no word about how many stars. */
+  rate: {
+    title: "Victory is yours, Commander",
+    body: "Your rating on Google Play helps new commanders find Astera.",
+    wins: "Recent wins",
+    loot: "Loot",
+    go: "Rate on Google Play",
+    how: "Tap the stars on the page that opens",
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Rocket holds",

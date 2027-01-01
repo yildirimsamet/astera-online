@@ -38,6 +38,7 @@ import { knownAutoRaids, unseenAlone } from './autoRaid.js';
 import { newsOfRaid, readLogSeen, unseenDefences } from './battleLog.js';
 import { baseMoment } from '../lib/pushAsk.js';
 import { PushAsk } from './PushAsk.js';
+import { RateAsk } from './RateAsk.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
@@ -967,6 +968,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         </Sheet>
       )}
       <PushAsk moment={askFor} />
+      {/* A rating is asked for only where nothing else speaks: no news of a raid, no haul on its way down. Of it and the question about alerts only one comes in a visit. */}
+      <RateAsk log={logQuery.data ?? []} now={now}
+        calm={cardOpen && !sandbox && !panning && unseen + unseenOwn === 0 && !heldHaul() && !(home.kind === 'RETURNING' && home.homeAt - now < 10_000)} />
       {info && isBaseItemType(info.type) && (
         <InfoSheet type={info.type} level={info.level}
           {...(settled.tree ? { tree: settled.tree } : {})}

@@ -199,7 +199,8 @@ describe('the replay', () => {
 });
 
 describe('the words', () => {
-  it.each(LANGUAGES)('are there in %s, and none of them judges or advises', (lng) => {
+  it.each(LANGUAGES)('are there in %s, and none of them judges or advises', async (lng) => {
+    await i18n.loadLanguages(lng); // All but English and Turkish load on demand; unloaded, the fallback would answer.
     const say = i18n.getFixedT(lng), en = i18n.getFixedT('en');
     for (const k of ['key', 'start', 'back', 'lost', 'killed', 'raiderLost', 'baseLost', 'most'] as const) {
       const words = say(`base2.log.moment.${k}`, { count: 6, ship: 'X', name: 'Y' });

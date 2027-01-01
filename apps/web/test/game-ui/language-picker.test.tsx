@@ -41,9 +41,8 @@ describe('the language picker', () => {
     render(<LanguagePicker label="Dil" value="tr" onChange={onChange} />);
     const radios = screen.getAllByRole('radio');
     expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([screen.getByRole('radio', { name: 'Türkçe' })]);
-    const at = LANGUAGES.indexOf('tr');
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Türkçe' }), { key: 'ArrowRight' });
-    expect(onChange).toHaveBeenCalledWith(LANGUAGES[(at + 1) % LANGUAGES.length]);
+    expect(onChange).toHaveBeenCalledWith('en'); // The last flag of an English phone, round to the first.
   });
 
   it('does nothing when the chosen language is tapped again', () => {

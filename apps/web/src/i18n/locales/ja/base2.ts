@@ -390,6 +390,15 @@ export const base2 = {
     fleet: { title: "艦隊出発", body: "目標の上空で攻撃命令を{{minutes}}分間待ちます。到着したらスマホに通知しますか？" },
     raided: { title: "基地に攻撃", body: "次の戦闘が終わったら通知しますか？レーダー基地があれば、接近中の艦隊もわかります。" },
   },
+  /** The question for a rating after a three-star win (`RateAsk`). Google: no question here, and no word about how many stars. */
+  rate: {
+    title: "勝利です、司令官",
+    body: "Google Playでの評価は、新しい司令官がAsteraを見つける助けになります。",
+    wins: "最近の勝利",
+    loot: "戦利品",
+    go: "Google Playで評価する",
+    how: "開いたページで星をタップ",
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "積載量",

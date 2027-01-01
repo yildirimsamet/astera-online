@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { LANGUAGES, LANGUAGE_LABEL, LANGUAGE_SHORT, type Language } from '../../i18n/languages.js';
+import { LANGUAGE_LABEL, LANGUAGE_SHORT, languageOrder, type Language } from '../../i18n/languages.js';
 import { publisherUrl, publisherWikiUrl } from '../../lib/publisherPages.js';
 import { LANDING_COPY, LANDING_ACTIONS, LANDING_PROGRESS } from './content.js';
 
@@ -27,7 +27,7 @@ export function PublicLanding({ language, entry, languageSwitch, consentHostRef,
     <header className="landing-header landing-container">
       <a href={`/${language}/`} aria-label="Astera Online" className="landing-brand"><img src="/assets/images/logos/53c4b783a434/logo-lockup.png" width="512" height="512" loading="lazy" alt="Astera Online" /></a>
       <nav aria-label={c.explore}><a href="#worlds">{c.explore}</a><a href={publisherWikiUrl(language)}>Wiki <span aria-hidden="true">↗</span></a></nav>
-      {languageSwitch ?? <details className="landing-locale-menu"><summary>{LANGUAGE_SHORT[language]} <span aria-hidden="true">⌄</span></summary><nav aria-label="Language">{LANGUAGES.map(lang => <a key={lang} href={`/${lang}/`} hrefLang={lang} lang={lang} aria-current={lang === language ? 'page' : undefined}>{LANGUAGE_LABEL[lang]}</a>)}</nav></details>}
+      {languageSwitch ?? <details className="landing-locale-menu"><summary>{LANGUAGE_SHORT[language]} <span aria-hidden="true">⌄</span></summary><nav aria-label="Language">{languageOrder(language).map(lang => <a key={lang} href={`/${lang}/`} hrefLang={lang} lang={lang} aria-current={lang === language ? 'page' : undefined}>{LANGUAGE_LABEL[lang]}</a>)}</nav></details>}
     </header>
     <section className="landing-hero" aria-labelledby="landing-title">
       <picture className="landing-hero-art"><source media="(max-width: 640px)" srcSet="/assets/images/landing/orbit-hero-mobile-v1.webp" /><img src={LANDING_HERO} width="1920" height="1080" loading="lazy" alt="" fetchPriority="high" /></picture>
@@ -58,6 +58,6 @@ export function PublicLanding({ language, entry, languageSwitch, consentHostRef,
       <section className="landing-faq" aria-labelledby="faq-title"><h2 id="faq-title">{c.faqTitle}</h2><div>{c.faq.map(faq => <details key={faq.title}><summary>{faq.title}<span aria-hidden="true">+</span></summary><p>{faq.body}</p></details>)}<details><summary>{progress.title}<span aria-hidden="true">+</span></summary><p>{progress.body}<br /><a className="landing-text-link" href={landingWikiTopic(language, 'trophies-and-clans')}>{progress.link} <span aria-hidden="true">↗</span></a></p></details></div></section>
       <section className="landing-closing"><p className="landing-kicker">Astera Online</p><h2>{c.closing}</h2><p>{c.closingText}</p><a href="#start" className="landing-button">{c.scroll} <span aria-hidden="true">↑</span></a></section>
     </div>
-    <footer className="landing-footer landing-container"><div><a href={`/${language}/`} aria-label="Astera Online"><img src="/assets/images/logos/53c4b783a434/logo-lockup.png" width="512" height="512" alt="Astera Online" loading="lazy" /></a><p>{c.copyright}</p></div>{footer ?? <nav aria-label={c.guide}>{(['about', 'guide', 'privacy', 'cookies', 'terms', 'community', 'contact'] as const).map((page, index) => <a key={page} href={publisherUrl(page, language)}>{actions.links[index]}</a>)}<a href={publisherWikiUrl(language)}>Wiki</a></nav>}{privacyControl}<nav className="landing-languages" aria-label="Language">{LANGUAGES.map(lang => <a key={lang} lang={lang} hrefLang={lang} href={`/${lang}/`} aria-current={lang === language ? 'page' : undefined}>{LANGUAGE_LABEL[lang]}</a>)}</nav></footer>
+    <footer className="landing-footer landing-container"><div><a href={`/${language}/`} aria-label="Astera Online"><img src="/assets/images/logos/53c4b783a434/logo-lockup.png" width="512" height="512" alt="Astera Online" loading="lazy" /></a><p>{c.copyright}</p></div>{footer ?? <nav aria-label={c.guide}>{(['about', 'guide', 'privacy', 'cookies', 'terms', 'community', 'contact'] as const).map((page, index) => <a key={page} href={publisherUrl(page, language)}>{actions.links[index]}</a>)}<a href={publisherWikiUrl(language)}>Wiki</a></nav>}{privacyControl}<nav className="landing-languages" aria-label="Language">{languageOrder(language).map(lang => <a key={lang} lang={lang} hrefLang={lang} href={`/${lang}/`} aria-current={lang === language ? 'page' : undefined}>{LANGUAGE_LABEL[lang]}</a>)}</nav></footer>
   </main>;
 }

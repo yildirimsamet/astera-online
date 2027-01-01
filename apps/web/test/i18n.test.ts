@@ -843,9 +843,9 @@ describe('which language a device lands in', () => {
     expect(detectLanguage(nav('ko-KR', 'de-DE', 'en-US'))).toBe('de');
   });
 
-  it('falls back to Turkish for a language this build does not have', () => {
+  it('falls back to English for a language this build does not have (owner 2027-01-01)', () => {
     expect(detectLanguage(nav('ko-KR', 'zh-CN'))).toBe(FALLBACK_LANGUAGE);
-    expect(FALLBACK_LANGUAGE).toBe('tr');
+    expect(FALLBACK_LANGUAGE).toBe('en');
   });
 
   it('does not mistake an unknown tag for the fallback', () => {

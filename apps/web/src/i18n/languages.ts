@@ -5,9 +5,9 @@
  * it without importing the i18next instance — a module that pulls in the whole
  * resource tree is a bad dependency for a button.
  *
- * TURKISH IS THE FALLBACK, ENGLISH IS NOT. Owner decision. Fallback here means
- * "what a device that asked for no supported language gets", so a phone set to
- * Korean lands on Turkish. A device that asks for Japanese gets Japanese —
+ * ENGLISH IS THE FALLBACK (owner 2027-01-01; it was Turkish): a global game. Fallback here
+ * means "what a device that asked for no supported language gets", so a phone set to
+ * Korean lands on English. A device that asks for Japanese gets Japanese —
  * detection runs first and the fallback only catches what it misses.
  */
 
@@ -24,6 +24,12 @@ export const LANGUAGE_LABEL: Record<Language, string> = {
   ja: '日本語',
 };
 
+/** A to Z by their English names. */
+const BY_ENGLISH_NAME: readonly Language[] = ['en', 'fr', 'de', 'ja', 'es', 'tr'];
+
+/** How every list of languages is ordered (owner 2027-01-01): the player's own first, the rest A to Z by their English names. */
+export const languageOrder = (own: Language): Language[] => [own, ...BY_ENGLISH_NAME.filter((language) => language !== own)];
+
 /** The two-letter code on the chip in the header. */
 export const LANGUAGE_SHORT: Record<Language, string> = {
   tr: 'TR',
@@ -34,7 +40,7 @@ export const LANGUAGE_SHORT: Record<Language, string> = {
   ja: 'JA',
 };
 
-export const FALLBACK_LANGUAGE: Language = 'tr';
+export const FALLBACK_LANGUAGE: Language = 'en';
 
 /** Where a chosen language is remembered, so it survives a reload and a sign-out. */
 export const LANGUAGE_STORAGE_KEY = 'astera.language';
@@ -46,7 +52,7 @@ export const isLanguage = (value: unknown): value is Language =>
  * Narrow a BCP-47 tag down to one of ours. `tr-TR` is Turkish; `en-GB` is English.
  *
  * Anything else returns null rather than the fallback, because the caller needs to
- * know the difference: a device asking for Korean has NOT asked for Turkish, and
+ * know the difference: a device asking for Korean has NOT asked for English, and
  * conflating the two here would make the stored-preference branch unreachable.
  */
 export function matchLanguage(tag: string | undefined | null): Language | null {
@@ -63,7 +69,7 @@ export function matchLanguage(tag: string | undefined | null): Language | null {
  *    preference — `navigator.languages` and not just `navigator.language`,
  *    because a phone set to `de, en, tr` has said something useful about the
  *    second and third entries and reading only the first throws it away.
- * 3. Turkish.
+ * 3. English.
  */
 export function detectLanguage(nav: Pick<Navigator, 'language' | 'languages'> = navigator): Language {
   // An explicitly shared public URL is authoritative; Wiki and game paths keep their policy.

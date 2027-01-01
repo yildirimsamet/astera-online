@@ -21,7 +21,7 @@ export function PublicLandingScreen({ onAuthenticate, onBegin, open, knownComman
   const { t, i18n } = useTranslation();
   const telemetry = useLandingTelemetry('public_landing');
   const consentHostRef = useLandingConsentHost();
-  const language = matchLanguage(i18n.resolvedLanguage) ?? 'tr';
+  const language = matchLanguage(i18n.resolvedLanguage) ?? 'en';
   const [mode, setMode] = useState<Mode | null>(open ?? null);
   const [returning] = useState(() => (knownCommander ?? commanderKnownHere)());
   const [opening, setOpening] = useState(false);

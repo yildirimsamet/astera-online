@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '../i18n/index.js';
 import { setLanguage } from '../i18n/document.js';
-import { isLanguage, LANGUAGES, LANGUAGE_LABEL } from '../i18n/languages.js';
+import { detectLanguage, isLanguage, LANGUAGE_LABEL, languageOrder } from '../i18n/languages.js';
 
 /**
  * A native select keeps every supported language usable on mobile. `kit` draws it in the game
@@ -10,6 +11,7 @@ import { isLanguage, LANGUAGES, LANGUAGE_LABEL } from '../i18n/languages.js';
 export function LanguageSwitch({ compact = false, kit = false }: { compact?: boolean; kit?: boolean }) {
   const { t } = useTranslation();
   const active = currentLanguage();
+  const [order] = useState(() => languageOrder(detectLanguage()));
 
   return (
     <label className={compact ? 'block w-auto' : 'block w-full'}>
@@ -23,7 +25,7 @@ export function LanguageSwitch({ compact = false, kit = false }: { compact?: boo
           if (isLanguage(next)) void setLanguage(next);
         }}
       >
-        {LANGUAGES.map((language) => (
+        {order.map((language) => (
           <option key={language} value={language}>{LANGUAGE_LABEL[language]}</option>
         ))}
       </select>

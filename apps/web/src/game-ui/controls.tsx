@@ -9,7 +9,7 @@ import { nearestDetent, sliderValue } from './logic.js';
 import { Dot } from './readouts.js';
 import type { CssVars } from './style.js';
 import { useRepeatPress } from './useRepeatPress.js';
-import { LANGUAGES, LANGUAGE_LABEL, type Language } from '../i18n/languages.js';
+import { detectLanguage, LANGUAGE_LABEL, languageOrder, type Language } from '../i18n/languages.js';
 
 /** Where along an element a pointer is, 0…1. */
 const along = (event: PointerEvent<HTMLElement>): number => {
@@ -677,6 +677,8 @@ export const LANGUAGE_FLAG: Record<Language, string> = {
  * flag, so a player lost in a language they cannot read still finds their own.
  */
 export function LanguagePicker({ label, value, onChange }: { label: string; value: Language; onChange: (language: Language) => void }) {
+  // Kept while it is open, so a flag never moves under the finger that picks it.
+  const [order] = useState(() => languageOrder(detectLanguage()));
   const choose = (language: Language): void => {
     if (language === value) return;
     playSound('tap');
@@ -688,15 +690,15 @@ export function LanguagePicker({ label, value, onChange }: { label: string; valu
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
-    const next = (LANGUAGES.indexOf(value) + step + LANGUAGES.length) % LANGUAGES.length;
-    const language = LANGUAGES[next];
+    const next = (order.indexOf(value) + step + order.length) % order.length;
+    const language = order[next];
     if (language === undefined) return;
     choose(language);
     event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   };
   return (
     <div role="radiogroup" aria-label={label} className="gk-langs" {...OWN_SOUND}>
-      {LANGUAGES.map((language) => (
+      {order.map((language) => (
         <LanguageOption key={language} language={language} chosen={language === value} onChoose={() => { choose(language); }} onKeyDown={walk} />
       ))}
     </div>

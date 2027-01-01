@@ -734,6 +734,17 @@ language you read the world in is an account fact and that is the one surface ab
 rather than the world. And on the front door, because a visitor who landed in the wrong language
 has no account yet and cannot reach a sheet that only exists after they sign in.
 
+Every list of languages (the flags in the settings and the chat, the front door's dropdown, the public page) puts the player's
+own language first: their choice, else their device's, else English. The rest follow A to Z by their English names
+(`languageOrder`, owner 2027-01-01).
+
+### The question for a rating (Android app, owner 2027-01-01)
+
+`RateAsk` opens on the base within 15 minutes of a three-star win (`v2base/rateAsk.ts`): from the third win and the second day
+on, never on a day with a lost attack or a failed payment, within a week of a crash, or in a visit that already asked about
+alerts; 60 days apart, three times at most, never again after the store was opened. Google's rule: it asks no question, offers
+no choice of stars and sends everyone to the same store page. Do not add a filter by stars.
+
 
 ## Silent Space placement notice
 

@@ -115,6 +115,7 @@ import { SkinPreview } from '../../screens/SkinPreview.js';
 import { DonateScreen } from '../../screens/DonateScreen.js';
 import { BaseGameContext, type BaseGame } from '../../v2base/baseGame.js';
 import { PushAsk } from '../../v2base/PushAsk.js';
+import { RateDialog } from '../../v2base/RateAsk.js';
 import { RewardsScreen } from '../../screens/RewardsScreen.js';
 import { WelcomeWeek } from '../../screens/WelcomeWeek.js';
 import { V2_ART } from '../../ui/assets.js';
@@ -1602,6 +1603,7 @@ function Views({ view }: { view: string }) {
   if (view === 'notification-center-new') return <GalleryNotificationCenter state="new" />;
   if (view === 'notification-center-v2') return <GalleryNotificationCenter state="new" v2 />;
   if (view.startsWith('push-ask-')) return <GalleryPushAsk moment={view.slice('push-ask-'.length)} />;
+  if (view === 'rate-ask') return <div className="h-dvh bg-v2-void"><RateDialog wins={7} loot={214_300} onStore={noop} onLater={noop} /></div>;
   if (view === 'notification-center-late') return <Sheet placement="dialog" title="Bildirim Merkezi" headerArt={ATMOSPHERE.notificationCenter} onClose={noop} detents={['full']}><div className="pb-3"><LateAlerts /></div></Sheet>;
   if (view === 'base-fleet') return <GalleryBase />;
   if (view === 'base-production') return <GalleryBase production />;

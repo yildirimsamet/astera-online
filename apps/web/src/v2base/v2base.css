@@ -815,6 +815,37 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-ask__officer { display: block; width: 76px; height: 98px; overflow: hidden; mask-image: linear-gradient(#000 82%, transparent); }
 .v2-ask__officer img { display: block; width: 185%; max-width: none; transform: translateX(-24%); }
 
+/* The question for a rating (`RateAsk`): the fleet climbs over its world, and five star plates are struck onto the sky. */
+.v2-rate { position: relative; display: block; height: 176px; overflow: hidden; border: 1px solid var(--gk-glass-edge); background: var(--gk-void); }
+.v2-rate img { display: block; width: 100%; height: 100%; }
+.v2-rate__world { object-fit: cover; object-position: 50% 45%; animation: v2-rate-knock 240ms ease-out 1290ms; }
+.v2-rate__ship { position: absolute; left: 50%; bottom: -14px; width: 124px; aspect-ratio: 428 / 430; margin-left: -62px; animation: v2-rate-climb 620ms cubic-bezier(0.16, 0.9, 0.3, 1) both; }
+.v2-rate__ship[data-ship='escortLeft'] { left: 9%; bottom: -4px; width: 46px; aspect-ratio: 155 / 180; margin: 0; animation-delay: 90ms; }
+.v2-rate__ship[data-ship='escortRight'] { left: auto; right: 9%; bottom: -4px; width: 47px; aspect-ratio: 160 / 185; margin: 0; animation-delay: 150ms; }
+.v2-rate__ship > span { position: absolute; inset: 0; animation: gk-door-ride 5.4s ease-in-out infinite alternate; }
+.v2-rate__ship img { position: absolute; inset: 0; }
+.v2-rate__stars { position: absolute; inset: 14px 0 auto; display: flex; justify-content: center; gap: 3px; }
+.v2-rate__stars > span { position: relative; width: 44px; height: 44px; transform: translateY(var(--arc, 0)); }
+.v2-rate__stars > span:is(:first-child, :last-child) { --arc: 15px; }
+.v2-rate__stars > span:is(:nth-child(2), :nth-child(4)) { --arc: 4px; }
+.v2-rate__stars img { transform: scale(0); filter: drop-shadow(0 2px 0 var(--gk-outline)); animation: v2-rate-strike 260ms cubic-bezier(0.5, 0, 0.8, 0.6) calc(var(--at) - 150ms) both; }
+/* The blow's sparks: one pass of the sheet as the plate lands. */
+.v2-rate__stars > span::before { content: ''; position: absolute; inset: -26px; opacity: 0; background: url('/assets/vfx/library/impact-spark-3x3.webp') 0 0 / 300% 300%; mix-blend-mode: screen; pointer-events: none;
+  animation: gk-sheet3-x 84ms steps(3, jump-none) var(--at) 3, gk-sheet3-y 252ms steps(3, jump-none) var(--at), gk-sheet-on 252ms var(--at) steps(1); }
+.v2-rate__stars > span:last-child::before { inset: -46px; }
+/* Then the sunrise runs along the metal now and then: a narrow band, cut to the plate's own shape. */
+.v2-rate__stars > span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 45%, var(--gk-ink) 50%, transparent 55%) 130% 0 / 300% 100% no-repeat; opacity: 0.6; mask: url('/assets/v2base/ui/star.webp') center / contain no-repeat;
+  animation: v2-rate-gleam 3.6s linear calc(var(--at) + 700ms) infinite; }
+@keyframes v2-rate-climb { from { transform: translateY(125%) scale(1.25); } to { transform: none; } }
+@keyframes v2-rate-strike { 0% { transform: scale(2.6) rotate(-24deg); opacity: 0; } 30% { opacity: 1; } 58% { transform: scale(0.88) rotate(3deg); } 80% { transform: scale(1.07); } 100% { transform: none; } }
+@keyframes v2-rate-knock { 25% { transform: translateY(3px) scale(1.02); } 60% { transform: translateY(-1px) scale(1.005); } }
+@keyframes v2-rate-gleam { 0% { background-position-x: 130%; } 16%, 100% { background-position-x: -30%; } }
+.v2-rate__figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--gk-s1); margin-top: var(--gk-s2); }
+.v2-rate__figures .gk-stat { column-gap: 5px; padding: 5px; }
+.v2-rate__figures .gk-label { letter-spacing: 0; white-space: nowrap; }
+.v2-rate__go { min-height: 54px; }
+.v2-rate__why { margin: var(--gk-s2) 0 0; text-align: center; text-wrap: balance; font-size: var(--gk-t-body); line-height: 1.35; color: var(--gk-ink); }
+
 /* The mark of last week's first three (`ChampionMark`), beside a name in any list. */
 .v2-champion { display: inline-block; flex: none; width: 18px; height: 18px; object-fit: contain; vertical-align: -4px; }
 

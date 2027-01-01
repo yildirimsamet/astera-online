@@ -9,4 +9,4 @@ const copy: Record<Language, Copy> = {
   es: { label: 'Medición del juego', on: 'Medición del juego: Activada', off: 'Medición del juego: Desactivada' },
   ja: { label: 'ゲーム計測', on: 'ゲーム計測：有効', off: 'ゲーム計測：無効' },
 };
-export const analyticsCopy = (language?: string): Copy => copy[matchLanguage(language) ?? 'tr'];
+export const analyticsCopy = (language?: string): Copy => copy[matchLanguage(language) ?? 'en'];

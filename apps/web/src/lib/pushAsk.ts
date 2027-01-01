@@ -21,6 +21,9 @@ function asked(): string[] {
 
 let askedThisVisit = false;
 export function newVisit(): void { askedThisVisit = false; }
+/** The question for a rating (`v2base/rateAsk.ts`) shares the visit: one of the two, never both. */
+export const visitTaken = (): boolean => askedThisVisit;
+export function takeVisit(): void { askedThisVisit = true; }
 
 /** Android keeps the page alive for days, so coming back after this long is a new visit (`PushAsk`). */
 export const VISIT_GAP_MS = 30 * 60_000;
@@ -40,6 +43,6 @@ export function baseMoment({ gifted, unseenRaids, jobLeftMs }: { gifted: boolean
 }
 
 export function markAsked(moment: AskMoment): void {
-  askedThisVisit = true;
+  takeVisit();
   try { localStorage.setItem(STORE, JSON.stringify([...new Set([...asked(), slotOf(moment)])])); } catch { /* This visit still remembers. */ }
 }

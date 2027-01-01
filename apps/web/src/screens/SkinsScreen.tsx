@@ -34,8 +34,10 @@ import { ApiError } from '../api/client.js';
 import { describeError } from '../i18n/errors.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeBilling, type StoreProductQuote } from '../platform/billing.js';
+import { serverNow } from '../lib/clock.js';
 import { buyThenSync } from '../lib/storePurchase.js';
 import { nativeMeta } from '../platform/meta.js';
+import { markPaymentFailed } from '../v2base/rateAsk.js';
 import { useBaseHud } from '../v2base/useBaseHud.js';
 import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
 import { type GemPurse } from './SkinGemBuy.js';
@@ -241,6 +243,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initi
       playSound('confirm');
       haptic('commit');
     } else if (outcome !== 'cancelled') {
+      if (outcome === 'failed') markPaymentFailed(serverNow());
       setPurchaseError({ itemId, message: t(outcome === 'paidPending' ? 'skins.purchasePending' : outcome === 'paymentPending' ? 'skins.paymentPending' : 'skins.checkoutError') });
     }
   };

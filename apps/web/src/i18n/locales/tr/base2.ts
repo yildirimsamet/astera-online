@@ -390,6 +390,15 @@ export const base2 = {
     fleet: { title: "Filon yolda", body: "Hedefin yörüngesinde saldırı emrini {{minutes}} dakika bekler. Varınca telefonuna haber verelim mi?" },
     raided: { title: "Üssüne saldırı", body: "Bir sonraki savaş bitince haber verelim mi? Radar İstasyonun varsa yaklaşan filoyu da söyleriz." },
   },
+  /** The question for a rating after a three-star win (`RateAsk`). Google: no question here, and no word about how many stars. */
+  rate: {
+    title: "Zafer senin, Komutan",
+    body: "Google Play'deki puanın, yeni komutanların Astera'yı bulmasına yardım eder.",
+    wins: "Son zaferler",
+    loot: "Ganimet",
+    go: "Google Play'de puanla",
+    how: "Açılan sayfada yıldızlara dokun",
+  },
   launch: {
     /** What the cargo rocket brings home at most, of each resource. */
     hold: "Taşıma",
