@@ -141,6 +141,13 @@ describe('base2d army', () => {
     expect(startResearch(maxed, 'SWARM', T0)).toEqual({ ok: false, code: 'MAX_LEVEL' });
   });
 
+  it('a busy Lab still says which ships wait for a higher Lab, and which are at their top (owner 2027-01-01)', () => {
+    const gated = SHIP_TYPES.find((ship) => (researchStep(ship, 1)?.lab ?? 0) > 1)!;
+    const busy = { ...base([{ id: 'lab', type: 'RESEARCH_LAB', level: 1 }], 3), research: { SWARM: SHIPS.SWARM.maxLevel }, researching: { ship: 'BULWARK' as const, toLevel: 2, endsAt: T0 + 60_000 } };
+    expect(startResearch(busy, gated, T0)).toEqual({ ok: false, code: 'LAB_TOO_LOW' });
+    expect(startResearch(busy, 'SWARM', T0)).toEqual({ ok: false, code: 'MAX_LEVEL' });
+  });
+
   it('lands raid survivors: light wounds (≤ 20 %) mend, heavier ones stay', () => {
     const max = shipMaxHp('SHIELD', 1);
     const doc = landFleet(base(), [

@@ -81,7 +81,7 @@ export interface TileFact { glyph?: GlyphId; art?: string; label: string; short?
 /** The shelf a card is sold on: the colour of its bay's floor line. */
 export type ShopFamily = 'resource' | 'defense' | 'army' | 'trap' | 'gem';
 
-export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], info, locked = null, done = false, owned = false, unlock, family, scene = false, onPress }: {
+export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], info, locked = null, dim = null, done = false, owned = false, unlock, family, scene = false, onPress }: {
   tile: string;
   art: string;
   name: string;
@@ -96,6 +96,8 @@ export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], 
   info?: { label: string; onPress: () => void };
   /** Why it cannot be bought now. */
   locked?: string | null;
+  /** Not now, for a reason told once elsewhere on the page: dimmed, its price still read, the reason spoken; the press still acts. */
+  dim?: string | null;
   /** With `locked`: the reason is that every one allowed already stands, not a lock. */
   done?: boolean;
   /** With `locked`: one already stands, so its model shows (dimmed) rather than a dark outline. */
@@ -113,14 +115,14 @@ export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], 
     haptic('tap');
     onPress();
   });
-  const state = locked === null ? 'ready' : done ? 'done' : owned ? 'full' : 'locked';
+  const state = locked === null ? (dim === null ? 'ready' : 'full') : done ? 'done' : owned ? 'full' : 'locked';
   const spoken = facts.map((f) => [f.label, f.value, ...(f.gain === undefined ? [] : [f.gain])].join(' '));
   return (
     <div className="gk-bshop" data-tile={tile} data-state={state} {...(family === undefined ? {} : { 'data-family': family })} {...(scene ? { 'data-scene': '' } : {})} {...(locked === null ? {} : { 'data-locked': '' })}>
       <button
         type="button"
         {...OWN_SOUND}
-        aria-label={[name, ...(count === undefined ? [] : [count]), ...spoken, ...(locked === null ? (costLabel === undefined ? [] : [costLabel]) : [locked])].join('. ')}
+        aria-label={[name, ...(count === undefined ? [] : [count]), ...spoken, ...(locked === null ? (costLabel === undefined ? [] : [costLabel]) : [locked]), ...(locked !== null || dim === null ? [] : [dim])].join('. ')}
         aria-disabled={locked !== null}
         className="gk-bshop__go"
         onPointerDown={own.onPointerDown}

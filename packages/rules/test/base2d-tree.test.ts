@@ -147,6 +147,15 @@ describe('RESEARCH_NODE', () => {
     expect(start(ship.doc, 'ORE_YIELD')).toEqual({ ok: false, code: 'BUSY' });
   });
 
+  it('a busy Lab does not hide what the node itself waits for: the lock is answered first (owner 2027-01-01)', () => {
+    const job = { ship: 'SWARM' as const, toLevel: 2, endsAt: T0 + H };
+    const busy = (...args: Parameters<typeof base>) => ({ ...base(...args), researching: job });
+    expect(start(busy({ ORE_YIELD: 1 }, 1), 'ORE_YIELD')).toEqual({ ok: false, code: 'LAB_TOO_LOW', params: { level: 2 } });
+    expect(start(busy({ ORE_YIELD: 1 }), 'THRUSTERS')).toEqual({ ok: false, code: 'BRANCH_LOCKED' });
+    expect(start(busy({ ORE_YIELD: 4 }), 'ORE_YIELD')).toEqual({ ok: false, code: 'MAX_LEVEL' });
+    expect(start(busy(), 'ORE_YIELD')).toEqual({ ok: false, code: 'BUSY' });
+  });
+
   it('lands the level when the clock passes endsAt and then asks for the next level', () => {
     const r = ok(start(base(), 'ORE_YIELD'));
     const after = settleDoc(r.doc, T0 + 2 * H);

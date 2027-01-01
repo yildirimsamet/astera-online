@@ -563,6 +563,10 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 }
 .v2-tree__node[data-state='open']::after, .v2-tree__node[data-state='running']::after { border-image-source: url('/assets/v2base/kit/tile-on.webp'); }
 .v2-tree__node[data-state='locked']::after { border-image-source: url('/assets/v2base/kit/tile-locked.webp'); }
+/* the Lab is busy with another: it waits, its frame unlit */
+.v2-tree__node[data-dim]::after { border-image-source: url('/assets/v2base/kit/tile.webp'); }
+.v2-tree__node[data-dim] .v2-tree__icon { opacity: 0.5; filter: saturate(0.4); }
+.v2-tree__node[data-dim] .v2-tree__name { color: var(--gk-ink-2); }
 .v2-tree__node:active { transform: translateY(1px); }
 .v2-tree__icon { position: relative; display: grid; place-items: center; width: 54px; height: 54px; }
 .v2-tree__icon img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 2px 2px var(--gk-metal-shadow)); }

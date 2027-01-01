@@ -54,6 +54,25 @@ describe('BuildingActions gate tile (G1)', () => {
     expect(document.querySelector('.gk-acts__title')).not.toBeNull();
   });
 
+  /** Owner 2027-01-01: the Upgrade key looked open while every drone was at work. */
+  it('the Upgrade key stands dimmed, its reason said, with no free drone or under the Command Center; else it is lit', () => {
+    const start = withStarterCollectors(starterBase(T0));
+    const doc = settleDoc({ ...start, econ: { ...start.econ, buildings: start.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 3 } : b)) } }, T0);
+    const busy: BaseDoc = { ...doc, econ: { ...doc.econ, otherJobs: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').map((b) => ({ id: b.id, endsAt: T0 + 60_000 })) } };
+    const draw = (of: BaseDoc, refusal?: string) => {
+      const card = cardOf(of, 'ref1', T0)!;
+      const shown = refusal === undefined ? card : { ...card, next: { ...card.next!, refusal } };
+      cleanup();
+      render(<BuildingActions card={shown} now={T0} held={HELD} gems={0} row={false} onAction={() => undefined} />);
+      return screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
+    };
+    expect(draw(doc)).not.toHaveAttribute('data-dim');
+    expect(draw(doc, 'NOT_ENOUGH')).not.toHaveAttribute('data-dim');
+    expect(draw(busy)).toHaveAttribute('data-dim');
+    expect(document.querySelector('.gk-acts__note')).toHaveTextContent(i18n.t('base2.refuse.NO_BUILDER'));
+    expect(draw(doc, 'KM_TOO_LOW')).toHaveAttribute('data-dim');
+  });
+
   it('a collector holding a little shows a Collect key with the amount', () => {
     const onAction = vi.fn();
     const later = T0 + 10 * 60_000;

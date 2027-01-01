@@ -18520,6 +18520,9 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-act[data-tone='self'], .gk-act[aria-pressed='true'] { --edge: var(--gk-self); --wash: var(--gk-self); }
 .gk-act[data-tone='good'] { --edge: var(--gk-good); --wash: var(--gk-good); }
 .gk-act[data-tone='danger'] { --edge: var(--gk-hostile); --wash: var(--gk-hostile); }
+.gk-act[data-dim] { --edge: var(--gk-plate-edge); --wash: var(--gk-plate-edge); }
+.gk-act[data-dim] .gk-act__face { opacity: 0.45; filter: saturate(0.3); }
+.gk-act[data-dim] :is(.gk-act__name, .gk-act__cost .gk-cost) { opacity: 0.7; }
 .gk-act__face { display: grid; place-items: center; min-height: 0; }
 .gk-act__face .gk-glyph { width: 25px; height: 25px; }
 .gk-act__face img { width: 38px; height: 38px; object-fit: contain; }
@@ -20024,7 +20027,9 @@ html[data-hud-stage="2"] [data-dock] {
   object-fit: contain;
   filter: brightness(1.35) contrast(1.1) drop-shadow(0 5px 3px color-mix(in srgb, var(--gk-outline) 65%, transparent));
 }
-.gk-shipcard[data-state="full"] .gk-shipcard__art { opacity: 0.7; }
+/* not now (the hangars are full, the Lab is busy): plainly unlit beside an open card, yet no lock's outline (owner 2027-01-01) */
+.gk-shipcard[data-state="full"] .gk-shipcard__art { opacity: 0.45; filter: saturate(0.3) drop-shadow(0 5px 3px color-mix(in srgb, var(--gk-outline) 65%, transparent)); }
+.gk-shipcard[data-state="full"] :is(.gk-shipcard__name, .gk-shipcard__role, .gk-shipcard__stats, .gk-shipcard__level, .gk-shipcard__time, .gk-shipcard__price) { opacity: 0.6; }
 .gk-shipcard[data-state="locked"] .gk-shipcard__art {
   filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));
 }
@@ -20174,6 +20179,10 @@ html[data-hud-stage="2"] [data-dock] {
   background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 34%, var(--gk-metal-3)), color-mix(in srgb, var(--tint) 10%, var(--gk-metal-3)));
 }
 .gk-part__bay { position: relative; height: 66px; }
+/* owned, but the workshop is busy with another: unlit as a ship that waits is (owner 2027-01-01) */
+.gk-part[data-owned][data-foot='locked'] .gk-part__bay { background-image: none; }
+.gk-part[data-owned][data-foot='locked'] .gk-part__bay img { opacity: 0.45; filter: saturate(0.3) drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
+.gk-part[data-owned][data-foot='locked'] :is(.gk-stars, .gk-part__name, .gk-part__effect) { opacity: 0.6; }
 .gk-part__bay img { width: 60px; height: 60px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
 /* the dark one stands a little lower and smaller, clear of the words in the stars' corner */
 .gk-part:not([data-owned]) .gk-part__bay img { width: 46px; height: 46px; translate: 2px 8px; }

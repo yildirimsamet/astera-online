@@ -31,7 +31,7 @@ describe('v2 base and shop UX fixes (T-09, T-03, T-04, T-06)', () => {
   it('gives the shop shelf a stable minimum height so switching to shorter tabs keeps tabs anchored', () => {
     const doc = starterBase(T0);
     const { container } = render(
-      <ShopSheet doc={doc} held={{ alloy: 1000, crystal: 1000, deuterium: 100, gem: 50 }} onChoose={vi.fn()} onClose={vi.fn()} />,
+      <ShopSheet idle={1} doc={doc} held={{ alloy: 1000, crystal: 1000, deuterium: 100, gem: 50 }} onChoose={vi.fn()} onClose={vi.fn()} />,
     );
     const body = container.querySelector('.v2-shop__body');
     expect(body).not.toBeNull();

@@ -46,6 +46,8 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
   const { t } = useTranslation();
   const orders = held && onCommand ? { held, onCommand } : null;
   const view = treeView(doc, now);
+  /** What the one Lab works on, a ship too: why the open nodes wait. */
+  const job = doc.researching;
   // It opens on what can be researched next, once that is past the trunk (G-10).
   const [next] = useState<TreeNodeId | null>(() => { const open = view.nodes.find((n) => n.state === 'open'); return open && open.branch !== 'TRUNK' ? open.id : null; });
   const [camera, setCamera] = useState<TreeCamera>(() => initialTreeView(roomOf(null), next));
@@ -120,9 +122,9 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
           <div className="min-w-0">
             <div className="gk-sheet__line">
               <p className="gk-sheet__eyebrow">{`${t('base2.items.RESEARCH_LAB')} · ${t('base2.army.levelShort', { level: labLevelOf(doc) })}`}</p>
-              {view.running && (
+              {job && (
                 <div className="gk-sheet__meta">
-                  <StatusChip tone="info" glyph="clock" label={nodeName(view.running.node)} value={countdown(timeLeft(view.running.endsAt - now))} />
+                  <StatusChip tone="info" glyph="clock" label={'node' in job ? nodeName(job.node) : t(`base2.ships.${job.ship}`)} value={countdown(timeLeft(job.endsAt - now))} />
                 </div>
               )}
             </div>
@@ -158,7 +160,7 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
               );
             })}
             {view.nodes.map((n) => (
-              <NodeButton key={n.id} node={n} name={nodeName(n.id)} left={view.running?.node === n.id ? countdown(timeLeft(view.running.endsAt - now)) : null} onPress={() => { choose(n.id); }} />
+              <NodeButton key={n.id} node={n} waits={orders !== null && n.state === 'open' && n.refusal === 'BUSY'} name={nodeName(n.id)} left={view.running?.node === n.id ? countdown(timeLeft(view.running.endsAt - now)) : null} onPress={() => { choose(n.id); }} />
             ))}
           </div>
           <div className="v2-tree__zoom" onPointerDown={(e) => { e.stopPropagation(); }}>
@@ -183,16 +185,20 @@ function gateText(t: TFunction, gate: TreeGate): string {
 }
 
 /** A node's card: its picture, name, and at its foot the level pips, or why it is shut ("Core 1/4", "Lab 5"), or the clock of its running level. */
-function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: string; left: string | null; onPress: () => void }) {
+function NodeButton({ node, waits, name, left, onPress }: {
+  node: TreeNodeView;
+  /** The Lab is busy with another: it stands dimmed. */
+  waits: boolean;
+  name: string; left: string | null; onPress: () => void;
+}) {
   const { t } = useTranslation();
   const mark = node.gate === null || node.gate.kind === 'branch' ? null
     : node.gate.kind === 'lab' ? t('base2.army.labNeeds', { level: node.gate.level })
       : node.gate.kind === 'tip' ? `${t(`base2.tree.branches.${node.branch}`)} ${String(node.gate.have)}/${String(node.gate.need)}`
         : `${String(node.gate.have)}/${String(node.gate.need)}`;
-  const gateLocked = left === null && node.gate !== null && node.gate.kind !== 'lab';
   const box = treeBox(node.id);
   return (
-    <button type="button" className="v2-tree__node" data-node={node.id} data-state={node.state} data-branch={node.branch} data-tip={node.tip ? '' : undefined}
+    <button type="button" className="v2-tree__node" data-node={node.id} data-state={node.state} data-branch={node.branch} data-tip={node.tip ? '' : undefined} data-dim={waits ? '' : undefined}
       style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} aria-label={name} onClick={onPress}>
       <span className="v2-tree__icon">
         <img src={treeArt(node.id)} alt="" draggable={false} />
@@ -204,7 +210,7 @@ function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: s
       </span>
       {(left !== null || mark !== null) && (
         <span className="gk-num v2-tree__mark" title={left === null && node.gate !== null ? gateText(t, node.gate) : undefined}>
-          {left !== null ? <Glyph id="clock" /> : gateLocked ? <Glyph id="lock" /> : null}
+          <Glyph id={left !== null ? 'clock' : 'lock'} />
           {left ?? mark}
         </span>
       )}
@@ -221,12 +227,7 @@ function NodeSheet({ doc, id, now, orders, name, onClose }: {
   const card = nodeCard(doc, id, now);
   const spec = treeNodeSpec(id);
   const effect = (value: number): string => keepSignedPercent(t(`base2.tree.units.${effectParts(id).unit}`, { value: `${effectParts(id).sign}${String(value)}` }));
-  const gated = card.state === 'locked' || card.gate?.kind === 'lab';
-  // A node at its top level says so, even while the Lab is busy (the rules would say "busy" first).
-  const reason = card.state === 'maxed' ? t('base2.refuse.MAX_LEVEL')
-    : card.refusal === null ? null
-      : gated && card.gate ? gateText(t, card.gate)
-        : t(`base2.refuse.${refusalKey(card.refusal)}`);
+  const reason = card.refusal === null ? null : card.gate ? gateText(t, card.gate) : t(`base2.refuse.${refusalKey(card.refusal)}`);
   const price = card.price;
   return (
     <Sheet kit={{ tone: 'self', art: treeArt(id), meta: t('base2.tree.levelOf', { level: card.level, max: card.max }) }} title={name}

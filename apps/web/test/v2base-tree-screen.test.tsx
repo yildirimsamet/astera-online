@@ -116,6 +116,21 @@ describe('TreeScreen canvas', () => {
     expect(nodeButton('ORE_YIELD')).toHaveAttribute('data-state', 'maxed');
   });
 
+  it('while the Lab works, a node it could take stands dimmed, a shut one keeps its lock, and the head names the job, a ship too (owner 2027-01-01)', () => {
+    open(base({ ORE_YIELD: 3 }, { lab: 3, researching: { ship: 'SWARM', toLevel: 2, endsAt: T0 + 2 * 3_600_000 } }));
+    expect(nodeButton('WIDE_STORES')).toHaveAttribute('data-dim');
+    expect(nodeButton('ORE_YIELD')).toHaveAttribute('data-state', 'locked');
+    expect(nodeButton('ORE_YIELD')).not.toHaveAttribute('data-dim');
+    expect(document.querySelector('.gk-sheet__meta')).toHaveTextContent(/Swarm/);
+    cleanup();
+    open(base({ ORE_YIELD: 3 }, { lab: 3 }));
+    expect(nodeButton('WIDE_STORES')).not.toHaveAttribute('data-dim');
+    cleanup();
+    // A clan mate's tree is only read: nothing in it waits for the reader.
+    render(<TreeScreen doc={base({ ORE_YIELD: 3 }, { lab: 3, researching: { ship: 'SWARM', toLevel: 2, endsAt: T0 + 2 * 3_600_000 } })} now={T0} onClose={() => undefined} />);
+    expect(nodeButton('WIDE_STORES')).not.toHaveAttribute('data-dim');
+  });
+
   it('steps back to the whole tree and near again with one key; from afar the names give way to the pictures (G-10)', () => {
     open(base());
     const world = document.querySelector<HTMLElement>('[data-tree-world]')!;

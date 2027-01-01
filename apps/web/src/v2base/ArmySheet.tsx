@@ -171,8 +171,10 @@ export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting
                     // A crystal step's deuterium beside it (owner 2026-12-18), as a ship's training shows it.
                     const price = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: r.next.deuterium };
                     const prices = priceTags(r.next.resource === 'GEMS' ? price : { ...price, [r.next.resource]: r.next.cost }, held);
+                    // The one Lab works on another: this one waits, dimmed; the running card above says why.
+                    const busy = r.refusal === 'BUSY';
                     return (
-                      <ShipCard key={r.ship} {...base} state={prices.some((p) => p.short) ? 'short' : 'ready'}
+                      <ShipCard key={r.ship} {...base} state={busy ? 'full' : prices.some((p) => p.short) ? 'short' : 'ready'} {...(busy ? { wait: t('base2.refuse.BUSY') } : {})}
                         footer={{ kind: 'price', prices }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
                     );
                   })}

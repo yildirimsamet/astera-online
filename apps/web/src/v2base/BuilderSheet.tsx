@@ -56,7 +56,7 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
             <SectionTag>{t('base2.builder.next')}</SectionTag>
             <div className="grid gap-1.5">
               {next.map((s) => (
-                <SiteRow key={`${s.type}:${String(s.level)}`} art={itemArt(s.type)} title={name(s.type)} count={s.count} dim={!s.ready}
+                <SiteRow key={`${s.type}:${String(s.level)}`} art={itemArt(s.type)} title={name(s.type)} count={s.count} dim={!s.ready || idle === 0}
                   sub={t('base2.builder.to', { from: s.level, to: s.level + 1 })}
                   price={<CostLine cost={costOf(s.resource, s.cost)} held={held} time={<span className="gk-num">{countdown(s.seconds * 1000)}</span>} />}
                   onPress={() => { onGo(s.id); }} />

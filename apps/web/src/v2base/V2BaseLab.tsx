@@ -33,6 +33,7 @@ import './v2base.css';
  * `&sim=1`: the WYSIWYG 3D Meydan fleet-vs-fleet simulator running the real `@astera/rules/siege2d` engine;
  * `&army=TAB` (SHIPYARD, LAB, REPAIR, CAPSULES, WORKSHOP): the army sheet on a starter base with every army building,
  * six ship types and a part in work, to photograph a tab without a server;
+ * `&busy=1` with it: the Lab works on a ship. `&shop=TAB&idle=0`: the build menu with no free drone.
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km3` the KM 3 playtest (six Early ships, four parts a side), `&practice=km5` a whole fleet on the sample base: a siege
  * without a raid's waits (`&ships=HOOK,MIRROR`: eight of each of those alone, with no fleet at home). `&clip=km3|km5`: that battle filmed as its clip (`BattleClip`), then shown with how long it took. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
  * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
@@ -62,7 +63,7 @@ export function V2BaseLab() {
   const shop = params.get('shop');
   if (shop !== null) {
     const doc = starterBase(Date.now());
-    return <ShopSheet doc={doc} held={{ alloy: 50_000, crystal: 50_000, deuterium: 5_000, gem: 500 }} tab={shop in SHOP_TABS ? shop as ShopTab : 'RESOURCES'} onChoose={() => undefined} onClose={() => undefined} />;
+    return <ShopSheet doc={doc} idle={Number(params.get('idle') ?? 1)} held={{ alloy: 50_000, crystal: 50_000, deuterium: 5_000, gem: 500 }} tab={shop in SHOP_TABS ? shop as ShopTab : 'RESOURCES'} onChoose={() => undefined} onClose={() => undefined} />;
   }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
@@ -97,8 +98,9 @@ function ArmyLab({ tab: first }: { tab: ArmyTab }) {
       moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: ARMY_LAB_T0 + 9 * 60_000 },
     }, ARMY_LAB_T0);
   });
+  const shown: BaseDoc = new URLSearchParams(window.location.search).get('busy') === '1' ? { ...doc, researching: { ship: 'SWARM', toLevel: 2, endsAt: ARMY_LAB_T0 + 3_600_000 } } : doc;
   return (
-    <ArmySheet view={armyView(doc, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
+    <ArmySheet view={armyView(shown, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
       onTab={setTab} onOpenTree={() => undefined} onBuild={() => undefined} onCommand={(cmd) => { const r = applyCommand(doc, cmd, ARMY_LAB_T0); if (r.ok) setDoc(r.doc); }} onClose={() => undefined} />
   );
 }

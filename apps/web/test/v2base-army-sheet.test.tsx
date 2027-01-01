@@ -68,6 +68,30 @@ describe('v2 army sheet', () => {
     expect(screen.getByRole('button', { name: /^Swarm.*No room in the hangars/ })).toBeInTheDocument();
   });
 
+  /** Owner 2027-01-01: with one research running, the ships a higher Lab opens looked open, and so did their sheet. */
+  it('while the Lab works, a ship it cannot raise yet stays locked and the rest stand dimmed', () => {
+    const doc: BaseDoc = { ...base(), researching: { ship: 'SWARM', toLevel: 2, endsAt: T0 + 3_600_000 } };
+    const rows = armyView(doc, T0).lab.rows;
+    const gated = rows.find((r) => r.refusal === 'LAB_TOO_LOW')!;
+    const waiting = rows.find((r) => r.refusal === 'BUSY' && r.ship !== 'SWARM')!;
+    open('LAB', doc);
+    const card = (ship: string) => document.querySelector<HTMLElement>(`.gk-shipcard[data-ship="${ship}"]`)!;
+    expect(card(gated.ship)).toHaveAttribute('data-state', 'locked');
+    expect(card(waiting.ship)).toHaveAttribute('data-state', 'full');
+    expect(card(waiting.ship).querySelector('[data-price]')).not.toBeNull();
+    expect(card(waiting.ship).querySelector('.gk-shipcard__go')).toHaveAccessibleName(/Already working/);
+    expect(card('SWARM')).toHaveAttribute('data-state', 'ready');
+    fireEvent.click(card(gated.ship).querySelector('.gk-shipcard__go')!);
+    expect(screen.getByRole('dialog')).toHaveTextContent(`Lab ${String(gated.next!.lab)}`);
+  });
+
+  it('with the hangars full, a ship the Shipyard cannot build yet stays locked', () => {
+    const doc = base();
+    open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    expect(document.querySelector('.gk-shipcard[data-ship="SWARM"]')).toHaveAttribute('data-state', 'full');
+    expect(document.querySelector('.gk-shipcard[data-ship="BOMBER"]')).toHaveAttribute('data-state', 'locked');
+  });
+
   it('the repair key wears its price and time; what the store cannot pay is marked before the press (owner 2026-12-22, D12-3)', () => {
     const doc = { ...base(), army: [{ ship: 'SWARM' as const, level: 1, hpLost: 60 }] };
     open('REPAIR', doc);

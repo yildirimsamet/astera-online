@@ -50,7 +50,7 @@ describe('what a card says', () => {
 
   /** Owner 2026-12-27: "İnşa menüsündeki tab butonlarına butona göre iconlar ekle", as the Army's. */
   it('the build menu\'s shelves each wear their own mark over the name', () => {
-    render(<ShopSheet doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
+    render(<ShopSheet idle={1} doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
     expect(screen.getByRole('tablist').className).toContain('gk-tabs--stacked');
     const marks = screen.getAllByRole('tab').map((tab) => tab.querySelector('.gk-tab__glyph path')?.getAttribute('d'));
     expect(marks).toHaveLength(4);
@@ -59,17 +59,51 @@ describe('what a card says', () => {
   });
 
   it('a building to build: its first figures, and its information', () => {
-    render(<ShopSheet doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
+    render(<ShopSheet idle={1} doc={doc()} held={HELD} onChoose={() => undefined} onClose={() => undefined} />);
     expect(tile('ALLOY_REFINERY')?.querySelector('[data-facts]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.info.of', { name: i18n.t('base2.items.ALLOY_REFINERY') }) }));
     expect(document.body.textContent).toContain(i18n.t('base2.info.stats.perHour'));
   });
 });
 
+/** Owner 2027-01-01: with every builder drone at work the build menu looked open, and the press was refused on the field. */
+describe('the build menu with no free builder drone', () => {
+  const NO_DRONE = i18n.t('base2.refuse.NO_BUILDER');
+  const shelf = (type: string) => document.querySelector(`[data-tile="${type}"]`)!;
+  const key = (type: string) => shelf(type).querySelector<HTMLElement>('.gk-bshop__go')!;
+  it('says so once, dims what a drone must build, and a press opens its information instead of placing it', () => {
+    const onChoose = vi.fn();
+    render(<ShopSheet idle={0} doc={doc()} held={HELD} onChoose={onChoose} onClose={() => undefined} />);
+    expect(screen.getAllByText(NO_DRONE)).toHaveLength(1);
+    expect(shelf('CRYSTAL_STORAGE')).toHaveAttribute('data-state', 'full');
+    expect(key('CRYSTAL_STORAGE')).toHaveAccessibleName(new RegExp(NO_DRONE));
+    fireEvent.click(key('CRYSTAL_STORAGE'));
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toHaveTextContent(i18n.t('base2.items.CRYSTAL_STORAGE'));
+  });
+  it('a new drone dock needs no drone: it is still sold', () => {
+    const onChoose = vi.fn();
+    render(<ShopSheet idle={0} doc={doc()} held={HELD} onChoose={onChoose} onClose={() => undefined} />);
+    expect(shelf('BUILDER_DOCK')).toHaveAttribute('data-state', 'ready');
+    fireEvent.click(key('BUILDER_DOCK'));
+    expect(onChoose).toHaveBeenCalledWith('BUILDER_DOCK');
+  });
+  it('a thing the Command Center has not opened keeps its lock', () => {
+    const locks = (idle: number) => {
+      render(<ShopSheet idle={idle} doc={doc()} held={HELD} tab="DEFENSE" onChoose={() => undefined} onClose={() => undefined} />);
+      const found = [...document.querySelectorAll('.gk-bshop[data-locked]')].map((e) => e.getAttribute('data-tile'));
+      cleanup();
+      return found;
+    };
+    expect(locks(0)).toEqual(locks(1));
+    expect(locks(0).length).toBeGreaterThan(0);
+  });
+});
+
 /** The view's "Build a Radar Station" (owner 2026-12-07) opens the shop on the shelf that sells it. */
 describe('the shop opened at a shelf', () => {
   it('starts on the tab it is asked for', () => {
-    render(<ShopSheet doc={doc()} held={HELD} tab="DEFENSE" onChoose={() => undefined} onClose={() => undefined} />);
+    render(<ShopSheet idle={1} doc={doc()} held={HELD} tab="DEFENSE" onChoose={() => undefined} onClose={() => undefined} />);
     const shelf = (id: string) => document.querySelector(`[data-tile="${id}"]`);
     expect(shelf('RADAR_STATION')).not.toBeNull();
     expect(shelf('ALLOY_REFINERY')).toBeNull();

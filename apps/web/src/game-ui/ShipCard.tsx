@@ -36,6 +36,8 @@ export interface ShipCardProps {
   state: ShipCardState;
   /** What opens a locked ship, on the line where its neighbours keep their slots: the card holds their two lines, so a row reads level (owner 2026-12-27). */
   lock?: string;
+  /** Why it cannot be pressed into work now, where the page already says so once: spoken, not drawn (the `full` state dims it). */
+  wait?: string;
   info: { label: string; onPress: () => void };
   onPress: () => void;
   /** The ship type's part slots under the card (owner 2026-12-15); none without a workshop. */
@@ -44,14 +46,14 @@ export interface ShipCardProps {
 
 const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.prices.map((p) => p.amount).join(' + ')}${f.room ? `. ${f.room.label}` : ''}` : f.kind === 'note' ? `${f.spoken ?? f.text}${f.room ? `. ${f.room.label}` : ''}` : f.text);
 
-export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, time, state, lock, info, onPress, parts = [] }: ShipCardProps) {
+export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, time, state, lock, wait, info, onPress, parts = [] }: ShipCardProps) {
   const own = useOwnPress(() => {
     playSound('tap');
     haptic('tap');
     onPress();
   });
   const locked = state === 'locked';
-  const spoken = [name, role.label, ...(overWalls ? [overWallsLabel] : []), ...stats.map((s) => `${s.label} ${s.value}${s.gain === undefined ? '' : ` ${s.gain}`}`), ...(time === undefined || locked ? [] : [`${time.label} ${time.value}`]), footerText(footer), ...(lock === undefined ? [] : [lock])];
+  const spoken = [name, role.label, ...(overWalls ? [overWallsLabel] : []), ...stats.map((s) => `${s.label} ${s.value}${s.gain === undefined ? '' : ` ${s.gain}`}`), ...(time === undefined || locked ? [] : [`${time.label} ${time.value}`]), footerText(footer), ...(lock === undefined ? [] : [lock]), ...(wait === undefined ? [] : [wait])];
   return (
     <div className="gk-shipcard" data-state={state} data-family={role.family} data-ship={ship} {...(parts.length > 0 ? { 'data-parts': '' } : {})}>
       <button type="button" {...OWN_SOUND} className="gk-shipcard__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>

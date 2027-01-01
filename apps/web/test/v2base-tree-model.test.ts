@@ -139,11 +139,13 @@ describe('treeView: node states and why a node is locked', () => {
     expect(node(doc, 'FORTRESS_SHIELD').gate).toEqual({ kind: 'tip', have: 0, need: 15 });
   });
 
-  it('a node whose next level needs a higher Lab stays open but names the Lab it needs', () => {
+  it('a node whose next level needs a higher Lab is locked and names the Lab it needs, with the Lab busy too (owner 2027-01-01)', () => {
     const doc = base({}, { lab: 1 });
     expect(node(doc, 'ORE_YIELD')).toMatchObject({ state: 'open', gate: null, refusal: null });
     const two = base({ ORE_YIELD: 3 }, { lab: 3 });
-    expect(node(two, 'ORE_YIELD')).toMatchObject({ state: 'open', gate: { kind: 'lab', level: nodeCost('ORE_YIELD', 4).lab }, refusal: 'LAB_TOO_LOW' });
+    const shut = { state: 'locked', gate: { kind: 'lab', level: nodeCost('ORE_YIELD', 4).lab }, refusal: 'LAB_TOO_LOW' };
+    expect(node(two, 'ORE_YIELD')).toMatchObject(shut);
+    expect(node({ ...two, researching: { ship: 'SWARM', toLevel: 2, endsAt: T0 + 3_600_000 } }, 'ORE_YIELD')).toMatchObject(shut);
   });
 
   it('marks a maxed node, the running node and a missing Lab', () => {

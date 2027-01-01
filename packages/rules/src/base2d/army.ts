@@ -163,10 +163,11 @@ export function cancelTraining(doc: BaseDoc, index: number, now: number): Done |
 export function startResearch(doc: BaseDoc, ship: ShipType, now: number): Done | { ok: false; code: 'NO_LAB' | 'BUSY' | 'MAX_LEVEL' | 'LAB_TOO_LOW' | 'NOT_ENOUGH' } {
   const lab = builtLevel(doc.econ, 'RESEARCH_LAB');
   if (lab === 0) return { ok: false, code: 'NO_LAB' };
-  if (doc.researching) return { ok: false, code: 'BUSY' };
+  // What holds the ship shut is answered before the busy Lab, so a card keeps its lock while another research runs (owner 2027-01-01).
   const step = researchStep(ship, researchLevel(doc, ship));
   if (!step) return { ok: false, code: 'MAX_LEVEL' };
   if (lab < step.lab) return { ok: false, code: 'LAB_TOO_LOW' };
+  if (doc.researching) return { ok: false, code: 'BUSY' };
   const resource = step.resource;
   if (resource === 'GEMS' || doc.econ.resources[resource] < step.cost || doc.econ.resources.DEUTERIUM < step.deuterium) return { ok: false, code: 'NOT_ENOUGH' };
   const econ = pay(pay(doc.econ, resource, step.cost), 'DEUTERIUM', step.deuterium);
@@ -181,7 +182,6 @@ export function startNodeResearch(doc: BaseDoc, node: TreeNodeId, now: number):
   if (V2_HIDDEN_TREE_NODES.has(node)) return { ok: false, code: 'LOCKED' };
   const lab = builtLevel(doc.econ, 'RESEARCH_LAB');
   if (lab === 0) return { ok: false, code: 'NO_LAB' };
-  if (doc.researching) return { ok: false, code: 'BUSY' };
   const spec = treeNodeSpec(node);
   const toLevel = levelIn(doc.tree, node) + 1;
   if (toLevel > treeNodeMaxLevel(node)) return { ok: false, code: 'MAX_LEVEL' };
@@ -190,6 +190,7 @@ export function startNodeResearch(doc: BaseDoc, node: TreeNodeId, now: number):
   if (spec.tip && branchLevels(doc.tree, spec.branch) < TIP_NEEDS) return { ok: false, code: 'TIP_LOCKED' };
   const price = nodeCost(node, toLevel);
   if (lab < price.lab) return { ok: false, code: 'LAB_TOO_LOW', level: price.lab };
+  if (doc.researching) return { ok: false, code: 'BUSY' };
   if (doc.econ.resources[price.resource] < price.cost) return { ok: false, code: 'NOT_ENOUGH' };
   return { ok: true, doc: { ...doc, econ: pay(doc.econ, price.resource, price.cost), researching: { node, toLevel, endsAt: now + price.seconds * 1000 } } };
 }

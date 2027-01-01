@@ -104,7 +104,7 @@ export type TreeGate =
   | { kind: 'tip'; have: number; need: number }
   | { kind: 'lab'; level: number };
 
-/** `locked`: a rule of the tree holds it shut (grey). `open`: it can take a level (the Lab, the stock or the queue may still say wait). */
+/** `locked`: a rule of the tree or the Lab's level holds it shut (grey). `open`: it can take a level (the stock or the queue may still say wait). */
 export type TreeNodeState = 'locked' | 'open' | 'running' | 'maxed';
 
 export interface TreeNodeView {
@@ -134,7 +134,7 @@ export const labLevelOf = (doc: BaseDoc): number =>
 const BRANCHES: readonly TreeBranch[] = ['TRUNK', 'ATTACK', 'DEFENCE'];
 const rootOf = (branch: TreeBranch): 'BRANCH_ATTACK' | 'BRANCH_DEFENCE' => (branch === 'ATTACK' ? 'BRANCH_ATTACK' : 'BRANCH_DEFENCE');
 
-/** The first rule of the tree that holds the node shut, in the order the rules check them. */
+/** The first rule that holds the node's next level shut, in the order the rules check them: the tree's, then the Lab's level. */
 function gateOf(doc: BaseDoc, id: TreeNodeId): TreeGate | null {
   const spec = treeNodeSpec(id);
   const trunk = branchLevels(doc.tree, 'TRUNK');
@@ -144,7 +144,9 @@ function gateOf(doc: BaseDoc, id: TreeNodeId): TreeGate | null {
     const have = branchLevels(doc.tree, spec.branch);
     if (have < TIP_NEEDS) return { kind: 'tip', have, need: TIP_NEEDS };
   }
-  return null;
+  const lab = labLevelOf(doc);
+  const needs = nodeCost(id, levelIn(doc.tree, id) + 1).lab;
+  return lab > 0 && lab < needs ? { kind: 'lab', level: needs } : null;
 }
 
 function nodeOf(doc: BaseDoc, id: TreeNodeId, now: number, running: TreeView['running']): TreeNodeView {
@@ -157,10 +159,7 @@ function nodeOf(doc: BaseDoc, id: TreeNodeId, now: number, running: TreeView['ru
   if (running?.node === id) return { ...base, state: 'running', gate: null };
   if (level >= max) return { ...base, state: 'maxed', gate: null };
   const gate = gateOf(doc, id);
-  if (gate !== null) return { ...base, state: 'locked', gate };
-  const lab = labLevelOf(doc);
-  const price = nodeCost(id, level + 1);
-  return { ...base, state: 'open', gate: lab > 0 && lab < price.lab ? { kind: 'lab', level: price.lab } : null };
+  return { ...base, state: gate === null ? 'open' : 'locked', gate };
 }
 
 /** The nodes the tree shows: none the rules close while what it raises is hidden (walls, owner 2026-12-17). */

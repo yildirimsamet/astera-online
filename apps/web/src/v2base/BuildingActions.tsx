@@ -45,11 +45,12 @@ export function BuildingActions({ card, now, held, gems, open, row, helps, guide
   const built = card.level > 0;
   const named = built ? t('base2.card.named', { name, level: card.level }) : name;
   const title = card.row ? t('base2.card.rowTitle', { count: card.row.length, title: named }) : named;
-  const locked = card.next?.refusal;
+  const refusal = card.next?.refusal;
+  const shut = refusal === 'KM_TOO_LOW' || refusal === 'NO_BUILDER' ? refusal : null;
   const helped = card.kind === 'OBSTACLE' || card.upgrading === null ? undefined : helps?.find((h) => h.building === card.id && h.level === card.level + 1);
-  // What the Command Center or the last level says is worth a line; a price short is on the tile, marked.
+  // What the Command Center, the drones or the last level say is worth a line; a price short is on the tile, marked.
   const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : t('base2.card.clearPays', { most: Math.max(...OBSTACLE_GEMS) }))
-    : locked === 'KM_TOO_LOW' ? t(`base2.refuse.${refusalKey(locked)}`, { km: card.next?.km ?? '' })
+    : shut !== null ? t(`base2.refuse.${refusalKey(shut)}`, { km: card.next?.km ?? '' })
       : built && card.next === null && card.upgrading === null ? t('base2.card.maxed')
         : card.kind === 'WALL' && card.row === undefined && card.gate ? t('base2.card.gateNote', { used: card.gate.used, limit: card.gate.limit })
             : helped ? t('base2.card.helped', { count: helped.names.length, names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(helped.names), time: duration(helped.ms / 60_000) }) : undefined;
@@ -67,7 +68,7 @@ export function BuildingActions({ card, now, held, gems, open, row, helps, guide
         switch (id) {
           case 'info': return wrap(<ActionTile art={V2_ART.info} label={t('base2.info.open')} onPress={press} />);
           case 'upgrade': return card.next && wrap(
-            <ActionTile art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
+            <ActionTile art={V2_ART.upgrade} label={t('base2.card.upgrade')} dim={shut !== null} onPress={press}
               cost={<CostLine cost={costOf(card.next.pay ?? card.next.resource, card.next.cost)} held={have} />} />,
           );
           case 'finish': return card.upgrading && [

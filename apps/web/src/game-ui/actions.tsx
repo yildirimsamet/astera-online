@@ -40,7 +40,7 @@ export function ActionRow({ title, note, timer, quiet = false, children }: {
 type TileFace = { glyph: GlyphId; art?: undefined } | { art: string; glyph?: undefined };
 
 /** One press of a chosen thing: a picture and a word on a square plate, its price on the top edge. */
-export function ActionTile({ glyph, art, label, spoken, cost, tone = 'steel', lit, news = 0, size = 'row', onPress }: TileFace & {
+export function ActionTile({ glyph, art, label, spoken, cost, tone = 'steel', lit, dim = false, news = 0, size = 'row', onPress }: TileFace & {
   label: string;
   /** The whole name for a reader (with its price). */
   spoken?: string;
@@ -49,6 +49,8 @@ export function ActionTile({ glyph, art, label, spoken, cost, tone = 'steel', li
   tone?: 'steel' | 'action' | 'self' | 'good' | 'danger';
   /** Something this tile turns on is on. */
   lit?: boolean;
+  /** It cannot be done now and the row's note says why; the press still opens what it opens. */
+  dim?: boolean;
   news?: number;
   /** `corner`: a compact, more see-through base corner tile (Galaxy, Build). */
   size?: 'row' | 'corner';
@@ -56,7 +58,7 @@ export function ActionTile({ glyph, art, label, spoken, cost, tone = 'steel', li
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onPress(); });
   return (
-    <button type="button" {...OWN_SOUND} className={`gk-act${size === 'corner' ? ' gk-act--corner' : ''}`} data-tone={tone}
+    <button type="button" {...OWN_SOUND} className={`gk-act${size === 'corner' ? ' gk-act--corner' : ''}`} data-tone={tone} {...(dim ? { 'data-dim': '' } : {})}
       {...(size === 'corner' ? { 'data-size': 'corner' } : {})}
       {...(spoken === undefined ? {} : { 'aria-label': spoken })}
       {...(lit === undefined ? {} : { 'aria-pressed': lit })} onPointerDown={own.onPointerDown} onClick={own.onClick}>
