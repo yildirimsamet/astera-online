@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { CAPSULE_TYPES, type CapsuleType } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { useClaimTrophyStop, useTrophyRoad } from '../api/queries.js';
-import type { TrophyRoadClaimed } from '../api/v2Schemas.js';
-import { Banner, CostLine, GameButton, Glyph, ProgressBar } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import type { TrophyRoadClaimed, TrophyRoadView } from '../api/v2Schemas.js';
+import { Banner, BayCard, CostLine, GameButton, Glyph, InfoPeek, POD_ART } from '../game-ui/index.js';
+import { trackReach } from '../game-ui/RewardTrack.js';
+import { compact, full } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
@@ -15,11 +16,71 @@ import { SkinReveal } from './SkinReveal.js';
 import { SkinStage } from './SkinStage.js';
 import { TrophyRankBadge } from './TrophyRankBadge.js';
 import { WELCOME_SKINS, isWelcomeSkin, type WelcomeSkinId } from './welcomeSkins.js';
+import './welcome.css';
+
+interface PrestigeEntry {
+  trophies: number;
+  skinId: WelcomeSkinId;
+  state: 'locked' | 'claimable' | 'claimed';
+}
+
+/**
+ * PRESTIGE SHOWCASE (reuses WelcomeWeek / FriendsTab `.ww-show` verbatim):
+ * Displays the 4 exclusive Trophy Road cosmetics live in 3D with switcher thumbnails on the right.
+ */
+function PrestigeStage({ entries, live }: { entries: readonly PrestigeEntry[]; live: boolean }) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<WelcomeSkinId | null>(null);
+  const featured =
+    entries.find((e) => e.state === 'claimable')
+    ?? entries.find((e) => e.state === 'locked')
+    ?? entries[entries.length - 1];
+  const shown = entries.find((e) => e.skinId === picked) ?? featured;
+  if (!shown) return null;
+  const skin = WELCOME_SKINS[shown.skinId];
+  const farState = shown.state === 'claimed' ? 'owned' : shown.state === 'claimable' ? 'ready' : 'later';
+  const farWord = shown.state === 'claimed'
+    ? t('rewards.welcome.owned')
+    : shown.state === 'claimable'
+      ? t('rewards.welcome.openNow')
+      : full(shown.trophies);
+
+  return (
+    <div data-testid="trophy-stage" className="ww-show tr-show">
+      <SkinStage id={shown.skinId} live={live} />
+      <p className="ww-show__tag gk-label">{t('rewards.trophyRoad.exclusive')}</p>
+      <div className="ww-show__picks">
+        {entries.map((entry) => (
+          <button
+            key={entry.skinId}
+            type="button"
+            className="ww-show__pick"
+            aria-pressed={entry.skinId === shown.skinId}
+            aria-label={`${t(WELCOME_SKINS[entry.skinId].name)} · ${full(entry.trophies)}`}
+            onClick={() => { playSound('tab'); haptic('tap'); setPicked(entry.skinId); }}
+          >
+            <img src={WELCOME_SKINS[entry.skinId].art} alt="" draggable={false} />
+            {entry.state === 'claimed'
+              ? <Glyph id="check" />
+              : <span className="gk-num">{compact(entry.trophies)}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="ww-show__told">
+        <div className="ww-show__words">
+          <h4 className="ww-show__name gk-display gk-outlined">{t(skin.name)}</h4>
+          <p className="ww-show__where">{t(skin.where)}</p>
+        </div>
+        <span className="ww-show__far" data-state={farState}>{farWord}</span>
+      </div>
+    </div>
+  );
+}
 
 /**
  * KUPA YOLU / TROPHY ROAD (Phase 1 — 2.2a):
- * 6 ranks + 10 permanent peak-trophy stops (50 → 3,000), totaling 425 one-time gems and 4 exclusive,
- * non-purchasable prestige looks rendered live in 3D via `SkinStage` and celebrated via `SkinReveal`.
+ * Built natively on Astera's Rewards kit: `.ww-show` live 3D prestige showcase, `.gk-well` rank/daily-rate summary,
+ * and a continuous vertical progress rail (`trackReach`) connecting 10 showroom `BayCard` stops (50 → 3,000).
  */
 export function TrophyRoadScreen() {
   const { t } = useTranslation();
@@ -44,8 +105,10 @@ export function TrophyRoadScreen() {
     return <div aria-busy="true" aria-label={t('rewards.trophyRoad.title')} className="rw-stage rw-stage--ghost" />;
   }
 
-  const nextStop = data.stops.find((s) => s.trophies > data.peakTrophies) ?? null;
-  const maxTrophies = data.stops[data.stops.length - 1]?.trophies ?? 3_000;
+  const prestigeEntries: PrestigeEntry[] = data.stops.flatMap((stop) =>
+    isWelcomeSkin(stop.cosmeticId) ? [{ trophies: stop.trophies, skinId: stop.cosmeticId, state: stop.state }] : [],
+  );
+  const reach = trackReach(data.stops.map((s) => s.trophies), data.peakTrophies);
 
   const take = (stop: number) => {
     claim.mutate(stop, {
@@ -67,54 +130,15 @@ export function TrophyRoadScreen() {
 
   return (
     <div data-testid="trophy-road" className="tr-road">
-      <section className="tr-hero gk-cut" style={{ '--look': 'var(--gk-gold)' } as CSSProperties}>
-        <div className="tr-hero__top">
-          <img className="tr-hero__crest" src={V2_ART.trophy} alt="" draggable={false} />
-          <div className="tr-hero__words">
-            <TrophyRankBadge rank={data.rank.id} />
-            <h3 className="gk-display tr-hero__title">{t('rewards.trophyRoad.title')}</h3>
-            <p className="tr-hero__sub">{t('rewards.trophyRoad.subtitle')}</p>
-          </div>
-        </div>
+      {prestigeEntries.length > 0 && <PrestigeStage entries={prestigeEntries} live={revealSkin === null} />}
 
-        <div className="tr-hero__figures gk-num">
-          <span>
-            <img src={V2_ART.trophy} alt="" draggable={false} />
-            {t('rewards.trophyRoad.current', { trophies: full(data.trophies) })}
-          </span>
-          <span className="tr-hero__peak">
-            <Glyph id="star" />
-            {t('rewards.trophyRoad.peak', { peak: full(data.peakTrophies) })}
-          </span>
-        </div>
+      <SummaryWell data={data} />
 
-        <ProgressBar
-          value={Math.min(data.peakTrophies, nextStop?.trophies ?? maxTrophies)}
-          max={nextStop?.trophies ?? maxTrophies}
-          tone="self"
-          label={t('rewards.trophyRoad.title')}
-          text={nextStop ? `${full(data.peakTrophies)} / ${full(nextStop.trophies)}` : `${full(data.peakTrophies)} / ${full(maxTrophies)}`}
-        />
-
-        <div className="tr-hero__rates">
-          <p className="tr-hero__rate gk-num">
-            <img src={V2_ART.gem} alt="" draggable={false} />
-            <span>{t('rewards.trophyRoad.dailyRate', { gems: full(data.rank.dailyGems) })}</span>
-          </p>
-          <p className="tr-hero__next">
-            {data.nextRank
-              ? t('rewards.trophyRoad.nextRank', {
-                rank: t(`rewards.trophyRoad.ranks.${data.nextRank.id}`),
-                trophies: full(data.nextRank.minTrophies),
-                gems: full(data.nextRank.dailyGems),
-              })
-              : t('rewards.trophyRoad.topRank')}
-          </p>
-          <p className="tr-hero__rule">{t('rewards.trophyRoad.peakRule')}</p>
-        </div>
-      </section>
-
-      <ol className="tr-stops" aria-label={t('rewards.trophyRoad.title')}>
+      <ol
+        className="tr-path"
+        aria-label={t('rewards.trophyRoad.title')}
+        style={{ '--reach': reach } as CSSProperties}
+      >
         {data.stops.map((stop) => {
           const ready = stop.state === 'claimable';
           const taken = stop.state === 'claimed';
@@ -126,59 +150,49 @@ export function TrophyRoadScreen() {
               return n > 0 ? [[cap, n] as [CapsuleType, number]] : [];
             })
             : [];
+          const art = skinId ? WELCOME_SKINS[skinId].art : taken ? POD_ART.open : POD_ART.closed;
+          const look = skinId ? 'var(--gk-gold)' : stop.rank ? 'var(--gk-self)' : 'var(--gk-info)';
+          const title = skinId ? t(WELCOME_SKINS[skinId].name) : full(stop.trophies);
+          const spoken = `${full(stop.trophies)} · ${skinId ? title : stop.rank ? t(`rewards.trophyRoad.ranks.${stop.rank}`) : title} · ${t(ready ? 'rewards.claim' : taken ? 'rewards.claimed' : 'rewards.locked')}`;
+
           return (
-            <li key={stop.trophies} data-trophy-stop={stop.trophies} data-state={stop.state}>
-              <article
-                className={`gk-cut tr-stop${ready ? ' gk-cut--self' : ''}${skinId ? ' tr-stop--prestige' : ''}`}
-                data-taken={taken || undefined}
-                style={{ '--look': skinId ? 'var(--gk-gold)' : 'var(--gk-info)' } as CSSProperties}
-              >
-                <div className="tr-stop__head">
-                  <span className="tr-stop__mark gk-num">
-                    <img src={V2_ART.trophy} alt="" draggable={false} />
-                    <b>{full(stop.trophies)}</b>
-                  </span>
-                  <div className="tr-stop__badges">
-                    {stop.rank && <TrophyRankBadge rank={stop.rank} />}
-                    {skinId && <span className="tr-stop__excl">{t('rewards.trophyRoad.exclusive')}</span>}
-                  </div>
-                  <div className="tr-stop__act">
-                    {ready ? (
-                      <GameButton
-                        tone="action"
-                        size="sm"
-                        heavy
-                        glyph="crate"
-                        pending={isTaking}
-                        disabledReason={claim.isPending && !isTaking ? t('rewards.claim') : null}
-                        onPress={() => { take(stop.trophies); }}
-                      >
-                        {t('rewards.claim')}
-                      </GameButton>
-                    ) : taken ? (
-                      <span className="tr-stop__done">
-                        <Glyph id="check" />
-                        {t('rewards.claimed')}
-                      </span>
-                    ) : (
-                      <span className="tr-stop__locked">{t('rewards.locked')}</span>
-                    )}
-                  </div>
-                </div>
-
-                {skinId && (
-                  <div className="tr-stop__skin">
-                    <div className="tr-stop__stage">
-                      <SkinStage id={skinId} live={revealSkin === null && (ready || !taken)} />
+            <li
+              key={stop.trophies}
+              className="tr-path__row"
+              data-trophy-stop={stop.trophies}
+              data-state={stop.state}
+              data-milestone={skinId || stop.rank ? 'true' : undefined}
+            >
+              <div className="tr-path__rail" aria-hidden="true">
+                <span className="tr-path__node">
+                  {taken ? <Glyph id="check" /> : ready ? <Glyph id="crate" /> : skinId ? <Glyph id="star" /> : null}
+                </span>
+                <span className="tr-path__mark gk-display gk-num">{full(stop.trophies)}</span>
+              </div>
+              <div className="tr-path__bay">
+                <BayCard
+                  size="wide"
+                  art={art}
+                  look={look}
+                  title={title}
+                  tone={ready ? 'take' : taken ? 'taken' : 'plain'}
+                  spoken={spoken}
+                  pending={isTaking}
+                  resting={ready && claim.isPending && !isTaking}
+                  onPress={ready ? () => { take(stop.trophies); } : undefined}
+                  foot={
+                    taken
+                      ? <><Glyph id="check" /><b>{t('rewards.claimed')}</b></>
+                      : ready
+                        ? <><Glyph id="crate" /><b>{t('rewards.claim')}</b></>
+                        : <span className="gk-num">{t('rewards.locked')}</span>
+                  }
+                >
+                  {stop.rank && (
+                    <div className="tr-path__tags">
+                      <TrophyRankBadge rank={stop.rank} compact />
                     </div>
-                    <div className="tr-stop__skinwords">
-                      <p className="tr-stop__skinname gk-display">{t(WELCOME_SKINS[skinId].name)}</p>
-                      <p className="tr-stop__skinwhere">{t(WELCOME_SKINS[skinId].where)}</p>
-                    </div>
-                  </div>
-                )}
-
-                <div className="tr-stop__rewards">
+                  )}
                   <CostLine cost={{
                     alloy: stop.alloy,
                     crystal: stop.crystal,
@@ -186,17 +200,12 @@ export function TrophyRoadScreen() {
                     gem: stop.gems,
                   }} />
                   {capsuleEntries.length > 0 && (
-                    <div className="tr-stop__caps">
-                      {capsuleEntries.map(([cap, n]) => (
-                        <span key={cap} className="tr-stop__cap gk-num">
-                          <Glyph id="crate" />
-                          {t(`base2.capsules.items.${cap}.name`)} ×{String(n)}
-                        </span>
-                      ))}
-                    </div>
+                    <p className="tr-path__caps gk-num">
+                      {capsuleEntries.map(([cap, n]) => `${t(`base2.capsules.items.${cap}.name`)} ×${String(n)}`).join(' · ')}
+                    </p>
                   )}
-                </div>
-              </article>
+                </BayCard>
+              </div>
             </li>
           );
         })}
@@ -228,6 +237,49 @@ export function TrophyRoadScreen() {
           onDone={() => { setPouring(null); }}
         />
       )}
+    </div>
+  );
+}
+
+function SummaryWell({ data }: { data: TrophyRoadView }) {
+  const { t } = useTranslation();
+  const nextText = data.nextRank
+    ? t('rewards.trophyRoad.nextRank', {
+      rank: t(`rewards.trophyRoad.ranks.${data.nextRank.id}`),
+      trophies: full(data.nextRank.minTrophies),
+      gems: full(data.nextRank.dailyGems),
+    })
+    : t('rewards.trophyRoad.topRank');
+  return (
+    <div className="gk-well tr-summary">
+      <div className="tr-summary__top">
+        <TrophyRankBadge rank={data.rank.id} />
+        <span className="tr-summary__gems gk-num">
+          <img src={V2_ART.gem} alt="" draggable={false} />
+          +{full(data.rank.dailyGems)}
+        </span>
+      </div>
+      <div className="tr-summary__nums gk-num">
+        <span>
+          <img src={V2_ART.trophy} alt="" draggable={false} />
+          {full(data.trophies)}
+        </span>
+        <span className="tr-summary__peak">
+          <Glyph id="star" />
+          {t('rewards.trophyRoad.peak', { peak: full(data.peakTrophies) })}
+        </span>
+      </div>
+      <InfoPeek
+        about={t('rewards.trophyRoad.title')}
+        fact={<span className="tr-summary__next">{nextText}</span>}
+        rule={
+          <div className="tr-summary__rules">
+            <p className="gk-copy">{t('rewards.trophyRoad.subtitle')}</p>
+            <p className="gk-copy">{t('rewards.trophyRoad.peakRule')}</p>
+            <p className="gk-copy">{t('rewards.trophyRoad.dailyRate', { gems: full(data.rank.dailyGems) })}</p>
+          </div>
+        }
+      />
     </div>
   );
 }

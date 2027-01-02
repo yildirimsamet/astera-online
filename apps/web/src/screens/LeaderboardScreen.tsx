@@ -266,8 +266,12 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
         {trophies && row.km !== undefined
           ? <span data-leaderboard-meta="" className="gk-lb__world">{t('base2.km', { level: row.km })}</span>
           : row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
-        {trophies && <TrophyRankBadge trophies={row.score} compact />}
       </span>
+      {trophies && row.score >= 150 && (
+        <span className="gk-lb__tierline">
+          <TrophyRankBadge trophies={row.score} compact />
+        </span>
+      )}
       <span className="gk-lb__name">{identity}{trophies && <> <ChampionMark playerId={row.playerId} /></>}</span>
     </span>
   );
@@ -304,7 +308,7 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
   );
 }
 
-/** Compact Trophy Road banner above the v2 Trophy ladder (Phase 1 — 2.2a). */
+/** Compact Trophy Road banner above the v2 Trophy ladder (Phase 1 — 2.2a), matching .gk-well.gk-lb__mine. */
 function TrophyRoadStrip({ onOpen }: { onOpen?: () => void }) {
   const { t } = useTranslation();
   const { data } = useTrophyRoad();
@@ -312,21 +316,14 @@ function TrophyRoadStrip({ onOpen }: { onOpen?: () => void }) {
   const nextStop = data.stops.find((s) => s.trophies > data.peakTrophies) ?? null;
   const maxTrophies = data.stops[data.stops.length - 1]?.trophies ?? 3_000;
   return (
-    <div data-testid="trophy-road-strip" className={`gk-cut tr-strip${data.claimable > 0 ? ' gk-cut--self' : ''}`}>
-      <div className="tr-strip__top">
-        <img className="tr-strip__icon" src={V2_ART.trophy} alt="" draggable={false} />
-        <div className="tr-strip__info">
-          <div className="tr-strip__row">
+    <div data-testid="trophy-road-strip" className="gk-well tr-strip">
+      <div className="tr-strip__head">
+        <div className="tr-strip__meta">
+          <img className="tr-strip__icon" src={V2_ART.trophy} alt="" draggable={false} />
+          <div className="tr-strip__words">
             <TrophyRankBadge rank={data.rank.id} />
             <span className="tr-strip__peak gk-num">{t('rewards.trophyRoad.peak', { peak: full(data.peakTrophies) })}</span>
           </div>
-          <ProgressBar
-            value={Math.min(data.peakTrophies, nextStop?.trophies ?? maxTrophies)}
-            max={nextStop?.trophies ?? maxTrophies}
-            tone="self"
-            label={t('rewards.trophyRoad.title')}
-            text={nextStop ? `${full(data.peakTrophies)} / ${full(nextStop.trophies)}` : `${full(data.peakTrophies)} / ${full(maxTrophies)}`}
-          />
         </div>
         {onOpen && (
           <GameButton tone={data.claimable > 0 ? 'action' : 'steel'} size="sm" glyph={data.claimable > 0 ? 'crate' : 'ranking'} onPress={onOpen}>
@@ -336,6 +333,13 @@ function TrophyRoadStrip({ onOpen }: { onOpen?: () => void }) {
           </GameButton>
         )}
       </div>
+      <ProgressBar
+        value={Math.min(data.peakTrophies, nextStop?.trophies ?? maxTrophies)}
+        max={nextStop?.trophies ?? maxTrophies}
+        tone="self"
+        label={t('rewards.trophyRoad.title')}
+        text={nextStop ? `${full(data.peakTrophies)} / ${full(nextStop.trophies)}` : `${full(data.peakTrophies)} / ${full(maxTrophies)}`}
+      />
     </div>
   );
 }

@@ -1,70 +1,97 @@
 /* TROPHY RANK INSIGNIA & LEADERBOARD STRIP (Phase 1 — 2.2a).
-   Shared across Leaderboard, Victory Chest, and Trophy Road; painted in Gözlemevi metallic tokens. */
+   Built strictly on Astera's native game-kit tokens (matching .gk-lb__mine, .gk-lb__tag, .ww-show__far). */
 
 .tr-rank {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
+  border-radius: var(--gk-r-sm);
+  border: 1px solid var(--gk-metal-edge);
+  background: var(--gk-metal-3);
   font-family: var(--gk-font-display);
   font-weight: var(--gk-display-weight);
   font-size: var(--gk-t-tag);
-  line-height: 1.15;
-  letter-spacing: 0.06em;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, var(--gk-steel), var(--gk-steel-lo));
-  border: 1px solid var(--gk-metal-edge);
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  color: var(--gk-ink-2);
 }
-.tr-rank .gk-glyph { width: 11px; height: 11px; flex: none; }
-.tr-rank[data-compact] { padding: 1px 5px; gap: 3px; }
-.tr-rank[data-compact] .gk-glyph { width: 10px; height: 10px; }
+.tr-rank .gk-glyph { width: 10px; height: 10px; flex: none; }
+.tr-rank[data-compact] { padding: 1px 6px; gap: 3px; }
 
 .tr-rank[data-rank='SCOUT'] {
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-bronze) 36%, var(--gk-metal-1)), var(--gk-bronze-lo));
-  border-color: var(--gk-bronze);
+  color: var(--gk-bronze);
+  background: color-mix(in srgb, var(--gk-bronze) 12%, var(--gk-glass-2));
+  border-color: color-mix(in srgb, var(--gk-bronze) 65%, var(--gk-metal-edge));
 }
 .tr-rank[data-rank='RAIDER'] {
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-silver) 30%, var(--gk-metal-1)), var(--gk-metal-2));
-  border-color: var(--gk-silver);
+  color: var(--gk-silver);
+  background: color-mix(in srgb, var(--gk-silver) 12%, var(--gk-glass-2));
+  border-color: color-mix(in srgb, var(--gk-silver) 60%, var(--gk-metal-edge));
 }
 .tr-rank[data-rank='FLEET_COMMANDER'] {
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-info) 34%, var(--gk-metal-1)), var(--gk-metal-3));
-  border-color: var(--gk-info);
+  color: var(--gk-info);
+  background: color-mix(in srgb, var(--gk-info) 12%, var(--gk-glass-2));
+  border-color: color-mix(in srgb, var(--gk-info) 65%, var(--gk-metal-edge));
 }
 .tr-rank[data-rank='STAR_ADMIRAL'] {
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 34%, var(--gk-metal-1)), var(--gk-self-lip));
-  border-color: var(--gk-self);
+  color: var(--gk-self);
+  background: color-mix(in srgb, var(--gk-self) 14%, var(--gk-glass-2));
+  border-color: color-mix(in srgb, var(--gk-self) 70%, var(--gk-metal-edge));
 }
 .tr-rank[data-rank='GALAXY_LEGEND'] {
-  color: var(--gk-action-ink);
-  background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-gold) 52%, var(--gk-gold-lo));
-  border-color: var(--gk-action-hi);
+  color: var(--gk-gold);
+  background: color-mix(in srgb, var(--gk-gold) 16%, var(--gk-glass-2));
+  border-color: var(--gk-gold);
 }
 
-/* Compact Trophy Road banner above the v2 Trophy Leaderboard */
-.tr-strip {
-  padding: 9px 10px;
-  background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3));
-}
-.tr-strip__top {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+/* Consistent rank row inside Leaderboard rows: always sits between KM line and commander name */
+.gk-lb__tierline {
+  display: flex;
   align-items: center;
-  gap: 9px;
+  margin-top: 1px;
+}
+
+/* Compact Trophy Road banner above the v2 Trophy Leaderboard, matching .gk-well.gk-lb__mine */
+.tr-strip {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.tr-strip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tr-strip__head .gk-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.tr-strip__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 .tr-strip__icon {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
+  flex: none;
   object-fit: contain;
-  filter: drop-shadow(0 2px 3px var(--gk-outline));
 }
-.tr-strip__info { display: grid; gap: 5px; min-width: 0; }
-.tr-strip__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.tr-strip__peak { font-size: var(--gk-t-floor); color: var(--gk-ink-2); font-weight: 600; }
+.tr-strip__words {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.tr-strip__peak {
+  font-size: var(--gk-t-small);
+  font-weight: 700;
+  color: var(--gk-ink);
+  white-space: nowrap;
+}

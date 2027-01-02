@@ -72,9 +72,9 @@ export function RewardsScreen({ commander, onGo, initialTab }: {
 
   const rooms = [
     { id: 'today' as const, label: t('rewards.tabs.today'), img: artIconSrc('hud-daily'), badge: jobsWaiting },
-    ...(game !== null ? [{ id: 'trophy' as const, label: t('rewards.tabs.trophy'), img: V2_ART.trophy, badge: trophyWaiting }] : []),
     ...(week?.box != null || picked === 'boxes' ? [{ id: 'boxes' as const, label: t('rewards.tabs.boxes'), img: artIconSrc('gift'), badge: boxReady ? 1 : 0 }] : []),
     { id: 'goals' as const, label: t('rewards.tabs.goals'), img: artIconSrc('menu-missions'), badge: tiersWaiting },
+    ...(game !== null ? [{ id: 'trophy' as const, label: t('rewards.tabs.trophy'), img: V2_ART.trophy, badge: trophyWaiting }] : []),
     ...(invitesOpen ? [{ id: 'friends' as const, label: t('invite.tab'), img: artIconSrc('menu-friends'), badge: invitesWaiting }] : []),
     ...(game?.share && share && canShareFilm() ? [{ id: 'share' as const, label: t('rewards.tabs.share'), img: artIconSrc('menu-news'), badge: 0 }] : []),
   ];

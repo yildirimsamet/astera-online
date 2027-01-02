@@ -160,129 +160,8 @@
 .rw .gk-reward__head { grid-template-columns: 62px minmax(0, 1fr) auto; }
 .rw .gk-reward__standing { justify-self: start; }
 
-/* ── Daily PvP Victory Chest (Phase 1 — 2.2b) ── */
-.vc {
-  display: grid;
-  gap: var(--gk-s2);
-  padding: 11px 12px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--look, var(--gk-info)) 16%, var(--gk-metal-1)), var(--gk-metal-3));
-}
-.vc__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.vc__titlewrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.vc__icon {
-  width: 34px;
-  height: 34px;
-  flex: none;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 3px var(--gk-outline));
-}
-.vc__title {
-  margin: 0;
-  font-size: var(--gk-t-title);
-  line-height: 1.08;
-  text-transform: uppercase;
-  color: var(--gk-ink);
-}
-.vc__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
-.vc__stars-text { font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-ink-2); }
-
-/* Three recessed steel sockets for real-player battle stars */
-.vc__sockets { display: inline-flex; align-items: center; gap: 5px; flex: none; }
-.vc__socket {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  background: var(--gk-glass-2);
-  border: 1px solid var(--gk-metal-edge);
-  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
-}
-.vc__socket[data-lit] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-gold) 24%, var(--gk-metal-1)), var(--gk-metal-3));
-  border-color: var(--gk-gold);
-}
-.vc__socket img { width: 20px; height: 20px; object-fit: contain; }
-
-.vc__preview { display: grid; gap: 4px; }
-.vc__preview .gk-cost { flex-wrap: wrap; font-size: var(--gk-t-body); }
-
-.vc__locked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 4px;
-  border-top: 1px solid var(--gk-glass-edge);
-}
-
-.vc__stage {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 6px 0 2px;
-  border-top: 1px solid color-mix(in srgb, var(--gk-gold) 32%, var(--gk-glass-edge));
-}
-.vc__pod .gk-pod { --pod-top: 0px; padding: 0; overflow: visible; }
-.vc__pod :is(.gk-pod__glow, .gk-pod__rays, .gk-pod__flash) { display: none; }
-.vc__pod .gk-pod__body { width: 120px; height: 120px; animation: none; }
-.vc__pod .gk-pod__art { filter: drop-shadow(0 9px 5px color-mix(in srgb, var(--gk-outline) 85%, transparent)); }
-.vc__pod .gk-pod__hint {
-  min-width: 156px;
-  margin-top: 2px;
-  padding: 10px 18px 11px;
-  background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-action) 42%, var(--gk-action-lo));
-  color: var(--gk-action-ink);
-  font-size: var(--gk-t-lead);
-  line-height: 1;
-  text-shadow: none;
-  -webkit-text-stroke: 0;
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  animation: none;
-}
-
-.vc__claimed { display: grid; gap: 9px; padding-top: 4px; border-top: 1px solid var(--gk-glass-edge); }
-.vc-surprise {
-  display: grid;
-  gap: 4px;
-  padding: 9px 10px;
-  background: var(--gk-glass);
-  border: 1px solid var(--gk-metal-edge);
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-}
-.vc-surprise[data-jackpot] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-gold) 24%, var(--gk-metal-1)), var(--gk-glass));
-  border-color: var(--gk-gold);
-}
-.vc-surprise__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--gk-t-lead);
-  color: var(--gk-ink);
-  text-transform: uppercase;
-}
-.vc-surprise[data-jackpot] .vc-surprise__title { color: var(--gk-gold); }
-.vc-surprise__title .gk-glyph { width: 15px; height: 15px; flex: none; }
-.vc-surprise__sub { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); font-weight: 600; }
-
-.vc__done {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--gk-t-small);
-  font-weight: 700;
-  color: var(--gk-good);
-}
-.vc__done .gk-glyph { width: 14px; height: 14px; }
-
+/* ── Daily PvP Victory Chest (Phase 1 — 2.2b, native .rw-shelf + BayCard) ── */
+.vc__caps { font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-info); }
 .vc__odds { display: grid; gap: 7px; }
 .vc__oddslist {
   margin: 0;
@@ -302,195 +181,145 @@
   font-size: var(--gk-t-small);
   color: var(--gk-ink-2);
 }
+.vc .rw-shelf__head { align-items: center; }
 .vc__oddslist b { color: var(--gk-ink); font-size: var(--gk-t-small); }
 .vc__pity { margin: 0; font-size: var(--gk-t-floor); color: var(--gk-gold); font-weight: 700; }
 
-/* ── Trophy Road / Kupa Yolu (Phase 1 — 2.2a) ── */
+/* ── Trophy Road / Kupa Yolu (Phase 1 — 2.2a: .ww-show + .gk-well + connected vertical progress rail + BayCard) ── */
 .tr-road { display: grid; gap: var(--gk-s3); }
 
-.tr-hero {
-  display: grid;
-  gap: 10px;
-  padding: 13px 12px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--gk-gold) 18%, var(--gk-metal-1)), var(--gk-metal-3));
-}
-.tr-hero__top { display: flex; align-items: center; gap: 11px; }
-.tr-hero__crest {
-  width: 48px;
-  height: 48px;
-  flex: none;
-  object-fit: contain;
-  filter: drop-shadow(0 5px 5px var(--gk-outline));
-}
-.tr-hero__words { display: grid; justify-items: start; gap: 3px; min-width: 0; }
-.tr-hero__title {
-  margin: 0;
-  font-size: var(--gk-t-head);
-  line-height: 1.04;
-  text-transform: uppercase;
-  color: var(--gk-ink);
-}
-.tr-hero__sub { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); line-height: 1.3; }
+/* 4 switcher picks sit cleanly along the right edge of the live 3D showcase with clearance above .ww-show__told */
+.tr-show { height: 244px; }
+.tr-show .ww-show__picks { gap: 4px; }
+.tr-show .ww-show__pick { width: 46px; height: 39px; }
+.tr-show .skin-stage[data-skin='engine-nova'] .skin-stage__live { inset: -42px 8% -12px -18%; }
 
-.tr-hero__figures {
+.tr-summary {
+  display: grid;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.tr-summary__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
-  font-size: var(--gk-t-body);
+}
+.tr-summary__nums {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: var(--gk-t-small);
   font-weight: 700;
   color: var(--gk-ink);
 }
-.tr-hero__figures > span { display: inline-flex; align-items: center; gap: 5px; }
-.tr-hero__figures img { width: 16px; height: 16px; object-fit: contain; }
-.tr-hero__peak { color: var(--gk-gold); }
-.tr-hero__peak .gk-glyph { width: 14px; height: 14px; }
-
-.tr-hero__rates {
-  display: grid;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--gk-glass-edge);
-}
-.tr-hero__rate {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--gk-t-body);
-  font-weight: 700;
-  color: var(--gk-gem);
-}
-.tr-hero__rate img { width: 16px; height: 16px; object-fit: contain; }
-.tr-hero__next { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
-.tr-hero__rule { margin: 0; font-size: var(--gk-t-floor); color: var(--gk-ink-3); }
-
-.tr-stops {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 9px;
-}
-
-.tr-stop {
-  display: grid;
-  gap: 9px;
-  padding: 10px 11px;
-  background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3));
-}
-.tr-stop--prestige {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--gk-gold) 16%, var(--gk-metal-1)), var(--gk-metal-3));
-}
-.tr-stop[data-taken] { opacity: 0.72; }
-
-.tr-stop__head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-.tr-stop__mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  background: var(--gk-glass-2);
-  border: 1px solid var(--gk-metal-edge);
-  font-size: var(--gk-t-lead);
-  color: var(--gk-gold);
-}
-.tr-stop__mark img { width: 16px; height: 16px; object-fit: contain; }
-
-.tr-stop__badges { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.tr-stop__excl {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  font-family: var(--gk-font-display);
-  font-weight: var(--gk-display-weight);
-  font-size: var(--gk-t-tag);
-  line-height: 1.1;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--gk-gold);
-  border: 1px solid color-mix(in srgb, var(--gk-gold) 65%, transparent);
-  background: color-mix(in srgb, var(--gk-gold) 12%, var(--gk-glass-2));
-}
-
-.tr-stop__act { justify-self: end; }
-.tr-stop__done {
+.tr-summary__nums > span { display: inline-flex; align-items: center; gap: 4px; }
+.tr-summary__nums img { width: 15px; height: 15px; object-fit: contain; }
+.tr-summary__peak { color: var(--gk-gold); }
+.tr-summary__peak .gk-glyph { width: 13px; height: 13px; }
+.tr-summary__gems {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: var(--gk-t-small);
   font-weight: 700;
-  color: var(--gk-good);
+  color: var(--gk-gem);
 }
-.tr-stop__done .gk-glyph { width: 14px; height: 14px; }
-.tr-stop__locked {
-  font-size: var(--gk-t-floor);
-  font-weight: 700;
-  color: var(--gk-ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
+.tr-summary__gems img { width: 15px; height: 15px; object-fit: contain; }
+.tr-summary__next { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.tr-summary__rules { display: grid; gap: 5px; }
 
-/* Prestige 3D cosmetic showcase bay inside milestone stops (500 / 1000 / 1800 / 3000) */
-.tr-stop__skin {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  align-items: center;
-  gap: 11px;
-  padding: 7px 9px;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--gk-void) 58%, transparent), transparent),
-    color-mix(in srgb, var(--gk-gold) 14%, var(--gk-glass-2));
-  border: 1px solid color-mix(in srgb, var(--gk-gold) 40%, var(--gk-metal-edge));
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-}
-.tr-stop__stage {
+/* Vertical continuous progress rail matching .gk-track geometry + diamond nodes */
+.tr-path {
   position: relative;
-  width: 112px;
-  height: 92px;
-  overflow: hidden;
-  background: var(--gk-void);
-  border: 1px solid var(--gk-glass-edge);
-}
-.tr-stop__skinwords { display: grid; gap: 3px; min-width: 0; }
-.tr-stop__skinname {
   margin: 0;
-  font-size: var(--gk-t-lead);
-  line-height: 1.15;
-  text-transform: uppercase;
-  color: var(--gk-ink);
-}
-.tr-stop__skinwhere { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); line-height: 1.3; }
-
-.tr-stop__rewards {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+  display: grid;
   gap: 8px;
 }
-.tr-stop__rewards .gk-cost { flex-wrap: wrap; font-size: var(--gk-t-body); }
-.tr-stop__caps { display: flex; flex-wrap: wrap; gap: 5px; }
-.tr-stop__cap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  background: var(--gk-glass-2);
-  border: 1px solid var(--gk-info);
-  font-size: var(--gk-t-floor);
-  font-weight: 700;
-  color: var(--gk-info);
+.tr-path::before,
+.tr-path::after {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 52px;
+  bottom: 52px;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  pointer-events: none;
 }
-.tr-stop__cap .gk-glyph { width: 12px; height: 12px; }
+.tr-path::before {
+  background: var(--gk-metal-edge);
+}
+.tr-path::after {
+  bottom: auto;
+  height: calc((100% - 104px) * var(--reach, 0));
+  background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 55%, var(--gk-self-lo));
+}
+
+.tr-path__row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+}
+.tr-path__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tr-path__node {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  transform: rotate(45deg);
+  border: 2px solid var(--gk-metal-edge);
+  background: var(--gk-metal-3);
+  color: var(--gk-void);
+}
+.tr-path__node .gk-glyph { width: 12px; height: 12px; transform: rotate(-45deg); }
+.tr-path__row[data-milestone] .tr-path__node {
+  border-color: var(--gk-gold);
+  color: var(--gk-gold);
+}
+.tr-path__row[data-state='claimed'] .tr-path__node {
+  border-color: var(--gk-self-lo);
+  background: var(--gk-self-lo);
+  color: var(--gk-void);
+}
+.tr-path__row[data-state='claimable'] .tr-path__node {
+  border-color: var(--gk-self-hi);
+  background: var(--gk-self);
+  color: var(--gk-void);
+}
+.tr-path__row[data-milestone][data-state='claimable'] .tr-path__node {
+  border-color: var(--gk-action-hi);
+  background: var(--gk-gold);
+  color: var(--gk-action-ink);
+}
+.tr-path__mark {
+  padding: 1px 4px;
+  border-radius: var(--gk-r-sm);
+  background: var(--gk-window);
+  font-size: var(--gk-t-floor);
+  line-height: 1.15;
+  color: var(--gk-ink-2);
+}
+.tr-path__row[data-state='claimable'] .tr-path__mark { color: var(--gk-self-hi); }
+.tr-path__row[data-milestone] .tr-path__mark { color: var(--gk-gold); }
+
+.tr-path__bay { display: grid; min-width: 0; }
+.tr-path__bay .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 84px; max-width: 106px; }
+.tr-path__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tr-path__caps { margin: 0; font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-info); }
 
 @media (min-width: 768px) {
   .rw-stage { height: 320px; }
@@ -500,6 +329,9 @@
   .rw-shelf__cards .gk-baycard { min-height: 178px; }
   .rw-shelf__cards .gk-baycard[data-size='wide'] { min-height: 150px; }
   .rw-shelf__cards .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 138px; }
-  .tr-stop__skin { grid-template-columns: 148px minmax(0, 1fr); }
-  .tr-stop__stage { width: 148px; height: 112px; }
+  .tr-show { height: 268px; }
+  .tr-show .ww-show__pick { width: 54px; height: 46px; }
+  .tr-path__row { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+  .tr-path::before, .tr-path::after { left: 24px; }
+  .tr-path__bay .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 112px; max-width: none; }
 }

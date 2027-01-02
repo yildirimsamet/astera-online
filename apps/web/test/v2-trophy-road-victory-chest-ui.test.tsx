@@ -147,7 +147,7 @@ function mount(node: ReactNode, api: Api) {
 beforeEach(async () => { await i18n.changeLanguage('tr'); });
 
 describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () => {
-  it('renders VictoryChestCard locked → odds peek → claimable open → Jackpot reveal', async () => {
+  it('renders VictoryChestCard as a native BayCard: locked → progress bar → claimable open → Jackpot reveal', async () => {
     const user = userEvent.setup();
     const onGo = vi.fn();
     const lockedApi = makeApi({ v2VictoryChest: () => Promise.resolve(makeChest({ stars: 1, state: 'locked' })) });
@@ -155,10 +155,11 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
 
     const card = await screen.findByTestId('victory-chest');
     expect(card).toHaveAttribute('data-state', 'locked');
-    expect(card.querySelectorAll('.vc__socket[data-lit]')).toHaveLength(1);
-    expect(card.querySelectorAll('.vc__socket')).toHaveLength(3);
+    expect(card.querySelector('.gk-bar--segments')).toBeTruthy();
+    const fill = card.querySelector<HTMLElement>('.gk-bar__fill')!;
+    expect(parseFloat(fill.style.width)).toBeGreaterThan(30);
 
-    await user.click(within(card).getByRole('button', { name: 'Savaşa git' }));
+    await user.click(within(card).getByRole('button', { name: /Savaşa git/ }));
     expect(onGo).toHaveBeenCalledWith({ kind: 'intel' });
 
     unmount();
@@ -190,13 +191,13 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
 
     const readyCard = await screen.findByTestId('victory-chest');
     expect(readyCard).toHaveAttribute('data-state', 'claimable');
-    await user.click(within(readyCard).getByRole('button', { name: 'Sandığı aç' }));
+    await user.click(within(readyCard).getByRole('button', { name: /Sandığı aç/ }));
 
     await waitFor(() => { expect(claimSpy).toHaveBeenCalledTimes(1); });
     expect(await within(readyCard).findByText('Büyük Ödül!')).toBeInTheDocument();
   });
 
-  it('renders TrophyRoadScreen with permanent peakTrophies unlocks and claims both gem and prestige cosmetic stops', async () => {
+  it('renders TrophyRoadScreen with 3D PrestigeStage, continuous progress rail, and BayCard claim flow', async () => {
     const user = userEvent.setup();
     const claimSpy = vi.fn((stop: number) => Promise.resolve({
       granted: {
@@ -216,33 +217,54 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
     mount(<TrophyRoadScreen />, api);
 
     const road = await screen.findByTestId('trophy-road');
-    expect(within(road).getAllByRole('listitem')).toHaveLength(10);
+    const stage = within(road).getByTestId('trophy-stage');
+    expect(within(stage).getByText('Özel · Satın Alınamaz')).toBeInTheDocument();
+    const picks = within(stage).getAllByRole('button');
+    expect(picks).toHaveLength(4);
+    await user.click(picks[3]!);
+    expect(picks[3]!).toHaveAttribute('aria-pressed', 'true');
+
+    const path = within(road).getByRole('list', { name: 'Kupa Yolu' });
+    expect(Number(path.style.getPropertyValue('--reach'))).toBeGreaterThan(0);
+    expect(within(path).getAllByRole('listitem')).toHaveLength(10);
+
     // Stop 500 is claimable via peakTrophies=520 even though current trophies dropped to 420.
     const stop500 = road.querySelector<HTMLElement>('[data-trophy-stop="500"]')!;
     expect(stop500).toHaveAttribute('data-state', 'claimable');
-    expect(within(stop500).getByText('Özel · Satın Alınamaz')).toBeInTheDocument();
 
-    await user.click(within(stop500).getByRole('button', { name: 'Al' }));
+    await user.click(within(stop500).getByRole('button', { name: /Akıncı Sancağı/ }));
     await waitFor(() => { expect(claimSpy).toHaveBeenCalledWith(500); });
     // Exclusive cosmetic opens the SkinReveal dialog.
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('mounts VictoryChestCard in Rewards → Today and TrophyRoadScreen in the Trophy tab', async () => {
+  it('orders Kupa Yolu tab between Hedefler and Davet, and mounts both tabs', async () => {
     const user = userEvent.setup();
     const api = makeApi({
+      authCapabilities: () => Promise.resolve({ referrals: true }),
+      referrals: () => Promise.resolve({ code: 'ASTERA', taken: 0, claimable: 0, invite: null, tiers: [] }),
       v2VictoryChest: () => Promise.resolve(makeChest({ stars: 2, state: 'locked' })),
       v2TrophyRoad: () => Promise.resolve(makeRoad(420, 520, [50, 150, 300])),
     });
     mount(<RewardsScreen commander="Vega" initialTab="today" />, api);
 
     expect(await screen.findByTestId('victory-chest')).toBeInTheDocument();
+    await waitFor(() => {
+      const tabLabels = screen.getAllByRole('tab').map((el) => el.textContent.trim());
+      const goalsIdx = tabLabels.findIndex((label) => label.includes('Hedefler'));
+      const trophyIdx = tabLabels.findIndex((label) => label.includes('Kupa Yolu'));
+      const friendsIdx = tabLabels.findIndex((label) => label.includes('Davet'));
+      expect(goalsIdx).toBeGreaterThan(-1);
+      expect(trophyIdx).toBe(goalsIdx + 1);
+      expect(friendsIdx).toBe(trophyIdx + 1);
+    });
+
     const trophyTab = screen.getByRole('tab', { name: /Kupa Yolu/ });
     await user.click(trophyTab);
     expect(await screen.findByTestId('trophy-road')).toBeInTheDocument();
   });
 
-  it('renders TrophyRoadStrip and compact TrophyRankBadge on v2 Trophy Leaderboard', async () => {
+  it('renders TrophyRoadStrip and puts every rank badge strictly in its own tierline row on Leaderboard', async () => {
     const user = userEvent.setup();
     const onOpenTrophyRoad = vi.fn();
     const board = {
@@ -255,7 +277,8 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
       you: { playerId: 'p1', rank: 1, score: 1850 },
       ladder: [
         { rank: 1, playerId: 'p1', username: 'Admiral', planetId: 'pl1', km: 7, score: 1850, country: 'TR', clan: null },
-        { rank: 2, playerId: 'p2', username: 'Rookie', planetId: 'pl2', km: 3, score: 80, country: 'TR', clan: null },
+        { rank: 2, playerId: 'p3', username: 'RaiderOne', planetId: 'pl3', km: 5, score: 620, country: 'US', clan: null },
+        { rank: 3, playerId: 'p2', username: 'Rookie', planetId: 'pl2', km: 3, score: 80, country: 'TR', clan: null },
       ],
     };
     const api = makeApi({
@@ -272,9 +295,19 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
     expect(onOpenTrophyRoad).toHaveBeenCalledTimes(1);
 
     const items = screen.getAllByRole('listitem');
-    expect(within(items[0]!).getByText('Yıldız Amirali')).toBeInTheDocument();
-    // Rookie (<150 trophies) is UNRANKED and compact hides the unranked pill.
-    expect(within(items[1]!).queryByText('Acemi')).toBeNull();
+    // Ranked rows (both long "Yıldız Amirali" and short "Akıncı") sit strictly inside .gk-lb__tierline, never .gk-lb__flagline.
+    for (const [idx, expected] of [[0, 'Yıldız Amirali'], [1, 'Akıncı']] as const) {
+      const row = items[idx]!;
+      const flagline = row.querySelector<HTMLElement>('.gk-lb__flagline')!;
+      const tierline = row.querySelector<HTMLElement>('.gk-lb__tierline')!;
+      expect(flagline).toBeTruthy();
+      expect(tierline).toBeTruthy();
+      expect(within(flagline).queryByText(expected)).toBeNull();
+      expect(within(tierline).getByText(expected)).toBeInTheDocument();
+    }
+    // Rookie (<150 trophies) is UNRANKED and renders no tierline at all.
+    expect(items[2]!.querySelector('.gk-lb__tierline')).toBeNull();
+    expect(within(items[2]!).queryByText('Acemi')).toBeNull();
   });
 
   it('shows compact Victory Chest chip on real-player RaidEnd and omits it on neutral raids', () => {
