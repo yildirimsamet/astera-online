@@ -3,15 +3,17 @@ import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXTRA_COSMETIC_IDS, GEM_PACKS, LEGEND_SKIN_IDS, cosmeticById, cosmeticEurCents, cosmeticTryKurus, isGemPackId, isLegendRing } from '@astera/rules';
+import { TROPHY_ROAD_STOPS } from '@astera/rules/base2d';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
 const base = { DATABASE_URL: 'postgres://test', JWT_SECRET: 'test-secret-that-is-long-enough' };
 const root = resolve(import.meta.dirname, '../../..');
+const trophyExclusive = new Set<string>(TROPHY_ROAD_STOPS.flatMap(stop => stop.cosmeticId ? [stop.cosmeticId] : []));
 const paid = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS].flatMap(id => {
   const item = cosmeticById(id);
-  // The third invited friend brings the Envoy ring; it was never for sale (owner 2026-12-23).
-  return item && !item.free && id !== 'ring-envoy' ? [{ ...item, id }] : [];
+  // The third invited friend brings the Envoy ring, and Trophy Road prestige cosmetics are earned-only (never sold).
+  return item && !item.free && id !== 'ring-envoy' && !trophyExclusive.has(id) ? [{ ...item, id }] : [];
 });
 const catalogue = async (environment: 'sandbox' | 'production') => loadEnv({
   ...base, POLAR_COSMETIC_PRODUCTS: await readFile(resolve(root, `config/polar-cosmetics.${environment}.json`), 'utf8'),
@@ -33,6 +35,7 @@ describe('approved Polar cosmetic launch catalogue', () => {
       expect(products[item.id]?.eurAmount, item.id).toBe(cosmeticEurCents(item.id));
     }
     for (const id of ['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian'] as const) expect(products[id]).toBeUndefined();
+    for (const id of trophyExclusive) expect(products[id]).toBeUndefined();
   });
 
   it('sells the six gem packs live in euro only: Turkey buys gems through Shopier (owner 2026-12-18)', async () => {
