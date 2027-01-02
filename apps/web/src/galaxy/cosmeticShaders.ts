@@ -561,33 +561,56 @@ export const ionPlumeFragment = `
 `;
 
 /**
- * Supernova Drive (1.000 Trophies — Fleet Commander exclusive): incandescent white-gold stellar core,
- * twin sapphire-gold compression rings, and crisp golden ember sparks streaming back.
+ * Supernova Drive (1.000 Trophies — Fleet Commander exclusive): pure blackbody supernova lance —
+ * incandescent white-gold Mach shock core, blazing solar-gold to crimson-corona plasma helices,
+ * streaking stellar embers, and 3 encircling shock-wave expansion halos (no complementary mud).
  */
 export const novaPlumeFragment = `
   ${DRIVE_HEAD}
   void main() {
     float along = clamp(vUv.y, 0.0, 1.0);
-    float around = vUv.x * TAU;
-    float pulse = .92 + .08 * sin(uTime * 38.0 - along * 18.0);
-    float rings = pow(max(0.0, .5 - .5 * cos(along * TAU * 4.5 - uTime * 3.5)), 9.0) * (1.0 - smoothstep(.04, .78, along));
+    float flicker = .93 + .07 * sin(uTime * 42.0 - along * 20.0);
     vec3 colour;
     float alpha;
-    if (vUv.x > 1.5) {
-      float core = pow(max(1.0 - along, 0.0), 2.4);
-      colour = vec3(1.0, .86, .42) * core + vec3(.14, .78, 1.15) * rings * 1.15;
-      alpha = vEnvelope * (core * .95 + rings * 1.15) * pulse;
+    if (vUv.x > 2.95) {
+      // Sculpted perpendicular supernova shock-wave corona rings (uv.x 3.0 inner -> 3.95 outer)
+      float radial = clamp((vUv.x - 3.0) / 0.95, 0.0, 1.0);
+      float ringBand = smoothstep(0.0, 0.28, radial) * (1.0 - smoothstep(0.45, 1.0, radial));
+      float dr = (radial - 0.34) * 7.5;
+      float sharpEdge = exp(-(dr * dr));
+      float breath = 0.80 + 0.20 * sin(uTime * 6.5 - along * 14.0);
+      colour = mix(vec3(1.0, 0.72, 0.16), vec3(0.98, 0.20, 0.24), smoothstep(0.2, 0.85, radial))
+        + vec3(1.0, 0.94, 0.72) * sharpEdge * 0.65;
+      alpha = vEnvelope * (ringBand * 0.62 + sharpEdge * 0.72) * breath;
+    } else if (vUv.x > 1.5) {
+      // Inner fusion spear: white-hot throat + 4 razor-sharp standing Mach diamonds
+      float diamond = pow(max(0.0, .5 + .5 * cos(along * TAU * 4.0 - .5)), 6.0) * (1.0 - smoothstep(.05, .86, along));
+      float core = pow(max(1.0 - along, 0.0), 1.9);
+      colour = mix(vec3(1.0, 0.74, 0.18), vec3(1.0, 0.97, 0.88), clamp(core * 0.85 + diamond, 0.0, 1.0));
+      alpha = vEnvelope * (core * 0.95 + diamond * 1.15) * flicker;
     } else {
-      float n = noise21(rim(around, 1.8) + vec2(along * 8.0 - uTime * 11.0, along * 2.5));
-      float braid = .5 + .5 * sin(around * 2.0 + along * 12.0 - uTime * 7.0);
-      vec2 sparkUv = vec2(vUv.x * 26.0, along * 34.0 - uTime * 12.0);
-      vec2 sparkCell = floor(sparkUv);
-      float dotDist = length(fract(sparkUv) - vec2(.5));
-      float sparks = step(.94, hash21(sparkCell)) * (1.0 - smoothstep(.08, .36, dotDist)) * smoothstep(.08, .26, along) * (1.0 - smoothstep(.72, 1.0, along));
-      float body = pow(max(1.0 - along, 0.0), 1.15);
-      colour = mix(vec3(.96, .52, .05), vec3(.06, .52, 1.0), braid * .55 + along * .35) * (.75 + .25 * n)
-        + vec3(1.0, .82, .32) * (rings * .55 + sparks * 1.1);
-      alpha = vEnvelope * body * (.24 + .48 * n * braid + rings * .55) * pulse + sparks * .75;
+      // Outer sculpted plasma corona: pure blackbody gold -> fiery orange -> supernova crimson-rose
+      float around = vUv.x * TAU;
+      float n1 = fbm(rim(around, 1.7) + vec2(along * 6.5 - uTime * 9.5, along * 2.2));
+      float n2 = noise21(rim(around, 3.6) + vec2(along * 14.0 - uTime * 15.0, 4.0));
+      float helix = pow(.5 + .5 * sin(around * 3.0 + along * 14.0 - uTime * 8.5), 2.0);
+      float shock = pow(max(0.0, .5 + .5 * cos(along * TAU * 4.0 - .5)), 5.0) * (1.0 - smoothstep(.08, .85, along));
+      // Elongated streaking solar sparks (stretched along exhaust axis, never polka dots)
+      vec2 streakUv = vec2(vUv.x * 22.0, along * 9.5 - uTime * 4.8);
+      vec2 cell = floor(streakUv);
+      vec2 local = fract(streakUv) - vec2(0.5);
+      float streakShape = (1.0 - smoothstep(0.04, 0.16, abs(local.x))) * (1.0 - smoothstep(0.10, 0.48, abs(local.y)));
+      float sparks = step(0.88, hash21(cell)) * streakShape * smoothstep(0.08, 0.25, along) * (1.0 - smoothstep(0.75, 1.0, along));
+      float body = pow(max(1.0 - along, 0.0), 0.95);
+      vec3 hotGold = vec3(1.0, 0.72, 0.12);
+      vec3 solarOrange = vec3(1.0, 0.34, 0.04);
+      vec3 novaCrimson = vec3(0.92, 0.10, 0.24);
+      vec3 sheathCol = mix(hotGold, solarOrange, smoothstep(0.05, 0.48, along));
+      sheathCol = mix(sheathCol, novaCrimson, smoothstep(0.42, 0.92, along));
+      colour = sheathCol * (0.72 + 0.36 * n1)
+        + vec3(1.0, 0.88, 0.48) * (shock * 0.65 + helix * 0.24 * (1.0 - along))
+        + vec3(1.0, 0.92, 0.62) * sparks * 1.1;
+      alpha = vEnvelope * body * (0.34 + 0.44 * n1 * n2 + helix * 0.24 + shock * 0.48) * flicker + sparks * 0.85;
     }
     ${DRIVE_END}
   }

@@ -20,7 +20,7 @@ const START_DISTANCES: Readonly<Record<string, number>> = {
   'planet-helios': 6.4,
   'planet-voideye': 6.2,
   'planet-sovereign': 6.6,
-  'planet-zenith': 6.4,
+  'planet-zenith': 7.1,
 };
 
 /** Moves the one camera when another look is chosen, along the line the player turned it to. */

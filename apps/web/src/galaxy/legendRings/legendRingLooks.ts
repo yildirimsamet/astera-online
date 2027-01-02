@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { isLegendRing, type LegendRingWorld } from '@astera/rules';
+import { admiralGeometry, admiralMaterial } from './admiral.js';
 import { arcadiaGeometry, arcadiaMaterial } from './arcadia.js';
 import { bladeGeometry, bladeMaterial } from './blades.js';
 import { chronosGeometry, chronosMaterial } from './chronos.js';
@@ -47,6 +48,7 @@ const once = <From extends unknown[]>(make: (simple: boolean, ...from: From) => 
 };
 
 const SHAPES = {
+  admiral: once(admiralGeometry),
   arcadia: once(arcadiaGeometry), blades: once(bladeGeometry), chronos: once(chronosGeometry), sakura: once(sakuraGeometry),
   dragon: once((simple, model: THREE.Object3D) => dragonGeometry(model, simple)), pearl: once(pearlGeometry),
   whale: once((simple, model: THREE.Object3D) => whaleGeometry(model, simple)), sea: once(seaGeometry), spray: once(sprayGeometry),
@@ -82,7 +84,13 @@ export const LEGEND_RINGS: Readonly<Record<LegendRingWorld, RingLook>> = {
   },
 };
 
-/** The look of a legendary ring; null for a ring that is only light, and for anything else. */
+const ADMIRAL_RING: RingLook = {
+  reach: 2.04, pose: 14, pictures: [], models: [],
+  build: () => [{ name: 'armada', shape: SHAPES.admiral(), material: admiralMaterial() }],
+};
+
+/** The look of a legendary ring (including earned-only Trophy Road prestige Admiral Halo); null for a ring that is only light. */
 export function legendRingOf(id: string | undefined): RingLook | null {
+  if (id === 'ring-admiral') return ADMIRAL_RING;
   return id !== undefined && isLegendRing(id) ? LEGEND_RINGS[id.slice('ring-'.length) as LegendRingWorld] : null;
 }

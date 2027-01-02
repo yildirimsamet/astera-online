@@ -10,8 +10,8 @@ import { cityGeometry, trafficGeometry } from './sovereignCity.js';
 import { tempestMaterial } from './tempest.js';
 import { eyeMaterial, shellMaterial } from './voideye.js';
 import { EYE, shellGeometry } from './voideyeShell.js';
-import { zenithCoreMaterial, zenithCrownMaterial } from './zenith.js';
-import { zenithCoreGeometry, zenithCrownGeometry } from './zenithCore.js';
+import { zenithCitadelMaterial, zenithHeartMaterial, zenithShaftMaterial, zenithTrafficMaterial } from './zenith.js';
+import { ZENITH_HEART_RADIUS, zenithCitadelGeometry, zenithShaftGeometry, zenithTrafficGeometry } from './zenithCore.js';
 
 export type { LegendWorldId };
 
@@ -50,7 +50,10 @@ const SHAPES = {
   stone: same(stoneGeometry), spires: same(spireGeometry),
   ball: globe(), city: sized(cityGeometry), traffic: sized(trafficGeometry),
   eye: globe(EYE), shell: sized(shellGeometry),
-  zenithCore: sized(zenithCoreGeometry), zenithCrown: sized(zenithCrownGeometry),
+  zenithHeart: globe(ZENITH_HEART_RADIUS),
+  zenithCitadel: sized(zenithCitadelGeometry),
+  zenithShafts: sized(zenithShaftGeometry),
+  zenithTraffic: sized(zenithTrafficGeometry),
 };
 
 /** The pictures arrive in the order they are named. */
@@ -109,11 +112,13 @@ export const LEGEND_LOOKS: Readonly<Record<LegendWorldId, LegendLook>> = {
     ],
   },
   zenith: {
-    reach: 1.65,
+    reach: 1.68,
     pictures: [],
     build: () => [
-      { name: 'core', ...SHAPES.zenithCore(), material: zenithCoreMaterial(), turns: true },
-      { name: 'crown', ...SHAPES.zenithCrown(), material: zenithCrownMaterial(), turns: true },
+      { name: 'heart', ...SHAPES.zenithHeart(), material: zenithHeartMaterial(), turns: false },
+      { name: 'citadel', ...SHAPES.zenithCitadel(), material: zenithCitadelMaterial(), turns: true },
+      { name: 'shafts', ...SHAPES.zenithShafts(), material: zenithShaftMaterial(), turns: true, over: true },
+      { name: 'traffic', ...SHAPES.zenithTraffic(), material: zenithTrafficMaterial(), turns: true, over: true },
     ],
   },
 };

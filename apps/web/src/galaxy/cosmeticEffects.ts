@@ -40,7 +40,7 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
     case 'mach': return { bands: 2, particles: 0, radius: 1.35, motion: 34, colour: '#ffb070', secondary: '#cfe0ff' };
     case 'pulsar': return { bands: 1, particles: 0, radius: 1.35, motion: 35, colour: '#a77bff', secondary: '#f4efff' };
     case 'ion': return { bands: 1, particles: 0, radius: 1.35, motion: 36, colour: '#5aa8ff', secondary: '#dff1ff' };
-    case 'nova': return { bands: 2, particles: 0, radius: 1.35, motion: 39, colour: '#ffd36e', secondary: '#6be0ff' };
+    case 'nova': return { bands: 2, particles: 0, radius: 1.35, motion: 39, colour: '#ffae24', secondary: '#ff3d4e' };
     case 'bastion': return standard(50, '#a3a99f', '#c9cdc6', false);
     case 'meridian': return standard(51, '#8f9fb8', '#d7dee8', false);
     case 'sovereign': return standard(52, '#f4c95d', '#fff1c4');

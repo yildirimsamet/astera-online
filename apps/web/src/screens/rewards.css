@@ -335,7 +335,7 @@ button.rw-plate:active:not(:disabled) .rw-plate__art img { transform: scale(1.06
 .tr-show { height: 244px; }
 .tr-show .ww-show__picks { gap: 4px; }
 .tr-show .ww-show__pick { width: 46px; height: 39px; }
-.tr-show .skin-stage[data-skin='engine-nova'] .skin-stage__live { inset: -42px 8% -12px -18%; }
+.tr-show .skin-stage[data-skin='engine-nova'] .skin-stage__live { inset: -34px 12% 2px 0%; }
 
 .tr-summary {
   display: grid;
