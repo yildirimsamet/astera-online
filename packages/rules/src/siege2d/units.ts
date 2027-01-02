@@ -767,7 +767,8 @@ export function stepSiege(state: SiegeState): void {
   state.tick++;
   const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
   const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
-    && state.pendingCapsules.length === 0 && state.rounds.length === 0 && !state.zones.some((z) => z.boltsLeft > 0)
+    && state.pendingCapsules.length === 0 && state.rounds.length === 0
+    && !state.zones.some((z) => z.boltsLeft > 0) && !state.traps.some((t) => t.fuse !== undefined)
     && !state.units.some((u) => u.alive && u.team === 'ATTACK' && !u.healer);
   if (state.tick >= SIEGE.maxTicks || allDown || spent) state.finished = true;
 }

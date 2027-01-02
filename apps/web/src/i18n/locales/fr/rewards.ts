@@ -46,6 +46,8 @@ export const rewards = {
     owned: 'À toi',
     whereRing: 'Entoure toutes tes planètes',
     whereEngine: 'La flamme des moteurs de toutes tes flottes',
+    whereFlag: 'Équipé par le chef de clan pour toutes les flottes',
+    wherePlanet: 'À revêtir sur n’importe quelle planète, à tout moment',
     wonTitle: 'Nouvelle apparence',
     wornRing: 'Sur toutes tes planètes',
     wornEngine: 'Sur toutes tes flottes',

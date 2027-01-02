@@ -1012,6 +1012,7 @@ export function useVictoryChest(enabled = true) {
     },
     enabled: enabled && baseGame && typeof api.v2VictoryChest === 'function',
     staleTime: 30_000,
+    refetchInterval: (query) => dailyRefetchDelay(query.state.data?.resetsAt, serverNow()),
   });
 }
 

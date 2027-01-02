@@ -23,7 +23,8 @@
   object-fit: contain;
   animation: skin-stage-hover 3.6s ease-in-out infinite;
 }
-.skin-stage[data-skin='engine-titan'] .skin-stage__art { width: 72%; }
+.skin-stage[data-skin='engine-titan'] .skin-stage__art,
+.skin-stage[data-skin='engine-nova'] .skin-stage__art { width: 72%; }
 .skin-stage__live { position: absolute; inset: 0; opacity: 0; transition: opacity var(--gk-settle) linear; }
 /* The shop's stage has its own height; here it takes the bay's. */
 .skin-stage__live [data-cosmetic-stage] { height: 100%; }

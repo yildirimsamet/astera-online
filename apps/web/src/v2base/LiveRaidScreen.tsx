@@ -413,7 +413,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={phase === 'SCOUT' ? { label: t(raid ? 'base2.live.retreat' : 'base2.mock.back'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? (() => {
-              const calm = raid !== null && ((score?.stars ?? 0) >= 1 || (fill !== undefined && fill >= 1));
+              const calm = raid !== null && !quitsEarly(s) && ((score?.stars ?? 0) >= 1 || (fill !== undefined && fill >= 1));
               const alive = tray.reduce((n, c) => n + c.left, 0) + (commanderCard(s)?.left ?? 0);
               return calm
                 ? { label: t('base2.live.evacuate'), ask: true, tone: 'steel' as const, ribbon: t('base2.live.evacuateAsk'),

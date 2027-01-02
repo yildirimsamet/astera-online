@@ -7,7 +7,7 @@ import { keys } from '../api/keys.js';
 import { useClaimVictoryChest, useVictoryChest } from '../api/queries.js';
 import type { VictoryChestRewardView } from '../api/v2Schemas.js';
 import { BayCard, CostLine, Glyph, InfoPeek, POD_ART, ProgressBar } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import { full, percent } from '../lib/format.js';
 import type { RewardGate } from '../lib/rewardGates.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
@@ -28,10 +28,10 @@ import { TrophyRankBadge } from './TrophyRankBadge.js';
   - Why: dedicated 2-column showroom plate prevents any text/art collision and matches DailyQuests + WatchShelf verbatim.
 */
 
-function VictoryChestAdBay({ adGems }: { adGems: number }) {
+function VictoryChestAdBay({ day, adGems }: { day: string; adGems: number }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const slot = useAdSlot('v2.victory_chest', {}, () => {
+  const slot = useAdSlot('v2.victory_chest', { day }, () => {
     void client.invalidateQueries({ queryKey: keys.v2VictoryChest });
   });
   if (!slot.shown) return null;
@@ -200,7 +200,7 @@ export function VictoryChestCard({ onGo }: { onGo?: ((gate: RewardGate) => void)
           )}
         </li>
         {claimedReward && !data.adClaimed && nativeAds.available() && (
-          <VictoryChestAdBay adGems={claimedReward.adGems} />
+          <VictoryChestAdBay day={data.day} adGems={claimedReward.adGems} />
         )}
       </ul>
 
@@ -219,7 +219,7 @@ export function VictoryChestCard({ onGo }: { onGo?: ((gate: RewardGate) => void)
               {data.odds.map((row) => (
                 <li key={row.kind}>
                   <span>{t(`rewards.victoryChest.oddsLabel.${row.kind}`)}</span>
-                  <b className="gk-num">%{String(row.percent)}</b>
+                  <b className="gk-num">{percent(row.percent / 100)}</b>
                 </li>
               ))}
             </ul>

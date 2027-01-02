@@ -139,15 +139,15 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest', () => {
     await insertRaid({ attacker: me, defenderAccountId: foe.id, stars: 0, quit: true });
     await insertRaid({ attacker: foe, defenderAccountId: me.id, stars: 0, quit: true });
 
-    let view = (await me.call('GET', '/api/v2/victory-chest')).json<{ stars: number; state: string; preview: { gems: number; adGems: number }; adClaimed: boolean }>();
+    let view = (await me.call('GET', '/api/v2/victory-chest')).json<{ day: string; stars: number; state: string; preview: { gems: number; adGems: number }; adClaimed: boolean }>();
     expect(view.stars).toBe(0);
     expect(view.state).toBe('locked');
     expect(view.preview.gems).toBe(10);
     expect(view.preview.adGems).toBe(5);
 
     // Ad precondition refuses before chest is opened
-    const preBefore = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, {}, t.clock.now()));
-    expect(preBefore).toBe('AD_TARGET_NOT_ACTIVE');
+    const preBefore = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, { day: view.day }, t.clock.now()));
+    expect(preBefore).toBe('VICTORY_CHEST_LOCKED');
 
     // 2★ real-player raid + 1★ successful home defense (foe got 0★) = 3★!
     await insertRaid({ attacker: me, defenderAccountId: foe.id, stars: 2 });
@@ -175,16 +175,23 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest', () => {
     expect((await t.view(me)).doc.econ.gems).toBe(beforeGems + 30);
 
     // Rewarded ad bonus now passes precondition and pays rank adGems (+5) once
-    const preAfter = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, {}, t.clock.now()));
+    const preAfter = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, { day: view.day }, t.clock.now()));
     expect(preAfter).toBeNull();
 
     const grantedAd = await t.db.transaction((tx) =>
-      AD_HANDLERS['v2.victory_chest'].grant(tx, { accountId: me.id, playerId: null, watchId: 'watch-vc-1' }, {}, t.clock.now()),
+      AD_HANDLERS['v2.victory_chest'].grant(tx, { accountId: me.id, playerId: null, watchId: 'watch-vc-1' }, { day: view.day }, t.clock.now()),
     );
     expect(grantedAd).toEqual({ kind: 'granted', outcome: { kind: 'gems', gems: victoryChestAdGems(1_000) } });
     expect((await t.view(me)).doc.econ.gems).toBe(beforeGems + 30 + 5);
 
-    const preTwice = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, {}, t.clock.now()));
+    // Concurrent or duplicate grant on the same UTC day must void instead of double-paying
+    const duplicateAd = await t.db.transaction((tx) =>
+      AD_HANDLERS['v2.victory_chest'].grant(tx, { accountId: me.id, playerId: null, watchId: 'watch-vc-2' }, { day: view.day }, t.clock.now()),
+    );
+    expect(duplicateAd).toEqual({ kind: 'void', reason: 'AD_ALREADY_CLAIMED' });
+    expect((await t.view(me)).doc.econ.gems).toBe(beforeGems + 30 + 5);
+
+    const preTwice = await t.db.transaction((tx) => AD_HANDLERS['v2.victory_chest'].precondition(tx, { accountId: me.id, playerId: null }, { day: view.day }, t.clock.now()));
     expect(preTwice).toBe('AD_ALREADY_CLAIMED');
 
     // Verify claim row recorded adClaimedAt

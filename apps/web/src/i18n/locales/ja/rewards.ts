@@ -47,6 +47,8 @@ export const rewards = {
     owned: '獲得済み',
     whereRing: 'すべての惑星を囲みます',
     whereEngine: 'すべての艦隊のエンジン炎になります',
+    whereFlag: 'クランリーダーが全メンバーの艦隊に装備できます',
+    wherePlanet: 'どの惑星にも装着でき、いつでも変更できます',
     wonTitle: '新しい外観',
     wornRing: 'すべての惑星に装備しました',
     wornEngine: 'すべての艦隊に装備しました',

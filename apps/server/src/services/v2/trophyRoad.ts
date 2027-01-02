@@ -10,7 +10,7 @@ import {
 } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable } from '../../db/client.js';
-import { v2TrophyRoadClaims } from '../../db/schema.js';
+import { accounts, v2TrophyRoadClaims } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { grantWonCosmetic } from '../cosmetics.js';
 import { GameError } from '../planet.js';
@@ -123,6 +123,10 @@ export async function claimTrophyRoadStop(db: Db, accountId: string, stopTrophie
   if (!stop) throw new GameError('NO_SUCH_TROPHY_STOP', 'No such Trophy Road milestone', 404);
   await settleMyRaids(db, accountId, clock);
   return db.transaction(async (tx) => {
+    // Keep the server-wide lock order (`accounts` before `planets` -> `v2_bases`) when a cosmetic grant may update account equipment.
+    if (stop.cosmeticId) {
+      await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, accountId)).for('update');
+    }
     const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new GameError('NO_PLANET', 'Join a galaxy first', 404);
     if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);

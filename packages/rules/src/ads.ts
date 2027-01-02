@@ -10,6 +10,8 @@
  * can never drift from the ledger it is read from.
  */
 
+import { utcDay } from './dailyQuests.js';
+
 export const AD_HOUR_MS = 3_600_000;
 export const AD_DAY_MS = 86_400_000;
 
@@ -45,13 +47,14 @@ export const AD_COMEBACK_WINDOW_MS = AD_DAY_MS;
 export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus', 'v2.victory_chest'] as const;
 export type AdPlacementId = typeof AD_PLACEMENT_IDS[number];
 
-export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: number; testOnly: boolean }> = {
+export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: number; testOnly: boolean; utcDay?: boolean }> = {
   'test.signal': { perDay: 10, cooldownMs: 0, testOnly: true },
   'v2.shop_gems': { perDay: 3, cooldownMs: 0, testOnly: false },
   'v2.queue_speedup': { perDay: 5, cooldownMs: 0, testOnly: false },
   'v2.collector_boost': { perDay: 2, cooldownMs: 0, testOnly: false },
   'v2.comeback_bonus': { perDay: 5, cooldownMs: 0, testOnly: false },
-  'v2.victory_chest': { perDay: 1, cooldownMs: 0, testOnly: false },
+  // Resets at UTC midnight in lockstep with v2_victory_chest_claims (1/UTC day, no rolling 24h cross-day lockout).
+  'v2.victory_chest': { perDay: 1, cooldownMs: 0, testOnly: false, utcDay: true },
 };
 
 export const isAdPlacementId = (value: string): value is AdPlacementId => AD_PLACEMENT_IDS.some((id) => id === value);
@@ -61,6 +64,7 @@ export interface AdPlacementRule {
   perDay: number;
   cooldownMs: number;
   testOnly: boolean;
+  utcDay?: boolean;
 }
 
 export const adPlacementRule = (id: AdPlacementId): AdPlacementRule => ({ id, ...AD_PLACEMENTS[id] });
@@ -115,7 +119,10 @@ export function adAllowance(
   const day = watches.filter((watch) => now - watch.at < AD_DAY_MS).map((watch) => watch.at);
   const hour = day.filter((at) => now - at < AD_HOUR_MS);
   const mine = placement ? watches.filter((watch) => watch.placement === placement.id) : [];
-  const own = mine.filter((watch) => now - watch.at < AD_DAY_MS).map((watch) => watch.at);
+  const todayUtc = placement?.utcDay ? utcDay(now) : null;
+  const own = todayUtc
+    ? mine.filter((watch) => watch.at >= todayUtc.startMs).map((watch) => watch.at)
+    : mine.filter((watch) => now - watch.at < AD_DAY_MS).map((watch) => watch.at);
   const lastWatchedAt = latest(watches.map((watch) => watch.at));
   const placementLastWatchedAt = latest(mine.map((watch) => watch.at));
   const rights: AdRights = {
@@ -129,7 +136,11 @@ export function adAllowance(
   const releases: Record<AdRefusal, number | null> = {
     DAILY_CAP: capRelease(day, AD_LIMITS.perDay, AD_DAY_MS),
     HOURLY_CAP: capRelease(hour, AD_LIMITS.perHour, AD_HOUR_MS),
-    PLACEMENT_DAILY_CAP: placement ? capRelease(own, placement.perDay, AD_DAY_MS) : null,
+    PLACEMENT_DAILY_CAP: !placement
+      ? null
+      : todayUtc
+        ? (own.length >= placement.perDay ? todayUtc.endMs : null)
+        : capRelease(own, placement.perDay, AD_DAY_MS),
     PLACEMENT_COOLDOWN: placement && placementLastWatchedAt !== null ? placementLastWatchedAt + placement.cooldownMs : null,
     MIN_GAP: !pacing || lastWatchedAt === null ? null : lastWatchedAt + AD_LIMITS.minGapMs,
   };

@@ -4,6 +4,8 @@ import { utcDay } from '@astera/rules';
 import {
   VICTORY_CHEST,
   VICTORY_CHEST_ODDS,
+  commandCenterLevel,
+  grantCommanderXp,
   rollVictoryChest,
   settleDoc,
   trophyRankFor,
@@ -187,7 +189,7 @@ export async function claimVictoryChest(
     }
 
     const nextCommander = settled.commander && rolled.total.commanderXp
-      ? { ...settled.commander, xp: settled.commander.xp + rolled.total.commanderXp }
+      ? grantCommanderXp(settled.commander, commandCenterLevel(settled.econ), rolled.total.commanderXp)
       : settled.commander;
 
     const nextDoc: BaseDoc = {
@@ -216,35 +218,41 @@ export async function claimVictoryChest(
 }
 
 /** Check whether today's Victory Chest ad bonus can be watched right now. */
-export async function victoryChestAdPrecondition(tx: Tx, accountId: string, now: Date): Promise<string | null> {
+export async function victoryChestAdPrecondition(tx: Tx, accountId: string, now: Date, day?: string): Promise<string | null> {
   const today = utcDay(now.getTime()).key;
+  if (day && day !== today) return 'VICTORY_CHEST_LOCKED';
   const [claim] = await tx.select({ adClaimedAt: v2VictoryChestClaims.adClaimedAt })
     .from(v2VictoryChestClaims)
     .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, today)))
     .limit(1);
-  if (!claim) return 'AD_TARGET_NOT_ACTIVE';
+  if (!claim) return 'VICTORY_CHEST_LOCKED';
   if (claim.adClaimedAt !== null) return 'AD_ALREADY_CLAIMED';
   return null;
 }
 
-/** Mark today's Victory Chest ad bonus claimed (if still open) and return the gems to pay. */
+/**
+ * Mark the bound Victory Chest day's ad bonus claimed and return the gems to pay, or `null` if that day was
+ * already claimed (never double-pays even across concurrent tickets or UTC midnight rollovers).
+ */
 export async function victoryChestAdClaimInTx(
   tx: Tx,
   accountId: string,
   trophies: number,
   now: Date,
-): Promise<number> {
-  const today = utcDay(now.getTime()).key;
+  day?: string,
+): Promise<number | null> {
+  const targetDay = day ?? utcDay(now.getTime()).key;
   const [claim] = await tx.select()
     .from(v2VictoryChestClaims)
-    .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, today)))
+    .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, targetDay)))
     .for('update');
-  if (claim?.adClaimedAt === null) {
+  if (claim) {
+    if (claim.adClaimedAt !== null) return null;
     await tx.update(v2VictoryChestClaims)
       .set({ adClaimedAt: now })
-      .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, today)));
+      .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, targetDay)));
     return claim.reward.adGems;
   }
-  // If midnight passed while the ad played, never throw away a watched ad: pay current rank's ad gems.
-  return victoryChestAdGems(trophies);
+  // If a day-bound ticket has no claim row, refuse; if a legacy unbound ticket crossed midnight mid-watch, pay current rank.
+  return day ? null : victoryChestAdGems(trophies);
 }

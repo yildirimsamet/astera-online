@@ -252,7 +252,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       {ended && (() => {
         const fought = battle ? battleResult(battle) : null;
         return (
-          <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: fought?.stars ?? score?.stars ?? 0, percent: fought?.percent ?? score?.percent ?? 0, ...(fought ? { commandCenterDestroyed: fought.commandCenterDestroyed, ccDamagePct: fought.ccDamagePct } : {}) })} trophies={false} mock={onAgain !== undefined}
+          <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: fought ?? score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: fought?.stars ?? score?.stars ?? 0, percent: fought?.percent ?? score?.percent ?? 0, ...(fought ? { commandCenterDestroyed: fought.commandCenterDestroyed, ccDamagePct: fought.ccDamagePct } : {}) })} trophies={false} mock={onAgain !== undefined}
             prize={prize} onAgain={onAgain && (() => { onAgain(live); })}
             fleet={battle && fought ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, fought)) : []} onDone={onDone} />
         );

@@ -7,7 +7,8 @@
 }
 .skin-won__look { position: absolute; inset: 0; }
 /* A ship is long: its stage reaches past the bay, so it is drawn large. */
-.skin-won .skin-stage[data-skin='engine-titan'] .skin-stage__live { inset: -38px -20% -50px; }
+.skin-won .skin-stage[data-skin='engine-titan'] .skin-stage__live,
+.skin-won .skin-stage[data-skin='engine-nova'] .skin-stage__live { inset: -38px -20% -50px; }
 .skin-won .skin-stage__art,
 .skin-won .skin-stage__live { transition: opacity var(--gk-settle) linear, transform 460ms var(--gk-pop); }
 /* Until the lid is off, only the bay and its pad are there. */

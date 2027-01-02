@@ -58,7 +58,7 @@ describe('a craft beside a world', () => {
     expect(outside(at, [1, 0, 0], craft, dressed)).toBeGreaterThan(TARGET.radius * (LEGEND_LOOKS[world].reach - 1 + 0.2));
   });
 
-  it.each(LEGEND_RING_IDS)('holds the ships outside the %s, and closer again to a ring that is only light', (ringId) => {
+  it.each([...LEGEND_RING_IDS, 'ring-admiral'] as const)('holds the ships outside the %s, and closer again to a ring that is only light', (ringId) => {
     const craft = balls({ DART: 10, CITADEL: 4 });
     const at = (dressed: PlanetNode) => clearanceOf(pathWorlds(thread().path!, [HOME, dressed]), craft)(threadPosition(thread().path!, 100_000, legStandoff(thread(), nodes)));
     const ringed: PlanetNode = { ...TARGET, ringId };

@@ -41,6 +41,7 @@ export function SkinPreview({
   className = 'h-72',
   phaseOffset,
   still = false,
+  asleep = false,
   onReady,
 }: {
   skinId: string;
@@ -51,6 +52,8 @@ export function SkinPreview({
   phaseOffset?: number;
   /** Capture a fixed, fully rendered frame for a selection card. */
   still?: boolean;
+  /** Out of sight: stops rendering frames until back in the viewport. */
+  asleep?: boolean;
   /** Called once the live 3D planet has painted its first frame. */
   onReady?: () => void;
 }) {
@@ -72,7 +75,7 @@ export function SkinPreview({
         dark card over the store's nebula and aura (seen on the page). The glow is the page's.
         Set back a little, so the orbit and the aura read round the world, not behind it.
       */}
-      <Canvas className="relative z-10" camera={{ position: [0, 0, START_DISTANCE], fov: 42 }} dpr={[1, 1.5]} resize={{ offsetSize: true, scroll: false }} gl={{ antialias: true, alpha: true }}>
+      <Canvas className="relative z-10" camera={{ position: [0, 0, START_DISTANCE], fov: 42 }} dpr={[1, 1.5]} frameloop={asleep ? 'never' : 'always'} resize={{ offsetSize: true, scroll: false }} gl={{ antialias: true, alpha: true }}>
         <StandBack distance={START_DISTANCES[skinId] ?? START_DISTANCE} />
         <ambientLight intensity={1.3} />
         <directionalLight position={[3, 4, 5]} intensity={3.2} color="#ffffff" />

@@ -17,7 +17,7 @@ export function hashSiege(state: SiegeState): string {
   for (const u of state.units) { bits(u.x); bits(u.y); bits(u.hp); mix(u.alive ? 1 : 0); }
   for (const b of state.buildings) { bits(b.hp); mix(b.alive ? 1 : 0); }
   for (let i = 0; i < state.walls.length; i++) if (state.wallMaxHp[i]! > 0) bits(state.walls[i]!);
-  for (const t of state.traps) { mix(t.armed ? 1 : 0); if (t.fuse !== undefined) mix(t.fuse); }
+  for (const t of state.traps) { mix(t.armed ? 1 : 0); if (t.fuse !== undefined) { mix(t.idx); mix(t.fuse); } }
   for (const z of state.zones) {
     mix(z.id); mix(CAPSULE_CODE[z.capsule]); bits(z.x); bits(z.y); mix(z.endTick); mix(z.boltsLeft); mix(z.nextBoltTick);
   }

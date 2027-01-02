@@ -28,8 +28,8 @@ export const SKIN_COLLECTION_IDS = ['legendary', 'elemental', 'country'] as cons
 
 /** The rings' own kinds (owner 2026-12-25): bodies, lights of the sky, and ice, crystal and fire. */
 export const RING_COLLECTIONS = {
-  legendary: { ids: LEGEND_RING_IDS, nameKey: 'skins.legendaryRings' },
-  star: { ids: ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-nebula', 'ring-envoy', 'ring-admiral'], nameKey: 'skins.starRings' },
+  legendary: { ids: [...LEGEND_RING_IDS, 'ring-admiral'] as const, nameKey: 'skins.legendaryRings' },
+  star: { ids: ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-nebula', 'ring-envoy'], nameKey: 'skins.starRings' },
   elemental: { ids: ['ring-inferno', 'ring-saturn', 'ring-prism'], nameKey: 'skins.elementalRings' },
 } as const;
 export const RING_COLLECTION_IDS = ['legendary', 'star', 'elemental'] as const satisfies readonly (keyof typeof RING_COLLECTIONS)[];

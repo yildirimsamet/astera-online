@@ -31,8 +31,8 @@ const PLUME_LENGTH: Partial<Record<CosmeticStyle, number>> = { titan: 1.85, sing
 /** UV.x wraps the nozzle; UV.y runs from nozzle to tail. No exposed card edges. */
 export function createPlumeGeometry(style: CosmeticStyle = 'aurora'): BufferGeometry {
   const positions: number[] = [], uv: number[] = [], opacity: number[] = [], indices: number[] = [];
-  const rings = style === 'titan' ? 20 : style === 'nova' ? 44 : 32;
-  const sides = style === 'titan' ? 10 : style === 'nova' ? 16 : 12;
+  const rings = style === 'titan' ? 20 : style === 'nova' ? 26 : 32;
+  const sides = style === 'titan' ? 10 : 12;
   for (const shell of [0, 1]) {
     const offset = positions.length / 3;
     for (let ring = 0; ring <= rings; ring++) {
@@ -52,7 +52,7 @@ export function createPlumeGeometry(style: CosmeticStyle = 'aurora'): BufferGeom
   if (style === 'nova') {
     // 3 sculpted supernova shock-wave corona rings encircling the lance (UV.x in 3.0..3.95, safely below Tempest's >=4.0).
     const length = PLUME_LENGTH.nova ?? 2.65;
-    const haloSegs = 28;
+    const haloSegs = 24;
     const shockRings = [
       { t: 0.16, rIn: 0.11, rOut: 0.30 },
       { t: 0.39, rIn: 0.13, rOut: 0.34 },

@@ -464,11 +464,12 @@ describe('v2 player events stay narrow', () => {
     // A day's job pays by what stands on the base, and one taken on a second device says so with this kind (owner 2026-12-26).
     // The post's day is over: its gems, or the news that it is gone (owner 2026-12-25).
     expect(readsForPlayerEvent('battle_share', true)).toEqual([keys.battleShare, keys.notifications]);
-    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests]);
+    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests, keys.v2TrophyRoad, keys.v2VictoryChest]);
     expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
   });
 });
 
-it('rereads the ad status, and only that, when a watched ad was settled', () => {
+it('rereads the ad status (and Victory Chest on v2) when a watched ad was settled', () => {
   expect(readsForPrivateEvent('private:ad')).toEqual([keys.ads]);
+  expect(readsForPrivateEvent('private:ad', true)).toEqual([keys.ads, keys.v2VictoryChest]);
 });

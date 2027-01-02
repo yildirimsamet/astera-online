@@ -47,6 +47,8 @@ export const rewards = {
     owned: 'Yours',
     whereRing: 'Shows around all your planets',
     whereEngine: 'The engine flame of all your fleets',
+    whereFlag: 'Equipped by the clan leader for all member fleets',
+    wherePlanet: 'Wear on any planet, swap whenever you like',
     wonTitle: 'New look',
     wornRing: 'On all your planets now',
     wornEngine: 'On all your fleets now',

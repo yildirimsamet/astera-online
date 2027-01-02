@@ -136,3 +136,32 @@ describe('the cherry wreath', () => {
     expect(material.vertexShader).not.toMatch(/uTime \* \([^)]*\bg\b/);
   });
 });
+
+describe('Trophy Road exclusive 3D Admiral Halo (ring-admiral)', () => {
+  it('meets every LegendRing geometry, bounds, greyscale, and centroid varying invariant', () => {
+    const admiral = legendRingOf('ring-admiral');
+    expect(admiral).not.toBeNull();
+    const parts = admiral!.build([], []);
+    expect(sum(parts, 'full')).toBeLessThanOrEqual(36_000);
+    expect(sum(parts, 'low')).toBeLessThanOrEqual(9_000);
+    expect(sum(parts, 'low')).toBeLessThan(sum(parts, 'full') / 2);
+    expect(admiral!.reach).toBeGreaterThan(1.5);
+    expect(admiral!.reach).toBeLessThan(2.2);
+    for (const part of parts) {
+      expect(part.shape.full.boundingSphere?.radius).toBeGreaterThanOrEqual(admiral!.reach);
+      for (const tier of ['full', 'low'] as const) {
+        for (const [name, attr] of Object.entries(part.shape[tier].attributes)) {
+          expect((attr.array as Float32Array).every(Number.isFinite), `${tier} ${name}`).toBe(true);
+        }
+      }
+      for (const shader of [part.material.vertexShader, part.material.fragmentShader]) {
+        expect(shader.match(/\bvarying\b/g)?.length).toBeGreaterThan(0);
+        expect(shader).not.toMatch(/(?<!centroid )\bvarying\b/);
+      }
+      const compiled = { uniforms: {}, vertexShader: '', fragmentShader: part.material.fragmentShader };
+      greyUnseenMaterial(part.material);
+      part.material.onBeforeCompile(compiled as never, null as never);
+      expect(compiled.fragmentShader).toContain('unseenLuma');
+    }
+  });
+});

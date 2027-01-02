@@ -18,7 +18,7 @@ export const WELCOME_SKINS = {
   /** Trophy Road exclusive prestige cosmetics (never sold for money or gems). */
   'flag-apex': {
     category: 'FLAG', art: '/assets/images/cosmetics/cutout/flag-apex.webp',
-    name: 'skins.productflag-apex', where: 'skins.scopeFLAG', worn: 'rewards.welcome.wornFlag',
+    name: 'skins.productflag-apex', where: 'rewards.welcome.whereFlag', worn: 'rewards.welcome.wornFlag',
   },
   'engine-nova': {
     category: 'ENGINE', art: '/assets/images/cosmetics/cutout/engine-nova.webp',
@@ -30,7 +30,7 @@ export const WELCOME_SKINS = {
   },
   'planet-zenith': {
     category: 'PLANET', art: '/assets/images/cosmetics/cutout/planet-zenith.webp',
-    name: 'skins.zenith', where: 'skins.intro', worn: 'rewards.welcome.wornPlanet',
+    name: 'skins.zenith', where: 'rewards.welcome.wherePlanet', worn: 'rewards.welcome.wornPlanet',
   },
 } as const satisfies Partial<Record<CosmeticId, { category: 'RING' | 'ENGINE' | 'FLAG' | 'PLANET'; art: string; name: string; where: string; worn: string }>>;
 

@@ -101,7 +101,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       [['mortar-1', 18, 16], ['mortar-2', 24, 26], ['thorn-1', 24, 16], ['bastion-1', 16, 21], ['bastion-2', 26, 21], ['harpoon-1', 18, 26], ['harpoon-2', 21, 15]])),
     held: [hangar(1, ['SWARM', 1, 2])], formation: 'STANDARD',
     ships: [loan('SHIELD', 4), loan('COLOSSUS', 3), loan('BOMBER', 5, 3, 'POWER_CORE'), loan('LANCER', 4, 3, 'POWER_CORE'), loan('EMP', 3, 3, 'POWER_CORE'), loan('REPAIR', 4)],
-    capsules: { BREAKER: 2, SMOKE: 1, MEND: 1 },
+    capsules: { PLASMA: 2, SMOKE: 1, MEND: 1 },
   }),
   /** Few guns, a trap on every way in. */
   MINEFIELD: () => ({
@@ -131,7 +131,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       loan('BULWARK', 5, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('GUARDIAN', 4, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('SNIPER', 5, 3, 'POWER_CORE', 'FRACTURE_AMP'),
       loan('HOOK', 3, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('VORTEX', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('EMP', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'),
     ],
-    capsules: { RAGE: 1, MEND: 1, BREAKER: 1 },
+    capsules: { RAGE: 1, MEND: 1, PLASMA: 1 },
   }),
   /** Most guns on the east side: where to land is half the plan. */
   BACK_DOOR: () => ({
@@ -169,7 +169,7 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       [['arc_pylon-1', 13, 21], ['arc_pylon-2', 29, 21]])),
     held: [hangar(1, ['HUNTER', 2, 1]), hangar(2, ['ASSASSIN', 1, 1])], formation: 'STANDARD',
     ships: [loan('SHIELD', 5), loan('HOOK', 2), loan('SNIPER', 5, 3, 'POWER_CORE'), loan('BOMBER', 5, 1, 'POWER_CORE'), loan('EMP', 3, 3, 'POWER_CORE'), loan('REPAIR', 5)],
-    capsules: { SMOKE: 1, BREAKER: 1, MEND: 1 },
+    capsules: { SMOKE: 1, PLASMA: 1, MEND: 1 },
   }),
   /** Two halves with the Command Center between them: the clock runs for both. */
   TWIN_FORTS: () => ({
@@ -196,6 +196,6 @@ export const CHALLENGE_BASES: Readonly<Record<ChallengeId, () => Base>> = {
       loan('SHIELD', 5, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('BOMBER', 5, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('ASSASSIN', 3, 2, 'POWER_CORE', 'REINFORCED_HULL'),
       loan('LANCER', 3, 3, 'REINFORCED_HULL', 'POWER_CORE'), loan('EMP', 3, 3, 'POWER_CORE', 'REINFORCED_HULL'), loan('REPAIR', 5, 3, 'REINFORCED_HULL'),
     ],
-    capsules: { BREAKER: 1, MEND: 1, RAGE: 1 },
+    capsules: { PLASMA: 1, MEND: 1, RAGE: 1 },
   }),
 };

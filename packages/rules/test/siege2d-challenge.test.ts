@@ -110,14 +110,15 @@ describe('what a week holds', () => {
    * 2026-12-26 (engine v5.0): twelve bases lend a Hook, a Mirror or a Colossus, and those that missed a rule were tuned again.
    * 2026-12-30 (engine v5.3): seven bases tuned again, none of them GUN_LINE, whose week runs until 2027-01-04 06:00 UTC. SWARM_NEST,
    * the next, is one of them: v5.3 is released as its week opens.
+   * 2027-01-02 (engine v5.4): hidden BREAKER replaced with PLASMA in four future weeks (BUNKER, LAST_STAND, HIDDEN_FIRE, STORM_EYE).
    */
   it('is the same battle as when it was measured', () => {
     const print = (setup: ChallengeSetup): string => createHash('sha256').update(JSON.stringify(setup)).digest('hex').slice(0, 16);
     expect(Object.fromEntries(setups.map((s) => [s.id, print(s)]))).toEqual({
       OPEN_GATE: '0403e55eea04075e', GUN_LINE: '0e08cb0770be463a', SWARM_NEST: 'a4f2d5f163cc9ca2', IRON_WALL: 'c6e83d8c4e641ab2',
-      BUNKER: 'd2081acc30cbfce0', MINEFIELD: 'f2b3858cd58adeac', WIDE_CITY: 'c721d5d4ff49af40', LAST_STAND: '368528947f9db274',
+      BUNKER: '1c6448f3602a7a0b', MINEFIELD: 'f2b3858cd58adeac', WIDE_CITY: 'c721d5d4ff49af40', LAST_STAND: 'e5a10fe7fc5dff08',
       BACK_DOOR: 'f5036f91c6a116e4', SHELL_STORM: 'dbfab2c86514ffc4', LIGHT_FLEET: 'f9bf8d1574338754', UNDER_DOMES: '843327b822771eb4',
-      HIDDEN_FIRE: 'a426e2fd0d4af4cd', TWIN_FORTS: 'fedd4c92112c984e', NIGHT_WATCH: 'c0b56c16ce7e9ca4', STORM_EYE: '38f62fd6a72c7b0c',
+      HIDDEN_FIRE: 'f8a689ebf71e06bb', TWIN_FORTS: 'fedd4c92112c984e', NIGHT_WATCH: 'c0b56c16ce7e9ca4', STORM_EYE: '22cb4fb0bf6b17d7',
     });
   });
 });

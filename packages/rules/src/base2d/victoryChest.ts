@@ -1,6 +1,7 @@
 import { seededFrom } from '../rng.js';
 import { cargoHold } from './asteraBuildings.js';
 import { CAPSULES, VISIBLE_LAB_CAPSULES, type CapsuleCounts, type CapsuleType } from './capsules.js';
+import { maxCommanderLevel, xpForNextCommanderLevel } from './commander.js';
 import { standingLevels } from './daily.js';
 import type { BaseDoc } from './doc.js';
 import { commandCenterLevel } from './settle.js';
@@ -177,7 +178,11 @@ export function rollVictoryChest(
   }
 
   if (picked === 'COMMANDER_XP') {
-    if (!doc.commander) {
+    const km = commandCenterLevel(doc.econ);
+    const canGainXp = doc.commander !== undefined
+      && doc.commander.level < maxCommanderLevel(km)
+      && doc.commander.xp < xpForNextCommanderLevel(doc.commander.level);
+    if (!canGainXp) {
       return {
         base,
         surprise: { kind: 'GEM_POUCH', gems: base.gems },

@@ -26,9 +26,9 @@ export type UnknownSignalOutcome =
 const OUTCOMES = ['RESOURCES', 'ENERGY', 'DERELICT', 'PIRATES', 'SKIN'] as const;
 const SKIN_CATEGORIES = ['FLAG', 'PLANET_ELEMENT', 'RING'] as const;
 const SKIN_POOLS = {
-  FLAG: COSMETICS.filter(item => item.category === 'FLAG' && !item.free).map(item => item.id),
+  FLAG: COSMETICS.filter(item => item.category === 'FLAG' && !item.free && !item.retired).map(item => item.id),
   PLANET_ELEMENT: COSMETICS.filter(item => UNKNOWN_SIGNAL.planetElementSkins.some(id => id === item.id)).map(item => item.id),
-  RING: COSMETICS.filter(item => item.category === 'RING' && !isLegendRing(item.id)).map(item => item.id),
+  RING: COSMETICS.filter(item => item.category === 'RING' && !isLegendRing(item.id) && !item.retired).map(item => item.id),
 };
 const DERELICT_HULLS = MOBILE_HULLS.filter(id => {
   const hull = HULLS[id];

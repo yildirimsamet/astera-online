@@ -225,7 +225,8 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
     expect(picks[3]!).toHaveAttribute('aria-pressed', 'true');
 
     const path = within(road).getByRole('list', { name: 'Kupa Yolu' });
-    expect(Number(path.style.getPropertyValue('--reach'))).toBeGreaterThan(0);
+    const filledSegs = [...path.querySelectorAll<HTMLElement>('.tr-path__seg')].filter((el) => Number(el.style.getPropertyValue('--fill')) > 0);
+    expect(filledSegs.length).toBeGreaterThan(0);
     expect(within(path).getAllByRole('listitem')).toHaveLength(10);
 
     // Stop 500 is claimable via peakTrophies=520 even though current trophies dropped to 420.

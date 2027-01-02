@@ -68,7 +68,8 @@ export function RewardsScreen({ commander, onGo, initialTab }: {
         ? 'friends'
         : 'today';
   // Once everything is read the room stays: taking what waited in it must not move the player to another.
-  if (picked === undefined && ![daily, goalsRead, welcome, invites].some((read) => read.isLoading)) setPicked(best);
+  const waitingReads = [daily, goalsRead, welcome, invites, ...(game !== null ? [trophyRoad, victoryChest] : [])];
+  if (picked === undefined && !waitingReads.some((read) => read.isLoading)) setPicked(best);
 
   const rooms = [
     { id: 'today' as const, label: t('rewards.tabs.today'), img: artIconSrc('hud-daily'), badge: jobsWaiting },

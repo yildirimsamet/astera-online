@@ -5,7 +5,6 @@ import { ApiError } from '../api/client.js';
 import { useClaimTrophyStop, useTrophyRoad } from '../api/queries.js';
 import type { TrophyRoadClaimed, TrophyRoadView } from '../api/v2Schemas.js';
 import { Banner, CostLine, GameButton, Glyph, InfoPeek, POD_ART } from '../game-ui/index.js';
-import { trackReach } from '../game-ui/RewardTrack.js';
 import { compact, full } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
@@ -110,12 +109,13 @@ export function TrophyRoadScreen() {
   const prestigeEntries: PrestigeEntry[] = data.stops.flatMap((stop) =>
     isWelcomeSkin(stop.cosmeticId) ? [{ trophies: stop.trophies, skinId: stop.cosmeticId, state: stop.state }] : [],
   );
-  const reach = trackReach(data.stops.map((s) => s.trophies), data.peakTrophies);
 
   const take = (stop: number) => {
+    if (claim.isPending) return;
     claim.mutate(stop, {
       onSuccess: (res) => {
-        playSound(res.granted.cosmeticId ? 'rankup' : 'unseal');
+        // SkinReveal plays its own `rankup` fanfare on reveal; keep the immediate tap sound to `unseal`.
+        playSound('unseal');
         haptic('thunk');
         if (isWelcomeSkin(res.granted.cosmeticId)) {
           setRevealSkin({ id: res.granted.cosmeticId, granted: res.granted });
@@ -139,7 +139,6 @@ export function TrophyRoadScreen() {
       <ol
         className="tr-path"
         aria-label={t('rewards.trophyRoad.title')}
-        style={{ '--reach': reach } as CSSProperties}
       >
         {data.stops.map((stop, idx) => {
           const ready = stop.state === 'claimable';
@@ -156,7 +155,7 @@ export function TrophyRoadScreen() {
           const look = skinId ? 'var(--gk-gold)' : stop.rank ? 'var(--gk-self)' : 'var(--gk-info)';
           const skinName = skinId ? t(WELCOME_SKINS[skinId].name) : null;
           const rankName = stop.rank ? t(`rewards.trophyRoad.ranks.${stop.rank}`) : null;
-          const spoken = `${full(stop.trophies)} · ${skinName ?? rankName ?? full(stop.trophies)} · ${t(ready ? 'rewards.claim' : taken ? 'rewards.claimed' : 'rewards.locked')}`;
+          const spoken = [full(stop.trophies), skinName ?? rankName, t(ready ? 'rewards.claim' : taken ? 'rewards.claimed' : 'rewards.locked')].filter(Boolean).join(' · ');
 
           // Exact per-segment rail fill so connectors align pixel-perfectly to every diamond center with zero drift.
           const prevStop = idx > 0 ? data.stops[idx - 1] : undefined;
@@ -229,7 +228,7 @@ export function TrophyRoadScreen() {
                     data-tone={tone}
                     style={plateStyle}
                     aria-label={spoken}
-                    disabled={claim.isPending && !isTaking}
+                    disabled={claim.isPending}
                     {...(isTaking ? { 'aria-busy': true } : {})}
                     onClick={() => { take(stop.trophies); }}
                   >

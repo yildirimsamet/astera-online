@@ -593,7 +593,8 @@ export const novaPlumeFragment = `
       float around = vUv.x * TAU;
       float n1 = fbm(rim(around, 1.7) + vec2(along * 6.5 - uTime * 9.5, along * 2.2));
       float n2 = noise21(rim(around, 3.6) + vec2(along * 14.0 - uTime * 15.0, 4.0));
-      float helix = pow(.5 + .5 * sin(around * 3.0 + along * 14.0 - uTime * 8.5), 2.0);
+      float h = .5 + .5 * sin(around * 3.0 + along * 14.0 - uTime * 8.5);
+      float helix = h * h;
       float shock = pow(max(0.0, .5 + .5 * cos(along * TAU * 4.0 - .5)), 5.0) * (1.0 - smoothstep(.08, .85, along));
       // Elongated streaking solar sparks (stretched along exhaust axis, never polka dots)
       vec2 streakUv = vec2(vUv.x * 22.0, along * 9.5 - uTime * 4.8);

@@ -33,7 +33,7 @@ export function SkinStage({ id, live = true }: { id: WelcomeSkinId; live?: boole
           <Suspense fallback={null}>
             <div className="skin-stage__live">
               {WELCOME_SKINS[id].category === 'PLANET'
-                ? <SkinPreview skinId={id} status="NORMAL" className="h-full" onReady={markDrawn} />
+                ? <SkinPreview skinId={id} status="NORMAL" className="h-full" asleep={asleep} onReady={markDrawn} />
                 : <CosmeticPreview id={id} asleep={asleep} onReady={markDrawn} />}
             </div>
           </Suspense>

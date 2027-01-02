@@ -193,7 +193,7 @@ function turkish(): SiteArticle[] {
         `${w.ships.MIRROR} yalnız önünü korur. Ona yandan gel veya patlayan vuruş kullan.`,
         `${w.ships.LANCER} atışı geçtiği her gövdede yarıya iner. Öne dayanıklı gemi koymak arkadakileri korur.`)),
       rule('tr', 'trophies'),
-      section('capsules', 'Savaş kapsülleri', p('Kapsülü savaş alanında istediğin yere bırakırsın.'), { kind: 'table', caption: 'Kapsüller', columns: ['Kapsül', 'Etkisi'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [kapsul[id].name, fill(kapsul[id].effect)]).concat([[kapsul.BREAKER.name, kapsul.BREAKER.effectNoWalls]]) }),
+      section('capsules', 'Savaş kapsülleri', p('Kapsülü savaş alanında istediğin yere bırakırsın.'), { kind: 'table', caption: 'Kapsüller', columns: ['Kapsül', 'Etkisi'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [kapsul[id].name, fill(kapsul[id].effect)]) }),
     ] },
     { slug: 'loot', image: model('ALLOY_STORAGE'), title: 'Ganimet', description: 'Bir saldırı ne kadar kaynak alabilir, neye bağlıdır ve kendi kaynağını nasıl korursun?', sections: [
       rule('tr', 'loot'),
@@ -325,7 +325,7 @@ function english(): SiteArticle[] {
         `The ${w.ships.MIRROR} guards only its front. Come from the side, or use blows that burst.`,
         `A ${w.ships.LANCER}'s shot halves with each hull it passes. A tough ship in front covers the ones behind it.`)),
       rule('en', 'trophies'),
-      section('capsules', 'Battle capsules', p('You drop a capsule anywhere you like on the battlefield.'), { kind: 'table', caption: 'Capsules', columns: ['Capsule', 'Effect'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [capsule[id].name, fill(capsule[id].effect)]).concat([[capsule.BREAKER.name, capsule.BREAKER.effectNoWalls]]) }),
+      section('capsules', 'Battle capsules', p('You drop a capsule anywhere you like on the battlefield.'), { kind: 'table', caption: 'Capsules', columns: ['Capsule', 'Effect'], rows: (['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'SMOKE', 'FIELD_MEND'] as const).map((id) => [capsule[id].name, fill(capsule[id].effect)]) }),
     ] },
     { slug: 'loot', image: model('ALLOY_STORAGE'), title: 'Loot', description: 'How much an attack can take, what it depends on and how to keep your own resources safe.', sections: [
       rule('en', 'loot'),

@@ -10210,7 +10210,8 @@ button.gk-probe__head:active {
 .gk-lb__world {
   white-space: nowrap;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--gk-t-floor);
   color: var(--gk-ink-2);
 }

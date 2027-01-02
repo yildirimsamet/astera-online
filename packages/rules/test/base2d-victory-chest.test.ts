@@ -93,4 +93,14 @@ describe('Daily PvP Victory Chest rules (2.2b)', () => {
     }
     expect([...seenLate].sort()).toEqual(['CAPSULES', 'COMMANDER_XP', 'EXTRA_RESOURCES', 'GEM_POUCH', 'JACKPOT']);
   });
+
+  it('falls back from COMMANDER_XP to GEM_POUCH when the Commander is already at max level or XP cap', () => {
+    const baseDoc = docAt(4, 2, 0, true);
+    const maxedDoc = { ...baseDoc, commander: { ...baseDoc.commander!, level: 3, xp: 0 } };
+    const cappedDoc = { ...baseDoc, commander: { ...baseDoc.commander!, level: 1, xp: 9_999 } };
+    for (let i = 0; i < 300; i++) {
+      expect(rollVictoryChest(`max:${String(i)}`, maxedDoc, 500, 0).surprise.kind).not.toBe('COMMANDER_XP');
+      expect(rollVictoryChest(`cap:${String(i)}`, cappedDoc, 500, 0).surprise.kind).not.toBe('COMMANDER_XP');
+    }
+  });
 });

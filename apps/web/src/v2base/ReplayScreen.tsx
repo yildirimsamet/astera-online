@@ -14,7 +14,7 @@ import { endBattle, type LiveRaid } from './liveRaid.js';
 import { replayAgain, replayOf } from './replay.js';
 import { leavingOf, useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { MEYDAN, battleResult, fieldToWorld } from '@astera/rules/siege2d';
 import { BattleBanners } from './battleMoments.js';
 import { useBattleShot, useLiftoffShot } from './battleShot.js';
 import { battleForce, fieldFrame, raidPose } from './battleView.js';
@@ -22,7 +22,7 @@ import type { Focus } from './CameraRig.js';
 import type { SideSkins } from './Hulls.js';
 import { momentWords } from './momentWords.js';
 import { landOf } from './motherShip.js';
-import { attackWon } from './outcome.js';
+import { attackWon, outcomeOf, starFillsOf } from './outcome.js';
 import { findMoment, momentFrame, openMoment, slowAt, underMark, type Moment, type Team } from './replayMoment.js';
 import { ScenePending } from './sceneReady.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
@@ -49,7 +49,7 @@ export interface ReplayBattle {
   make: () => LiveRaid | null;
   /** The tick it was really over at (it may have been given up); null: not known, or still being fought. */
   end: number | null;
-  result: { stars?: number | undefined; percent?: number | undefined; won?: boolean | undefined } | null;
+  result: { stars?: number | undefined; percent?: number | undefined; won?: boolean | undefined; commandCenterDestroyed?: boolean | undefined; ccDamagePct?: number | undefined } | null;
   target?: string | undefined;
   skins?: RaidSkins | SideSkins | undefined;
 }
@@ -215,13 +215,23 @@ export function ReplayStage({ battle: given, from, viewer, clanFlag = null, home
         </>
       )}
       {run && !held && <BattleBanners key={run.n} opening={null} score={score} />}
-      {(held || old) && (
-        <BattleResult tone={(r ? attackWon(r) : stars > 0) ? 'win' : 'loss'} title={t('base2.log.replay')}
-          {...(pirates ? {} : { stars, starsLabel: t('base2.live.starsOf', { stars }) })}
-          detail={[given.target, pirates ? t(attackWon(r) ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') : t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })].filter(Boolean).join(' · ')} rows={[]}
-          {...(old ? { note: t('base2.log.oldEngine') } : {})}
-          action={{ label: home, onPress: onClose }} />
-      )}
+      {(held || old) && (() => {
+        const fought = battle ? battleResult(battle) : null;
+        const pct = r?.percent ?? score?.percent ?? 0;
+        const fills = starFillsOf(outcomeOf({
+          stars,
+          percent: pct,
+          commandCenterDestroyed: r?.commandCenterDestroyed ?? fought?.commandCenterDestroyed,
+          ccDamagePct: r?.ccDamagePct ?? fought?.ccDamagePct,
+        }));
+        return (
+          <BattleResult tone={(r ? attackWon(r) : stars > 0) ? 'win' : 'loss'} title={t('base2.log.replay')}
+            {...(pirates ? {} : { stars, starFills: fills, starsLabel: t('base2.live.starsOf', { stars }) })}
+            detail={[given.target, pirates ? t(attackWon(r) ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') : t('base2.live.destroyed', { percent: pct })].filter(Boolean).join(' · ')} rows={[]}
+            {...(old ? { note: t('base2.log.oldEngine') } : {})}
+            action={{ label: home, onPress: onClose }} />
+        );
+      })()}
     </div>
   );
 }

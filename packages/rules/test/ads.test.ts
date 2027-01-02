@@ -124,4 +124,20 @@ describe('ad allowance — the owner caps of 2026-11-10', () => {
     expect(AD_QUEUE_SPEEDUP_MIN_REMAINING_MS).toBe(60_000);
     expect(AD_QUEUE_SPEEDUP_FALLBACK_GEMS).toBe(3);
   });
+
+  it('resets UTC-day placements (v2.victory_chest) at UTC midnight instead of locking out next morning', () => {
+    const chestRule: AdPlacementRule = { id: 'v2.victory_chest', ...AD_PLACEMENTS['v2.victory_chest'] };
+    const day1Late = Date.UTC(2027, 0, 2, 22, 0, 0);
+    const day1AlmostMidnight = Date.UTC(2027, 0, 2, 23, 30, 0);
+    const day2Midnight = Date.UTC(2027, 0, 3, 0, 0, 0);
+    const day2Morning = Date.UTC(2027, 0, 3, 9, 0, 0);
+    const watch: AdWatch = { placement: 'v2.victory_chest', at: day1Late };
+    expect(adAllowance([watch], chestRule, day1AlmostMidnight)).toMatchObject({
+      ok: false, reason: 'PLACEMENT_DAILY_CAP', retryAt: day2Midnight, placementDayLeft: 0,
+    });
+    // Next morning (11h later, new UTC day) is open again while global 24h account cap still counts the watch.
+    expect(adAllowance([watch], chestRule, day2Morning)).toMatchObject({
+      ok: true, placementDayLeft: 1, dayLeft: 9,
+    });
+  });
 });

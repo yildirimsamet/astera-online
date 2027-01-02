@@ -111,9 +111,17 @@ interface Siege {
   traps: readonly Pick<SiegeState['traps'][number], 'id' | 'type'>[];
   events?: readonly SiegeEvent[];
 }
-export interface SiegeBefore { alive: readonly boolean[]; down: readonly number[] }
+export interface SiegeBefore {
+  alive: readonly boolean[];
+  down: readonly number[];
+  mends: readonly (Siege['units'][number]['mends'])[];
+}
 /** What a step of the siege changes that tells its losses, taken before the step. */
-export const siegeBefore = (s: Siege): SiegeBefore => ({ alive: s.units.map((u) => u.alive), down: s.units.map((u) => u.down) });
+export const siegeBefore = (s: Siege): SiegeBefore => ({
+  alive: s.units.map((u) => u.alive),
+  down: s.units.map((u) => u.down),
+  mends: s.units.map((u) => u.mends),
+});
 
 /** Adds `n` to one of a siege ship's type's deeds. */
 function creditUnit(t: FieldTally, u: Siege['units'][number] | undefined, key: keyof Deeds, n: number): void {
@@ -125,7 +133,8 @@ function creditUnit(t: FieldTally, u: Siege['units'][number] | undefined, key: k
 /** Counts losses, barrier breaks, healing and Phase 2 siege events (HIT/BLOCK/SHRAPNEL) so reports work even without a home fleet. */
 export function tallySiege(t: FieldTally, tick: number, was: SiegeBefore, s: Siege): void {
   for (const u of s.units) {
-    if (u.mends && u.mends.length > 0) {
+    // `u.mends` persists on the healer unit across idle ticks; credit only when `actHealer` writes a fresh array this tick.
+    if (u.mends && u.mends.length > 0 && u.mends !== was.mends[u.idx]) {
       let healed = 0;
       for (const m of u.mends) healed += m.amount;
       creditUnit(t, u, 'healed', healed);

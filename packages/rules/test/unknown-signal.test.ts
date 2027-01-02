@@ -8,10 +8,10 @@ import {
 
 const ORIGIN = { x: 0, y: 0, z: 0 };
 const legendRings: readonly string[] = LEGEND_RING_IDS;
-/** A legendary ring is only bought: it falls from no signal, as no legendary world does. */
+/** A legendary or retired/exclusive cosmetic never drops from a random unknown signal. */
 const eligibleSkins = COSMETICS.filter(item =>
-  (item.category === 'FLAG' && !item.free)
-  || (item.category === 'RING' && !legendRings.includes(item.id))
+  (item.category === 'FLAG' && !item.free && !item.retired)
+  || (item.category === 'RING' && !legendRings.includes(item.id) && !item.retired)
   || ['planet-lava', 'planet-ice', 'planet-desert', 'planet-toxic'].includes(item.id));
 const ownedPool = eligibleSkins.map(item => item.id);
 

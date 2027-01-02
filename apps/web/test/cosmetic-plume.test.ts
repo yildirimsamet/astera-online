@@ -95,3 +95,21 @@ it('gives Mach shock pinches, Pulsar a short teardrop jet and Ion a needle throa
   expect(plumeRadius(.6, 'ion')).toBeGreaterThan(plumeRadius(.15, 'ion') * 1.3);
   expect(tail('ion')).toBeLessThan(tail('aurora'));
 });
+
+it('gives Nova a 4-chamber lance with 3 shock-wave rings inside the 1,536-triangle budget and below Tempest UV >= 4', () => {
+  const nova = createPlumeGeometry('nova');
+  expect(nova.index!.count / 3).toBeLessThanOrEqual(1536);
+  expect(plumeRadius(1, 'nova')).toBe(0);
+  expect(plumeRadius(0, 'nova')).toBeLessThan(plumeRadius(.15, 'nova'));
+  const uv = nova.getAttribute('uv');
+  let shockVertices = 0;
+  let flashVertices = 0;
+  for (let i = 0; i < uv.count; i++) {
+    const x = uv.getX(i);
+    if (x >= 4) flashVertices++;
+    else if (x >= 3) shockVertices++;
+  }
+  expect(flashVertices).toBe(0);
+  expect(shockVertices).toBeGreaterThan(0);
+  nova.dispose();
+});

@@ -1,5 +1,6 @@
 import { ClanTag } from '../ui/ClanTag.js';
 import { honorRankRewards, type Resources } from '@astera/rules';
+import { trophyRankFor } from '@astera/rules/base2d';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChampionRank, useLeaderboard, useSeason, useTrophyRoad } from '../api/queries.js';
@@ -267,7 +268,7 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
           ? <span data-leaderboard-meta="" className="gk-lb__world">{t('base2.km', { level: row.km })}</span>
           : row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
       </span>
-      {trophies && row.score >= 150 && (
+      {trophies && trophyRankFor(row.score).id !== 'UNRANKED' && (
         <span className="gk-lb__tierline">
           <TrophyRankBadge trophies={row.score} compact />
         </span>

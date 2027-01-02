@@ -229,7 +229,7 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
      * follows the buildings (owner 2026-12-26).
      */
     case 'build_complete':
-      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
+      return hasBase ? [keys.v2Base, keys.planet, keys.pending, keys.rewards, keys.welcome, keys.dailyQuests, keys.v2TrophyRoad, keys.v2VictoryChest] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
     /** A shared battle's day is over; its own read brings the gem counter along (`useBattleShare`). */
     case 'battle_share':
       return [keys.battleShare, keys.notifications];
@@ -299,9 +299,9 @@ export function readsForPrivateEvent(kind: string, hasBase = false): readonly (r
     /** A mission began or an operator granted a reward while this commander was online. */
     case 'reward':
       return [keys.rewards];
-    /** A rewarded ad this commander watched was settled; a placement's own target rides its own read. */
+    /** A rewarded ad this commander watched was settled; refresh Victory Chest state alongside ad counters on v2. */
     case 'ad':
-      return [keys.ads];
+      return hasBase ? [keys.ads, keys.v2VictoryChest] : [keys.ads];
     /** A Shopier look paid in another tab arrived, or a refund took it back. */
     case 'cosmetics':
       return [keys.skins];

@@ -65,6 +65,21 @@ describe('the breaking moment in the siege', () => {
     tick(t, 500, s, { 1: 'g0', 2: 'g1' });
     expect(storyOf(t, 'ATTACK').moment).toMatchObject({ lost: 2, overload: true });
   });
+
+  it('credits Repair ship healing once per heal tick instead of re-counting persisted mends on idle ticks', () => {
+    const t = newTally();
+    const s = siege([unit(0, 0, { ship: 'REPAIR' })]);
+    const was1 = siegeBefore(s);
+    s.units[0]!.mends = [{ to: 1, amount: 120 }];
+    tallySiege(t, 100, was1, s);
+    // Subsequent ticks keep the same `mends` reference while on cooldown or dead — must not re-credit
+    const was2 = siegeBefore(s);
+    tallySiege(t, 101, was2, s);
+    const was3 = siegeBefore(s);
+    s.units[0]!.alive = false;
+    tallySiege(t, 102, was3, s);
+    expect(t.deeds.ATTACK.REPAIR?.healed).toBe(120);
+  });
 });
 
 describe('the field and the siege together', () => {
@@ -134,8 +149,10 @@ describe('the field and the siege together', () => {
     const s = siege([
       unit(0, 0, { ship: 'SNIPER', x: 10, y: 10 }),
       unit(1, 1, { ship: 'SHIELD', x: 12, y: 10 }),
-      unit(2, 2, { ship: 'REPAIR', x: 11, y: 10, mends: [{ to: 1, amount: 45 }] }),
+      unit(2, 2, { ship: 'REPAIR', x: 11, y: 10 }),
     ]);
+    const was = siegeBefore(s);
+    s.units[2]!.mends = [{ to: 1, amount: 45 }];
     s.events = [
       { kind: 'HIT', by: { kind: 'UNIT', idx: 0 }, x: 10, y: 10, to: { kind: 'BUILDING', idx: 0 }, amount: 180, absorbed: 0 },
       { kind: 'HIT', by: { kind: 'BUILDING', idx: 0 }, x: 20, y: 20, to: { kind: 'UNIT', idx: 1 }, amount: 40, absorbed: 15 },
@@ -143,7 +160,6 @@ describe('the field and the siege together', () => {
       { kind: 'SHRAPNEL', by: 0, radius: 2 },
       { kind: 'HIT', by: null, x: 10, y: 10, to: { kind: 'BUILDING', idx: 1 }, amount: 60, absorbed: 0 },
     ];
-    const was = siegeBefore(s);
     tallySiege(t, 400, was, s);
     expect(storyOf(t, 'ATTACK').top).toEqual({ ship: 'SNIPER', amount: 240 });
     expect(storyOf(t, 'ATTACK').blocked).toBe(1);

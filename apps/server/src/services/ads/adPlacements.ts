@@ -184,16 +184,17 @@ const v2ComebackBonus: AdPlacementHandler = {
   },
 };
 
-/** Daily PvP Victory Chest optional ad bonus (2.2b, max 1/day): extra rank-scaled gems after opening today's chest. */
+/** Daily PvP Victory Chest optional ad bonus (2.2b, max 1/UTC day): extra rank-scaled gems after opening today's chest. */
 const v2VictoryChestAd: AdPlacementHandler = {
-  context: z.object({}).strict(),
-  precondition: async (tx, seat, _context, now) => victoryChestAdPrecondition(tx, seat.accountId, now),
-  grant: async (tx, seat, _context, now) => {
+  context: z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict(),
+  precondition: async (tx, seat, context, now) => victoryChestAdPrecondition(tx, seat.accountId, now, context.day as string | undefined),
+  grant: async (tx, seat, context, now) => {
     const ref = seat.watchId ?? `ad:${seat.accountId}:${String(now.getTime())}`;
     const [row] = await lockBases(tx, [seat.accountId]);
     if (!row) return gemStandIn(tx, seat, now);
     if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
-    const gems = await victoryChestAdClaimInTx(tx, seat.accountId, row.trophies, now);
+    const gems = await victoryChestAdClaimInTx(tx, seat.accountId, row.trophies, now, context.day as string | undefined);
+    if (gems === null) return { kind: 'void', reason: 'AD_ALREADY_CLAIMED' };
     const settled = await settleRow(tx, row, now);
     await creditSettledGems(tx, row, settled, gems, 'AD_REWARD', ref, now);
     return { kind: 'granted', outcome: { kind: 'gems', gems } };

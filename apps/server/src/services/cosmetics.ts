@@ -3,7 +3,7 @@ import { COSMETIC_CATEGORIES, MOBILE_HULLS, cosmeticById, type CosmeticEquipment
   planetSkinById, type PlanetSkinId, type ShipCosmeticEquipment } from '@astera/rules';
 import type { Db, Queryable, Tx } from '../db/client.js';
 import { accounts, planets, cosmeticEntitlements, players, clanMemberships } from '../db/schema.js';
-import { publishShard } from '../stream/bus.js';
+import { publish, publishShard } from '../stream/bus.js';
 import { deferLegacyRefresh } from './legacy.js';
 import { GameError } from './planet.js';
 import { commanderForAccount } from './ownership.js';
@@ -110,6 +110,10 @@ export async function grantWonCosmetic(
   await tx.insert(cosmeticEntitlements).values({
     accountId: won.accountId, cosmeticId: won.cosmeticId, source: won.source, orderRef: won.orderRef, grantedAt: now,
   }).onConflictDoNothing();
+  // Notify every open tab/device on this account so cosmetic inventories refresh immediately.
+  for (const { id } of await tx.select({ id: players.id }).from(players).where(eq(players.accountId, won.accountId))) {
+    await publish(tx, id, 'private:cosmetics');
+  }
 
   const item = cosmeticById(won.cosmeticId);
   if (!item) return;

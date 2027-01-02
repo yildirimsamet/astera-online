@@ -46,6 +46,8 @@ export const rewards = {
     owned: 'Senin',
     whereRing: 'Tüm gezegenlerinin çevresinde görünür',
     whereEngine: 'Tüm filolarının motor alevi olur',
+    whereFlag: 'Klan lideri tüm üyelerin filoları için takar',
+    wherePlanet: 'İstediğin gezegene giydir, dilediğinde değiştir',
     wonTitle: 'Yeni görünüm',
     wornRing: 'Artık tüm gezegenlerinde',
     wornEngine: 'Artık tüm filolarında',

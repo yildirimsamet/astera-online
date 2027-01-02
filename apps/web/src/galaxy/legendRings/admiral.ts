@@ -69,7 +69,7 @@ function cardinalBastion(simple: boolean): THREE.BufferGeometry {
     }
   }
   // Forward prow spearhead pointing radially outward (+Y)
-  const prow: Point[] = [[0, 0.28], [0.065, 0.11], [0.036, 0.07], [-0.036, 0.07], [-0.065, 0.11]];
+  const prow: Point[] = [[0, 0.21], [0.062, 0.11], [0.036, 0.07], [-0.036, 0.07], [-0.062, 0.11]];
   parts.push(cut(prow, [], 0.034, bevel, KIND.gold, 0.024));
   // Levitating faceted star-sapphire plasma beacon crystal above bastion heart
   const gem = new THREE.OctahedronGeometry(0.066, 0);
@@ -226,14 +226,12 @@ const vertex = /* glsl */ `
   attribute float aKind;
   varying float vKind;
   varying vec2 vPlace;
-  varying vec2 vOwn;
   varying vec3 vAlong;
   varying vec3 vAcross;
   varying float vPulse;
 
   void main() {
     vKind = aKind;
-    vOwn = position.xy;
     float mover = aSeat.x;
     float baseAngle = aSeat.y;
     float orbitR = aSeat.z;
@@ -281,9 +279,9 @@ const vertex = /* glsl */ `
     } else {
       // 6 sculpted 3D escort cruisers patrolling tangentially along the command lane
       float worldA = baseAngle + uTime * 0.24;
-      // Forward nose (+Y) aligns tangentially counter-clockwise along orbit
+      // Forward nose (+Y) aligns tangentially counter-clockwise along orbit, flying clearly above bastion collars (min y > 0.067 > 0.052)
       float orient = worldA;
-      lift = 0.075 + 0.022 * sin(uTime * 1.8 + idx * 2.1);
+      lift = 0.118 + 0.016 * sin(uTime * 1.8 + idx * 2.1);
       // Slight graceful bank into the turn
       float bank = 0.22;
       vec2 xz = spin(vec2(p.x, p.z), bank);
@@ -307,7 +305,6 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   varying float vKind;
   varying vec2 vPlace;
-  varying vec2 vOwn;
   varying vec3 vAlong;
   varying vec3 vAcross;
   varying float vPulse;
