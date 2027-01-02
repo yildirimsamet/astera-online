@@ -186,7 +186,7 @@ export function TrophyRoadScreen() {
                       {capsuleEntries.map(([cap, n]) => (
                         <span key={cap} className="tr-stop__cap gk-num">
                           <Glyph id="crate" />
-                          {t(`base2.capsules.${cap}.name`)} ×{String(n)}
+                          {t(`base2.capsules.items.${cap}.name`)} ×{String(n)}
                         </span>
                       ))}
                     </div>

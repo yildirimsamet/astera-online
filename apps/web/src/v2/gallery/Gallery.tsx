@@ -14,6 +14,7 @@ import { StoreDiscoveryGallery } from './StoreDiscoveryGallery.js';
 import { PlanetSelectionGallery } from './PlanetSelectionGallery.jsx';
 import { CosmeticPreview } from '../../screens/CosmeticPreview.jsx';
 import { cosmeticById, GALAXY, groundSlots, hangarCapacity, hullBulk, INTERGALACTIC_CONVOY, RESEARCH_PROJECTS, type HullId } from '@astera/rules';
+import { TROPHY_RANKS, TROPHY_ROAD_STOPS, VICTORY_CHEST, VICTORY_CHEST_ODDS } from '@astera/rules/base2d';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { BuildOrderView, PendingThread } from '../../api/schemas.js';
@@ -912,13 +913,31 @@ function GalleryCommander({ page }: { page: GalleryMenu | 'leaderboard' | 'leade
         },
       });
     }
+    if (page === 'leaderboard' && new URLSearchParams(window.location.search).get('game') === 'v2') {
+      next.setQueryData(keys.leaderboard, {
+        ranking: 'TROPHIES', honorEnabled: false, honorSoloCredit: false, honorStartsAt: null, honorReward: null, honorBenefits: null,
+        you: { playerId: 'me', rank: 2, score: 1_850 },
+        ladder: [
+          { rank: 1, playerId: 'p1', username: 'ZenithLord', planetId: 'pl1', km: 8, score: 3_120, country: 'TR', clan: { tag: 'STR', name: 'Starborn', tier: 4 } },
+          { rank: 2, playerId: 'me', username: 'KestrelSable', planetId: 'pl2', km: 7, score: 1_850, country: 'TR', clan: { tag: 'AST', name: 'Astera', tier: 3 } },
+          { rank: 3, playerId: 'p3', username: 'NovaVanguard', planetId: 'pl3', km: 6, score: 1_120, country: 'DE', clan: null },
+          { rank: 4, playerId: 'p4', username: 'RaiderOne', planetId: 'pl4', km: 5, score: 620, country: 'US', clan: null },
+          { rank: 5, playerId: 'p5', username: 'ScoutZero', planetId: 'pl5', km: 4, score: 210, country: 'FR', clan: null },
+          { rank: 6, playerId: 'p6', username: 'Cadet', planetId: 'pl6', km: 2, score: 80, country: 'JP', clan: null },
+        ],
+      });
+      next.setQueryData(keys.v2TrophyRoad, galleryTrophyRoad());
+      next.setQueryData(keys.v2Challenge, { open: false, champions: [] });
+    }
     return next;
   });
   const [api] = useState(() => new Api());
+  const v2Board = page === 'leaderboard' && new URLSearchParams(window.location.search).get('game') === 'v2';
   const menuPage = page === 'menu-settings' ? 'settings' : page === 'menu-academy' ? 'academy' : page === 'menu-community' ? 'community' : 'home';
   return (
     <QueryClientProvider client={client}>
       <ApiProvider api={api}>
+        <BaseGameContext.Provider value={v2Board ? GALLERY_BASE_GAME : null}>
         {page.startsWith('menu') ? (
           // Headed as the game heads it (G1-f): the commander's eyebrow, the page's name, a way back from a page.
           <Sheet kit={{ tone: 'self' }} eyebrow={i18n.t('galaxy.panelCommanderEyebrow')} title={i18n.t(menuPage === 'home' ? 'menu.navigation.title' : `menu.navigation.${menuPage}`)}
@@ -933,14 +952,15 @@ function GalleryCommander({ page }: { page: GalleryMenu | 'leaderboard' | 'leade
             </div>
           </Sheet>
         ) : page === 'leaderboard' || page === 'leaderboard-honor' ? (
-          <Sheet title={i18n.t('leaderboard.title')} headerArt={ATMOSPHERE.season} kit={{ art: artIconSrc('menu-ranking'), tone: 'self' }} eyebrow={i18n.t('leaderboard.eyebrow')} onClose={noop} detents={['full']} bleed>
-            <LeaderboardScreen onFocusPlanet={noop} />
+          <Sheet title={i18n.t(v2Board ? 'leaderboard.trophyTitle' : 'leaderboard.title')} headerArt={ATMOSPHERE.season} kit={{ art: v2Board ? V2_ART.trophy : artIconSrc('menu-ranking'), tone: 'self' }} eyebrow={i18n.t('leaderboard.eyebrow')} onClose={noop} detents={['full']} bleed>
+            <LeaderboardScreen onFocusPlanet={noop} onOpenTrophyRoad={noop} />
           </Sheet>
         ) : (
           <Sheet title={i18n.t('leaderboard.title')} headerArt={ATMOSPHERE.season} kit={{ art: artIconSrc('menu-ranking'), tone: 'self' }} eyebrow={i18n.t('leaderboard.eyebrow')} onClose={noop} detents={['full']} bleed>
             <SeasonArchiveScreen onFocusPlanet={noop} initialSeasonId={ARCHIVE_ID} />
           </Sheet>
         )}
+        </BaseGameContext.Provider>
       </ApiProvider>
     </QueryClientProvider>
   );
@@ -1274,6 +1294,8 @@ function GalleryRewards({ state }: { state: string }) {
       next.setQueryData(keys.v2Base, galleryBase());
       next.setQueryData(keys.authCapabilities, { engineMode: 'v2', referrals: true });
       next.setQueryData(keys.referrals, { code: 'KH7PQ2XM', taken: 0, claimable: 0, canAccept: false, friends: [], invite: null });
+      next.setQueryData(keys.v2TrophyRoad, galleryTrophyRoad());
+      next.setQueryData(keys.v2VictoryChest, galleryVictoryChest());
     }
     return next;
   });
@@ -1281,7 +1303,7 @@ function GalleryRewards({ state }: { state: string }) {
   if (state === 'welcome') return <QueryClientProvider client={client}><ApiProvider api={api}><BaseGameContext.Provider value={GALLERY_BASE_GAME}>
     <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')} detents={['fit']} placement="dialog" onClose={noop}><WelcomeWeek titled={false} /></Sheet>
   </BaseGameContext.Provider></ApiProvider></QueryClientProvider>;
-  const room = (['today', 'boxes', 'goals', 'friends', 'watch'] as const).find((id) => id === new URLSearchParams(window.location.search).get('tab'));
+  const room = (['today', 'trophy', 'boxes', 'goals', 'friends', 'watch'] as const).find((id) => id === new URLSearchParams(window.location.search).get('tab'));
   const panel = <QueryClientProvider client={client}><BaseGameContext.Provider value={v2 ? GALLERY_BASE_GAME : null}><div className="[--v2-top-h:3rem]"><Sheet detents={['full']} bleed kit={{ art: artIconSrc('gift') }} title={t('rewards.title')} eyebrow={t('rewards.eyebrow')} onClose={noop}>
     <AdWatchProvider><RewardsScreen commander="Samet_The_Long_Commander_Name" onGo={noop} {...(room ? { initialTab: room } : {})} /></AdWatchProvider>
   </Sheet></div></BaseGameContext.Provider></QueryClientProvider>;
@@ -1297,6 +1319,54 @@ function GalleryHudTools() {
       <ShopChip onOpen={noop} /><GiftChip waiting={Number(new URLSearchParams(window.location.search).get('waiting') ?? 0)} onOpen={noop} /><WatchChip onOpen={noop} /><SignalBell unseen={2} urgent={false} onOpen={noop} />
     </HudTools></div></div>
   </BaseGameContext.Provider></ApiProvider></QueryClientProvider>;
+}
+
+function galleryTrophyRoad() {
+  const trophies = 1_720;
+  const peakTrophies = 1_850;
+  const claimed = new Set([50, 150, 300, 500, 750, 1_000, 1_400]);
+  const rank = [...TROPHY_RANKS].reverse().find((r) => trophies >= r.minTrophies) ?? TROPHY_RANKS[0];
+  const nextRank = TROPHY_RANKS.find((r) => r.minTrophies > trophies) ?? null;
+  const stops = TROPHY_ROAD_STOPS.map((s) => ({
+    trophies: s.trophies,
+    rank: s.rank ?? null,
+    alloy: s.alloy,
+    crystal: s.crystal,
+    deuterium: s.deuterium,
+    gems: s.gems,
+    capsules: s.capsules ?? null,
+    cosmeticId: s.cosmeticId ?? null,
+    state: claimed.has(s.trophies)
+      ? ('claimed' as const)
+      : peakTrophies >= s.trophies
+        ? ('claimable' as const)
+        : ('locked' as const),
+  }));
+  return { trophies, peakTrophies, rank, nextRank, claimable: stops.filter((s) => s.state === 'claimable').length, stops };
+}
+
+function galleryVictoryChest() {
+  const at = new URLSearchParams(window.location.search).get('chest') ?? 'ready';
+  const state = at === 'locked' ? ('locked' as const) : at === 'claimed' ? ('claimed' as const) : ('claimable' as const);
+  return {
+    day: '2027-01-02',
+    stars: state === 'locked' ? 2 : VICTORY_CHEST.starsGoal,
+    goal: VICTORY_CHEST.starsGoal,
+    rank: 'STAR_ADMIRAL' as const,
+    state,
+    pity: state === 'claimed' ? 0 : 12,
+    pityMax: VICTORY_CHEST.jackpotPity,
+    preview: { alloy: 38_800, crystal: 38_800, deuterium: 60, gems: 12, adGems: 8 },
+    odds: [...VICTORY_CHEST_ODDS],
+    claimed: state === 'claimed' ? {
+      guaranteed: { alloy: 38_800, crystal: 38_800, deuterium: 60, gems: 12 },
+      surprise: { kind: 'JACKPOT' as const, alloy: 77_600, crystal: 77_600, deuterium: 120, gems: 24, capsules: null, commanderXp: null },
+      total: { alloy: 116_400, crystal: 116_400, deuterium: 180, gems: 36 },
+      adGems: 8,
+    } : null,
+    adClaimed: false,
+    resetsAt: new Date(Date.now() + 6 * 3_600_000),
+  };
 }
 
 /** `&daily=mixed|fresh|done`: the day's four quests — one ready, one taken, two to do; none done; all taken. With `&game=v2` the day's three jobs. */

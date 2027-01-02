@@ -33,9 +33,10 @@ export const AD_PLACE_VIEWS = ['ad-builders', 'ad-actions', 'ad-resource', 'ad-r
 function FullEnd({ won }: { won: boolean }) {
   const sent: [ShipType, number, number][] = [['SWARM', 12, won ? 3 : 12], ['SHIELD', 5, 1], ['SNIPER', 5, 0], ['BOMBER', 5, 2], ['HUNTER', 5, 0], ['GUARDIAN', 3, 0], ['REPAIR', 2, 0]];
   return (
-    <RaidEnd outcome={outcomeOf({ stars: won ? 2 : 0, percent: won ? 64 : 31, loot: { ALLOY: 124_500, CRYSTAL: 86_200, DEUTERIUM: 150 }, trophies: won ? 18 : -9 })}
+    <RaidEnd outcome={outcomeOf({ stars: won ? 2 : 0, percent: won ? 64 : 44, commandCenterDestroyed: won, ccDamagePct: won ? 100 : 86, loot: { ALLOY: 124_500, CRYSTAL: 86_200, DEUTERIUM: 150 }, trophies: won ? 18 : -9 })}
       fleet={sent.map(([ship, used, lost]) => ({ ship, used, lost }))} hold={{ ALLOY: 155_200, CRYSTAL: 155_200, DEUTERIUM: 222 }} room={{ ALLOY: 900_000, CRYSTAL: 60_000, DEUTERIUM: 900 }} homeMs={72_000}
       commander={{ hull: 'AKINCI', level: 3, hurt: !won, gained: 140, xp: { now: 340, need: 1_000 }, promotable: false }} deeds={{ SWARM: { dealt: 900, taken: 10, healed: 0, blocked: 0, absorbed: 0, kills: 4 } }}
+      victoryChest={{ stars: won ? 3 : 2, goal: 3, state: won ? 'claimable' : 'locked' }}
       story={{ top: { ship: 'SWARM', amount: 2_130 }, blocked: 45, deflected: 0, shrapnel: 0, moment: { tick: 240, team: won ? 'DEFENSE' : 'ATTACK', ship: null, lost: 3, overload: true, by: 'SWARM' } }} onWatchMoment={noop}
       more={<MoreLoot raidId="3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b" />}
       offer={won && <button type="button" className="share-offer" data-pays><ShareDrone src={SHARE_ART.drone} /><b className="gk-display">Savaşını paylaş</b><GemPrize gems={50} /></button>} onDone={noop} />

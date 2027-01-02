@@ -58,7 +58,7 @@ function SurpriseBanner({ reward }: { reward: VictoryChestRewardView }) {
   const capsuleSummary = surprise.kind === 'CAPSULES' && surprise.capsules
     ? Object.entries(surprise.capsules)
       .filter(([, n]) => (n ?? 0) > 0)
-      .map(([cap, n]) => `${t(`base2.capsules.${cap}.name`)} ×${String(n)}`)
+      .map(([cap, n]) => `${t(`base2.capsules.items.${cap}.name`)} ×${String(n)}`)
       .join(' · ')
     : null;
   return (

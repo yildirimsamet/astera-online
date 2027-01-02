@@ -10203,10 +10203,12 @@ button.gk-probe__head:active {
 .gk-lb__flagline {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 3px 5px;
   min-width: 0;
 }
 .gk-lb__world {
+  white-space: nowrap;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--gk-t-floor);
@@ -20691,9 +20693,10 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-result__heroname span { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--gk-good); font-size: var(--gk-t-small); }
 .gk-result__hero[data-hurt] .gk-result__heroname span { color: var(--gk-warn); }
 .gk-result__heroname .gk-glyph, .gk-result__heroready .gk-glyph { width: 13px; height: 13px; }
-.gk-result__heroxp { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 3px; }
-.gk-result__heroxp > b, .gk-result__herogain > b { color: var(--gk-good); font-family: var(--gk-font-text); font-weight: 700; font-size: var(--gk-t-body); line-height: 1; }
-.gk-result__herogain { display: inline-flex; align-items: center; gap: 5px; }
+.gk-result__heroxp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
+.gk-result__heroxp > .gk-bar { flex: 1 1 128px; min-width: 118px; }
+.gk-result__heroxp > b, .gk-result__herogain > b { color: var(--gk-good); font-family: var(--gk-font-text); font-weight: 700; font-size: var(--gk-t-body); line-height: 1; white-space: nowrap; }
+.gk-result__herogain { display: inline-flex; align-items: center; gap: 5px; flex: none; }
 .gk-result__heroboost { display: inline-flex; align-items: center; padding: 2px 5px; border-radius: var(--gk-r-sm); border: 1px solid var(--gk-good); color: var(--gk-good); font-style: normal; font-weight: 700; font-size: var(--gk-t-tag); line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; }
 .gk-result__heroboosthint { margin-top: 2px; color: var(--gk-ink-2); font-size: var(--gk-t-floor); line-height: 1.25; }
 .gk-result__chest { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--gk-metal-edge); background: var(--gk-glass-2); color: var(--gk-ink); font-size: var(--gk-t-small); font-weight: 700; line-height: 1.2; }

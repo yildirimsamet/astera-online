@@ -50,7 +50,7 @@ if (params.has('ads')) {
   api.ads = () => Promise.resolve({
     enabled: true, adUnitId: 'ca-app-pub-3940256099942544/5224354917', limits: { perHour: 3, perDay: 10, minGapSeconds: 30 },
     account: { available: true, reason: null, retryAt: null, hourLeft: 3, dayLeft: 10, lastWatchedAt: null },
-    placements: [place('v2.shop_gems', 3), place('v2.queue_speedup', 5), place('v2.collector_boost', 2), place('v2.comeback_bonus', 5)],
+    placements: [place('v2.shop_gems', 3), place('v2.queue_speedup', 5), place('v2.collector_boost', 2), place('v2.comeback_bonus', 5), place('v2.victory_chest', 1)],
   });
   api.v2RaidComeback = () => Promise.resolve({ bonus: { ALLOY: 18_675, CRYSTAL: 12_930, DEUTERIUM: 22 }, netLoss: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, comeback: false });
 }
