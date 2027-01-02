@@ -179,4 +179,10 @@ describe('a frame of many moments', () => {
       expect(cue!.gain, by).toBeLessThanOrEqual(0.5);
     }
   });
+
+  it('plays a higher-pitched zap warning cue when an EMP Trap arms its 0.7 s fuse', () => {
+    const cue = one(moment({ kind: 'TRAP_ARM', by: 'EMP_TRAP', reach: 3, flight: 0.7 }));
+    expect(cue).toMatchObject({ cue: 'zap', gain: 0.62 });
+    near(cue?.rate, 1.38);
+  });
 });

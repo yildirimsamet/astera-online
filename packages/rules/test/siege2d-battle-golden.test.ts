@@ -173,6 +173,14 @@ const GOLDEN: Record<string, Record<string, string>> = {
     homeHolds: '844f6b42@419 DEFENSE 0% 0★',
     lateGame: '260c1a3e@5400 ATTACK 87% 2★',
   },
+  // 2027-01-02: v5.4 — EMP Trap arms a 0.7 s (21-tick) telegraph fuse before detonating (Phase 1 item 2.4a);
+  // battles that never trigger an EMP Trap keep their exact v5.3 bit-for-bit pins.
+  'v5.4': {
+    fieldAndSiege: '40697ec5@4764 ATTACK 100% 3★',
+    emptySky: 'e04cadf6@5400 ATTACK 58% 1★',
+    homeHolds: '844f6b42@419 DEFENSE 0% 0★',
+    lateGame: '260c1a3e@5400 ATTACK 87% 2★',
+  },
 };
 
 /** v5.3 with a Commander Ship on one side. */

@@ -162,7 +162,9 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[], comm
 //       and a gun's round fly, and hurt as they land; a shell bursts where its mark is by then; an Assassin is seen as its
 //       first blow lands. Reach, pace, blow and reload stand; over 788 battles the base lost 0.3 % less than on v5.0.
 //       Only the ships the attacker set on the field fight (owner 2026-12-31): one kept back goes home as it came.
-export const BATTLE_ENGINE = 'v5.3';
+// v5.4: EMP Trap arms a 0.7 s (21-tick) telegraph fuse before detonating (Phase 1 item 2.4a, 2027-01-02); Plasma Mine
+//       and Pulse Spring remain instant.
+export const BATTLE_ENGINE = 'v5.4';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

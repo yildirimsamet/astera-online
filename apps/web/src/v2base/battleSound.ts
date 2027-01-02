@@ -55,6 +55,7 @@ function soundOf(m: SiegeMoment): Said | null {
       return m.to === undefined ? { cue: 'hitMetal', gain: 0.6, rate: 1 } : null;
     case 'BURST': return { cue: 'blast', gain: 1, rate: 0.9 };
     case 'BREAK': return { cue: 'crunch', gain: 1, rate: 1 };
+    case 'TRAP_ARM': return { cue: 'zap', gain: 0.62, rate: 1.38 };
     case 'TRAP': return { cue: m.by === 'EMP_TRAP' ? 'zap' : 'blast', gain: 1, rate: 1 };
     // By its size, and mine lower and louder than theirs: the ear tells who is losing (owner 2026-12-22).
     case 'LOSS': return m.commander === true

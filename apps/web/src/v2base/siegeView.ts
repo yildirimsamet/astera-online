@@ -1,6 +1,6 @@
-import { applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
+import { COC_TRAPS, applyWideHold, destructionPercent, lootTaken, starsOf, type CommanderHull, type LayoutItem, type LootTable, type ShipType, type StoredResource, type TreeLevels } from '@astera/rules/base2d';
 import { moveNumbers, type Renumbering } from './renumber.js';
-import { RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeEvent, type SiegeMark, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
+import { EMP_TRAP_FUSE_TICKS, RUN_UP, SIEGE, SIEGE_REACH, SWEEP, avenges, mendFatigue, placed, shipProfile, siegeResult, type PartState, type SiegeEvent, type SiegeMark, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -25,7 +25,12 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
   const traps = new Map(siege.traps.map((t) => [t.id, t]));
   return items.flatMap((item): SceneItem[] => {
     if (item.kind === 'WALL') return silenced || siege.walls[item.y * N + item.x]! > 0 ? [item] : [];
-    if (item.kind === 'TRAP') return traps.get(item.id)?.armed === false ? [{ ...item, ruin: true }] : [];
+    if (item.kind === 'TRAP') {
+      const trap = traps.get(item.id);
+      if (trap?.armed === false) return [{ ...item, ruin: true }];
+      if (trap && (trap.fuse ?? 0) > 0) return [item];
+      return [];
+    }
     if (item.kind !== 'BUILDING') return [item];
     const b = byId.get(item.id);
     if (!b) return [item];
@@ -45,7 +50,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * PLATE: a plate takes a blow whole; SHARE: a Tether passes its part of a blow on; EVADE: a leap; AVENGE: a loaded blow.
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'TRAP_ARM' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT'
     | 'HOOKED' | 'REFLECT' | 'SWEEP' | 'CRUSH' | 'BOUNCE' | 'PLATE' | 'SHARE' | 'EVADE' | 'AVENGE' | 'BURST' | 'HERO_ACTIVE' | 'HERO_SHOCK';
   id?: string; by?: string; from?: number; to?: number;
   /** True when the acting or fallen unit is a Commander Ship (heroic detonation/VFX scale). */
@@ -107,6 +112,7 @@ export class SiegeWatcher {
   private unitCooldown: number[] = [];
   private unitHp: number[] = [];
   private armed: boolean[] = [];
+  private fusing: boolean[] = [];
   private alive: boolean[] = [];
   private walls: Uint8Array | null = null;
   private down: number[] = [];
@@ -147,6 +153,20 @@ export class SiegeWatcher {
       else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
     }
     for (const t of s.traps) {
+      const isFusing = t.armed && (t.fuse ?? 0) > 0;
+      if (!(this.fusing[t.idx] ?? false) && isFusing) {
+        out.push({
+          kind: 'TRAP_ARM',
+          by: t.type,
+          x0: t.cx,
+          y0: t.cy,
+          x1: t.cx,
+          y1: t.cy,
+          reach: COC_TRAPS[t.type].combat.damageRadius / 100,
+          flight: (t.fuse ?? EMP_TRAP_FUSE_TICKS) / SIEGE.tickRate,
+        });
+      }
+      this.fusing[t.idx] = isFusing;
       if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', by: t.type, x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
       this.armed[t.idx] = t.armed;
     }
@@ -476,7 +496,8 @@ export function fieldKey(s: SiegeState): string {
   const fallen = s.buildings.filter((b) => !b.alive).length;
   const revealed = s.buildings.filter((b) => b.revealed).length;
   const armed = s.traps.filter((t) => t.armed).length;
-  return [fallen, revealed, walls, armed].join(':');
+  const fusing = s.traps.filter((t) => t.armed && (t.fuse ?? 0) > 0).length;
+  return [fallen, revealed, walls, armed, fusing].join(':');
 }
 
 /** What each side still has to fight with, in hit points. */

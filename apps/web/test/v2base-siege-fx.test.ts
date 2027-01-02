@@ -973,3 +973,15 @@ describe('v2 battle: a repair field', () => {
     expect(new Set(arts().map((h) => h.mote.art))).toEqual(new Set(['COUPLER', 'CELL', 'PLUS']));
   });
 });
+
+describe('EMP Trap 0.7 s telegraph (Phase 1 — 2.4a)', () => {
+  it('draws ground blast-radius warning rings and electric arcs across the 0.7 s fuse', () => {
+    const motes = motesOf(moment({ kind: 'TRAP_ARM', by: 'EMP_TRAP', reach: 3, flight: 0.7 }), none);
+    const rings = motes.filter((m) => m.art === 'RING' && m.ground);
+    expect(rings).toHaveLength(2);
+    expect(rings.every((r) => r.life === 0.7)).toBe(true);
+    expect(rings.some((r) => r.size[1] === 6)).toBe(true);
+    const arcs = motes.filter((m) => m.art === 'ELECTRIC');
+    expect(arcs).toHaveLength(2);
+  });
+});

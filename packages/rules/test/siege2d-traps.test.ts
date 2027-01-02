@@ -32,12 +32,32 @@ describe('siege2d traps', () => {
     expect(s.units.map((u) => u.hp)).toEqual([SHIELD_HP - 20, SHIELD_HP - 20]);
   });
 
-  it('an EMP Trap blasts 175 within 3 tiles', () => {
+  it('an EMP Trap arms a 0.7 s (21-tick) telegraph fuse on trigger, lets ships escape its blast radius, and blasts ships still inside when the fuse expires', () => {
     const s = createSiege({ layout: [trap('EMP_TRAP', 20, 20)], seed: 1 });     // 2×2, centre 21
-    deployShip(s, { ship: 'SHIELD', level: 1, x: 21, y: 22.5 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 21, y: 22.5 });               // stays in 3-tile blast radius
+    s.tick += 11;
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 21, y: 23.2 });               // will move out before detonation
     bare(s);
     stepSiege(s);
+    // Trigger tick arms the fuse: trap is still armed, zero damage dealt yet.
+    expect(s.traps[0]!.armed).toBe(true);
+    expect(s.traps[0]!.fuse).toBe(21);
+    expect(s.units.map((u) => u.hp)).toEqual([SHIELD_HP, SHIELD_HP]);
+
+    // Ship 1 retreats outside the 3-tile damage radius during the telegraph window.
+    s.units[1]!.y = 26;
+    for (let i = 0; i < 20; i++) {
+      stepSiege(s);
+      expect(s.traps[0]!.armed).toBe(true);
+      expect(s.units[0]!.hp).toBe(SHIELD_HP);
+    }
+
+    // 21st tick after arming: fuse hits 0 and detonates.
+    stepSiege(s);
+    expect(s.traps[0]!.armed).toBe(false);
+    expect(s.traps[0]!.fuse).toBeUndefined();
     expect(s.units[0]!.hp).toBe(SHIELD_HP - 175);
+    expect(s.units[1]!.hp).toBe(SHIELD_HP);
   });
 
   it('a Pulse Spring throws the heaviest ships off, up to a weight of 10 (a ship’s hangar room and one more); the rest stay', () => {

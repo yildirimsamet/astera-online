@@ -94,6 +94,8 @@ export interface SiegeTrap {
   cx: number;
   cy: number;
   armed: boolean;
+  /** Ticks left on a telegraphed trap's fuse once triggered (EMP_TRAP: 21 ticks / 0.7 s); undefined while dormant. */
+  fuse?: number;
 }
 
 export type SiegeTeam = 'ATTACK' | 'DEFENSE';

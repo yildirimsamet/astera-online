@@ -54,6 +54,7 @@ export function flashesOf(m: SiegeMoment, place: (idx: number) => Place | undefi
       const cc = m.by === 'COMMAND_CENTER';
       return at(m.x0, m.y0, (m.size ?? 3) * 0.6, (m.size ?? 3) * (cc ? 3 : 2.4), FIRE, cc ? 1.8 : 1.5, cc ? 0.35 : 0.25);
     }
+    case 'TRAP_ARM': return at(m.x1, m.y1, 0.8, 3.6, SHIELD, 0.9, Math.min(0.65, m.flight ?? 0.7));
     case 'TRAP': return m.by === 'PULSE_SPRING' ? [] : at(m.x1, m.y1, 1.2, 5, FIRE, 1.3, 0.36);
     case 'SHATTER': return at(m.x0, m.y0, src?.h ?? SHIP_H, 2 + bulk * 2.5, SHIELD, 1.1, 0.3);
     case 'BREAK': return at(m.x0, m.y0, 1, 3.5, BARRIER, 0.9, 0.28);

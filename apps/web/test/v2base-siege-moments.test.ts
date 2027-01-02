@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SWEEP, createSiege, deployShip, sampleKm5Base, sampleShips, type SiegeEvent, type SiegeMark, type SiegeState } from '@astera/rules/siege2d';
-import type { ShipType } from '@astera/rules/base2d';
+import { SWEEP, createSiege, deployShip, sampleKm5Base, sampleShips, stepSiege, type SiegeEvent, type SiegeMark, type SiegeState } from '@astera/rules/siege2d';
+import type { LayoutItem, ShipType } from '@astera/rules/base2d';
 import { firstStrikes } from '../src/v2base/battleView.js';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { flashesOf } from '../src/v2base/battleLight.js';
 import { motesOf, type Mote } from '../src/v2base/siegeFx.js';
-import { SiegeWatcher, siegeMoments, strikeSpot, type SiegeMoment } from '../src/v2base/siegeView.js';
+import { SiegeWatcher, fieldItems, fieldKey, siegeMoments, strikeSpot, type SiegeMoment } from '../src/v2base/siegeView.js';
 import { advanceLive, beginBattle, chooseSide, scoutSession, takeSiegeEvents } from '../src/v2base/liveRaid.js';
 import { commitWhole } from './wholeFleet.js';
 
@@ -167,7 +167,8 @@ describe('how it looks and sounds', () => {
       expect(flying.length, by).toBeGreaterThan(0);
       for (const m of flying) expect(end(m), by).toBeCloseTo(0.5, 6);
       expect(motes.some((m) => m.art === 'HULL'), by).toBe(false);
-      for (const m of motes.filter((x) => x.from[0] === 10 && x.from[1] === 12)) expect(m.delay, by).toBeGreaterThanOrEqual(0.5);
+      // Ground landing-zone telegraph rings (e.g. Mortar) start at delay 0 while air impacts wait for arrival.
+      for (const m of motes.filter((x) => x.from[0] === 10 && x.from[1] === 12 && !x.ground)) expect(m.delay, by).toBeGreaterThanOrEqual(0.5);
     }
   });
 
@@ -244,5 +245,31 @@ describe('the live raid keeps the siege\'s news for the picture', () => {
     expect(shots).toBeGreaterThan(20);
     expect(hits).toBeGreaterThan(20);
     expect(takeSiegeEvents(live)).toEqual([]);
+  });
+
+  it('reveals a fusing EMP Trap on the field and emits TRAP_ARM before TRAP detonation (Phase 1 — 2.4a)', () => {
+    const layout: LayoutItem[] = [{ id: 'emp1', kind: 'TRAP', type: 'EMP_TRAP', level: 1, x: 20, y: 20 }];
+    const siegeState = createSiege({ layout, seed: 1 });
+    deployShip(siegeState, { ship: 'SHIELD', level: 1, x: 21, y: 22.5 });
+    const watcher = new SiegeWatcher();
+    const dormantKey = fieldKey(siegeState);
+    expect(fieldItems(layout, siegeState)).toEqual([]);
+    watcher.observe(siegeState);
+
+    stepSiege(siegeState);
+    const armMoments = watcher.observe(siegeState);
+    expect(armMoments.some((m) => m.kind === 'TRAP_ARM' && m.by === 'EMP_TRAP' && m.reach === 3)).toBe(true);
+    expect(armMoments.some((m) => m.kind === 'TRAP')).toBe(false);
+    expect(fieldKey(siegeState)).not.toBe(dormantKey);
+    const fusingItems = fieldItems(layout, siegeState);
+    expect(fusingItems).toHaveLength(1);
+    expect(fusingItems[0]!.id).toBe('emp1');
+    expect(fusingItems[0]!.ruin).toBeFalsy();
+
+    for (let i = 0; i < 20; i++) { stepSiege(siegeState); watcher.observe(siegeState); }
+    stepSiege(siegeState);
+    const detonateMoments = watcher.observe(siegeState);
+    expect(detonateMoments.some((m) => m.kind === 'TRAP' && m.by === 'EMP_TRAP')).toBe(true);
+    expect(fieldItems(layout, siegeState)).toMatchObject([{ id: 'emp1', ruin: true }]);
   });
 });

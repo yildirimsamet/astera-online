@@ -1230,6 +1230,23 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       spark([x0, y0, 0.7], '#9fd6ff', 1.5, 0, turn),
       ...dust([x0, y0, 0], 1.5, 0.04, '#9aa4b4'),
     ];
+    /*
+      VFX brief (Phase 1 — 2.4a EMP Trap 0.7 s telegraph):
+      - What happens: a crisp ground blast-radius RING marks the exact 3-tile kill zone while an inner contracting RING
+        and two staggered ELECTRIC arcs crackle over the revealed EMP coil across its 0.7 s fuse (zero soft glow/halo).
+      - Assets: procedural ground RING and ELECTRIC motes already in SiegeFx.
+      - Why: players read the exact blast radius and timing window at phone scale before the heavy EMP strike lands.
+    */
+    case 'TRAP_ARM': {
+      const life = Math.max(0.2, m.flight ?? 0.7);
+      const span = Math.max(2, (m.reach ?? 3) * 2);
+      return [
+        mote('RING', [x0, y0, 0.1], { ground: true, color: '#ffd257', life, size: [span * 0.96, span], turn, fade: [0.08, 0.25] }),
+        mote('RING', [x0, y0, 0.13], { ground: true, color: '#7cc4ff', life, size: [span, 0.8], turn, fade: [0.08, 0.2] }),
+        mote('ELECTRIC', [x0, y0, 0.55], { color: '#7cc4ff', life: life * 0.55, size: [1.8, 2.5], turn, fade: [0.05, 0.25] }),
+        mote('ELECTRIC', [x0, y0, 0.65], { color: '#ffe27a', delay: life * 0.45, life: life * 0.55, size: [2.2, 3.2], turn: turn + 1.2, fade: [0.05, 0.2] }),
+      ];
+    }
     case 'TRAP': return m.by === 'PULSE_SPRING'
       ? [mote('RING', [x0, y0, 0.12], { ground: true, color: '#ffb05a', life: 0.34, size: [0.6, 3], turn, fade: [0, 0.4] }), ...dust([x0, y0, 0], 2, 0, '#b0a090')]
       : m.by === 'EMP_TRAP'

@@ -199,9 +199,9 @@ describe('every base has two answers, and no single type is one', () => {
     SHELL_STORM: { wins: { hunters: ['N', { GUARDIAN: 3, HUNTER: 15 }], shields: ['N', { SHIELD: 2, HUNTER: 16 }] }, alone: ['N', { GUARDIAN: 12 }] },
     LIGHT_FLEET: { wins: { hunters: ['W', { HUNTER: 15, REPAIR: 3 }], shells: ['W', { BOMBER: 15, REPAIR: 3 }] }, alone: ['W', { BOMBER: 20 }] },
     UNDER_DOMES: { wins: { drones: ['E', { SWARM: 10, BULWARK: 2, REPAIR: 2 }], hunters: ['S', { HUNTER: 11, SWARM: 4, REPAIR: 2 }] }, alone: ['S', { HUNTER: 20 }] },
-    HIDDEN_FIRE: { wins: { snipers: ['E', { SHIELD: 3, SNIPER: 15 }], shells: ['E', { SHIELD: 3, SNIPER: 5, BOMBER: 10 }] }, alone: ['W', { SNIPER: 20 }] },
-    TWIN_FORTS: { wins: { hunters: ['W', { HUNTER: 16, SHIELD: 2 }], wall: ['E', { SHIELD: 6, BOMBER: 10 }] }, alone: ['S', { HUNTER: 20 }] },
-    NIGHT_WATCH: { wins: { drones: ['N', { SWARM: 10, GUARDIAN: 4 }], hunters: ['S', { HUNTER: 16, SWARM: 3 }] }, alone: ['S', { SWARM: 15 }] },
+    HIDDEN_FIRE: { wins: { snipers: ['E', { SHIELD: 4, SNIPER: 12 }], shells: ['S', { SHIELD: 3, SNIPER: 8, BOMBER: 7 }] }, alone: ['W', { SNIPER: 20 }] },
+    TWIN_FORTS: { wins: { hunters: ['W', { HUNTER: 15, SHIELD: 3 }], wall: ['E', { SHIELD: 6, BOMBER: 10 }] }, alone: ['S', { HUNTER: 20 }] },
+    NIGHT_WATCH: { wins: { domes: ['S', { GUARDIAN: 4, HUNTER: 12 }], hunters: ['S', { HUNTER: 16, SWARM: 3 }] }, alone: ['S', { SWARM: 15 }] },
     STORM_EYE: { wins: { shells: ['N', { BOMBER: 9, SHIELD: 4, EMP: 2 }], wall: ['N', { SHIELD: 5, BOMBER: 8, EMP: 2 }] }, alone: ['E', { BOMBER: 20 }] },
   };
   const starsOf = (id: ChallengeId, [side, pick]: Plan): number => {

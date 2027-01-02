@@ -8,11 +8,12 @@ import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
 import { bodiesOf } from './units.js';
 
 /**
- * TRAPS (v2 §10.2e; CoC traps). One shot each, set off by the first attacking ship inside the
- * trigger radius. Blast traps hit every attacker in the damage radius; the Pulse Spring throws
- * the heaviest ships in its eject radius off the field (lost, K3) up to its weight limit and
- * blasts the rest there with its damage (none at level 1).
+ * TRAPS (v2 §10.2e; CoC traps; Phase 1 item 2.4a). One shot each, set off by the first attacking ship inside the
+ * trigger radius. Plasma Mine and Pulse Spring fire immediately; EMP Trap arms a 0.7 s (21-tick) telegraph fuse
+ * before detonating, giving attentive players time to dash, heal, or clear the 3-tile blast zone.
  */
+export const EMP_TRAP_FUSE_TICKS = 21;
+
 const sq = (v: number): number => v * v;
 const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
 /**
@@ -50,7 +51,21 @@ export function actTraps(state: SiegeState): void {
   const attackers = state.units.filter((u) => u.alive && u.team === 'ATTACK');
   for (const t of state.traps) {
     if (!t.armed) continue;
+    if (t.fuse !== undefined) {
+      t.fuse -= 1;
+      if (t.fuse <= 0) {
+        delete t.fuse;
+        fire(state, t, attackers.filter((u) => u.alive));
+      }
+      continue;
+    }
     const trigger = sq(COC_TRAPS[t.type].combat.trigger / 100);
-    if (attackers.some((u) => u.alive && dSq(t, u) <= trigger)) fire(state, t, attackers.filter((u) => u.alive));
+    if (attackers.some((u) => u.alive && dSq(t, u) <= trigger)) {
+      if (t.type === 'EMP_TRAP') {
+        t.fuse = EMP_TRAP_FUSE_TICKS;
+      } else {
+        fire(state, t, attackers.filter((u) => u.alive));
+      }
+    }
   }
 }

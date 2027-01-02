@@ -80,8 +80,8 @@ describe('the order and the pay', () => {
   });
 });
 
-/** The bounds hold for one engine: a new one is measured again (`node tools/heavy.mjs node_modules/.bin/tsx tools/lesson-difficulty.ts`), a lesson that fails is built anew. Measured on v5.3 on 2026-12-30: all pass. */
-const MEASURED_ON = 'v5.3';
+/** The bounds hold for one engine: a new one is measured again (`node tools/heavy.mjs node_modules/.bin/tsx tools/lesson-difficulty.ts`), a lesson that fails is built anew. Measured on v5.4 on 2027-01-02: all pass. */
+const MEASURED_ON = 'v5.4';
 const RUNS = 100;
 /** The first three end within this for the learner. */
 const SHORT: readonly LessonId[] = LESSON_IDS.slice(0, 3);
