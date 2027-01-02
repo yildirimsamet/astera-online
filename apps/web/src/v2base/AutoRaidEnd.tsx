@@ -46,7 +46,7 @@ export function AutoRaidEnd({ entry, onWatch, onWatchMoment, onDone }: { entry: 
   // Opened once the haul is home, nothing is known of the room it found.
   const room = useRoomBefore(!homeMs);
   const heroEnd = commanderEnd(useV2Base().data?.doc, result ?? {});
-  const victoryChest = useVictoryChest(raidShowsTrophies(entry)).data;
+  const victoryChest = useVictoryChest(raidShowsTrophies(entry)).data ?? undefined;
   return createPortal(
     <div className="gk">
       <RaidEnd commander={heroEnd} victoryChest={victoryChest} outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}

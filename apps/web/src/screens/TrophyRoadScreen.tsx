@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CAPSULE_TYPES, type CapsuleType } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { useClaimTrophyStop, useTrophyRoad } from '../api/queries.js';
 import type { TrophyRoadClaimed } from '../api/v2Schemas.js';
@@ -119,8 +120,11 @@ export function TrophyRoadScreen() {
           const taken = stop.state === 'claimed';
           const skinId = isWelcomeSkin(stop.cosmeticId) ? stop.cosmeticId : null;
           const isTaking = claim.isPending && claim.variables === stop.trophies;
-          const capsuleEntries = stop.capsules
-            ? Object.entries(stop.capsules).filter(([, n]) => (n ?? 0) > 0)
+          const capsuleEntries: [CapsuleType, number][] = stop.capsules
+            ? CAPSULE_TYPES.flatMap((cap) => {
+              const n = stop.capsules?.[cap] ?? 0;
+              return n > 0 ? [[cap, n] as [CapsuleType, number]] : [];
+            })
             : [];
           return (
             <li key={stop.trophies} data-trophy-stop={stop.trophies} data-state={stop.state}>

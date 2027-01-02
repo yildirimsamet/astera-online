@@ -47,9 +47,9 @@ export function SkinReveal({ id, children, onClose }: {
   const say = useToast();
   const game = useBaseGame();
   const skin = WELCOME_SKINS[id];
-  const world = skins.data?.planets?.[0]?.id;
+  const world = skins.data?.planets[0]?.id;
   const worn = skin.category === 'PLANET'
-    ? skins.data?.planets?.[0]?.skinId === id
+    ? skins.data?.planets[0]?.skinId === id
     : skin.category === 'FLAG'
       ? skins.data?.clanFlagId === id
       : skins.data?.equipment?.[skin.category] === id;

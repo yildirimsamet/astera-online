@@ -119,8 +119,8 @@ export async function grantWonCosmetic(
       .innerJoin(players, eq(players.id, planets.controllerPlayerId))
       .where(and(eq(players.accountId, won.accountId), eq(planets.seasonId, won.seasonId)))
       .limit(1);
-    if (home && home.skinId === null) {
-      await tx.update(planets).set({ equippedSkinId: won.cosmeticId as PlanetSkinId }).where(eq(planets.id, home.id));
+    if (home?.skinId === null) {
+      await tx.update(planets).set({ equippedSkinId: won.cosmeticId }).where(eq(planets.id, home.id));
       await publishShard(tx, won.seasonId, 'world');
     }
     return;

@@ -43,7 +43,7 @@ export async function deedsOf(q: Queryable, who: readonly { accountId: string; p
   const raidDeeds: ClanDeed[] = raids.flatMap(({ accountId, defenderAccountId, stars, at }) => {
     const playerId = playerOf.get(accountId);
     if (playerId == null || at === null) return [];
-    const kind: ClanDeed['kind'] = defenderAccountId !== null && Number(stars) >= 1 ? 'PVP_WIN' : 'RAID';
+    const kind: ClanDeed['kind'] = defenderAccountId !== null && stars >= 1 ? 'PVP_WIN' : 'RAID';
     return [{ playerId, kind, at: at.getTime() }];
   });
   return [...raidDeeds, ...told('MINE', flights), ...told('PROBE', probes)];

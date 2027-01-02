@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TROPHY_RANKS, TROPHY_ROAD_STOPS, VICTORY_CHEST, VICTORY_CHEST_ODDS } from '@astera/rules/base2d';
+import { TROPHY_RANKS, TROPHY_ROAD_STOPS, VICTORY_CHEST, VICTORY_CHEST_ODDS, trophyRankFor } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import type { TrophyRoadView, VictoryChestView } from '../src/api/v2Schemas.js';
@@ -35,17 +35,17 @@ const BASE_GAME: BaseGame = {
 
 function makeRoad(trophies = 420, peakTrophies = 520, claimed: number[] = []): TrophyRoadView {
   const claimedSet = new Set(claimed);
-  const rank = [...TROPHY_RANKS].reverse().find((r) => trophies >= r.minTrophies) ?? TROPHY_RANKS[0];
+  const rank = trophyRankFor(trophies);
   const nextRank = TROPHY_RANKS.find((r) => r.minTrophies > trophies) ?? null;
   const stops = TROPHY_ROAD_STOPS.map((s) => ({
     trophies: s.trophies,
-    rank: s.rank ?? null,
+    ...(s.rank ? { rank: s.rank } : {}),
     alloy: s.alloy,
     crystal: s.crystal,
     deuterium: s.deuterium,
     gems: s.gems,
-    capsules: s.capsules ?? null,
-    cosmeticId: s.cosmeticId ?? null,
+    ...(s.capsules ? { capsules: s.capsules } : {}),
+    ...(s.cosmeticId ? { cosmeticId: s.cosmeticId } : {}),
     state: claimedSet.has(s.trophies)
       ? ('claimed' as const)
       : peakTrophies >= s.trophies
@@ -81,41 +81,46 @@ function makeChest(over: Partial<VictoryChestView> = {}): VictoryChestView {
 }
 
 function makeApi(overrides: Partial<Record<keyof Api, unknown>> = {}): Api {
-  const api = new Api('http://example.invalid');
+  const api = new Api();
   Object.assign(api, {
-    rewards: async () => ({ claimable: 0, chains: [] }),
-    welcome: async () => ({ welcome: null }),
-    dailyQuests: async () => ({ day: '2027-01-02', claimable: 0, resetsAt: new Date('2027-01-03T00:00:00.000Z'), quests: [] }),
-    referrals: async () => ({ open: false, code: '', claimable: 0, count: 0, invitedBy: null, tiers: [] }),
-    skins: async () => ({
+    rewards: () => Promise.resolve({ claimable: 0, chains: [] }),
+    welcome: () => Promise.resolve({ welcome: null }),
+    dailyQuests: () => Promise.resolve({ day: '2027-01-02', claimable: 0, resetsAt: new Date('2027-01-03T00:00:00.000Z'), quests: [] }),
+    referrals: () => Promise.resolve({ open: false, code: '', claimable: 0, count: 0, invitedBy: null, tiers: [] }),
+    skins: () => Promise.resolve({
       owned: [],
       planets: [{ id: 'pl1', name: 'Astera', skinId: null }],
       equipment: { ENGINE: null, RING: null },
       clanFlagId: null,
       canEquipFlag: true,
     }),
-    v2TrophyRoad: async () => makeRoad(),
-    v2ClaimTrophyStop: async (stop: number) => ({
-      granted: { alloy: 2_500, crystal: 2_500, deuterium: 0, gems: 15, capsules: null, cosmeticId: stop === 500 ? 'flag-apex' : null },
-      gems: 115,
+    v2TrophyRoad: () => Promise.resolve(makeRoad()),
+    v2ClaimTrophyStop: (stop: number) => Promise.resolve({
+      granted: {
+        stop,
+        alloy: 2_500,
+        crystal: 2_500,
+        deuterium: 0,
+        gems: 15,
+        ...(stop === 500 ? { cosmeticId: 'flag-apex' as const } : {}),
+      },
       road: makeRoad(420, 520, [stop]),
     }),
-    v2VictoryChest: async () => makeChest(),
-    v2ClaimVictoryChest: async () => ({
+    v2VictoryChest: () => Promise.resolve(makeChest()),
+    v2ClaimVictoryChest: () => Promise.resolve({
       granted: {
-        guaranteed: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
-        surprise: { kind: 'JACKPOT' as const, alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14, capsules: null, commanderXp: null },
+        base: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
+        surprise: { kind: 'JACKPOT' as const, alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14 },
         total: { alloy: 36_000, crystal: 36_000, deuterium: 0, gems: 21 },
         adGems: 5,
       },
-      gems: 121,
       chest: makeChest({
         stars: 3,
         state: 'claimed',
         pity: 0,
         claimed: {
-          guaranteed: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
-          surprise: { kind: 'JACKPOT', alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14, capsules: null, commanderXp: null },
+          base: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
+          surprise: { kind: 'JACKPOT', alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14 },
           total: { alloy: 36_000, crystal: 36_000, deuterium: 0, gems: 21 },
           adGems: 5,
         },
@@ -145,7 +150,7 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
   it('renders VictoryChestCard locked → odds peek → claimable open → Jackpot reveal', async () => {
     const user = userEvent.setup();
     const onGo = vi.fn();
-    const lockedApi = makeApi({ v2VictoryChest: async () => makeChest({ stars: 1, state: 'locked' }) });
+    const lockedApi = makeApi({ v2VictoryChest: () => Promise.resolve(makeChest({ stars: 1, state: 'locked' })) });
     const { unmount } = mount(<VictoryChestCard onGo={onGo} />, lockedApi);
 
     const card = await screen.findByTestId('victory-chest');
@@ -158,28 +163,27 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
 
     unmount();
 
-    const claimSpy = vi.fn(async () => ({
+    const claimSpy = vi.fn(() => Promise.resolve({
       granted: {
-        guaranteed: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
-        surprise: { kind: 'JACKPOT' as const, alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14, capsules: null, commanderXp: null },
+        base: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
+        surprise: { kind: 'JACKPOT' as const, alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14 },
         total: { alloy: 36_000, crystal: 36_000, deuterium: 0, gems: 21 },
         adGems: 5,
       },
-      gems: 121,
       chest: makeChest({
         stars: 3,
         state: 'claimed',
         pity: 0,
         claimed: {
-          guaranteed: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
-          surprise: { kind: 'JACKPOT', alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14, capsules: null, commanderXp: null },
+          base: { alloy: 12_000, crystal: 12_000, deuterium: 0, gems: 7 },
+          surprise: { kind: 'JACKPOT', alloy: 24_000, crystal: 24_000, deuterium: 0, gems: 14 },
           total: { alloy: 36_000, crystal: 36_000, deuterium: 0, gems: 21 },
           adGems: 5,
         },
       }),
     }));
     const readyApi = makeApi({
-      v2VictoryChest: async () => makeChest({ stars: 3, state: 'claimable' }),
+      v2VictoryChest: () => Promise.resolve(makeChest({ stars: 3, state: 'claimable' })),
       v2ClaimVictoryChest: claimSpy,
     });
     mount(<VictoryChestCard />, readyApi);
@@ -194,20 +198,19 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
 
   it('renders TrophyRoadScreen with permanent peakTrophies unlocks and claims both gem and prestige cosmetic stops', async () => {
     const user = userEvent.setup();
-    const claimSpy = vi.fn(async (stop: number) => ({
+    const claimSpy = vi.fn((stop: number) => Promise.resolve({
       granted: {
+        stop,
         alloy: stop === 500 ? 18_000 : 2_500,
         crystal: stop === 500 ? 18_000 : 2_500,
         deuterium: 0,
         gems: stop === 500 ? 25 : 15,
-        capsules: null,
-        cosmeticId: stop === 500 ? 'flag-apex' : null,
+        ...(stop === 500 ? { cosmeticId: 'flag-apex' as const } : {}),
       },
-      gems: 140,
       road: makeRoad(420, 520, [stop]),
     }));
     const api = makeApi({
-      v2TrophyRoad: async () => makeRoad(420, 520, []),
+      v2TrophyRoad: () => Promise.resolve(makeRoad(420, 520, [])),
       v2ClaimTrophyStop: claimSpy,
     });
     mount(<TrophyRoadScreen />, api);
@@ -215,7 +218,7 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
     const road = await screen.findByTestId('trophy-road');
     expect(within(road).getAllByRole('listitem')).toHaveLength(10);
     // Stop 500 is claimable via peakTrophies=520 even though current trophies dropped to 420.
-    const stop500 = road.querySelector('[data-trophy-stop="500"]') as HTMLElement;
+    const stop500 = road.querySelector<HTMLElement>('[data-trophy-stop="500"]')!;
     expect(stop500).toHaveAttribute('data-state', 'claimable');
     expect(within(stop500).getByText('Özel · Satın Alınamaz')).toBeInTheDocument();
 
@@ -228,8 +231,8 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
   it('mounts VictoryChestCard in Rewards → Today and TrophyRoadScreen in the Trophy tab', async () => {
     const user = userEvent.setup();
     const api = makeApi({
-      v2VictoryChest: async () => makeChest({ stars: 2, state: 'locked' }),
-      v2TrophyRoad: async () => makeRoad(420, 520, [50, 150, 300]),
+      v2VictoryChest: () => Promise.resolve(makeChest({ stars: 2, state: 'locked' })),
+      v2TrophyRoad: () => Promise.resolve(makeRoad(420, 520, [50, 150, 300])),
     });
     mount(<RewardsScreen commander="Vega" initialTab="today" />, api);
 
@@ -256,11 +259,11 @@ describe('Phase 1 (2.2a + 2.2b): Trophy Road & Daily PvP Victory Chest UI', () =
       ],
     };
     const api = makeApi({
-      honorLeaderboard: async () => board,
-      leaderboard: async () => board,
-      season: async () => ({ season: null, seasonReward: null, seasonRewards: null }),
-      v2TrophyRoad: async () => makeRoad(1850, 1850, [50, 150, 300, 500, 750, 1000, 1400]),
-      v2Challenge: async () => ({ open: false, champions: [] }),
+      honorLeaderboard: () => Promise.resolve(board),
+      leaderboard: () => Promise.resolve(board),
+      season: () => Promise.resolve({ season: null, seasonReward: null, seasonRewards: null }),
+      v2TrophyRoad: () => Promise.resolve(makeRoad(1850, 1850, [50, 150, 300, 500, 750, 1000, 1400])),
+      v2Challenge: () => Promise.resolve({ open: false, champions: [] }),
     });
     mount(<LeaderboardScreen onFocusPlanet={vi.fn()} onOpenTrophyRoad={onOpenTrophyRoad} />, api);
 

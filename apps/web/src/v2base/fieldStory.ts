@@ -141,7 +141,7 @@ export function tallySiege(t: FieldTally, tick: number, was: SiegeBefore, s: Sie
     if (e.kind === 'SHRAPNEL') {
       wreck = s.units[e.by];
     } else if (e.kind === 'HIT') {
-      const torn = e.by === null && wreck !== undefined && wreck.x === e.x && wreck.y === e.y ? wreck : undefined;
+      const torn = e.by === null && wreck?.x === e.x && wreck.y === e.y ? wreck : undefined;
       const by = torn ?? (e.by?.kind === 'UNIT' ? s.units[e.by.idx] : undefined);
       if (by && e.amount > 0) {
         t.dealt[by.team][fighter(by)] = (t.dealt[by.team][fighter(by)] ?? 0) + e.amount;

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { CAPSULE_TYPES } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { keys } from '../api/keys.js';
 import { useClaimVictoryChest, useVictoryChest } from '../api/queries.js';
@@ -40,7 +41,7 @@ function VictoryChestAdPress({ adGems }: { adGems: number }) {
       wide
       glyph="play"
       pending={slot.busy}
-      disabledReason={slot.wait ? slot.wait : null}
+      disabledReason={slot.wait ?? null}
       onPress={slot.start}
     >
       {slot.wait ?? t('rewards.victoryChest.adOffer', { gems: full(adGems) })}
@@ -56,10 +57,10 @@ function SurpriseBanner({ reward }: { reward: VictoryChestRewardView }) {
     ? t('rewards.victoryChest.surpriseTitle.COMMANDER_XP', { xp: full(surprise.commanderXp ?? 100) })
     : t(`rewards.victoryChest.surpriseTitle.${surprise.kind}`);
   const capsuleSummary = surprise.kind === 'CAPSULES' && surprise.capsules
-    ? Object.entries(surprise.capsules)
-      .filter(([, n]) => (n ?? 0) > 0)
-      .map(([cap, n]) => `${t(`base2.capsules.items.${cap}.name`)} ×${String(n)}`)
-      .join(' · ')
+    ? CAPSULE_TYPES.flatMap((cap) => {
+      const n = surprise.capsules?.[cap] ?? 0;
+      return n > 0 ? [`${t(`base2.capsules.items.${cap}.name`)} ×${String(n)}`] : [];
+    }).join(' · ')
     : null;
   return (
     <div className="vc-surprise" data-jackpot={isJackpot || undefined}>

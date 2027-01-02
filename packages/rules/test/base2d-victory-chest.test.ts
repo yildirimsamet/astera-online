@@ -83,7 +83,7 @@ describe('Daily PvP Victory Chest rules (2.2b)', () => {
       seenLate.add(rLate.surprise.kind);
       if (rLate.surprise.kind === 'CAPSULES') {
         expect(Object.keys(rLate.surprise.capsules)).not.toContain('BREAKER');
-        const count = Object.values(rLate.surprise.capsules).reduce((a, b) => a + (b ?? 0), 0);
+        const count = Object.values(rLate.surprise.capsules).reduce((a, b) => a + b, 0);
         expect(count).toBeGreaterThanOrEqual(1);
         expect(count).toBeLessThanOrEqual(2);
       }

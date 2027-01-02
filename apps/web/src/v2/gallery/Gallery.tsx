@@ -14,7 +14,7 @@ import { StoreDiscoveryGallery } from './StoreDiscoveryGallery.js';
 import { PlanetSelectionGallery } from './PlanetSelectionGallery.jsx';
 import { CosmeticPreview } from '../../screens/CosmeticPreview.jsx';
 import { cosmeticById, GALAXY, groundSlots, hangarCapacity, hullBulk, INTERGALACTIC_CONVOY, RESEARCH_PROJECTS, type HullId } from '@astera/rules';
-import { TROPHY_RANKS, TROPHY_ROAD_STOPS, VICTORY_CHEST, VICTORY_CHEST_ODDS } from '@astera/rules/base2d';
+import { TROPHY_RANKS, TROPHY_ROAD_STOPS, VICTORY_CHEST, VICTORY_CHEST_ODDS, trophyRankFor } from '@astera/rules/base2d';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { BuildOrderView, PendingThread } from '../../api/schemas.js';
@@ -1325,17 +1325,17 @@ function galleryTrophyRoad() {
   const trophies = 1_720;
   const peakTrophies = 1_850;
   const claimed = new Set([50, 150, 300, 500, 750, 1_000, 1_400]);
-  const rank = [...TROPHY_RANKS].reverse().find((r) => trophies >= r.minTrophies) ?? TROPHY_RANKS[0];
+  const rank = trophyRankFor(trophies);
   const nextRank = TROPHY_RANKS.find((r) => r.minTrophies > trophies) ?? null;
   const stops = TROPHY_ROAD_STOPS.map((s) => ({
     trophies: s.trophies,
-    rank: s.rank ?? null,
+    ...(s.rank ? { rank: s.rank } : {}),
     alloy: s.alloy,
     crystal: s.crystal,
     deuterium: s.deuterium,
     gems: s.gems,
-    capsules: s.capsules ?? null,
-    cosmeticId: s.cosmeticId ?? null,
+    ...(s.capsules ? { capsules: s.capsules } : {}),
+    ...(s.cosmeticId ? { cosmeticId: s.cosmeticId } : {}),
     state: claimed.has(s.trophies)
       ? ('claimed' as const)
       : peakTrophies >= s.trophies
@@ -1359,8 +1359,8 @@ function galleryVictoryChest() {
     preview: { alloy: 38_800, crystal: 38_800, deuterium: 60, gems: 12, adGems: 8 },
     odds: [...VICTORY_CHEST_ODDS],
     claimed: state === 'claimed' ? {
-      guaranteed: { alloy: 38_800, crystal: 38_800, deuterium: 60, gems: 12 },
-      surprise: { kind: 'JACKPOT' as const, alloy: 77_600, crystal: 77_600, deuterium: 120, gems: 24, capsules: null, commanderXp: null },
+      base: { alloy: 38_800, crystal: 38_800, deuterium: 60, gems: 12 },
+      surprise: { kind: 'JACKPOT' as const, alloy: 77_600, crystal: 77_600, deuterium: 120, gems: 24 },
       total: { alloy: 116_400, crystal: 116_400, deuterium: 180, gems: 36 },
       adGems: 8,
     } : null,

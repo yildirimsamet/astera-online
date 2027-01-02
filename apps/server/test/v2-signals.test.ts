@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +5,7 @@ import { GALAXY, asteroidActive, asteroidBandForKm, distance } from '@astera/rul
 import { SHIPS, SIGNAL, roomForWreck, signalFind, signalKind, signalMinutes, storageCapacity, wreckScrap, type BaseDoc, type SignalFind, type SignalKind } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { createDb } from '../src/db/client.js';
-import { botProfiles, miningRuns, notifications, planets, scheduledEvents, seasons, units, unknownSignals, unknownSignalState, v2Bases } from '../src/db/schema.js';
+import { botProfiles, miningRuns, notifications, planets, scheduledEvents, units, unknownSignals, unknownSignalState, v2Bases } from '../src/db/schema.js';
 import { minutesSince } from '../src/clock.js';
 import { asteroidId } from '../src/services/asteroidField.js';
 import { loadMiningSnapshot } from '../src/services/mining.js';

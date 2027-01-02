@@ -239,7 +239,7 @@ export async function victoryChestAdClaimInTx(
     .from(v2VictoryChestClaims)
     .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, today)))
     .for('update');
-  if (claim && claim.adClaimedAt === null) {
+  if (claim?.adClaimedAt === null) {
     await tx.update(v2VictoryChestClaims)
       .set({ adClaimedAt: now })
       .where(and(eq(v2VictoryChestClaims.accountId, accountId), eq(v2VictoryChestClaims.day, today)));

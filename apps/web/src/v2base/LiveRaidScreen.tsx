@@ -94,7 +94,6 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   /** The battle is being shared: its scene is given up for the film's own, a phone holds one. */
   const [filmed, setFilmed] = useState(false);
   const clanFlag = useSkins().data?.clanFlagId ?? null;
-  const victoryChest = useVictoryChest(phase === 'RESULT' && raid !== null && raidShowsTrophies(raid)).data;
   /** The breaking moment is being watched; the result waits under it, kept. */
   const [replayed, setReplayed] = useState<ReplayBattle | null>(null);
   const live = useRef<LiveRaid | null>(null);
@@ -106,6 +105,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   /** When the curtain parted: the shown scout time starts here (the server's window, from `scoutAt`, is longer). */
   const seenAt = useRef(0);
   const [phase, setPhase] = useState<Phase>('LOADING');
+  const victoryChest = useVictoryChest(phase === 'RESULT' && raid !== null && raidShowsTrophies(raid)).data ?? undefined;
   // The battle's picture stays while the cargo rocket lifts off (it came down if the fleet won the field); the end screen comes after.
   const over = phase === 'SETTLING' || phase === 'RESULT';
   // Over a pirate fleet it is their mother ship that leaves, its hold on the ground.
