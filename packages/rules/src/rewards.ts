@@ -143,14 +143,14 @@ export interface RewardTier {
   gems?: number;
 }
 
-export type V2RewardChainId = 'SOCIAL' | 'CORE' | 'RAID' | 'MINE' | 'PROBE' | 'TROPHIES';
+/** v2 milestone chains (TROPHIES was promoted into the 10-stop Trophy Road in `base2d/trophyRoad.ts`, 2027-01-02). */
+export type V2RewardChainId = 'SOCIAL' | 'CORE' | 'RAID' | 'MINE' | 'PROBE';
 export const V2_REWARD_CHAIN_IDS: readonly V2RewardChainId[] = [
   'SOCIAL',
   'CORE',
   'RAID',
   'MINE',
   'PROBE',
-  'TROPHIES',
 ] as const;
 
 export type AnyRewardChainId = RewardChainId | 'TROPHIES';
@@ -537,16 +537,6 @@ const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
       { goal: 1, reward: v2Purse(0, 0), gems: 5 },
       { goal: 5, reward: v2Purse(0, 0), gems: 8 },
       { goal: 20, reward: v2Purse(0, 0), gems: 12 },
-    ],
-  },
-  TROPHIES: {
-    id: 'TROPHIES',
-    metric: 'count',
-    scope: 'season',
-    tiers: [
-      { goal: 250, reward: v2Purse(10_000, 10_000), gems: 5 },
-      { goal: 600, reward: v2Purse(40_000, 40_000, 400), gems: 10 },
-      { goal: 1_200, reward: v2Purse(120_000, 120_000, 1_500), gems: 20 },
     ],
   },
 };

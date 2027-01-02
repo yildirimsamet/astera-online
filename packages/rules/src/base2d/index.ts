@@ -31,3 +31,5 @@ export * from './signal.js';
 export * from './pirate.js';
 export * from './clanHelp.js';
 export * from './clanWeek.js';
+export * from './trophyRoad.js';
+export * from './victoryChest.js';

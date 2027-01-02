@@ -1,4 +1,4 @@
-import { LEGEND_RING_IDS, LEGEND_SKIN_IDS, type CosmeticCategory, type CosmeticId, type PlanetSkinId } from '@astera/rules';
+import { LEGEND_RING_IDS, LEGEND_SKIN_IDS, TROPHY_PLANET_SKIN_IDS, type CosmeticCategory, type CosmeticId, type PlanetSkinId } from '@astera/rules';
 import { skinAsset } from './skinAssets.js';
 
 /** Merchandising stays separate from ownership and the visual recipe. */
@@ -14,7 +14,7 @@ export const SKIN_COLLECTIONS = {
     descriptionKey: 'skins.countryDescription',
   },
   legendary: {
-    ids: LEGEND_SKIN_IDS,
+    ids: [...LEGEND_SKIN_IDS, ...TROPHY_PLANET_SKIN_IDS],
     nameKey: 'skins.legendaryWorlds',
     descriptionKey: 'skins.legendaryDescription',
   },
@@ -29,7 +29,7 @@ export const SKIN_COLLECTION_IDS = ['legendary', 'elemental', 'country'] as cons
 /** The rings' own kinds (owner 2026-12-25): bodies, lights of the sky, and ice, crystal and fire. */
 export const RING_COLLECTIONS = {
   legendary: { ids: LEGEND_RING_IDS, nameKey: 'skins.legendaryRings' },
-  star: { ids: ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-nebula', 'ring-envoy'], nameKey: 'skins.starRings' },
+  star: { ids: ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-nebula', 'ring-envoy', 'ring-admiral'], nameKey: 'skins.starRings' },
   elemental: { ids: ['ring-inferno', 'ring-saturn', 'ring-prism'], nameKey: 'skins.elementalRings' },
 } as const;
 export const RING_COLLECTION_IDS = ['legendary', 'star', 'elemental'] as const satisfies readonly (keyof typeof RING_COLLECTIONS)[];
@@ -165,6 +165,14 @@ export const PLANET_SKIN_CATALOG = {
     accent: '#ffd374',
     glow: 'rgba(240, 180, 70, 0.32)',
     edition: '06',
+  },
+  'planet-zenith': {
+    image: '/assets/images/skins/planet-zenith.png',
+    nameKey: 'skins.zenith',
+    storyKey: 'skins.zenithStory',
+    accent: '#f6cf6a',
+    glow: 'rgba(246, 207, 106, 0.34)',
+    edition: '07',
   },
 } as const satisfies Record<PlanetSkinId, {
   image: string;

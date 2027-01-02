@@ -210,6 +210,58 @@ export const envoyFragment = `
   }
 `;
 
+/**
+ * The Admiral ring (1.800 Trophies — Star Admiral exclusive): twin counter-rotating imperial gold astrolabe tracks,
+ * precision radial azimuth ticks, and four gliding sapphire command beacons with trailing wakes.
+ */
+export const admiralFragment = `
+  uniform float uTime;
+  varying vec2 vPlane;
+  ${NOISE}
+  void main() {
+    float r = length(vPlane);
+    float t = ${across(RING_SPANS.admiral)};
+    if (t < 0.0 || t > 1.0) discard;
+    float a = atan(vPlane.y, vPlane.x);
+
+    // Twin gilded astrolabe tracks (inner & outer) + recessed center compass groove
+    float innerTrack = gaussian((r - 1.33) / .022);
+    float outerTrack = gaussian((r - 1.77) / .024);
+    float midLine = gaussian((r - 1.55) / .008) * .55;
+
+    // Counter-rotating radial compass ticks: 24 major ticks + 72 fine graduations
+    float aOuter = a - uTime * .09;
+    float aInner = a + uTime * .13;
+    float majorTicks = pow(max(0.0, .5 + .5 * cos(aOuter * 24.0)), 26.0) * smoothstep(.24, .34, t) * (1.0 - smoothstep(.74, .84, t));
+    float fineTicks = pow(max(0.0, .5 + .5 * cos(aInner * 72.0)), 22.0) * smoothstep(.18, .28, t) * (1.0 - smoothstep(.46, .54, t)) * .55;
+
+    // Four sapphire orbital command beacons gliding cleanly along the outer track
+    float q = TAU / 4.0;
+    float around = mod(uTime * .22 - a, TAU);
+    float back = mod(around, q) / q;
+    float wake = pow(1.0 - back, 2.2) * smoothstep(0.0, .016, back);
+    float beaconArc = gaussian((r - 1.77) / (.014 + .024 * back)) * wake;
+    float head = gaussian((r - 1.77) / .038) * exp(-back * 55.0);
+
+    // Subtle warm celestial gold dust veil between tracks
+    vec2 swirl = spin(vPlane, -uTime * .04);
+    float dust = fbm(swirl * 3.8) * smoothstep(.04, .22, t) * (1.0 - smoothstep(.82, .98, t)) * .22;
+
+    vec3 gold = vec3(1.08, .74, .18);
+    vec3 brightGold = vec3(1.42, 1.12, .48);
+    vec3 sapphire = vec3(.08, .76, 1.55);
+    vec3 light = gold * (innerTrack * .90 + outerTrack * .80 + midLine + dust)
+      + brightGold * (majorTicks * 1.10 + fineTicks * .75)
+      + sapphire * beaconArc * 1.65
+      + vec3(.38, .98, 1.75) * head * 1.85;
+
+    float alpha = clamp(max(light.r, max(light.g, light.b)) * .92, 0.0, 1.0);
+    if (alpha < .008) discard;
+    gl_FragColor = vec4(light / max(alpha, .001), alpha);
+    ${OUTPUT}
+  }
+`;
+
 /** Crystal shards: icy facets with thin-film iridescence on the grazing edges. */
 export const shardVertex = `
   attribute float aHue;
@@ -503,6 +555,39 @@ export const ionPlumeFragment = `
       float body = pow(max(1.0 - along, 0.0), .9) * smoothstep(.02, .2, along);
       colour = mix(vec3(.2, .6, 1.0), vec3(.08, .3, 1.0), along) * (.75 + .25 * wake);
       alpha = vEnvelope * body * (.08 + .6 * wake * wake);
+    }
+    ${DRIVE_END}
+  }
+`;
+
+/**
+ * Supernova Drive (1.000 Trophies — Fleet Commander exclusive): incandescent white-gold stellar core,
+ * twin sapphire-gold compression rings, and crisp golden ember sparks streaming back.
+ */
+export const novaPlumeFragment = `
+  ${DRIVE_HEAD}
+  void main() {
+    float along = clamp(vUv.y, 0.0, 1.0);
+    float around = vUv.x * TAU;
+    float pulse = .92 + .08 * sin(uTime * 38.0 - along * 18.0);
+    float rings = pow(max(0.0, .5 - .5 * cos(along * TAU * 4.5 - uTime * 3.5)), 9.0) * (1.0 - smoothstep(.04, .78, along));
+    vec3 colour;
+    float alpha;
+    if (vUv.x > 1.5) {
+      float core = pow(max(1.0 - along, 0.0), 2.4);
+      colour = vec3(1.0, .86, .42) * core + vec3(.14, .78, 1.15) * rings * 1.15;
+      alpha = vEnvelope * (core * .95 + rings * 1.15) * pulse;
+    } else {
+      float n = noise21(rim(around, 1.8) + vec2(along * 8.0 - uTime * 11.0, along * 2.5));
+      float braid = .5 + .5 * sin(around * 2.0 + along * 12.0 - uTime * 7.0);
+      vec2 sparkUv = vec2(vUv.x * 26.0, along * 34.0 - uTime * 12.0);
+      vec2 sparkCell = floor(sparkUv);
+      float dotDist = length(fract(sparkUv) - vec2(.5));
+      float sparks = step(.94, hash21(sparkCell)) * (1.0 - smoothstep(.08, .36, dotDist)) * smoothstep(.08, .26, along) * (1.0 - smoothstep(.72, 1.0, along));
+      float body = pow(max(1.0 - along, 0.0), 1.15);
+      colour = mix(vec3(.96, .52, .05), vec3(.06, .52, 1.0), braid * .55 + along * .35) * (.75 + .25 * n)
+        + vec3(1.0, .82, .32) * (rings * .55 + sparks * 1.1);
+      alpha = vEnvelope * body * (.24 + .48 * n * braid + rings * .55) * pulse + sparks * .75;
     }
     ${DRIVE_END}
   }

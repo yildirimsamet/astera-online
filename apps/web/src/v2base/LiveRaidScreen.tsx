@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { CapsuleType } from '@astera/rules/base2d';
 import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { useApi } from '../api/context.js';
-import { useSkins } from '../api/queries.js';
+import { useSkins, useVictoryChest } from '../api/queries.js';
 import type { RaidSkins, RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton, nextWordId } from '../game-ui/index.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
@@ -94,6 +94,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
   /** The battle is being shared: its scene is given up for the film's own, a phone holds one. */
   const [filmed, setFilmed] = useState(false);
   const clanFlag = useSkins().data?.clanFlagId ?? null;
+  const victoryChest = useVictoryChest(phase === 'RESULT' && raid !== null && raidShowsTrophies(raid)).data;
   /** The breaking moment is being watched; the result waits under it, kept. */
   const [replayed, setReplayed] = useState<ReplayBattle | null>(null);
   const live = useRef<LiveRaid | null>(null);
@@ -424,7 +425,7 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
       <FormationDragGhost drag={formationDrag.drag} />
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}
       <ArrivalCurtain onReady={seen} warm={warm} />
-      {phase === 'RESULT' && lifted && result && <RaidEnd commander={heroEnd} story={s ? storyTold(s, 'ATTACK', attackWon(result)) : undefined} onWatchMoment={s ? () => { setReplayed(foughtAgain(s, { result, target: door.target, skins })); } : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} avenger={raid === null ? undefined : avengerOf(raid, result)} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && lifted && result && <RaidEnd commander={heroEnd} victoryChest={victoryChest} story={s ? storyTold(s, 'ATTACK', attackWon(result)) : undefined} onWatchMoment={s ? () => { setReplayed(foughtAgain(s, { result, target: door.target, skins })); } : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result)} trophies={raid !== null && raidShowsTrophies(raid)} mock={raid === null} avenger={raid === null ? undefined : avengerOf(raid, result)} fleet={s ? fleetReport(s.fleet, s.fleet, result.survivors ?? s.fleet) : []}
         hold={cargo} room={room} full={rocketFull(result.loot, cargo)} more={raid && <MoreLoot raidId={raid.id} />}
         offer={raid === null ? (door.ranked() ? <ChallengeStanding /> : undefined)
           : game?.share && wonField(s) && <ShareOffer onShare={() => { setFilmed(true); game.share?.({ raidId: raid.id, stars: result.stars ?? 0, percent: result.percent ?? 0 }); }} />} homeMs={result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.homeAt) - serverNow())} onDone={onHome} />}

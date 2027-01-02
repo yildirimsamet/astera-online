@@ -6457,6 +6457,10 @@ export const v2Bases = pgTable('v2_bases', {
   doc: jsonb('doc').$type<BaseDoc>().notNull(),
   km: integer('km').notNull().default(1),
   trophies: integer('trophies').notNull().default(0),
+  /** Highest trophy count ever reached by this base (Kupa Yolu permanent unlocks never relock on loss). */
+  peakTrophies: integer('peak_trophies').notNull().default(0),
+  /** Consecutive Daily PvP Victory Chest opens without a Jackpot (pity guarantees Jackpot at 25). */
+  victoryChestPity: integer('victory_chest_pity').notNull().default(0),
   shieldUntil: timestamp('shield_until', { withTimezone: true }),
   guardUntil: timestamp('guard_until', { withTimezone: true }),
   underAttackRaidId: uuid('under_attack_raid_id'),
@@ -6471,6 +6475,8 @@ export const v2Bases = pgTable('v2_bases', {
 }, (t) => [
   check('v2_bases_km', sql`${t.km} between 1 and 10`),
   check('v2_bases_trophies', sql`${t.trophies} >= 0`),
+  check('v2_bases_peak_trophies', sql`${t.peakTrophies} >= 0`),
+  check('v2_bases_victory_chest_pity', sql`${t.victoryChestPity} >= 0`),
   index('v2_bases_trophies_idx').on(t.trophies),
   index('v2_bases_seen_idx').on(t.seenAt).where(sql`${t.silentSince} is null`),
 ]);
@@ -6885,4 +6891,57 @@ export const v2MockBattles = pgTable('v2_mock_battles', {
   // The sweeps: what is open, and what is old.
   index('v2_mock_battles_due_idx').on(t.createdAt).where(sql`${t.status} in ('SCOUTING', 'ACTIVE')`),
   index('v2_mock_battles_created_idx').on(t.createdAt),
+]);
+
+/** One-time Kupa Yolu (Trophy Road) milestone claim (2.2a): once per account and stop, unlocked by `peakTrophies`. */
+export interface V2TrophyRoadRewardRecord {
+  alloy: number;
+  crystal: number;
+  deuterium: number;
+  gems: number;
+  capsules?: CapsuleCounts;
+  cosmeticId?: string;
+}
+
+export const v2TrophyRoadClaims = pgTable('v2_trophy_road_claims', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  stop: integer('stop').notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull(),
+  reward: jsonb('reward').$type<V2TrophyRoadRewardRecord>().notNull(),
+}, (t) => [
+  primaryKey({ name: 'v2_trophy_road_claims_pk', columns: [t.accountId, t.stop] }),
+]);
+
+/** Daily PvP Victory Chest claim (2.2b): once per account and UTC day, with optional 1/day rewarded-ad gem bonus. */
+export interface V2VictoryChestRewardRecord {
+  base: { alloy: number; crystal: number; deuterium: number; gems: number };
+  surprise: {
+    kind: 'EXTRA_RESOURCES' | 'CAPSULES' | 'GEM_POUCH' | 'COMMANDER_XP' | 'JACKPOT';
+    alloy?: number;
+    crystal?: number;
+    deuterium?: number;
+    gems?: number;
+    capsules?: CapsuleCounts;
+    commanderXp?: number;
+  };
+  total: {
+    alloy: number;
+    crystal: number;
+    deuterium: number;
+    gems: number;
+    capsules?: CapsuleCounts;
+    commanderXp?: number;
+  };
+  adGems: number;
+}
+
+export const v2VictoryChestClaims = pgTable('v2_victory_chest_claims', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** UTC day key `YYYY-MM-DD`. */
+  day: text('day').notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull(),
+  adClaimedAt: timestamp('ad_claimed_at', { withTimezone: true }),
+  reward: jsonb('reward').$type<V2VictoryChestRewardRecord>().notNull(),
+}, (t) => [
+  primaryKey({ name: 'v2_victory_chest_claims_pk', columns: [t.accountId, t.day] }),
 ]);

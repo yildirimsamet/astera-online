@@ -36,24 +36,20 @@ describe('v2 welcome week table', () => {
 });
 
 describe('v2 milestone reward chains', () => {
-  it('defines the 6 approved v2 chains totaling 248 gems', () => {
-    expect([...V2_REWARD_CHAIN_IDS]).toEqual(['SOCIAL', 'CORE', 'RAID', 'MINE', 'PROBE', 'TROPHIES']);
+  it('defines the 5 approved v2 chains totaling 213 gems (TROPHIES promoted to Trophy Road)', () => {
+    expect([...V2_REWARD_CHAIN_IDS]).toEqual(['SOCIAL', 'CORE', 'RAID', 'MINE', 'PROBE']);
     expect(V2_REWARD_CHAINS.map((c) => c.id)).toEqual([...V2_REWARD_CHAIN_IDS]);
     expect(ALL_REWARD_CHAIN_IDS).toContain('TROPHIES');
 
     const totalGems = V2_REWARD_CHAINS.flatMap((c) => c.tiers).reduce((sum, t) => sum + (t.gems ?? 0), 0);
-    expect(totalGems).toBe(248);
+    expect(totalGems).toBe(213);
 
     expect(findV2RewardTier('CORE:2')?.tier).toEqual({
       goal: 2,
       reward: { alloy: 150, crystal: 150, deuterium: 0 },
       gems: 5,
     });
-    expect(findV2RewardTier('TROPHIES:1200')?.tier).toEqual({
-      goal: 1_200,
-      reward: { alloy: 120_000, crystal: 120_000, deuterium: 1_500 },
-      gems: 20,
-    });
+    expect(findV2RewardTier('TROPHIES:1200')).toBeNull();
     // Rejects v1-only chains and non-canonical spellings
     expect(findV2RewardTier('PIRATE:1')).toBeNull();
     expect(findV2RewardTier('SALVAGE:1')).toBeNull();
@@ -98,8 +94,7 @@ describe('v2 milestone rewards stay below what the task cost or earned', () => {
     expect(tiers('MINE').map((t) => [t.reward.alloy, t.reward.crystal])).toEqual([[100, 100], [500, 500], [10_000, 10_000], [25_000, 25_000]]);
   });
 
-  it('leaves raid and trophy rewards as they were', () => {
+  it('leaves raid rewards as they were', () => {
     expect(tiers('RAID').map((t) => t.reward.alloy)).toEqual([1_500, 8_000, 35_000, 100_000]);
-    expect(tiers('TROPHIES').map((t) => t.reward.alloy)).toEqual([10_000, 40_000, 120_000]);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAPSULE_TYPES, COMMANDER_HULLS, MODULE_IDS, SHIP_TYPES, SIGNAL_KINDS, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, COMMANDER_HULLS, MODULE_IDS, SHIP_TYPES, SIGNAL_KINDS, TREE_NODE_IDS, TROPHY_RANK_IDS, VICTORY_CHEST_SURPRISE_KINDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 import { BASE_SIDES, CHALLENGE_IDS, FORMATIONS, LESSON_IDS, type ChallengeSetup } from '@astera/rules/siege2d';
 import { shipCosmeticEquipmentSchema } from './schemas.js';
 
@@ -390,3 +390,92 @@ export const baseSignalsSchema = z.object({ radar: z.number(), signals: z.array(
 export type BaseSignalsView = z.infer<typeof baseSignalsSchema>;
 export const signalLaunchSchema = z.object({ signalId: z.string(), arriveAt: z.coerce.date() });
 export const signalRecallSchema = z.object({ signalId: z.string(), returnAt: z.coerce.date() });
+
+/** Kupa Yolu / Trophy Road (Phase 1, 2.2a). */
+const trophyRankId = z.enum(TROPHY_RANK_IDS);
+const trophyRankInfoSchema = z.object({
+  id: trophyRankId,
+  minTrophies: z.number().int().nonnegative(),
+  dailyGems: z.number().int().nonnegative(),
+  adGems: z.number().int().nonnegative(),
+});
+export const trophyRoadStopSchema = z.object({
+  trophies: z.number().int().positive(),
+  rank: z.enum(['SCOUT', 'RAIDER', 'FLEET_COMMANDER', 'STAR_ADMIRAL', 'GALAXY_LEGEND']).optional(),
+  alloy: z.number().int().nonnegative(),
+  crystal: z.number().int().nonnegative(),
+  deuterium: z.number().int().nonnegative(),
+  gems: z.number().int().nonnegative(),
+  capsules: capsuleCounts.optional(),
+  cosmeticId: z.enum(['flag-apex', 'engine-nova', 'ring-admiral', 'planet-zenith']).optional(),
+  state: z.enum(['locked', 'claimable', 'claimed']),
+});
+export const trophyRoadSchema = z.object({
+  trophies: z.number().int().nonnegative(),
+  peakTrophies: z.number().int().nonnegative(),
+  rank: trophyRankInfoSchema,
+  nextRank: trophyRankInfoSchema.nullable(),
+  claimable: z.number().int().nonnegative(),
+  stops: z.array(trophyRoadStopSchema),
+});
+export type TrophyRoadView = z.infer<typeof trophyRoadSchema>;
+export const trophyRoadClaimedSchema = z.object({
+  granted: z.object({
+    stop: z.number().int().positive(),
+    alloy: z.number().int().nonnegative(),
+    crystal: z.number().int().nonnegative(),
+    deuterium: z.number().int().nonnegative(),
+    gems: z.number().int().nonnegative(),
+    capsules: capsuleCounts.optional(),
+    cosmeticId: z.enum(['flag-apex', 'engine-nova', 'ring-admiral', 'planet-zenith']).optional(),
+  }),
+  road: trophyRoadSchema,
+});
+export type TrophyRoadClaimed = z.infer<typeof trophyRoadClaimedSchema>;
+
+/** Daily PvP Victory Chest (Phase 1, 2.2b). */
+const victoryChestPurseSchema = z.object({
+  alloy: z.number().int().nonnegative(),
+  crystal: z.number().int().nonnegative(),
+  deuterium: z.number().int().nonnegative(),
+  gems: z.number().int().nonnegative(),
+});
+const victoryChestSurpriseKind = z.enum(VICTORY_CHEST_SURPRISE_KINDS);
+export const victoryChestRewardSchema = z.object({
+  base: victoryChestPurseSchema,
+  surprise: z.object({
+    kind: victoryChestSurpriseKind,
+    alloy: z.number().int().nonnegative().optional(),
+    crystal: z.number().int().nonnegative().optional(),
+    deuterium: z.number().int().nonnegative().optional(),
+    gems: z.number().int().nonnegative().optional(),
+    capsules: capsuleCounts.optional(),
+    commanderXp: z.number().int().nonnegative().optional(),
+  }),
+  total: victoryChestPurseSchema.extend({
+    capsules: capsuleCounts.optional(),
+    commanderXp: z.number().int().nonnegative().optional(),
+  }),
+  adGems: z.number().int().nonnegative(),
+});
+export type VictoryChestRewardView = z.infer<typeof victoryChestRewardSchema>;
+export const victoryChestSchema = z.object({
+  day: z.string(),
+  resetsAt: z.coerce.date(),
+  stars: z.number().int().nonnegative(),
+  goal: z.number().int().positive(),
+  state: z.enum(['locked', 'claimable', 'claimed']),
+  rank: trophyRankId,
+  preview: victoryChestPurseSchema.extend({ adGems: z.number().int().nonnegative() }),
+  pity: z.number().int().nonnegative(),
+  pityMax: z.number().int().positive(),
+  odds: z.array(z.object({ kind: victoryChestSurpriseKind, percent: z.number() })),
+  claimed: victoryChestRewardSchema.nullable(),
+  adClaimed: z.boolean(),
+});
+export type VictoryChestView = z.infer<typeof victoryChestSchema>;
+export const victoryChestClaimedSchema = z.object({
+  granted: victoryChestRewardSchema,
+  chest: victoryChestSchema,
+});
+export type VictoryChestClaimed = z.infer<typeof victoryChestClaimedSchema>;

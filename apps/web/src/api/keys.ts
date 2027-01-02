@@ -32,6 +32,8 @@ export const keys = {
   v2Lessons: ['v2', 'lessons'],
   v2ClanHelp: ['v2', 'clan-help'],
   v2ClanWeek: ['v2', 'clan-week'],
+  v2TrophyRoad: ['v2', 'trophy-road'],
+  v2VictoryChest: ['v2', 'victory-chest'],
   v2ChallengeTop: (week: number) => ['v2', 'challenge-top', week] as const,
   v2FriendlyLog: ['v2', 'friendly-log'],
   season: ['season'],

@@ -50,7 +50,7 @@ import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSc
 import { authCapabilitiesSchema } from './starterSchemas.js';
 import { battleShareSchema } from './battleShareSchemas.js';
 import { inviteClaimSchema, inviteFromSchema, referralsSchema } from './referralSchemas.js';
-import { baseSignalsSchema, baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, lessonClaimSchema, clanHelpAnswerSchema, clanHelpSchema, clanWeekSchema, clanWeekTakenSchema, lessonsSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema, signalLaunchSchema, signalRecallSchema } from './v2Schemas.js';
+import { baseSignalsSchema, baseViewSchema, battleViewSchema, challengeClaimSchema, challengeTopSchema, challengeViewSchema, comebackQuoteSchema, friendlyLogSchema, gemPurchasesSchema, lessonClaimSchema, clanHelpAnswerSchema, clanHelpSchema, clanWeekSchema, clanWeekTakenSchema, lessonsSchema, mockBattleSchema, mockResumeSchema, mockScoutSchema, mockViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema, signalLaunchSchema, signalRecallSchema, trophyRoadClaimedSchema, trophyRoadSchema, victoryChestClaimedSchema, victoryChestSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, ChallengePick, LessonId, PlanCommand } from '@astera/rules/siege2d';
@@ -763,6 +763,10 @@ export class Api {
   v2ClanHelp = () => this.send('/api/v2/clan/help', clanHelpSchema);
   v2ClanWeek = () => this.send('/api/v2/clan/week', clanWeekSchema);
   v2TakeClanStep = (body: { week: number; step: number }) => this.send('/api/v2/clan/week/claim', clanWeekTakenSchema, { method: 'POST', body });
+  v2TrophyRoad = () => this.send('/api/v2/trophy-road', trophyRoadSchema);
+  v2ClaimTrophyStop = (stop: number) => this.send('/api/v2/trophy-road/claim', trophyRoadClaimedSchema, { method: 'POST', body: { stop } });
+  v2VictoryChest = () => this.send('/api/v2/victory-chest', victoryChestSchema);
+  v2ClaimVictoryChest = () => this.send('/api/v2/victory-chest/claim', victoryChestClaimedSchema, { method: 'POST', body: {} });
   v2HelpClan = () => this.send('/api/v2/clan/help', clanHelpAnswerSchema, { method: 'POST', body: {} });
   v2ClaimLesson = (id: LessonId) => this.send(`/api/v2/lessons/${id}/claim`, lessonClaimSchema, { method: 'POST', body: {} });
   v2OpenFriendly = (host: { playerId: string; capsules?: CapsuleCounts }, engine: string) =>

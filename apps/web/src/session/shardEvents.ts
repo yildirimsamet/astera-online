@@ -221,7 +221,7 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
       return [...OWN_LANDING, keys.intel, keys.galaxy];
     /** V-04: v2 raid changes only the base, active raids, raid log, pending flights and the rewards it may open, never the 22-read resync. */
     case 'raid':
-      return hasBase ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests] : [];
+      return hasBase ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests, keys.v2TrophyRoad, keys.v2VictoryChest] : [];
     /**
      * V-05: on a v2 server `build_complete` updates the base, pending and the Command Center's rewards, not the v1 galaxy or
      * planets. Its own world is read too: the galaxy's launch sheet takes the ships and the deuterium from there (2026-12-23).

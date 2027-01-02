@@ -22,7 +22,7 @@ const CARRIED = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, more, offer, prize, onAgain, onDone }: {
+export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, room, homeMs, full: filled = false, avenger, story, onWatchMoment, deeds, commander, victoryChest, more, offer, prize, onAgain, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** Nothing was at stake (C3): the ships were a copy, and the way out leads back to where the battle was chosen. */
   mock?: boolean;
@@ -52,6 +52,8 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   onAgain?: (() => void) | undefined;
   /** The Commander Ship that flew with the fleet (owner 2026-12-29). */
   commander?: CommanderEnd | null;
+  /** Daily PvP Victory Chest progress on real-player battles (Phase 1 — 2.2b). */
+  victoryChest?: { stars: number; goal: number; state: 'locked' | 'claimable' | 'claimed' } | undefined;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -95,6 +97,19 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
         : null)
     : null;
   const detailLine = nearMiss ? `${t('base2.live.destroyed', { percent: outcome.percent })} · ${nearMiss}` : t('base2.live.destroyed', { percent: outcome.percent });
+  const chestChip = trophies && !mock && victoryChest && victoryChest.state !== 'claimed'
+    && (victoryChest.state === 'claimable' || (outcome.stars > 0 && !outcome.quit))
+    ? (
+      <p className="gk-result__chest gk-num" data-ready={victoryChest.state === 'claimable' || undefined}>
+        <img src={V2_ART.trophy} alt="" draggable={false} />
+        <span>
+          {victoryChest.state === 'claimable'
+            ? t('rewards.victoryChest.raidReady')
+            : t('rewards.victoryChest.raidChip', { have: victoryChest.stars, goal: victoryChest.goal })}
+        </span>
+      </p>
+    )
+    : null;
   return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? (outcome.fieldOnly ? 'base2.pirate.won' : 'base2.live.victory') : 'base2.live.defeat')}
       {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
@@ -113,7 +128,7 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: told } } : {})}
-      offer={<>{offer}{claim && prize?.told}{second && <GameButton tone="steel" glyph={second.glyph} wide onPress={second.onPress}>{second.label}</GameButton>}</>} action={main} />
+      offer={<>{chestChip}{offer}{claim && prize?.told}{second && <GameButton tone="steel" glyph={second.glyph} wide onPress={second.onPress}>{second.label}</GameButton>}</>} action={main} />
     {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
   </>);
 }

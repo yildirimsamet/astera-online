@@ -257,7 +257,6 @@ async function assemble(tx: Tx, standing: Standing): Promise<RewardsView> {
         case 'RAID': return raidsWon;
         case 'MINE': return mining.rocks;
         case 'PROBE': return flights.probes;
-        case 'TROPHIES': return standing.v2Trophies;
       }
     };
     let claimable = 0;

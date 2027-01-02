@@ -20,6 +20,7 @@ const START_DISTANCES: Readonly<Record<string, number>> = {
   'planet-helios': 6.4,
   'planet-voideye': 6.2,
   'planet-sovereign': 6.6,
+  'planet-zenith': 6.4,
 };
 
 /** Moves the one camera when another look is chosen, along the line the player turned it to. */
@@ -40,6 +41,7 @@ export function SkinPreview({
   className = 'h-72',
   phaseOffset,
   still = false,
+  onReady,
 }: {
   skinId: string;
   status: PlanetSkinStatus;
@@ -49,11 +51,13 @@ export function SkinPreview({
   phaseOffset?: number;
   /** Capture a fixed, fully rendered frame for a selection card. */
   still?: boolean;
+  /** Called once the live 3D planet has painted its first frame. */
+  onReady?: () => void;
 }) {
   const { t } = useTranslation();
   const renderKey = `${skinId}:${status}`;
   const [readyKey, setReadyKey] = useState<string | null>(null);
-  const markRendered = useCallback(() => { setReadyKey(renderKey); }, [renderKey]);
+  const markRendered = useCallback(() => { setReadyKey(renderKey); onReady?.(); }, [renderKey, onReady]);
   return (
     /*
       A VERTICAL SWIPE SCROLLS THE PAGE; ONLY A SIDEWAYS DRAG TURNS THE LOOK. OrbitControls
@@ -78,7 +82,7 @@ export function SkinPreview({
           <Suspense fallback={<Html center><span className="gk gk-note">…</span></Html>}>
             <PlanetSkinModel skinId={skinId} status={status} nodes={NODE}
               previewPhaseOffset={phaseOffset ?? START_ANGLES[skinId] ?? 0}
-              freezeRotation={still} onRendered={still ? markRendered : undefined} />
+              freezeRotation={still} onRendered={still || onReady ? markRendered : undefined} />
           </Suspense>
         </SkinAssetBoundary>
         {/* It turns by itself, so the look is alive before anyone touches it; a drag takes over. */}

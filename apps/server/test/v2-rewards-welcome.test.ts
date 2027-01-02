@@ -97,11 +97,11 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
       .from(players).where(eq(players.accountId, me.id));
     const now = t.clock.now();
 
-    // 1. Only the 6 v2 chains are returned
+    // 1. Only the 5 v2 chains are returned (TROPHIES promoted to Trophy Road)
     const initial = await me.call('GET', '/api/rewards');
     expect(initial.statusCode, initial.body).toBe(200);
     const initialJson = initial.json<{ chains: { id: string; tiers: { id: string; gems?: number }[] }[]; claimable: number }>();
-    expect(initialJson.chains.map((c) => c.id)).toEqual(['SOCIAL', 'CORE', 'RAID', 'MINE', 'PROBE', 'TROPHIES']);
+    expect(initialJson.chains.map((c) => c.id)).toEqual(['SOCIAL', 'CORE', 'RAID', 'MINE', 'PROBE']);
     expect(initialJson.claimable).toBe(0);
 
     // 2. Seed v2 progress across all 6 chains: KM 2, trophies 250, 1 won raid (+ 1 lost 0-star raid that must NOT count),
@@ -139,10 +139,9 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
       chains: { id: string; progress: number; tiers: { id: string; state: string; gems?: number }[] }[];
       claimable: number;
     }>();
-    expect(ready.claimable).toBe(6);
+    expect(ready.claimable).toBe(5);
     expect(ready.chains.find((c) => c.id === 'RAID')?.progress).toBe(1); // 0-star raid excluded!
     expect(ready.chains.find((c) => c.id === 'CORE')?.progress).toBe(2);
-    expect(ready.chains.find((c) => c.id === 'TROPHIES')?.progress).toBe(250);
 
     // 3. Rejects v1-only tier IDs
     const badTier = await me.call('POST', '/api/rewards/claim', { id: 'PIRATE:1' });
@@ -170,23 +169,23 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
     expect(afterOne.doc.econ.gems).toBe(before.doc.econ.gems + 5);
     expect(afterOne.doc.econ.resources.ALLOY).toBe(before.doc.econ.resources.ALLOY + 150);
 
-    // 6. Claim-all takes remaining 5 ready tiers (SOCIAL 15 + RAID 5 + MINE 3 + PROBE 5 + TROPHIES 5 = 33 gems)
+    // 6. Claim-all takes remaining 4 ready tiers (SOCIAL 15 + RAID 5 + MINE 3 + PROBE 5 = 28 gems)
     const allRes = await me.call('POST', '/api/rewards/claim-all', {});
     expect(allRes.statusCode, allRes.body).toBe(200);
     expect(allRes.json()).toMatchObject({
-      count: 5,
-      granted: { alloy: 13_600, crystal: 13_600, deuterium: 0, gems: 33 },
+      count: 4,
+      granted: { alloy: 3_600, crystal: 3_600, deuterium: 0, gems: 28 },
     });
     const afterAll = await t.view(me);
-    expect(afterAll.doc.econ.gems).toBe(before.doc.econ.gems + 38);
+    expect(afterAll.doc.econ.gems).toBe(before.doc.econ.gems + 33);
 
-    // Verify 6 separate MILESTONE_REWARD ledger entries
+    // Verify 5 separate MILESTONE_REWARD ledger entries
     const ledger = await t.db.select().from(v2GemLedger).where(and(
       eq(v2GemLedger.accountId, me.id),
       eq(v2GemLedger.reason, 'MILESTONE_REWARD'),
     ));
-    expect(ledger).toHaveLength(6);
-    expect(ledger.reduce((sum, r) => sum + r.delta, 0)).toBe(38);
+    expect(ledger).toHaveLength(5);
+    expect(ledger.reduce((sum, r) => sum + r.delta, 0)).toBe(33);
   });
 
   it('leaves a reward taken at its old amount as it was, and pays gems alone for a probe', async () => {

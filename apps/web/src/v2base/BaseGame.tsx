@@ -96,7 +96,7 @@ export function BaseGameHost({ open, warm = false, uncovered = false, onOpen, on
   useEffect(() => {
     if (next === null) return;
     const timer = window.setTimeout(() => {
-      for (const queryKey of [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending, keys.planet]) void client.invalidateQueries({ queryKey });
+      for (const queryKey of [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending, keys.planet, keys.v2TrophyRoad, keys.v2VictoryChest]) void client.invalidateQueries({ queryKey });
     }, Math.max(0, next - serverNow()) + 400);
     return () => { window.clearTimeout(timer); };
   }, [next, client]);

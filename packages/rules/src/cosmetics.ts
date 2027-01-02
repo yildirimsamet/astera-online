@@ -3,7 +3,10 @@ export const LEGEND_SKIN_IDS = [
   'planet-horizon', 'planet-helios', 'planet-voideye', 'planet-prism', 'planet-tempest', 'planet-sovereign',
 ] as const;
 export type LegendSkinId = (typeof LEGEND_SKIN_IDS)[number];
-export type LegendWorldId = LegendSkinId extends `planet-${infer World}` ? World : never;
+/** Living worlds won only on the Trophy Road (never sold for money or gems). */
+export const TROPHY_PLANET_SKIN_IDS = ['planet-zenith'] as const;
+export type TrophyPlanetSkinId = (typeof TROPHY_PLANET_SKIN_IDS)[number];
+export type LegendWorldId = (LegendSkinId | TrophyPlanetSkinId) extends `planet-${infer World}` ? World : never;
 
 /**
  * Stable product identities. Account ownership will point at these ids; a recipe
@@ -24,6 +27,7 @@ export const PLANET_SKIN_IDS = [
   'planet-spain',
   'planet-japan',
   ...LEGEND_SKIN_IDS,
+  ...TROPHY_PLANET_SKIN_IDS,
 ] as const;
 
 export type PlanetSkinId = (typeof PLANET_SKIN_IDS)[number];
@@ -173,6 +177,7 @@ export const PLANET_SKINS = {
   'planet-prism': legend('prism'),
   'planet-tempest': legend('tempest'),
   'planet-sovereign': legend('sovereign'),
+  'planet-zenith': legend('zenith'),
 } as const satisfies Record<PlanetSkinId, PlanetSkinDefinition>;
 
 const SKINS_BY_ID = new Map<string, PlanetSkinDefinition>(

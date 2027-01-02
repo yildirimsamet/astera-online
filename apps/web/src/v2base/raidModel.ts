@@ -56,7 +56,7 @@ export function myRaids(raids: readonly RaidView[]): RaidView[] {
 const WORST: readonly RaidPhase[] = ['FIGHTING', 'SCOUTING', 'ORBIT'];
 
 /** What a raid turned back or fought changes: the raids, the base, the log, the fleet flying home (drawn from `pending`) and the rewards a win opens. */
-export const RAID_READS: readonly (readonly string[])[] = [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending, keys.rewards];
+export const RAID_READS: readonly (readonly string[])[] = [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending, keys.rewards, keys.v2TrophyRoad, keys.v2VictoryChest];
 
 /** The commander's own scout or battle a dropped page comes back to (A), a battle first; not one closed here (`gone`), nor one the fleet fights alone and nobody joined here. */
 export function unfinishedRaid(raids: readonly RaidView[], gone: ReadonlySet<string>): RaidView | null {

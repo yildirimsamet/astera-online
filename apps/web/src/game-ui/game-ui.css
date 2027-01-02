@@ -20696,6 +20696,9 @@ html:lang(ja) .gk-cship__tab b { font-size: var(--gk-t-floor); }
 .gk-result__herogain { display: inline-flex; align-items: center; gap: 5px; }
 .gk-result__heroboost { display: inline-flex; align-items: center; padding: 2px 5px; border-radius: var(--gk-r-sm); border: 1px solid var(--gk-good); color: var(--gk-good); font-style: normal; font-weight: 700; font-size: var(--gk-t-tag); line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; }
 .gk-result__heroboosthint { margin-top: 2px; color: var(--gk-ink-2); font-size: var(--gk-t-floor); line-height: 1.25; }
+.gk-result__chest { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--gk-metal-edge); background: var(--gk-glass-2); color: var(--gk-ink); font-size: var(--gk-t-small); font-weight: 700; line-height: 1.2; }
+.gk-result__chest img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.gk-result__chest[data-ready] { border-color: var(--gk-gold); background: color-mix(in srgb, var(--gk-gold) 16%, var(--gk-glass-2)); color: var(--gk-gold); }
 .gk-result__heroready { display: flex; align-items: center; gap: 4px; margin-top: 3px; color: var(--gk-gold); font: 700 12px/1.3 var(--gk-font-text); }
 
 /* ── The Commander Ship on the launch sheet (`CommanderGoes`, design audit 2026-12-30): one ship, over the fleet's cards, and one switch ── */

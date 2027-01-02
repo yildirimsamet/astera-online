@@ -962,13 +962,82 @@ export function useGoalRewardsWaiting(): number {
   return tiers + box;
 }
 
+export function useTrophyRoad(enabled = true) {
+  const api = useApi();
+  const baseGame = useBaseGame() !== null;
+  return useQuery({
+    queryKey: keys.v2TrophyRoad,
+    queryFn: async () => {
+      try {
+        return await api.v2TrophyRoad();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: enabled && baseGame && typeof api.v2TrophyRoad === 'function',
+    staleTime: 30_000,
+  });
+}
+
+export function useClaimTrophyStop() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (stop: number) => api.v2ClaimTrophyStop(stop),
+    onSuccess: (result) => {
+      client.setQueryData(keys.v2TrophyRoad, result.road);
+      void client.invalidateQueries({ queryKey: keys.v2Base });
+      void client.invalidateQueries({ queryKey: keys.planet });
+      if (result.granted.cosmeticId) {
+        void client.invalidateQueries({ queryKey: keys.skins });
+        void client.invalidateQueries({ queryKey: keys.galaxy });
+      }
+    },
+  });
+}
+
+export function useVictoryChest(enabled = true) {
+  const api = useApi();
+  const baseGame = useBaseGame() !== null;
+  return useQuery({
+    queryKey: keys.v2VictoryChest,
+    queryFn: async () => {
+      try {
+        return await api.v2VictoryChest();
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: enabled && baseGame && typeof api.v2VictoryChest === 'function',
+    staleTime: 30_000,
+  });
+}
+
+export function useClaimVictoryChest() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.v2ClaimVictoryChest(),
+    onSuccess: (result) => {
+      client.setQueryData(keys.v2VictoryChest, result.chest);
+      void client.invalidateQueries({ queryKey: keys.v2Base });
+      void client.invalidateQueries({ queryKey: keys.planet });
+      void client.invalidateQueries({ queryKey: keys.ads });
+    },
+  });
+}
+
 /**
  * Everything waiting under Rewards, goals and daily purses alike: what the menu and the status bar mark. The
  * galaxy keeps the two apart (the gift counts goals, the daily key its own purses), so one waiting thing is never
  * counted by two neighbouring keys.
  */
 export function useRewardsWaiting(): number {
-  return useGoalRewardsWaiting() + (useDailyQuests().data?.claimable ?? 0) + (useReferrals().data?.claimable ?? 0);
+  const trophyRoad = useTrophyRoad().data?.claimable ?? 0;
+  const victoryChest = useVictoryChest().data?.state === 'claimable' ? 1 : 0;
+  return useGoalRewardsWaiting() + (useDailyQuests().data?.claimable ?? 0) + (useReferrals().data?.claimable ?? 0) + trophyRoad + victoryChest;
 }
 
 /** What the galaxy's gift counts: all of it on the base game, all but the daily purses where those have their own key. */

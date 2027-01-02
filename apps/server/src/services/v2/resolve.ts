@@ -176,10 +176,10 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
     wrecks, rebuild: rebuildBill(defended, wrecks), lootLost: lost, lootCap: snap.loot.total,
   };
   await saveBase(tx, def, doc, now, {
-    trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
+    trophies: defTrophies, peakTrophies: Math.max(def.peakTrophies, defTrophies), underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
   });
   await tx.update(v2Bases).set({
-    trophies: atkTrophies, updatedAt: now,
+    trophies: atkTrophies, peakTrophies: Math.max(atk.peakTrophies, atkTrophies), updatedAt: now,
     ...(atkNextDoc ? { doc: storedDoc(atkNextDoc), version: atk.version + 1 } : {}),
   }).where(eq(v2Bases.accountId, atk.accountId));
 

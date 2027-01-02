@@ -2108,6 +2108,13 @@
       "when": 1798569671222,
       "tag": "0300_v2_commander",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1798850400000,
+      "tag": "0301_v2_trophy_road_and_victory_chest",
+      "breakpoints": true
     }
   ]
 }

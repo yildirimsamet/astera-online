@@ -1,0 +1,70 @@
+/* TROPHY RANK INSIGNIA & LEADERBOARD STRIP (Phase 1 — 2.2a).
+   Shared across Leaderboard, Victory Chest, and Trophy Road; painted in Gözlemevi metallic tokens. */
+
+.tr-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-tag);
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, var(--gk-steel), var(--gk-steel-lo));
+  border: 1px solid var(--gk-metal-edge);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+.tr-rank .gk-glyph { width: 11px; height: 11px; flex: none; }
+.tr-rank[data-compact] { padding: 1px 5px; gap: 3px; }
+.tr-rank[data-compact] .gk-glyph { width: 10px; height: 10px; }
+
+.tr-rank[data-rank='SCOUT'] {
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-bronze) 36%, var(--gk-metal-1)), var(--gk-bronze-lo));
+  border-color: var(--gk-bronze);
+}
+.tr-rank[data-rank='RAIDER'] {
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-silver) 30%, var(--gk-metal-1)), var(--gk-metal-2));
+  border-color: var(--gk-silver);
+}
+.tr-rank[data-rank='FLEET_COMMANDER'] {
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-info) 34%, var(--gk-metal-1)), var(--gk-metal-3));
+  border-color: var(--gk-info);
+}
+.tr-rank[data-rank='STAR_ADMIRAL'] {
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 34%, var(--gk-metal-1)), var(--gk-self-lip));
+  border-color: var(--gk-self);
+}
+.tr-rank[data-rank='GALAXY_LEGEND'] {
+  color: var(--gk-action-ink);
+  background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-gold) 52%, var(--gk-gold-lo));
+  border-color: var(--gk-action-hi);
+}
+
+/* Compact Trophy Road banner above the v2 Trophy Leaderboard */
+.tr-strip {
+  padding: 9px 10px;
+  background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3));
+}
+.tr-strip__top {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+}
+.tr-strip__icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px var(--gk-outline));
+}
+.tr-strip__info { display: grid; gap: 5px; min-width: 0; }
+.tr-strip__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tr-strip__peak { font-size: var(--gk-t-floor); color: var(--gk-ink-2); font-weight: 600; }

@@ -10,6 +10,8 @@ import { cityGeometry, trafficGeometry } from './sovereignCity.js';
 import { tempestMaterial } from './tempest.js';
 import { eyeMaterial, shellMaterial } from './voideye.js';
 import { EYE, shellGeometry } from './voideyeShell.js';
+import { zenithCoreMaterial, zenithCrownMaterial } from './zenith.js';
+import { zenithCoreGeometry, zenithCrownGeometry } from './zenithCore.js';
 
 export type { LegendWorldId };
 
@@ -48,6 +50,7 @@ const SHAPES = {
   stone: same(stoneGeometry), spires: same(spireGeometry),
   ball: globe(), city: sized(cityGeometry), traffic: sized(trafficGeometry),
   eye: globe(EYE), shell: sized(shellGeometry),
+  zenithCore: sized(zenithCoreGeometry), zenithCrown: sized(zenithCrownGeometry),
 };
 
 /** The pictures arrive in the order they are named. */
@@ -105,5 +108,13 @@ export const LEGEND_LOOKS: Readonly<Record<LegendWorldId, LegendLook>> = {
       { name: 'shell', ...SHAPES.shell(), material: shellMaterial(), turns: false },
     ],
   },
+  zenith: {
+    reach: 1.65,
+    pictures: [],
+    build: () => [
+      { name: 'core', ...SHAPES.zenithCore(), material: zenithCoreMaterial(), turns: true },
+      { name: 'crown', ...SHAPES.zenithCrown(), material: zenithCrownMaterial(), turns: true },
+    ],
+  },
 };
-export const LEGEND_WORLD_IDS: readonly LegendWorldId[] = ['horizon', 'helios', 'voideye', 'prism', 'tempest', 'sovereign'];
+export const LEGEND_WORLD_IDS: readonly LegendWorldId[] = ['horizon', 'helios', 'voideye', 'prism', 'tempest', 'sovereign', 'zenith'];

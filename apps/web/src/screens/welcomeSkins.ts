@@ -15,7 +15,24 @@ export const WELCOME_SKINS = {
     category: 'RING', art: '/assets/images/cosmetics/cutout/ring-envoy.webp',
     name: 'skins.productring-envoy', where: 'rewards.welcome.whereRing', worn: 'rewards.welcome.wornRing',
   },
-} as const satisfies Partial<Record<CosmeticId, { category: 'RING' | 'ENGINE'; art: string; name: string; where: string; worn: string }>>;
+  /** Trophy Road exclusive prestige cosmetics (never sold for money or gems). */
+  'flag-apex': {
+    category: 'FLAG', art: '/assets/images/cosmetics/cutout/flag-apex.webp',
+    name: 'skins.productflag-apex', where: 'skins.scopeFLAG', worn: 'rewards.welcome.wornFlag',
+  },
+  'engine-nova': {
+    category: 'ENGINE', art: '/assets/images/cosmetics/cutout/engine-nova.webp',
+    name: 'skins.productengine-nova', where: 'rewards.welcome.whereEngine', worn: 'rewards.welcome.wornEngine',
+  },
+  'ring-admiral': {
+    category: 'RING', art: '/assets/images/cosmetics/cutout/ring-admiral.webp',
+    name: 'skins.productring-admiral', where: 'rewards.welcome.whereRing', worn: 'rewards.welcome.wornRing',
+  },
+  'planet-zenith': {
+    category: 'PLANET', art: '/assets/images/cosmetics/cutout/planet-zenith.webp',
+    name: 'skins.zenith', where: 'skins.intro', worn: 'rewards.welcome.wornPlanet',
+  },
+} as const satisfies Partial<Record<CosmeticId, { category: 'RING' | 'ENGINE' | 'FLAG' | 'PLANET'; art: string; name: string; where: string; worn: string }>>;
 
 export type WelcomeSkinId = keyof typeof WELCOME_SKINS;
 export const isWelcomeSkin = (id: string | undefined): id is WelcomeSkinId => id !== undefined && id in WELCOME_SKINS;

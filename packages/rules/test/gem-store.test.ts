@@ -50,8 +50,8 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 62 that are not free, less 3 retired ships (owner 2026-12-19) and the won Envoy ring (2026-12-23) = 58 + 1 bundle + 6 gem packs = 65 Play SKUs.
-    expect(paidCosmetics.length).toBe(62);
+    // 66 that are not free, less 3 retired ships (2026-12-19), the won Envoy ring (2026-12-23), and 4 Trophy Road exclusives = 58 + 1 bundle + 6 gem packs = 65 Play SKUs.
+    expect(paidCosmetics.length).toBe(66);
     expect(PLAY_STORE_PRODUCTS.length).toBe(65);
 
     const skus = new Set<string>();
@@ -71,8 +71,12 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
   });
 
   it('stops selling the Scorpion, Shark and Stingray and keeps the Red Dragon on sale (owner 2026-12-19)', () => {
-    expect(COSMETICS.filter((c) => isRetiredCosmetic(c.id)).map((c) => c.id)).toEqual(['ring-envoy', 'ship-scorpion', 'ship-shark', 'ship-stingray']);
-    for (const id of ['ship-scorpion', 'ship-shark', 'ship-stingray']) expect(playSkuForStoreItem(id)).toBeNull();
+    expect(COSMETICS.filter((c) => isRetiredCosmetic(c.id)).map((c) => c.id)).toEqual([
+      'planet-zenith', 'ring-envoy', 'ring-admiral', 'engine-nova', 'flag-apex', 'ship-scorpion', 'ship-shark', 'ship-stingray',
+    ]);
+    for (const id of ['planet-zenith', 'ring-admiral', 'engine-nova', 'flag-apex', 'ship-scorpion', 'ship-shark', 'ship-stingray']) {
+      expect(playSkuForStoreItem(id), id).toBeNull();
+    }
     expect(isRetiredCosmetic('ship-red-dragon')).toBe(false);
     expect(playSkuForStoreItem('ship-red-dragon')).toBe('astera_cosmetic_ship_red_dragon');
     expect(isRetiredCosmetic('bundle')).toBe(false);
@@ -119,8 +123,8 @@ describe('what a look costs in gems', () => {
     expect(skinGemPrice('bundle')).toBe(850);
     expect(skinGemPrice('planet-lava')).toBe(300);
     expect((['ship-red-dragon', 'ship-skull', 'probe-ufo'] as const).map(skinGemPrice)).toEqual([400, 400, 300]);
-    // Free flags are everyone's; the won Envoy ring and the retired ships are sold for nothing.
-    for (const id of ['flag-vanguard', 'ring-envoy', 'ship-shark'] as const) expect(skinGemPrice(id), id).toBeNull();
+    // Free flags are everyone's; won Envoy/Trophy Road looks and retired ships are sold for nothing.
+    for (const id of ['flag-vanguard', 'ring-envoy', 'planet-zenith', 'ring-admiral', 'engine-nova', 'flag-apex', 'ship-shark'] as const) expect(skinGemPrice(id), id).toBeNull();
   });
 
   it('the gems a new commander keeps after the second dock do not buy a planet look (owner 2026-12-24)', () => {

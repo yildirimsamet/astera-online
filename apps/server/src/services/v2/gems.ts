@@ -27,6 +27,8 @@ export type GemCreditReason =
   | 'CHALLENGE'
   | 'LESSON'
   | 'CLAN_WEEK'
+  | 'TROPHY_ROAD'
+  | 'VICTORY_CHEST'
   | 'BATTLE_SHARE'
   | 'ADMIN_GRANT';
 

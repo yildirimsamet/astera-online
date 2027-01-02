@@ -101,10 +101,10 @@ export async function equipPlanetSkin(
   });
 }
 
-/** Grants a look a commander won, not bought (a welcome box, an invite), and wears it if its slot is empty. */
+/** Grants a look a commander won, not bought (a welcome box, an invite, Trophy Road), and wears it if its slot is empty. */
 export async function grantWonCosmetic(
   tx: Tx,
-  won: { accountId: string; seasonId: string; cosmeticId: CosmeticId; source: 'WELCOME_WEEK' | 'REFERRAL'; orderRef: string },
+  won: { accountId: string; seasonId: string; cosmeticId: CosmeticId; source: 'WELCOME_WEEK' | 'REFERRAL' | 'TROPHY_ROAD'; orderRef: string },
   now: Date,
 ): Promise<void> {
   await tx.insert(cosmeticEntitlements).values({
@@ -112,7 +112,20 @@ export async function grantWonCosmetic(
   }).onConflictDoNothing();
 
   const item = cosmeticById(won.cosmeticId);
-  if (!item || (item.category !== 'RING' && item.category !== 'ENGINE')) return;
+  if (!item) return;
+  if (item.category === 'PLANET') {
+    const [home] = await tx.select({ id: planets.id, skinId: planets.equippedSkinId })
+      .from(planets)
+      .innerJoin(players, eq(players.id, planets.controllerPlayerId))
+      .where(and(eq(players.accountId, won.accountId), eq(planets.seasonId, won.seasonId)))
+      .limit(1);
+    if (home && home.skinId === null) {
+      await tx.update(planets).set({ equippedSkinId: won.cosmeticId as PlanetSkinId }).where(eq(planets.id, home.id));
+      await publishShard(tx, won.seasonId, 'world');
+    }
+    return;
+  }
+  if (item.category !== 'RING' && item.category !== 'ENGINE') return;
   const [owner] = await tx.select({ equipment: accounts.cosmeticEquipment })
     .from(accounts).where(eq(accounts.id, won.accountId)).for('update');
   if (!owner || owner.equipment[item.category]) return;

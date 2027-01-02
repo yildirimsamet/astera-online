@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { useEquipCosmetic, useSkins } from '../api/queries.js';
+import { type PlanetSkinId } from '@astera/rules';
+import { useEquipCosmetic, useEquipSkin, useSkins } from '../api/queries.js';
 import { Dialog, GameButton, Glyph, POD_ART } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
@@ -42,13 +43,19 @@ export function SkinReveal({ id, children, onClose }: {
   const stage = useRef<HTMLDivElement>(null);
   const skins = useSkins();
   const equip = useEquipCosmetic();
+  const equipPlanet = useEquipSkin();
   const say = useToast();
   const game = useBaseGame();
   const skin = WELCOME_SKINS[id];
-  const worn = skins.data?.equipment?.[skin.category] === id;
+  const world = skins.data?.planets?.[0]?.id;
+  const worn = skin.category === 'PLANET'
+    ? skins.data?.planets?.[0]?.skinId === id
+    : skin.category === 'FLAG'
+      ? skins.data?.clanFlagId === id
+      : skins.data?.equipment?.[skin.category] === id;
   const known = worn || (skins.data !== undefined && !skins.isFetching);
-  const world = skins.data?.planets[0]?.id;
-  const visit = worn && skin.category === 'RING' && world !== undefined && !game?.tutorialLocked ? game?.showWorld : undefined;
+  const canEquipFlag = skin.category !== 'FLAG' || skins.data?.canEquipFlag === true;
+  const visit = worn && (skin.category === 'RING' || skin.category === 'PLANET') && world !== undefined && !game?.tutorialLocked ? game?.showWorld : undefined;
 
   useEffect(() => {
     if (phase === 'shown') return undefined;
@@ -62,17 +69,25 @@ export function SkinReveal({ id, children, onClose }: {
 
   const close = () => { onClose(stage.current?.getBoundingClientRect()); };
   const wear = () => {
+    if (skin.category === 'PLANET') {
+      if (!world) return;
+      equipPlanet.mutate({ planetId: world, skinId: id as PlanetSkinId }, {
+        onSuccess: () => { playSound('confirm'); haptic('commit'); },
+        onError: (error) => { say(describe(error), 'error'); },
+      });
+      return;
+    }
     equip.mutate({ category: skin.category, cosmeticId: id }, {
       onSuccess: () => { playSound('confirm'); haptic('commit'); },
       onError: (error) => { say(describe(error), 'error'); },
     });
   };
-  const offer = known && !worn;
+  const offer = known && !worn && canEquipFlag && (skin.category !== 'PLANET' || world !== undefined);
   return createPortal(
     <div className="skin-won" data-phase={phase}>
       <Dialog ribbon={t('rewards.welcome.wonTitle')} tone="good" onBack={close} actions={(
         <div className="skin-won__actions">
-          {offer && <GameButton tone="action" heavy wide pending={equip.isPending} onPress={wear}>{t('skins.equip')}</GameButton>}
+          {offer && <GameButton tone="action" heavy wide pending={equip.isPending || equipPlanet.isPending} onPress={wear}>{t('skins.equip')}</GameButton>}
           {visit && world !== undefined && <GameButton tone="action" heavy wide glyph="eye" onPress={() => { close(); visit(world); }}>{t('rewards.welcome.seeGalaxy')}</GameButton>}
           <GameButton tone={offer || visit ? 'ghost' : 'action'} heavy={!offer && !visit} wide onPress={close}>{t('rewards.welcome.goOn')}</GameButton>
         </div>

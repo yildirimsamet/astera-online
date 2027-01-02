@@ -198,7 +198,7 @@ import { researchNeedWorld } from '../lib/researchNeed.js';
 import { ResearchPanel } from './ResearchPanel.js';
 import { IntelScreen } from './IntelScreen.jsx';
 import { BattleReportDoor, type ReportDoors } from './BattleReports.jsx';
-import { RewardsScreen } from './RewardsScreen.jsx';
+import { RewardsScreen, type RewardsTab } from './RewardsScreen.jsx';
 import { AnnouncementsScreen } from './AnnouncementsScreen.js';
 import { FeedbackScreen } from './FeedbackScreen.js';
 import { DonateScreen } from './DonateScreen.js';
@@ -599,7 +599,7 @@ export function GalaxyView({
   /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on Today. */
   const dailyQuests = useDailyQuests(!baseGame);
   const dailyKey = baseGame ? null : dailyQuestsKey(dailyQuests.data);
-  const [rewardsTab, setRewardsTab] = useState<'today' | 'watch'>();
+  const [rewardsTab, setRewardsTab] = useState<RewardsTab | 'watch'>();
   // Any other way into the rewards leaves the room to the sheet: the daily and the ads' key set their own just before they open it.
   useEffect(() => { if (panel !== 'rewards') setRewardsTab(undefined); }, [panel]);
   const clanAlarms = useMemo(() => activeClanAlarms(bell.data?.notifications ?? [], now), [bell.data, now]);
@@ -2659,6 +2659,10 @@ export function GalaxyView({
               onFocusPlanet={(planetId) => {
                 onPanel(null);
                 focusPlanet(planetId);
+              }}
+              onOpenTrophyRoad={() => {
+                setRewardsTab('trophy');
+                onPanel('rewards');
               }}
             />
           ) : (

@@ -42,7 +42,7 @@ export const AD_COMEBACK_SHARE = 0.25;
 export const AD_LOOT_SHARE = 0.15;
 export const AD_COMEBACK_WINDOW_MS = AD_DAY_MS;
 
-export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus'] as const;
+export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus', 'v2.victory_chest'] as const;
 export type AdPlacementId = typeof AD_PLACEMENT_IDS[number];
 
 export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: number; testOnly: boolean }> = {
@@ -51,6 +51,7 @@ export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: 
   'v2.queue_speedup': { perDay: 5, cooldownMs: 0, testOnly: false },
   'v2.collector_boost': { perDay: 2, cooldownMs: 0, testOnly: false },
   'v2.comeback_bonus': { perDay: 5, cooldownMs: 0, testOnly: false },
+  'v2.victory_chest': { perDay: 1, cooldownMs: 0, testOnly: false },
 };
 
 export const isAdPlacementId = (value: string): value is AdPlacementId => AD_PLACEMENT_IDS.some((id) => id === value);

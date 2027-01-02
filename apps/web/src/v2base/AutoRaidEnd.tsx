@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { RaidLogEntry } from '../api/v2Schemas.js';
 import { useApi } from '../api/context.js';
+import { useVictoryChest } from '../api/queries.js';
 import { GameButton } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { useRoomBefore, useV2Base } from './baseQuery.js';
@@ -45,9 +46,10 @@ export function AutoRaidEnd({ entry, onWatch, onWatchMoment, onDone }: { entry: 
   // Opened once the haul is home, nothing is known of the room it found.
   const room = useRoomBefore(!homeMs);
   const heroEnd = commanderEnd(useV2Base().data?.doc, result ?? {});
+  const victoryChest = useVictoryChest(raidShowsTrophies(entry)).data;
   return createPortal(
     <div className="gk">
-      <RaidEnd commander={heroEnd} outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}
+      <RaidEnd commander={heroEnd} victoryChest={victoryChest} outcome={outcomeOf(result)} trophies={raidShowsTrophies(entry)} avenger={avengerOf(entry, result)} fleet={loggedFleet(result?.survivors ?? [], entry.lost ?? {})} homeMs={homeMs} story={story} onWatchMoment={onWatchMoment}
         hold={result?.hold} room={room} full={rocketFull(result?.loot, result?.hold)}
         more={<MoreLoot raidId={entry.id} />}
         offer={<GameButton tone="steel" size="sm" glyph="history" wide onPress={onWatch}>{t('base2.log.watch')}</GameButton>}

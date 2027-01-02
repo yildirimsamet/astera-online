@@ -1,4 +1,4 @@
-import { BUNDLE_EUR_CENTS, BUNDLE_TRY_KURUS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, cosmeticTryKurus, isGemPackId, type CosmeticId, type GemPackId, type LegendSkinId, type PlanetSkinId } from '@astera/rules';
+import { BUNDLE_EUR_CENTS, BUNDLE_TRY_KURUS, COSMETIC_EUR_CENTS, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, LEGEND_SKIN_IDS, cosmeticTryKurus, isGemPackId, type CosmeticId, type GemPackId, type LegendSkinId, type PlanetSkinId, type TrophyPlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ import { gemsSold } from './v2/gems.js';
 
 /** Sold once `POLAR_COSMETIC_PRODUCTS` names their product; the planets listed by name below must all have one or the shop stays shut. */
 const POLAR_DYNAMIC_IDS = [...EXTRA_COSMETIC_IDS, ...LEGEND_SKIN_IDS, ...GEM_PACK_IDS] as const;
-type FixedItemId = Exclude<PlanetSkinId, LegendSkinId> | 'bundle';
+type FixedItemId = Exclude<PlanetSkinId, LegendSkinId | TrophyPlanetSkinId> | 'bundle';
 
 export function productIdsFor(env: Env): Partial<Record<PolarItemId, string>> {
   return {

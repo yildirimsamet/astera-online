@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { REFERRAL } from '@astera/rules';
-import { useDailyQuests, useGoalRewardsWaiting, useRewards, useWelcome } from '../api/queries.js';
+import { useDailyQuests, useGoalRewardsWaiting, useRewards, useTrophyRoad, useVictoryChest, useWelcome } from '../api/queries.js';
 import type { InviteClaim } from '../api/referralSchemas.js';
 import { BayCard, GameTabs, Glyph, artIconSrc } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
@@ -19,11 +19,13 @@ import { DailyQuests } from './DailyQuests.js';
 import { chainArt, useGoalClaims, type GoalClaims } from './goalClaims.js';
 import { RewardGoals } from './RewardGoals.js';
 import { GoalsUnread, RewardStage } from './RewardStage.js';
+import { TrophyRoadScreen } from './TrophyRoadScreen.js';
+import { VictoryChestCard } from './VictoryChestCard.js';
 import { WatchShelf } from './WatchShelf.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
 import './rewards.css';
 
-export type RewardsTab = 'today' | 'boxes' | 'goals' | 'friends' | 'share';
+export type RewardsTab = 'today' | 'trophy' | 'boxes' | 'goals' | 'friends' | 'share';
 
 /**
  * THE REWARDS SHEET, IN THE SHOP'S OWN QUALITY (owner 2026-12-31: "baştan sona yeniden, daha kaliteli, daha premium"). A painted
@@ -41,6 +43,8 @@ export function RewardsScreen({ commander, onGo, initialTab }: {
   const daily = useDailyQuests();
   const goalsWaiting = useGoalRewardsWaiting();
   const goalsRead = useRewards();
+  const trophyRoad = useTrophyRoad();
+  const victoryChest = useVictoryChest();
   const welcome = useWelcome();
   const invitesOpen = useInvitesOpen();
   const invites = useReferrals();
@@ -52,18 +56,27 @@ export function RewardsScreen({ commander, onGo, initialTab }: {
   const boxReady = week?.box != null && week.readyAt !== null && week.readyAt.getTime() <= serverNow();
   // What the goals' count adds for a ready box is the boxes' own here.
   const tiersWaiting = goalsWaiting - (boxReady ? 1 : 0);
-  const jobsWaiting = daily.data?.claimable ?? 0;
+  const chestReady = victoryChest.data?.state === 'claimable' ? 1 : 0;
+  const jobsWaiting = (daily.data?.claimable ?? 0) + chestReady;
+  const trophyWaiting = trophyRoad.data?.claimable ?? 0;
   const invitesWaiting = invites.data?.claimable ?? 0;
-  const best: RewardsTab = boxReady ? 'boxes' : invitesWaiting > 0 && tiersWaiting === 0 && jobsWaiting === 0 ? 'friends' : 'today';
+  const best: RewardsTab = boxReady
+    ? 'boxes'
+    : trophyWaiting > 0 && tiersWaiting === 0 && jobsWaiting === 0
+      ? 'trophy'
+      : invitesWaiting > 0 && tiersWaiting === 0 && jobsWaiting === 0 && trophyWaiting === 0
+        ? 'friends'
+        : 'today';
   // Once everything is read the room stays: taking what waited in it must not move the player to another.
   if (picked === undefined && ![daily, goalsRead, welcome, invites].some((read) => read.isLoading)) setPicked(best);
 
   const rooms = [
-    { id: 'today' as const, label: t('rewards.tabs.today'), art: 'hud-daily' as const, badge: jobsWaiting },
-    ...(week?.box != null || picked === 'boxes' ? [{ id: 'boxes' as const, label: t('rewards.tabs.boxes'), art: 'gift' as const, badge: boxReady ? 1 : 0 }] : []),
-    { id: 'goals' as const, label: t('rewards.tabs.goals'), art: 'menu-missions' as const, badge: tiersWaiting },
-    ...(invitesOpen ? [{ id: 'friends' as const, label: t('invite.tab'), art: 'menu-friends' as const, badge: invitesWaiting }] : []),
-    ...(game?.share && share && canShareFilm() ? [{ id: 'share' as const, label: t('rewards.tabs.share'), art: 'menu-news' as const, badge: 0 }] : []),
+    { id: 'today' as const, label: t('rewards.tabs.today'), img: artIconSrc('hud-daily'), badge: jobsWaiting },
+    ...(game !== null ? [{ id: 'trophy' as const, label: t('rewards.tabs.trophy'), img: V2_ART.trophy, badge: trophyWaiting }] : []),
+    ...(week?.box != null || picked === 'boxes' ? [{ id: 'boxes' as const, label: t('rewards.tabs.boxes'), img: artIconSrc('gift'), badge: boxReady ? 1 : 0 }] : []),
+    { id: 'goals' as const, label: t('rewards.tabs.goals'), img: artIconSrc('menu-missions'), badge: tiersWaiting },
+    ...(invitesOpen ? [{ id: 'friends' as const, label: t('invite.tab'), img: artIconSrc('menu-friends'), badge: invitesWaiting }] : []),
+    ...(game?.share && share && canShareFilm() ? [{ id: 'share' as const, label: t('rewards.tabs.share'), img: artIconSrc('menu-news'), badge: 0 }] : []),
   ];
   const wanted = picked ?? best;
   const room = rooms.some(({ id }) => id === wanted) ? wanted : 'today';
@@ -74,11 +87,12 @@ export function RewardsScreen({ commander, onGo, initialTab }: {
 
   return <div data-v2-rewards className="gk-rewards rw">
     <GameTabs rail label={t('rewards.tabs.label')} value={room} onChange={setPicked}
-      tabs={rooms.map(({ art, ...tab }) => ({ ...tab, art: <img src={artIconSrc(art)} alt="" draggable={false} /> }))}
+      tabs={rooms.map(({ img, ...tab }) => ({ ...tab, art: <img src={img} alt="" draggable={false} /> }))}
       ids={{ tab: (id) => `rewards-tab-${id}`, panel: (id) => `rewards-panel-${id}` }} />
     <div role="tabpanel" id={`rewards-panel-${room}`} aria-labelledby={`rewards-tab-${room}`} className="rw-room" data-room={room}>
       {(room === 'today' || room === 'goals') && <GoalRooms room={room} commander={commander} baseGame={game !== null} arrive={initialTab === 'watch'} go={go}
         rooms={rooms.map(({ id }) => id)} onRoom={setPicked} shareGems={share?.open ? share.gems : 0} />}
+      {room === 'trophy' && <TrophyRoadScreen />}
       {room === 'boxes' && <WelcomeWeek />}
       {room === 'friends' && <FriendsTab live={granted === null} onClaimed={setGranted} />}
       {room === 'share' && game?.share && <ShareBoard onShare={game.share} onBattle={go && (() => { go({ kind: 'intel' }); })} />}
@@ -96,6 +110,7 @@ function GoalRooms({ room, commander, baseGame, arrive, go, rooms, onRoom, share
   if (room === 'goals') return <RewardGoals goals={goals} commander={commander} baseGame={baseGame} onGo={go} />;
   return <>
     {goals.isError || goals.isPending ? <GoalsUnread goals={goals} /> : goals.chains.length > 0 && <RewardStage goals={goals} baseGame={baseGame} onGo={go} />}
+    {baseGame && <VictoryChestCard onGo={go} />}
     <DailyQuests onGo={go} />
     <WatchShelf arrive={arrive} />
     <MoreWays goals={goals} rooms={rooms} onRoom={onRoom} shareGems={shareGems} />

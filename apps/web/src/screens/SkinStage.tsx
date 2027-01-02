@@ -4,6 +4,7 @@ import { WELCOME_SKINS, type WelcomeSkinId } from './welcomeSkins.js';
 import './skinStage.css';
 
 const CosmeticPreview = lazy(() => import('./CosmeticPreview.js').then((module) => ({ default: module.CosmeticPreview })));
+const SkinPreview = lazy(() => import('./SkinPreview.js').then((module) => ({ default: module.SkinPreview })));
 
 /**
  * A LOOK ON ITS STAGE (owner 2026-12-23: "skinler gözükmüyor"): the shop's own live model turning over the kit's metal
@@ -30,7 +31,11 @@ export function SkinStage({ id, live = true }: { id: WelcomeSkinId; live?: boole
       {live && (
         <SkinAssetBoundary key={`live:${id}`} fallback={null}>
           <Suspense fallback={null}>
-            <div className="skin-stage__live"><CosmeticPreview id={id} asleep={asleep} onReady={markDrawn} /></div>
+            <div className="skin-stage__live">
+              {WELCOME_SKINS[id].category === 'PLANET'
+                ? <SkinPreview skinId={id} status="NORMAL" className="h-full" onReady={markDrawn} />
+                : <CosmeticPreview id={id} asleep={asleep} onReady={markDrawn} />}
+            </div>
           </Suspense>
         </SkinAssetBoundary>
       )}

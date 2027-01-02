@@ -1,7 +1,7 @@
 import type { CosmeticStyle } from '@astera/rules';
 import type { Vec3Tuple } from './scene.js';
 import {
-  bannerFragment, bannerVertex, envoyFragment, infernoFragment, ionPlumeFragment, machPlumeFragment, nebulaFragment, plumeVertex, prismDustFragment,
+  admiralFragment, bannerFragment, bannerVertex, envoyFragment, infernoFragment, ionPlumeFragment, machPlumeFragment, nebulaFragment, novaPlumeFragment, plumeVertex, prismDustFragment,
   prismPlumeFragment, pulsarPlumeFragment, ringVertex, saturnFragment, tempestFragment,
 } from './cosmeticShaders.js';
 
@@ -33,12 +33,14 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
     case 'prism': return { bands: 2, particles: 0, radius: 2.02, motion: 31, colour: '#c9f3ff', secondary: '#ffd6fb' };
     case 'inferno': return { bands: 2, particles: 0, radius: 1.95, motion: 32, colour: '#ff7a3d', secondary: '#ffc27a' };
     case 'envoy': return { bands: 1, particles: 0, radius: 1.85, motion: 37, colour: '#4fd8ff', secondary: '#e6f7ff' };
+    case 'admiral': return { bands: 2, particles: 0, radius: 1.94, motion: 38, colour: '#f6cf6a', secondary: '#6be0ff' };
     case 'nebula': return { bands: 3, particles: 0, radius: 2.02, motion: 33, colour: '#ff8fd8', secondary: '#7fe8ff' };
     case 'tempest': return { bands: 3, particles: 0, radius: 1.35, motion: 40, colour: '#8fd8ff', secondary: '#c9b8ff' };
     // Drives read uStyle only above 39.5 (Tempest's bolts): the third wave stays below it.
     case 'mach': return { bands: 2, particles: 0, radius: 1.35, motion: 34, colour: '#ffb070', secondary: '#cfe0ff' };
     case 'pulsar': return { bands: 1, particles: 0, radius: 1.35, motion: 35, colour: '#a77bff', secondary: '#f4efff' };
     case 'ion': return { bands: 1, particles: 0, radius: 1.35, motion: 36, colour: '#5aa8ff', secondary: '#dff1ff' };
+    case 'nova': return { bands: 2, particles: 0, radius: 1.35, motion: 39, colour: '#ffd36e', secondary: '#6be0ff' };
     case 'bastion': return standard(50, '#a3a99f', '#c9cdc6', false);
     case 'meridian': return standard(51, '#8f9fb8', '#d7dee8', false);
     case 'sovereign': return standard(52, '#f4c95d', '#fff1c4');
@@ -51,6 +53,7 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
     case 'horizon': return standard(59, '#ffb35c', '#fff3d0');
     case 'tiger': return standard(60, '#e8f6ff', '#9feaff');
     case 'scorpion': return standard(61, '#ffbf3f', '#d06bff');
+    case 'apex': return standard(62, '#f2b84b', '#ff5b5b');
     case 'titan': return { bands: 2, particles: 0, radius: 1.35, motion: 10, colour: '#ff8f47', secondary: '#c4efff' };
     case 'reaper': return { bands: 1, particles: 0, radius: 1.5, motion: 5, colour: '#ebd8c1', secondary: '#fff0d6' };
     case 'ravager': return { bands: 1, particles: 0, radius: 1.5, motion: 6, colour: '#ff655c', secondary: '#fff0d6' };
@@ -65,10 +68,10 @@ export const cosmeticEffectRecipe = (style: CosmeticStyle): EffectRecipe => {
   }
 };
 
-const NEW_STANDARDS: ReadonlySet<CosmeticStyle> = new Set<CosmeticStyle>(['bastion', 'meridian', 'sovereign', 'kraken', 'oni', 'voideye', 'valkyrie', 'scarab', 'stag', 'horizon', 'tiger', 'scorpion']);
-const NEW_RINGS: Partial<Record<CosmeticStyle, string>> = { saturn: saturnFragment, prism: prismDustFragment, inferno: infernoFragment, nebula: nebulaFragment, envoy: envoyFragment };
+const NEW_STANDARDS: ReadonlySet<CosmeticStyle> = new Set<CosmeticStyle>(['bastion', 'meridian', 'sovereign', 'kraken', 'oni', 'voideye', 'valkyrie', 'scarab', 'stag', 'horizon', 'tiger', 'scorpion', 'apex']);
+const NEW_RINGS: Partial<Record<CosmeticStyle, string>> = { saturn: saturnFragment, prism: prismDustFragment, inferno: infernoFragment, nebula: nebulaFragment, envoy: envoyFragment, admiral: admiralFragment };
 const NEW_DRIVES: Partial<Record<CosmeticStyle, string>> = {
-  tempest: tempestFragment, prism: prismPlumeFragment, mach: machPlumeFragment, pulsar: pulsarPlumeFragment, ion: ionPlumeFragment,
+  tempest: tempestFragment, prism: prismPlumeFragment, mach: machPlumeFragment, pulsar: pulsarPlumeFragment, ion: ionPlumeFragment, nova: novaPlumeFragment,
 };
 
 /**

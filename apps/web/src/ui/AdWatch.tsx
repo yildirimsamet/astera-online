@@ -81,6 +81,7 @@ export function AdWatchProvider({ children }: { children: ReactNode }) {
     if (phase.kind === 'granted') {
       // Every reward here changes the base on the server (gems, stores, a job's clock): read it again.
       void client.invalidateQueries({ queryKey: keys.v2Base });
+      void client.invalidateQueries({ queryKey: keys.v2VictoryChest });
       playSound('claim');
       haptic('thunk');
       request.current?.onGranted?.(phase.outcome);

@@ -13,6 +13,7 @@ import { v2Bases } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { docOf, lockBases, saveBase, settleRow, type BaseRow } from '../v2/base.js';
 import { creditAccountGems, creditSettledGems } from '../v2/gems.js';
+import { victoryChestAdClaimInTx, victoryChestAdPrecondition } from '../v2/victoryChest.js';
 import { readHome } from '../v2/world.js';
 import { comebackQuote, pays, readDoc } from './comeback.js';
 
@@ -183,10 +184,27 @@ const v2ComebackBonus: AdPlacementHandler = {
   },
 };
 
+/** Daily PvP Victory Chest optional ad bonus (2.2b, max 1/day): extra rank-scaled gems after opening today's chest. */
+const v2VictoryChestAd: AdPlacementHandler = {
+  context: z.object({}).strict(),
+  precondition: async (tx, seat, _context, now) => victoryChestAdPrecondition(tx, seat.accountId, now),
+  grant: async (tx, seat, _context, now) => {
+    const ref = seat.watchId ?? `ad:${seat.accountId}:${String(now.getTime())}`;
+    const [row] = await lockBases(tx, [seat.accountId]);
+    if (!row) return gemStandIn(tx, seat, now);
+    if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
+    const gems = await victoryChestAdClaimInTx(tx, seat.accountId, row.trophies, now);
+    const settled = await settleRow(tx, row, now);
+    await creditSettledGems(tx, row, settled, gems, 'AD_REWARD', ref, now);
+    return { kind: 'granted', outcome: { kind: 'gems', gems } };
+  },
+};
+
 export const AD_HANDLERS: Record<AdPlacementId, AdPlacementHandler> = {
   'test.signal': testSignal,
   'v2.shop_gems': v2ShopGems,
   'v2.queue_speedup': v2QueueSpeedup,
   'v2.collector_boost': v2CollectorBoost,
   'v2.comeback_bonus': v2ComebackBonus,
+  'v2.victory_chest': v2VictoryChestAd,
 };

@@ -1,4 +1,4 @@
-import { PLANET_SKIN_IDS, type PlanetSkinId } from './cosmetics.js';
+import { PLANET_SKIN_IDS, TROPHY_PLANET_SKIN_IDS, type PlanetSkinId } from './cosmetics.js';
 import type { HullId, MobileHullId } from './types.js';
 
 export const COSMETIC_CATEGORIES = ['PLANET', 'RING', 'SHIP', 'PROBE', 'MINER', 'ENGINE', 'FLAG'] as const;
@@ -12,11 +12,11 @@ export const LEGEND_RING_IDS = ['ring-dragon', 'ring-arcadia', 'ring-chronos', '
 export type LegendRingId = typeof LEGEND_RING_IDS[number];
 export type LegendRingWorld = LegendRingId extends `ring-${infer World}` ? World : never;
 export const isLegendRing = (id: string): id is LegendRingId => LEGEND_RING_IDS.some(legend => legend === id);
-export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy', ...LEGEND_RING_IDS,
+export const EFFECT_SKIN_IDS = ['ring-aurora', 'ring-helios', 'ring-singularity', 'ring-saturn', 'ring-prism', 'ring-inferno', 'ring-nebula', 'ring-envoy', 'ring-admiral', ...LEGEND_RING_IDS,
   'engine-aurora', 'engine-helios', 'engine-singularity', 'engine-titan', 'engine-tempest', 'engine-prism',
-  'engine-mach', 'engine-pulsar', 'engine-ion',
+  'engine-mach', 'engine-pulsar', 'engine-ion', 'engine-nova',
   'flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian', 'flag-aurora', 'flag-helios', 'flag-singularity', 'flag-reaper', 'flag-ravager', 'flag-serpent', 'flag-phoenix', 'flag-ironfang',
-  'flag-sovereign', 'flag-kraken', 'flag-oni', 'flag-voideye', 'flag-valkyrie', 'flag-scarab', 'flag-stag', 'flag-horizon', 'flag-tiger', 'flag-scorpion',
+  'flag-sovereign', 'flag-kraken', 'flag-oni', 'flag-voideye', 'flag-valkyrie', 'flag-scarab', 'flag-stag', 'flag-horizon', 'flag-tiger', 'flag-scorpion', 'flag-apex',
   'probe-ufo'] as const;
 export const EXTRA_COSMETIC_IDS = [...EFFECT_SKIN_IDS, ...SHIP_SKIN_IDS] as const;
 export const COSMETIC_IDS = [...PLANET_SKIN_IDS, ...EXTRA_COSMETIC_IDS] as const;
@@ -25,7 +25,7 @@ export type EffectSkinId = typeof EFFECT_SKIN_IDS[number];
 export type CosmeticStyle = 'aurora' | 'helios' | 'singularity' | 'titan' | 'vanguard' | 'orbit' | 'ufo' | 'reaper' | 'ravager' | 'serpent' | 'phoenix' | 'ironfang'
   | 'saturn' | 'prism' | 'inferno' | 'nebula' | 'tempest' | 'bastion' | 'meridian'
   | 'sovereign' | 'kraken' | 'oni' | 'voideye' | 'valkyrie' | 'scarab' | 'stag' | 'horizon' | 'tiger' | 'scorpion'
-  | 'mach' | 'pulsar' | 'ion' | 'envoy' | LegendRingWorld;
+  | 'mach' | 'pulsar' | 'ion' | 'envoy' | 'admiral' | 'nova' | 'apex' | LegendRingWorld;
 export interface CosmeticDefinition {
   readonly id: CosmeticId;
   readonly category: CosmeticCategory;
@@ -53,8 +53,12 @@ const ship = (id: ShipSkinId, name: string, hull: MobileHullId, accent: string, 
     previewModel: `/assets/models/ships/skins/${name}/model_preview.glb${v}`,
   };
 };
+const TROPHY_PLANET_SET: ReadonlySet<string> = new Set(TROPHY_PLANET_SKIN_IDS);
 export const COSMETICS: readonly CosmeticDefinition[] = [
-  ...PLANET_SKIN_IDS.map((id): CosmeticDefinition => ({ id, category: 'PLANET', free: false, accent: '#d7b875' })),
+  ...PLANET_SKIN_IDS.map((id): CosmeticDefinition => ({
+    id, category: 'PLANET', free: false, accent: id === 'planet-zenith' ? '#f6cf6a' : '#d7b875',
+    ...(TROPHY_PLANET_SET.has(id) ? { retired: true as const } : {}),
+  })),
   effect('ring-aurora', 'RING', 'aurora', '#68f5d0'),
   effect('ring-helios', 'RING', 'helios', '#ffc56b'),
   effect('ring-singularity', 'RING', 'singularity', '#b8a4ff'),
@@ -63,6 +67,7 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('ring-inferno', 'RING', 'inferno', '#ff7a3d'),
   effect('ring-nebula', 'RING', 'nebula', '#ff8fd8'),
   { ...effect('ring-envoy', 'RING', 'envoy', '#4fd8ff'), retired: true },
+  { ...effect('ring-admiral', 'RING', 'admiral', '#f6cf6a'), retired: true },
   effect('ring-dragon', 'RING', 'dragon', '#ff5a45'),
   effect('ring-arcadia', 'RING', 'arcadia', '#8fd6a0'),
   effect('ring-chronos', 'RING', 'chronos', '#e6b455'),
@@ -78,6 +83,7 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('engine-mach', 'ENGINE', 'mach', '#ffd2a0'),
   effect('engine-pulsar', 'ENGINE', 'pulsar', '#c9b4ff'),
   effect('engine-ion', 'ENGINE', 'ion', '#a8d4ff'),
+  { ...effect('engine-nova', 'ENGINE', 'nova', '#ffd36e'), retired: true },
   effect('flag-vanguard', 'FLAG', 'vanguard', '#b6c7db', true),
   effect('flag-orbit', 'FLAG', 'orbit', '#80bada', true),
   effect('flag-bastion', 'FLAG', 'bastion', '#a3a99f', true),
@@ -100,6 +106,7 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('flag-horizon', 'FLAG', 'horizon', '#ffb35c'),
   effect('flag-tiger', 'FLAG', 'tiger', '#e8f6ff'),
   effect('flag-scorpion', 'FLAG', 'scorpion', '#ffbf3f'),
+  { ...effect('flag-apex', 'FLAG', 'apex', '#f2b84b'), retired: true },
   { ...effect('probe-ufo', 'PROBE', 'ufo', '#84e7ff'), model: '/assets/models/probes/probe_ufo.glb', previewModel: '/assets/models/probes/probe_ufo_preview.glb' },
   // 2026-12-16 (owner): the Korsan is retired; the renewed dragon (white neon eyes) is now the Nişancı's look.
   ship('ship-red-dragon', 'red-dragon', 'SNIPER', '#ff675d', 'f7242a2c21'),

@@ -2,7 +2,7 @@ import { ClanTag } from '../ui/ClanTag.js';
 import { honorRankRewards, type Resources } from '@astera/rules';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChampionRank, useLeaderboard, useSeason } from '../api/queries.js';
+import { useChampionRank, useLeaderboard, useSeason, useTrophyRoad } from '../api/queries.js';
 import { full } from '../lib/format.js';
 import { honorScore } from '../lib/honor.js';
 import { HonorSoloPolicy } from '../ui/HonorSoloNotice.js';
@@ -17,17 +17,21 @@ import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { SeasonRewardReceipt } from '../ui/SeasonRewardReceipt.js';
 import { RankingScores } from '../ui/RankingScores.js';
 import { SeasonRewardBoard } from '../ui/SeasonRewardBoard.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { Flag } from '../v2/identity/Flag.js';
 import { artIconSrc } from '../game-ui/art.js';
+import { GameButton } from '../game-ui/buttons.js';
 import { Choices, GameTabs } from '../game-ui/controls.js';
+import { ProgressBar } from '../game-ui/readouts.js';
 import { EmptyState, Fold, SectionTag } from '../game-ui/surfaces.js';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { ChampionMark } from '../v2base/ChampionMark.js';
+import { TrophyRankBadge } from './TrophyRankBadge.js';
 
 /** The current season's Honor race, with the independent Dominion ladder alongside. */
-export function LeaderboardScreen({ onFocusPlanet }: {
+export function LeaderboardScreen({ onFocusPlanet, onOpenTrophyRoad }: {
   onFocusPlanet: (planetId: string) => void;
+  onOpenTrophyRoad?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [ranking, setRanking] = useState<'HONOR' | 'DOMINION'>('HONOR');
@@ -103,6 +107,7 @@ export function LeaderboardScreen({ onFocusPlanet }: {
   const shown: LeaderboardPage = pages.some((option) => option.id === page) ? page : 'standings';
 
   const standings = <>
+    {trophies && <TrophyRoadStrip onOpen={onOpenTrophyRoad} />}
     {honor && board.data.you ? <div data-honor-mine="" className="gk-well gk-lb__mine">
       <span className="gk-label">{t('leaderboard.honorYourRank')}</span>
       <span className="gk-num gk-lb__placefig">#{board.data.you.rank}</span>
@@ -261,6 +266,7 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
         {trophies && row.km !== undefined
           ? <span data-leaderboard-meta="" className="gk-lb__world">{t('base2.km', { level: row.km })}</span>
           : row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
+        {trophies && <TrophyRankBadge trophies={row.score} compact />}
       </span>
       <span className="gk-lb__name">{identity}{trophies && <> <ChampionMark playerId={row.playerId} /></>}</span>
     </span>
@@ -294,6 +300,42 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
           : <RankingScores honor={honor ? row.score : undefined} dominion={row.dominion ?? (honor ? undefined : row.score)} />}
       </span>
       {prize === null ? null : <span className="gk-lb__prizeline">{prize}</span>}
+    </div>
+  );
+}
+
+/** Compact Trophy Road banner above the v2 Trophy ladder (Phase 1 — 2.2a). */
+function TrophyRoadStrip({ onOpen }: { onOpen?: () => void }) {
+  const { t } = useTranslation();
+  const { data } = useTrophyRoad();
+  if (!data) return null;
+  const nextStop = data.stops.find((s) => s.trophies > data.peakTrophies) ?? null;
+  const maxTrophies = data.stops[data.stops.length - 1]?.trophies ?? 3_000;
+  return (
+    <div data-testid="trophy-road-strip" className={`gk-cut tr-strip${data.claimable > 0 ? ' gk-cut--self' : ''}`}>
+      <div className="tr-strip__top">
+        <img className="tr-strip__icon" src={V2_ART.trophy} alt="" draggable={false} />
+        <div className="tr-strip__info">
+          <div className="tr-strip__row">
+            <TrophyRankBadge rank={data.rank.id} />
+            <span className="tr-strip__peak gk-num">{t('rewards.trophyRoad.peak', { peak: full(data.peakTrophies) })}</span>
+          </div>
+          <ProgressBar
+            value={Math.min(data.peakTrophies, nextStop?.trophies ?? maxTrophies)}
+            max={nextStop?.trophies ?? maxTrophies}
+            tone="self"
+            label={t('rewards.trophyRoad.title')}
+            text={nextStop ? `${full(data.peakTrophies)} / ${full(nextStop.trophies)}` : `${full(data.peakTrophies)} / ${full(maxTrophies)}`}
+          />
+        </div>
+        {onOpen && (
+          <GameButton tone={data.claimable > 0 ? 'action' : 'steel'} size="sm" glyph={data.claimable > 0 ? 'crate' : 'ranking'} onPress={onOpen}>
+            {data.claimable > 0
+              ? `${t('rewards.trophyRoad.open')} (${String(data.claimable)})`
+              : t('rewards.trophyRoad.open')}
+          </GameButton>
+        )}
+      </div>
     </div>
   );
 }
