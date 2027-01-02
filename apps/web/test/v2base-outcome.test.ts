@@ -5,7 +5,7 @@ import { lootFit, outcomeOf } from '../src/v2base/outcome.js';
 describe('v2 raid outcome', () => {
   it('a starred raid is a win: its stars, destruction, the loot it took (none of nothing) and its trophies', () => {
     expect(outcomeOf({ stars: 2, percent: 66, loot: { ALLOY: 1200, CRYSTAL: 0, DEUTERIUM: 40 }, trophies: 14 })).toEqual({
-      win: true, stars: 2, percent: 66, loot: [{ resource: 'ALLOY', amount: 1200 }, { resource: 'DEUTERIUM', amount: 40 }], trophies: 14, quit: false, fieldOnly: false,
+      win: true, stars: 2, percent: 66, commandCenterDestroyed: true, ccDamagePct: 100, loot: [{ resource: 'ALLOY', amount: 1200 }, { resource: 'DEUTERIUM', amount: 40 }], trophies: 14, quit: false, fieldOnly: false,
     });
   });
 
@@ -15,8 +15,8 @@ describe('v2 raid outcome', () => {
   });
 
   it('no star is a loss; missing figures read as nothing', () => {
-    expect(outcomeOf({ stars: 0, trophies: -9 })).toEqual({ win: false, stars: 0, percent: 0, loot: [], trophies: -9, quit: false, fieldOnly: false });
-    expect(outcomeOf(null)).toEqual({ win: false, stars: 0, percent: 0, loot: [], trophies: 0, quit: false, fieldOnly: false });
+    expect(outcomeOf({ stars: 0, trophies: -9 })).toEqual({ win: false, stars: 0, percent: 0, commandCenterDestroyed: false, ccDamagePct: 0, loot: [], trophies: -9, quit: false, fieldOnly: false });
+    expect(outcomeOf(null)).toEqual({ win: false, stars: 0, percent: 0, commandCenterDestroyed: false, ccDamagePct: 0, loot: [], trophies: 0, quit: false, fieldOnly: false });
   });
 
   /** Owner 2026-12-04 (K1): what a full store turns away was lost without a word. */

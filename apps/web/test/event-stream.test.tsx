@@ -289,12 +289,12 @@ describe('the event stream', () => {
     client.setQueryData(keys.v2Raids, []);
     mountCaughtUp();
     fire('raid');
-    // The base, its raids and its log all sit under `v2`, plus `pending`.
-    expect(asked.filter((k) => k === 'v2')).toHaveLength(3);
+    // The base, its raids, its log, Trophy Road and Victory Chest all sit under `v2`, plus `pending`, `rewards` and `dailyQuests`.
+    expect(asked.filter((k) => k === 'v2')).toHaveLength(5);
     expect(asked).toContain('pending');
     expect(asked).toContain('rewards');
     expect(asked).toContain('dailyQuests');
-    expect(asked).toHaveLength(6);
+    expect(asked).toHaveLength(8);
     for (const key of ['galaxy', 'chat', 'dm', 'clan', 'planets']) expect(asked).not.toContain(key);
   });
 

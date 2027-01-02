@@ -4,10 +4,10 @@ import { COSMETIC_IDS, COSMETICS, LEGEND_RING_IDS, cosmeticById, cosmeticsInCate
 describe('multi-category cosmetics', () => {
   it('keeps stable unique identities and separates cosmetic slots', () => {
     expect(new Set(COSMETIC_IDS).size).toBe(COSMETIC_IDS.length);
-    expect(cosmeticsInCategory('RING')).toHaveLength(14);
-    expect(cosmeticsInCategory('ENGINE')).toHaveLength(9);
+    expect(cosmeticsInCategory('RING')).toHaveLength(15);
+    expect(cosmeticsInCategory('ENGINE')).toHaveLength(10);
     expect(cosmeticById('engine-titan')).toMatchObject({ category: 'ENGINE', style: 'titan', free: false });
-    expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(18);
+    expect(cosmeticsInCategory('FLAG').filter(item => !item.free)).toHaveLength(19);
     expect(cosmeticsInCategory('FLAG').filter(item => item.free)).toHaveLength(4);
     expect(cosmeticsInCategory('SHIP')).toHaveLength(5);
     expect(cosmeticsInCategory('MINER')).toEqual([]);
@@ -107,6 +107,6 @@ describe('multi-category cosmetics', () => {
 it('defers Yarık skins without removing established engine and clan cosmetics', () => {
   expect(cosmeticCategoriesFor()).not.toContain('COMMANDER');
   for (const id of ['arena-standard', 'arena-helios', 'arena-nebula']) expect(cosmeticById(id)).toBeNull();
-  expect(cosmeticsInCategory('ENGINE')).toHaveLength(9);
+  expect(cosmeticsInCategory('ENGINE')).toHaveLength(10);
   expect(cosmeticById('flag-helios')?.category).toBe('FLAG');
 });

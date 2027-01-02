@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
+  CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, VISIBLE_LAB_CAPSULES, applyWideHold, capsuleCapacity, cargoHold, isBaseItemType, isTrap, levelsOf, limitAt, nodeCost, researchStep, siegeBoosts,
 } from '@astera/rules/base2d';
 import { SIEGE, createSiege, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
@@ -92,7 +92,7 @@ describe('v2 building info', () => {
 
   it('the Capsule Lab names the capsules its next level makes', () => {
     for (let l = 1; l < levelsOf('CAPSULE_LAB').length; l++) {
-      expect(infoOf('CAPSULE_LAB', l).unlocks).toEqual(LAB_CAPSULES.filter((c) => CAPSULES[c].labLevel === l + 1).map((capsule) => ({ kind: 'CAPSULE', capsule })));
+      expect(infoOf('CAPSULE_LAB', l).unlocks).toEqual(VISIBLE_LAB_CAPSULES.filter((c) => CAPSULES[c].labLevel === l + 1).map((capsule) => ({ kind: 'CAPSULE', capsule })));
     }
   });
 

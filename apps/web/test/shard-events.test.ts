@@ -454,7 +454,7 @@ describe('v2 player events stay narrow', () => {
   it('maps raid to base, raids, log and pending on v2, and nothing on v1', () => {
     // A battle that ended is the day's raid (owner 2026-12-26).
     // The raids-won and trophy rewards open with the raid (owner 2026-12-22: a met reward stayed shut).
-    expect(readsForPlayerEvent('raid', true)).toEqual([keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests]);
+    expect(readsForPlayerEvent('raid', true)).toEqual([keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending, keys.rewards, keys.dailyQuests, keys.v2TrophyRoad, keys.v2VictoryChest]);
     expect(readsForPlayerEvent('raid', false)).toEqual([]);
   });
 

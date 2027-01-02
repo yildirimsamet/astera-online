@@ -33,8 +33,9 @@ const zenithCoreFragment = /* glsl */ `
     float hotCore = smoothstep(0.93, 1.0, vUv.x);
     vec3 goldSeam = mix(vec3(0.92, 0.52, 0.08), vec3(1.45, 1.16, 0.52), hotCore) * pulse;
 
-    // Equatorial gold citadel band
-    float equator = exp(-pow(vUv.y * 6.5, 2.0));
+    // Equatorial gold citadel band (square directly to keep Adreno GPUs NaN-free)
+    float eqY = vUv.y * 6.5;
+    float equator = exp(-(eqY * eqY));
     vec3 colour = mix(obsidian, goldSeam, seam * 0.94);
     colour += vec3(1.05, 0.76, 0.26) * equator * (0.16 + 0.34 * spec) * pulse;
 
