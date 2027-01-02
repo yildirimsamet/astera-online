@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { CAPSULE_TYPES } from '@astera/rules/base2d';
@@ -21,11 +21,11 @@ import { TrophyRankBadge } from './TrophyRankBadge.js';
 
 /*
   VFX brief (Phase 1 — 2.2b Daily PvP Victory Chest):
-  - What happens: three segmented star lamps fill across real-player battles inside a showroom BayCard matching
-    DailyQuests; at 3/3 the bay lights up to open in one press, pours guaranteed + surprise gems via RewardGems,
-    and reveals the surprise bonus (with an optional 1/day Watch-style ad BayCard for extra gems).
-  - Assets: V2_ART.trophy, POD_ART.open, V2_ART.gem, native BayCard + segmented ProgressBar + RewardGems.
-  - Why: matches the Today room's hangar shelf language with zero duplicate chest pods under RewardStage.
+  - What happens: three segmented star lamps span the full width of the showroom plate; at 3/3 the border and full-width
+    action bar light up in --gk-self to open in one tap, pouring guaranteed + surprise gems via RewardGems and revealing
+    the surprise outcome (plus an optional 1/day WatchShelf-identical ad BayCard for bonus gems).
+  - Assets: V2_ART.trophy, POD_ART.open, V2_ART.gem, /assets/v2base/invites/gems-100.webp, native ProgressBar + RewardGems.
+  - Why: dedicated 2-column showroom plate prevents any text/art collision and matches DailyQuests + WatchShelf verbatim.
 */
 
 function VictoryChestAdBay({ adGems }: { adGems: number }) {
@@ -35,30 +35,37 @@ function VictoryChestAdBay({ adGems }: { adGems: number }) {
     void client.invalidateQueries({ queryKey: keys.v2VictoryChest });
   });
   if (!slot.shown) return null;
-  const label = slot.wait ?? t('rewards.victoryChest.adOffer', { gems: full(adGems) });
+  const title = t('ads.freeGems');
   return (
     <li>
       <BayCard
         size="wide"
-        art={V2_ART.gem}
+        art="/assets/v2base/invites/gems-100.webp"
         look="var(--gk-gem)"
-        title={label}
+        title={title}
         tone="watch"
-        spoken={label}
+        spoken={`${title} +${full(adGems)}`}
         pending={slot.busy}
         resting={slot.wait !== null}
         onPress={slot.wait ? undefined : slot.start}
-        foot={<><Glyph id="play" /><b>+{full(adGems)}</b></>}
+        foot={
+          slot.wait === null
+            ? <><Glyph id="play" /><b>{t('ads.watch')}</b><span className="rw-shelf__count gk-num">1/1</span></>
+            : <><Glyph id="clock" /><b className="gk-num">{slot.wait}</b></>
+        }
       >
-        <CostLine cost={{ alloy: 0, crystal: 0, gem: adGems }} />
+        <span className="gk-cost__part gk-num">
+          <img src={V2_ART.gem} alt="" draggable={false} />
+          +{full(adGems)}
+        </span>
       </BayCard>
     </li>
   );
 }
 
 /**
- * DAILY PVP VICTORY CHEST (Phase 1 — 2.2b), mounted as a native `.rw-shelf` + `BayCard` in Rewards → Today
- * directly matching `DailyQuests` and `WatchShelf`.
+ * DAILY PVP VICTORY CHEST (Phase 1 — 2.2b), mounted as a native `.rw-shelf` in Rewards → Today
+ * with a clean 2-column showroom plate, full-width segmented ProgressBar, and full-width bottom action strip.
  */
 export function VictoryChestCard({ onGo }: { onGo?: ((gate: RewardGate) => void) | undefined }) {
   const { t } = useTranslation();
@@ -102,13 +109,63 @@ export function VictoryChestCard({ onGo }: { onGo?: ((gate: RewardGate) => void)
     }).join(' · ')
     : null;
 
-  const look = ready ? 'var(--gk-gold)' : claimed ? 'var(--gk-good)' : 'var(--gk-info)';
+  const isJackpot = claimedReward?.surprise.kind === 'JACKPOT';
+  const look = ready || isJackpot ? 'var(--gk-gold)' : claimed ? 'var(--gk-self)' : 'var(--gk-info)';
   const title = surpriseTitle ?? t('rewards.victoryChest.starsProgress', { have: data.stars, goal: data.goal });
   const actWord = ready
     ? t('rewards.victoryChest.openNow')
     : claimed
       ? (data.adClaimed ? t('rewards.victoryChest.adDone') : t('rewards.victoryChest.claimedToday'))
       : t('rewards.victoryChest.goBattle');
+  const onPress = ready ? openChest : claimed || !onGo ? undefined : () => { onGo({ kind: 'intel' }); };
+  const tone = ready ? 'take' : claimed ? 'taken' : 'plain';
+  const style = { '--look': look } as CSSProperties;
+
+  const plateContent = (
+    <>
+      <div className="rw-plate__body">
+        <div className="rw-plate__words">
+          <div className="rw-plate__top">
+            <TrophyRankBadge rank={data.rank} compact />
+          </div>
+          <span className={`rw-plate__title gk-display${isJackpot ? ' rw-plate__title--gold' : ''}`}>{title}</span>
+          {claimedReward ? (
+            <>
+              {capsuleSummary && <span className="vc__caps gk-num">{capsuleSummary}</span>}
+              <CostLine cost={{
+                alloy: claimedReward.total.alloy,
+                crystal: claimedReward.total.crystal,
+                ...(claimedReward.total.deuterium > 0 ? { deuterium: claimedReward.total.deuterium } : {}),
+                ...(claimedReward.total.gems > 0 ? { gem: claimedReward.total.gems } : {}),
+              }} />
+            </>
+          ) : (
+            <CostLine cost={{
+              alloy: data.preview.alloy,
+              crystal: data.preview.crystal,
+              ...(data.preview.deuterium > 0 ? { deuterium: data.preview.deuterium } : {}),
+              gem: data.preview.gems,
+            }} />
+          )}
+        </div>
+        <span className="rw-plate__art" aria-hidden="true">
+          <img src={claimed ? POD_ART.open : V2_ART.trophy} alt="" draggable={false} />
+        </span>
+        {!claimedReward && (
+          <div className="rw-plate__bar">
+            <ProgressBar value={data.stars} max={data.goal} segments={data.goal} tone={ready ? 'good' : 'self'} />
+          </div>
+        )}
+      </div>
+      <span className="rw-plate__foot" {...(!ready && !claimed && onGo ? { 'data-link': '' } : {})}>
+        {claimed
+          ? <><Glyph id="check" /><b>{actWord}</b></>
+          : ready
+            ? <><Glyph id="crate" /><b>{actWord}</b></>
+            : <><b>{actWord}</b>{onGo && <Glyph id="next" />}</>}
+      </span>
+    </>
+  );
 
   return (
     <section
@@ -119,50 +176,28 @@ export function VictoryChestCard({ onGo }: { onGo?: ((gate: RewardGate) => void)
     >
       <header className="rw-shelf__head">
         <h3 className="gk-display">{t('rewards.victoryChest.title')}</h3>
-        <TrophyRankBadge rank={data.rank} compact />
       </header>
 
       <ul className="rw-shelf__cards">
-        <li>
-          <BayCard
-            size="wide"
-            art={claimed ? POD_ART.open : V2_ART.trophy}
-            look={look}
-            title={title}
-            tone={ready ? 'take' : claimed ? 'taken' : 'plain'}
-            spoken={`${t('rewards.victoryChest.title')}. ${actWord}`}
-            pending={claim.isPending}
-            onPress={ready ? openChest : claimed || !onGo ? undefined : () => { onGo({ kind: 'intel' }); }}
-            foot={
-              claimed
-                ? <><Glyph id="check" /><b>{actWord}</b></>
-                : ready
-                  ? <><Glyph id="crate" /><b>{actWord}</b></>
-                  : <><b className="gk-num">{actWord}</b>{onGo && <Glyph id="next" />}</>
-            }
-          >
-            {claimedReward ? (
-              <>
-                {capsuleSummary && <span className="vc__caps gk-num">{capsuleSummary}</span>}
-                <CostLine cost={{
-                  alloy: claimedReward.total.alloy,
-                  crystal: claimedReward.total.crystal,
-                  ...(claimedReward.total.deuterium > 0 ? { deuterium: claimedReward.total.deuterium } : {}),
-                  ...(claimedReward.total.gems > 0 ? { gem: claimedReward.total.gems } : {}),
-                }} />
-              </>
-            ) : (
-              <>
-                <CostLine cost={{
-                  alloy: data.preview.alloy,
-                  crystal: data.preview.crystal,
-                  ...(data.preview.deuterium > 0 ? { deuterium: data.preview.deuterium } : {}),
-                  gem: data.preview.gems,
-                }} />
-                <ProgressBar value={data.stars} max={data.goal} segments={data.goal} tone={ready ? 'good' : 'self'} />
-              </>
-            )}
-          </BayCard>
+        <li className="rw-shelf__wide">
+          {onPress ? (
+            <button
+              type="button"
+              className="rw-plate vc__plate"
+              data-tone={tone}
+              style={style}
+              aria-label={`${t('rewards.victoryChest.title')}. ${actWord}`}
+              disabled={claim.isPending}
+              {...(claim.isPending ? { 'aria-busy': true } : {})}
+              onClick={onPress}
+            >
+              {plateContent}
+            </button>
+          ) : (
+            <div className="rw-plate vc__plate" data-tone={tone} data-claimed-live="true" style={style}>
+              {plateContent}
+            </div>
+          )}
         </li>
         {claimedReward && !data.adClaimed && nativeAds.available() && (
           <VictoryChestAdBay adGems={claimedReward.adGems} />

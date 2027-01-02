@@ -4,7 +4,7 @@ import { CAPSULE_TYPES, type CapsuleType } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { useClaimTrophyStop, useTrophyRoad } from '../api/queries.js';
 import type { TrophyRoadClaimed, TrophyRoadView } from '../api/v2Schemas.js';
-import { Banner, BayCard, CostLine, GameButton, Glyph, InfoPeek, POD_ART } from '../game-ui/index.js';
+import { Banner, CostLine, GameButton, Glyph, InfoPeek, POD_ART } from '../game-ui/index.js';
 import { trackReach } from '../game-ui/RewardTrack.js';
 import { compact, full } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
@@ -23,6 +23,8 @@ interface PrestigeEntry {
   skinId: WelcomeSkinId;
   state: 'locked' | 'claimable' | 'claimed';
 }
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /**
  * PRESTIGE SHOWCASE (reuses WelcomeWeek / FriendsTab `.ww-show` verbatim):
@@ -79,8 +81,8 @@ function PrestigeStage({ entries, live }: { entries: readonly PrestigeEntry[]; l
 
 /**
  * KUPA YOLU / TROPHY ROAD (Phase 1 — 2.2a):
- * Built natively on Astera's Rewards kit: `.ww-show` live 3D prestige showcase, `.gk-well` rank/daily-rate summary,
- * and a continuous vertical progress rail (`trackReach`) connecting 10 showroom `BayCard` stops (50 → 3,000).
+ * Native `.ww-show` live 3D prestige showcase, `.gk-well` rank summary, and an exact-segment vertical
+ * progress rail connecting 10 showroom reward plates (50 → 3,000) with zero text/art overlap.
  */
 export function TrophyRoadScreen() {
   const { t } = useTranslation();
@@ -139,7 +141,7 @@ export function TrophyRoadScreen() {
         aria-label={t('rewards.trophyRoad.title')}
         style={{ '--reach': reach } as CSSProperties}
       >
-        {data.stops.map((stop) => {
+        {data.stops.map((stop, idx) => {
           const ready = stop.state === 'claimable';
           const taken = stop.state === 'claimed';
           const skinId = isWelcomeSkin(stop.cosmeticId) ? stop.cosmeticId : null;
@@ -152,47 +154,32 @@ export function TrophyRoadScreen() {
             : [];
           const art = skinId ? WELCOME_SKINS[skinId].art : taken ? POD_ART.open : POD_ART.closed;
           const look = skinId ? 'var(--gk-gold)' : stop.rank ? 'var(--gk-self)' : 'var(--gk-info)';
-          const title = skinId ? t(WELCOME_SKINS[skinId].name) : full(stop.trophies);
-          const spoken = `${full(stop.trophies)} · ${skinId ? title : stop.rank ? t(`rewards.trophyRoad.ranks.${stop.rank}`) : title} · ${t(ready ? 'rewards.claim' : taken ? 'rewards.claimed' : 'rewards.locked')}`;
+          const skinName = skinId ? t(WELCOME_SKINS[skinId].name) : null;
+          const rankName = stop.rank ? t(`rewards.trophyRoad.ranks.${stop.rank}`) : null;
+          const spoken = `${full(stop.trophies)} · ${skinName ?? rankName ?? full(stop.trophies)} · ${t(ready ? 'rewards.claim' : taken ? 'rewards.claimed' : 'rewards.locked')}`;
 
-          return (
-            <li
-              key={stop.trophies}
-              className="tr-path__row"
-              data-trophy-stop={stop.trophies}
-              data-state={stop.state}
-              data-milestone={skinId || stop.rank ? 'true' : undefined}
-            >
-              <div className="tr-path__rail" aria-hidden="true">
-                <span className="tr-path__node">
-                  {taken ? <Glyph id="check" /> : ready ? <Glyph id="crate" /> : skinId ? <Glyph id="star" /> : null}
-                </span>
-                <span className="tr-path__mark gk-display gk-num">{full(stop.trophies)}</span>
-              </div>
-              <div className="tr-path__bay">
-                <BayCard
-                  size="wide"
-                  art={art}
-                  look={look}
-                  title={title}
-                  tone={ready ? 'take' : taken ? 'taken' : 'plain'}
-                  spoken={spoken}
-                  pending={isTaking}
-                  resting={ready && claim.isPending && !isTaking}
-                  onPress={ready ? () => { take(stop.trophies); } : undefined}
-                  foot={
-                    taken
-                      ? <><Glyph id="check" /><b>{t('rewards.claimed')}</b></>
-                      : ready
-                        ? <><Glyph id="crate" /><b>{t('rewards.claim')}</b></>
-                        : <span className="gk-num">{t('rewards.locked')}</span>
-                  }
-                >
-                  {stop.rank && (
-                    <div className="tr-path__tags">
-                      <TrophyRankBadge rank={stop.rank} compact />
-                    </div>
-                  )}
+          // Exact per-segment rail fill so connectors align pixel-perfectly to every diamond center with zero drift.
+          const prevStop = idx > 0 ? data.stops[idx - 1] : undefined;
+          const nextStop = idx < data.stops.length - 1 ? data.stops[idx + 1] : undefined;
+          const prevFrac = prevStop ? clamp01((data.peakTrophies - prevStop.trophies) / Math.max(1, stop.trophies - prevStop.trophies)) : 0;
+          const nextFrac = nextStop ? clamp01((data.peakTrophies - stop.trophies) / Math.max(1, nextStop.trophies - stop.trophies)) : 0;
+          const topFill = clamp01((prevFrac - 0.5) * 2);
+          const botFill = clamp01(nextFrac * 2);
+
+          const tone = ready ? 'take' : taken ? 'taken' : 'plain';
+          const plateStyle = { '--look': look } as CSSProperties;
+          const plateContent = (
+            <>
+              <div className="rw-plate__body">
+                <div className="rw-plate__words">
+                  <div className="rw-plate__top">
+                    <span className="tr-stop__mark gk-display gk-num">
+                      <img src={V2_ART.trophy} alt="" draggable={false} />
+                      {full(stop.trophies)}
+                    </span>
+                    {stop.rank && <TrophyRankBadge rank={stop.rank} compact />}
+                  </div>
+                  {skinName && <span className="rw-plate__title rw-plate__title--gold gk-display">{skinName}</span>}
                   <CostLine cost={{
                     alloy: stop.alloy,
                     crystal: stop.crystal,
@@ -204,7 +191,55 @@ export function TrophyRoadScreen() {
                       {capsuleEntries.map(([cap, n]) => `${t(`base2.capsules.items.${cap}.name`)} ×${String(n)}`).join(' · ')}
                     </p>
                   )}
-                </BayCard>
+                </div>
+                <span className="rw-plate__art" aria-hidden="true">
+                  <img src={art} alt="" draggable={false} />
+                </span>
+              </div>
+              <span className="rw-plate__foot">
+                {taken
+                  ? <><Glyph id="check" /><b>{t('rewards.claimed')}</b></>
+                  : ready
+                    ? <><Glyph id="crate" /><b>{t('rewards.claim')}</b></>
+                    : <span className="gk-num">{t('rewards.locked')}</span>}
+              </span>
+            </>
+          );
+
+          return (
+            <li
+              key={stop.trophies}
+              className="tr-path__row"
+              data-trophy-stop={stop.trophies}
+              data-state={stop.state}
+              data-milestone={skinId || stop.rank ? 'true' : undefined}
+            >
+              <div className="tr-path__rail" aria-hidden="true">
+                {prevStop && <span className="tr-path__seg tr-path__seg--top" style={{ '--fill': topFill } as CSSProperties} />}
+                {nextStop && <span className="tr-path__seg tr-path__seg--bot" style={{ '--fill': botFill } as CSSProperties} />}
+                <span className="tr-path__node">
+                  {taken ? <Glyph id="check" /> : ready ? <Glyph id="crate" /> : skinId ? <Glyph id="star" /> : null}
+                </span>
+              </div>
+              <div className="tr-path__bay">
+                {ready ? (
+                  <button
+                    type="button"
+                    className="rw-plate"
+                    data-tone={tone}
+                    style={plateStyle}
+                    aria-label={spoken}
+                    disabled={claim.isPending && !isTaking}
+                    {...(isTaking ? { 'aria-busy': true } : {})}
+                    onClick={() => { take(stop.trophies); }}
+                  >
+                    {plateContent}
+                  </button>
+                ) : (
+                  <div className="rw-plate" data-tone={tone} style={plateStyle}>
+                    {plateContent}
+                  </div>
+                )}
               </div>
             </li>
           );

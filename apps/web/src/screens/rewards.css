@@ -159,8 +159,152 @@
 .rw-goal__bay img { width: 54px; height: 50px; object-fit: contain; filter: drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 80%, transparent)); }
 .rw .gk-reward__head { grid-template-columns: 62px minmax(0, 1fr) auto; }
 .rw .gk-reward__standing { justify-self: start; }
+.rw-shelf__cards > li.rw-shelf__wide { grid-column: span 6; }
 
-/* ── Daily PvP Victory Chest (Phase 1 — 2.2b, native .rw-shelf + BayCard) ── */
+/* ── Shared 2-column showroom plate (same chamfer + showroom backdrop as .gk-baycard,
+      with explicit padding and dedicated art column so multi-row rewards never collide) ── */
+.rw-plate {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gk-ink);
+  text-align: left;
+  isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--gk-press) ease-out;
+}
+button.rw-plate { cursor: pointer; }
+button.rw-plate:active:not(:disabled) { transform: scale(0.98); }
+button.rw-plate:disabled { cursor: default; }
+.rw-plate:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 1px; }
+
+.rw-plate::before,
+.rw-plate::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+.rw-plate::before {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--look, var(--gk-info)) 82%, transparent),
+    color-mix(in srgb, var(--look, var(--gk-info)) 30%, var(--gk-metal-edge))
+  );
+}
+.rw-plate::after {
+  inset: 1px;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--gk-void) 86%, transparent) 0%,
+      color-mix(in srgb, var(--gk-void) 70%, transparent) 58%,
+      color-mix(in srgb, var(--gk-void) 16%, transparent) 100%
+    ),
+    linear-gradient(180deg, transparent 52%, color-mix(in srgb, var(--gk-void) 74%, transparent) 100%),
+    color-mix(in srgb, var(--look, var(--gk-info)) 54%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') right 66% / 135% auto no-repeat;
+  background-blend-mode: normal, normal, luminosity;
+}
+.rw-plate[data-tone='take']::before { background: var(--gk-self); }
+.rw-plate[data-tone='take']::after { inset: 2px; }
+.rw-plate[data-tone='taken']::before { background: var(--gk-metal-edge); }
+.rw-plate[data-tone='taken']::after {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--gk-void) 90%, transparent) 0%,
+      color-mix(in srgb, var(--gk-void) 78%, transparent) 62%,
+      color-mix(in srgb, var(--gk-void) 40%, transparent) 100%
+    ),
+    color-mix(in srgb, var(--look, var(--gk-metal-2)) 26%, var(--gk-metal-1)) url('/assets/images/shop/showroom.webp') right 66% / 135% auto no-repeat;
+  background-blend-mode: normal, luminosity;
+}
+.rw-plate[data-tone='taken']:not([data-claimed-live]) :is(.rw-plate__words, .rw-plate__art) { opacity: 0.62; }
+
+.rw-plate__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 11px 10px 9px 12px;
+}
+.rw-plate__words {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+.rw-plate__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+}
+.rw-plate__title {
+  font-size: var(--gk-t-lead);
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px var(--gk-outline);
+  overflow-wrap: anywhere;
+}
+.rw-plate__title--gold { color: var(--gk-gold); }
+.rw-plate__words .gk-cost { flex-wrap: wrap; gap: 3px 8px; font-size: var(--gk-t-small); }
+.rw-plate__words .gk-cost__part { gap: 3px; font-weight: 700; }
+.rw-plate__words .gk-cost__part img { width: 15px; height: 15px; }
+
+.rw-plate__art {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 76px;
+}
+.rw-plate__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 4px color-mix(in srgb, var(--gk-outline) 80%, transparent));
+  transition: transform var(--gk-quick) var(--gk-pop);
+}
+button.rw-plate:active:not(:disabled) .rw-plate__art img { transform: scale(1.06); }
+.rw-plate__bar { grid-column: 1 / -1; }
+
+.rw-plate__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 29px;
+  margin: 0 1px 1px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--gk-outline) 66%, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  font: 700 var(--gk-t-small)/1 var(--gk-font-display);
+  font-stretch: var(--gk-display-stretch);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--gk-ink-2);
+}
+.rw-plate__foot .gk-glyph { flex: none; width: 12px; height: 12px; }
+.rw-plate[data-tone='take'] .rw-plate__foot {
+  margin: 0;
+  background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 45%, var(--gk-self-lo));
+  color: var(--gk-outline);
+}
+.rw-plate[data-tone='plain'] .rw-plate__foot[data-link] {
+  justify-content: space-between;
+  color: var(--gk-ink);
+}
+.rw-plate[aria-busy] .rw-plate__foot > .gk-glyph:first-child { animation: gk-spin 700ms linear infinite; }
+
+/* ── Daily PvP Victory Chest (Phase 1 — 2.2b) ── */
 .vc__caps { font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-info); }
 .vc__odds { display: grid; gap: 7px; }
 .vc__oddslist {
@@ -181,11 +325,10 @@
   font-size: var(--gk-t-small);
   color: var(--gk-ink-2);
 }
-.vc .rw-shelf__head { align-items: center; }
 .vc__oddslist b { color: var(--gk-ink); font-size: var(--gk-t-small); }
 .vc__pity { margin: 0; font-size: var(--gk-t-floor); color: var(--gk-gold); font-weight: 700; }
 
-/* ── Trophy Road / Kupa Yolu (Phase 1 — 2.2a: .ww-show + .gk-well + connected vertical progress rail + BayCard) ── */
+/* ── Trophy Road / Kupa Yolu (Phase 1 — 2.2a) ── */
 .tr-road { display: grid; gap: var(--gk-s3); }
 
 /* 4 switcher picks sit cleanly along the right edge of the live 3D showcase with clearance above .ww-show__told */
@@ -230,62 +373,57 @@
 .tr-summary__next { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
 .tr-summary__rules { display: grid; gap: 5px; }
 
-/* Vertical continuous progress rail matching .gk-track geometry + diamond nodes */
+/* Exact per-segment continuous vertical progress rail (0px drift regardless of card height) */
 .tr-path {
-  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: 8px;
 }
-.tr-path::before,
-.tr-path::after {
-  content: '';
+.tr-path__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+.tr-path__rail {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.tr-path__seg {
   position: absolute;
-  left: 21px;
-  top: 52px;
-  bottom: 52px;
+  left: 50%;
   width: 4px;
   transform: translateX(-50%);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--gk-ink) 14%, var(--gk-void));
   pointer-events: none;
 }
-.tr-path::before {
-  background: var(--gk-metal-edge);
-}
-.tr-path::after {
-  bottom: auto;
-  height: calc((100% - 104px) * var(--reach, 0));
-  background: linear-gradient(180deg, var(--gk-self-hi), var(--gk-self) 55%, var(--gk-self-lo));
+.tr-path__seg--top { top: -4px; bottom: 50%; }
+.tr-path__seg--bot { top: 50%; bottom: -4px; }
+.tr-path__seg::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(100% * var(--fill, 0));
+  background: linear-gradient(90deg, var(--gk-self-lo), var(--gk-self-hi) 45%, var(--gk-self));
 }
 
-.tr-path__row {
+.tr-path__node {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  align-items: stretch;
-  gap: 6px;
-}
-.tr-path__rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.tr-path__node {
-  display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   transform: rotate(45deg);
   border: 2px solid var(--gk-metal-edge);
   background: var(--gk-metal-3);
   color: var(--gk-void);
 }
-.tr-path__node .gk-glyph { width: 12px; height: 12px; transform: rotate(-45deg); }
+.tr-path__node .gk-glyph { width: 11px; height: 11px; transform: rotate(-45deg); }
 .tr-path__row[data-milestone] .tr-path__node {
   border-color: var(--gk-gold);
   color: var(--gk-gold);
@@ -305,20 +443,19 @@
   background: var(--gk-gold);
   color: var(--gk-action-ink);
 }
-.tr-path__mark {
-  padding: 1px 4px;
-  border-radius: var(--gk-r-sm);
-  background: var(--gk-window);
-  font-size: var(--gk-t-floor);
-  line-height: 1.15;
-  color: var(--gk-ink-2);
-}
-.tr-path__row[data-state='claimable'] .tr-path__mark { color: var(--gk-self-hi); }
-.tr-path__row[data-milestone] .tr-path__mark { color: var(--gk-gold); }
 
 .tr-path__bay { display: grid; min-width: 0; }
-.tr-path__bay .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 84px; max-width: 106px; }
-.tr-path__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tr-stop__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--gk-t-lead);
+  line-height: 1.1;
+  color: var(--gk-ink);
+  text-shadow: 0 1px 2px var(--gk-outline);
+}
+.tr-stop__mark img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.tr-path__row[data-milestone] .tr-stop__mark { color: var(--gk-gold); }
 .tr-path__caps { margin: 0; font-size: var(--gk-t-floor); font-weight: 700; color: var(--gk-info); }
 
 @media (min-width: 768px) {
@@ -329,9 +466,9 @@
   .rw-shelf__cards .gk-baycard { min-height: 178px; }
   .rw-shelf__cards .gk-baycard[data-size='wide'] { min-height: 150px; }
   .rw-shelf__cards .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 138px; }
+  .rw-plate__body { grid-template-columns: minmax(0, 1fr) 114px; padding: 13px 14px 11px 16px; }
+  .rw-plate__art { width: 114px; height: 96px; }
   .tr-show { height: 268px; }
   .tr-show .ww-show__pick { width: 54px; height: 46px; }
-  .tr-path__row { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
-  .tr-path::before, .tr-path::after { left: 24px; }
-  .tr-path__bay .gk-baycard[data-size='wide'] .gk-baycard__stand img { height: 112px; max-width: none; }
+  .tr-path__row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
 }
