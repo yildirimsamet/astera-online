@@ -173,13 +173,24 @@ describe('Commander Ship monotonic promotion economy (KM4–KM20)', () => {
 });
 
 describe('Commander Ship exploit-proof combat XP (PE-02, PE-06, PE-08)', () => {
-  it('awards normalized peer XP with +25% Flawless Survival Bonus', () => {
+  it('awards 2x combat XP on real player raids & revenge vs base XP on neutral/pirate (2.2c WoW framing)', () => {
+    // Real player raids & revenge keep the full calibrated 100 / 125 XP pace (2x base)
     expect(commanderBattleXp({
       mode: 'PLAYER_RAID', attackerKm: 5, defenderKm: 5, destructionPct: 100, stars: 3, commanderSurvived: false,
     })).toBe(100);
     expect(commanderBattleXp({
       mode: 'PLAYER_RAID', attackerKm: 5, defenderKm: 5, destructionPct: 100, stars: 3, commanderSurvived: true,
     })).toBe(125);
+    // Neutral & Pirate raids earn half base (50 / 63), so PvP displays an honest 2x boost
+    expect(commanderBattleXp({
+      mode: 'NEUTRAL', attackerKm: 5, defenderKm: 5, destructionPct: 100, stars: 3, commanderSurvived: false,
+    })).toBe(50);
+    expect(commanderBattleXp({
+      mode: 'NEUTRAL', attackerKm: 5, defenderKm: 5, destructionPct: 100, stars: 3, commanderSurvived: true,
+    })).toBe(63);
+    expect(commanderBattleXp({
+      mode: 'PIRATE', attackerKm: 5, defenderKm: 5, destructionPct: 100, stars: 1, commanderSurvived: true,
+    })).toBe(44);
     // KM13 vs KM13 gives identical normalized XP (no inflation!)
     expect(commanderBattleXp({
       mode: 'PLAYER_RAID', attackerKm: 13, defenderKm: 13, destructionPct: 100, stars: 3, commanderSurvived: true,

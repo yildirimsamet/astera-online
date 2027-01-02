@@ -1056,7 +1056,7 @@ export const base2 = {
     launchFree: "燃料不要、失われない",
     launchAway: "司令艦は別の襲撃に出ている",
     launchAlone: "単独では出撃できない。同行する艦を選ぼう",
-    result: { home: "無事に帰還", hurt: "損傷して帰還", homeward: "無事に帰還中", homewardHurt: "損傷して帰還中", landsIn: "司令艦は{{time}}後に帰還", landed: "司令艦が帰還した", promotable: "昇格できる", gained: "+{{xp}} XP", label: "司令艦" },
+    result: { home: "無事に帰還", hurt: "損傷して帰還", homeward: "無事に帰還中", homewardHurt: "損傷して帰還中", landsIn: "司令艦は{{time}}後に帰還", landed: "司令艦が帰還した", promotable: "昇格できる", gained: "+{{xp}} XP", pvpBoost: "×2 実戦ボーナス", pvpBoostHint: "実戦司令官への攻撃で経験値2倍", label: "司令艦" },
     open: "司令艦を開く",
     hulls: {
       AKINCI: {

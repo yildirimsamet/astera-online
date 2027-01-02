@@ -81,9 +81,12 @@ describe('capsule model, shop, and ArmySheet tab', () => {
       ['MEND', null, null, 0],
       ['PLASMA', null, null, 0],
       ['BLIGHT', 3, 'LOCKED', 0],
-      ['BREAKER', 4, 'LOCKED', 0],
       ['SMOKE', null, null, 0],
-    ]);   // the free FIELD_MEND is never made, so it has no row
+    ]);   // the free FIELD_MEND is never made, and BREAKER stays hidden while walls are off
+
+    // A player who already holds a retired/hidden BREAKER keeps seeing it in stock, though new crafting stays locked.
+    const legacy = armyView(labDoc(4, { capsules: { BREAKER: 1 } }), T0);
+    expect(legacy.capsules.rows.find((r) => r.capsule === 'BREAKER')).toMatchObject({ ready: 1, refusal: 'LOCKED' });
 
     const full = armyView(labDoc(1, { capsules: { RAGE: 2 } }), T0);
     expect(full.capsules.slots).toEqual({ used: 2, cap: 2, away: 0 });

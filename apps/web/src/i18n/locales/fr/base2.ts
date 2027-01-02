@@ -1056,7 +1056,7 @@ export const base2 = {
     launchFree: "Sans carburant, jamais perdu",
     launchAway: "Le Vaisseau Amiral est dans un autre raid",
     launchAlone: "Il ne part pas seul : choisis des vaisseaux avec lui",
-    result: { home: "Rentré intact", hurt: "Rentré endommagé", homeward: "Rentre intact", homewardHurt: "Rentre endommagé", landsIn: "Ton Vaisseau Amiral rentre dans {{time}}", landed: "Ton Vaisseau Amiral est rentré", promotable: "Promotion prête", gained: "+{{xp}} XP", label: "Vaisseau Amiral" },
+    result: { home: "Rentré intact", hurt: "Rentré endommagé", homeward: "Rentre intact", homewardHurt: "Rentre endommagé", landsIn: "Ton Vaisseau Amiral rentre dans {{time}}", landed: "Ton Vaisseau Amiral est rentré", promotable: "Promotion prête", gained: "+{{xp}} XP", pvpBoost: "×2 Combat réel", pvpBoostHint: "Expérience doublée contre un vrai commandant", label: "Vaisseau Amiral" },
     open: "Ouvrir le Vaisseau Amiral",
     hulls: {
       AKINCI: {

@@ -4,7 +4,7 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, LAB_CAPSULES, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, SIGNAL, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  ASTERA_BUILDINGS, CAPSULES, COC_BUILDINGS, COC_TRAPS, COMMANDER_HULLS, COMMAND_PAD_SPEC, MODULES, MODULE_IDS, SHIPS, SHIP_TYPES, SIGNAL, TREE_NODES, V2_HIDDEN_BUILDINGS, V2_HIDDEN_TREE_NODES, VISIBLE_LAB_CAPSULES, applyWideHold, buildingStorage, capsuleCapacity, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, moduleSlots, needsFor, nodeCost, raisedBy as raised, raisedHp, rampCharges, repairSpeed, researchStep, siegeBoosts,
   treeNodeMaxLevel, weaponsOf, type BaseItemType, type CommanderHull, type LabCapsuleType, type ModuleId, type ShipType, type StoredResource, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
@@ -48,7 +48,7 @@ function unlocksOf(type: BaseItemType, level: number): Unlock[] {
     case 'SHIPYARD':
       return SHIP_TYPES.filter((ship) => SHIPS[ship].shipyardLevel === level).map((ship) => ({ kind: 'SHIP', ship }));
     case 'CAPSULE_LAB':
-      return LAB_CAPSULES.filter((capsule) => CAPSULES[capsule].labLevel === level).map((capsule) => ({ kind: 'CAPSULE', capsule }));
+      return VISIBLE_LAB_CAPSULES.filter((capsule) => CAPSULES[capsule].labLevel === level).map((capsule) => ({ kind: 'CAPSULE', capsule }));
     case 'MODULE_WORKSHOP':
       return MODULE_IDS.filter((part) => MODULES[part].workshopLevel === level).map((part) => ({ kind: 'PART', part }));
     case 'RESEARCH_LAB':

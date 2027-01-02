@@ -37,7 +37,7 @@ async function assemble(q: Db | Tx, me: Actor, econ: BaseState, now: Date): Prom
   const deeds = await deedsOf(q, [me], start, end);
   const claims = await q.select({ id: dailyQuestClaims.questId }).from(dailyQuestClaims)
     .where(and(eq(dailyQuestClaims.playerId, me.playerId), eq(dailyQuestClaims.day, today.key)));
-  const counted = (id: DailyJobId): number => deeds.filter((deed) => deed.kind === id).length;
+  const counted = (id: DailyJobId): number => deeds.filter((deed) => deed.kind === id || (id === 'RAID' && deed.kind === 'PVP_WIN')).length;
   const taken = new Set(claims.map((c) => c.id));
   const quests = DAILY_JOBS.map(({ id, goal }): DailyJobRow => {
     const progress = Math.min(counted(id), goal);

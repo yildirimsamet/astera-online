@@ -218,7 +218,7 @@ export const clan = {
     idle: "Open. Earn 1 point this week to take it.",
     raises: "When all four rewards open, the clan rises one level.",
     fills: "Every raid, mining flight and probe of a member earns points.",
-    deeds: { RAID: "Raid", MINE: "Mining flight", PROBE: "Probe" },
+    deeds: { RAID: "Raid", PVP_WIN: "Live rival win (×2)", MINE: "Mining flight", PROBE: "Probe" },
     today: "Your points today: {{points}}/{{max}}",
     crew: "This week’s points",
     mate: "{{points}} points",

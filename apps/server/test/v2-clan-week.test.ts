@@ -70,8 +70,8 @@ const mined = async (who: Commander, at = NOW - HOUR, more: Partial<typeof minin
   await t.db.insert(miningRuns).values({ seasonId, planetId: from.id, ownerPlayerId: from.controllerPlayerId, asteroidIndex: 1, craft: 1, holdEach: 700, interceptX: 0, interceptY: 0, interceptZ: 0,
     status: 'returning', departAt: new Date(at - HOUR), arriveAt: new Date(at), minedAlloy: 5, ...more });
 };
-/** Four raids a day (the day's most) until these points stand. */
-const fill = async (who: Commander, points: number, from = MONDAY + HOUR) => { for (let left = points, day = 0; left > 0; left -= 12, day++) await raids(who, Math.min(4, Math.ceil(left / 3)), from + day * DAY); };
+/** Six neutral raids a day (the day's most: 6 × 2 = 12) until these points stand. */
+const fill = async (who: Commander, points: number, from = MONDAY + HOUR) => { for (let left = points, day = 0; left > 0; left -= 12, day++) await raids(who, Math.min(6, Math.ceil(left / 2)), from + day * DAY); };
 
 const read = async (who: Commander) => { const res = await who.call('GET', '/api/v2/clan/week'); expect(res.statusCode, res.body).toBe(200); return clanWeekSchema.parse(res.json()); };
 const here = async (who: Commander) => { const view = await read(who); if (!view.here) throw new Error('no clan week'); return view.here; };
@@ -92,11 +92,20 @@ describe('the week as it stands', () => {
     await flight(mira, 'probe', NOW - HOUR);
     await raids(mira, 1, MONDAY - 1);
     const view = await here(mira);
-    expect(view).toMatchObject({ week: WEEK, startsAt: MONDAY, endsAt: NEXT, target: 48, points: 9, level: 1, today: 2, raisedAt: null });
-    expect(view.crew).toEqual([{ name: 'Kerem', points: 7, me: false, left: false }, { name: 'Mira', points: 2, me: true, left: false }]);
+    expect(view).toMatchObject({ week: WEEK, startsAt: MONDAY, endsAt: NEXT, target: 48, points: 7, level: 1, today: 2, raisedAt: null });
+    expect(view.crew).toEqual([{ name: 'Kerem', points: 5, me: false, left: false }, { name: 'Mira', points: 2, me: true, left: false }]);
     expect(view.steps.map((s) => [s.need, s.state])).toEqual([[12, 'OPEN'], [24, 'OPEN'], [36, 'OPEN'], [48, 'OPEN']]);
     expect(view.steps[3]).toMatchObject(await paid(mira, 3));
     expect(view.steps[3]!.gems).toBe(5);
+  });
+  it('pays double (+4) for a real-player victory (≥1★) and +2 for a 0★ or neutral raid, while both count for daily RAID (2.2d)', async () => {
+    const mira = await commander('Mira'), foe = await commander('Foe', null);
+    await raids(mira, 1, NOW - HOUR, { defenderAccountId: foe.id, result: { ...FOUGHT, stars: 1 } }); // +4
+    await raids(mira, 1, NOW - HOUR, { defenderAccountId: foe.id, result: { ...FOUGHT, stars: 0 } }); // +2
+    await raids(mira, 1, NOW - HOUR, { defenderAccountId: null, result: { ...FOUGHT, stars: 3 } });   // +2
+    expect(await here(mira)).toMatchObject({ points: 8, today: 8 });
+    const jobs = (await mira.call('GET', '/api/daily-quests')).json<{ quests: { id: string; progress: number }[] }>();
+    expect(jobs.quests.find((q) => q.id === 'RAID')?.progress).toBe(1);
   });
   it('counts what the day’s jobs count, and nothing else', async () => {
     const mira = await commander('Mira');
@@ -109,16 +118,16 @@ describe('the week as it stands', () => {
     // A battle over a pirate fleet: won by the field, with no star.
     await raids(mira, 1, NOW - HOUR, { result: { won: true, loot: FOUGHT.loot } });
     await raids(mira, 1, NOW - HOUR, { auto: true, result: { ...FOUGHT, stars: 0 } });
-    expect((await here(mira)).points).toBe(6);
+    expect((await here(mira)).points).toBe(4);
     const jobs = (await mira.call('GET', '/api/daily-quests')).json<{ quests: { id: string; progress: number }[] }>();
     expect(jobs.quests.map((q) => q.progress)).toEqual([1, 0, 0]);
   });
   it('one commander’s day is worth twelve at most', async () => {
     const mira = await commander('Mira');
-    await raids(mira, 6);
+    await raids(mira, 8);
     expect(await here(mira)).toMatchObject({ points: 12, today: 12 });
     await raids(mira, 1, MONDAY + HOUR);
-    expect(await here(mira)).toMatchObject({ points: 15, today: 12 });
+    expect(await here(mira)).toMatchObject({ points: 14, today: 12 });
   });
   it('asks for 24 a member of the first moment; who comes later adds work, not target', async () => {
     const mira = await commander('Mira');
@@ -129,7 +138,7 @@ describe('the week as it stands', () => {
     await raids(late, 1, NOW - 3 * HOUR);
     await raids(late, 2, NOW - HOUR);
     const view = await here(mira);
-    expect(view).toMatchObject({ target: 72, points: 6 });
+    expect(view).toMatchObject({ target: 72, points: 4 });
     expect(view.crew.map((m) => m.name)).toEqual(['Deniz', 'Mira', 'Kerem', 'Selin']);
   });
   it('keeps the work of one who left, up to the leaving, and says they are gone', async () => {
@@ -138,8 +147,8 @@ describe('the week as it stands', () => {
     await leave('Kerem', NOW - HOUR);
     await raids(kerem, 1, NOW - MIN);
     const view = await here(mira);
-    expect(view).toMatchObject({ points: 6, target: 48 });
-    expect(view.crew).toEqual([{ name: 'Kerem', points: 6, me: false, left: true }, { name: 'Mira', points: 0, me: true, left: false }]);
+    expect(view).toMatchObject({ points: 4, target: 48 });
+    expect(view.crew).toEqual([{ name: 'Kerem', points: 4, me: false, left: true }, { name: 'Mira', points: 0, me: true, left: false }]);
     await t.db.delete(v2Raids);
     expect((await here(mira)).crew.map((m) => m.name), 'gone without a trace of work').toEqual(['Mira']);
   });
@@ -233,7 +242,7 @@ describe('leaving and changing', () => {
     await fill(kerem, 12);
     await leave('Kerem', MONDAY + 90 * MIN);
     await fill(mira, 12, NOW - 30 * MIN);
-    await raids(mira, 4, MONDAY + 2 * HOUR);
+    await raids(mira, 6, MONDAY + 2 * HOUR);
     expect((await here(mira)).steps.map((s) => s.state)).toEqual(['READY', 'READY', 'READY', 'OPEN']);
     expect((await read(kerem)).owed.map((o) => [o.week, o.step, o.clan])).toEqual([[WEEK, 0, 'MAT']]);
     expect((await badge(kerem)).week).toBe(1);
@@ -251,7 +260,7 @@ describe('leaving and changing', () => {
     await leave('Mira', NOW - 5 * HOUR);
     await leave('Kerem', NOW - 5 * HOUR);
     await seat('Mira', NOW - 4 * HOUR, {}, other);
-    await raids(mira, 4, NOW - HOUR);
+    await raids(mira, 6, NOW - HOUR);
     const view = await read(mira);
     // Ready in both: the clan of today tells it, so it is not told twice.
     expect(view.here?.steps[0]!.state).toBe('READY');
@@ -303,11 +312,11 @@ describe('the week turns', () => {
   it('work counts in the week it ended in, whenever the server wrote it', async () => {
     const mira = await commander('Mira');
     await here(mira);
-    await raids(mira, 4, NEXT - 1);
+    await raids(mira, 6, NEXT - 1);
     await raids(mira, 1, NEXT);
     t.clock.set(new Date(NEXT + HOUR));
     const view = await read(mira);
-    expect(view.here?.points).toBe(3);
+    expect(view.here?.points).toBe(2);
     expect(view.owed.map((o) => o.step)).toEqual([0]);
   });
   it('a week nobody of the clan looked at is not opened afterwards', async () => {

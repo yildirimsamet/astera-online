@@ -1059,7 +1059,7 @@ export const base2 = {
     launchFree: "Burns no fuel, never lost",
     launchAway: "The Commander Ship is on another raid",
     launchAlone: "It cannot go alone: pick ships to go with it",
-    result: { home: "Came home intact", hurt: "Came home damaged", homeward: "Coming home intact", homewardHurt: "Coming home damaged", landsIn: "Your Commander Ship lands in {{time}}", landed: "Your Commander Ship has landed", promotable: "Promotion ready", gained: "+{{xp}} XP", label: "Commander Ship" },
+    result: { home: "Came home intact", hurt: "Came home damaged", homeward: "Coming home intact", homewardHurt: "Coming home damaged", landsIn: "Your Commander Ship lands in {{time}}", landed: "Your Commander Ship has landed", promotable: "Promotion ready", gained: "+{{xp}} XP", pvpBoost: "×2 Live Battle", pvpBoostHint: "2× Commander XP against a live commander", label: "Commander Ship" },
     open: "Open the Commander Ship",
     hulls: {
       AKINCI: {

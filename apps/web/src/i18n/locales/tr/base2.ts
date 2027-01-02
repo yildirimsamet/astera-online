@@ -1056,7 +1056,7 @@ export const base2 = {
     launchFree: "Yakıt yakmaz, yok olmaz",
     launchAway: "Komutan Gemisi başka bir seferde",
     launchAlone: "Tek başına gidemez: yanına gemi seç",
-    result: { home: "Sağ döndü", hurt: "Hasarlı döndü", homeward: "Sağ dönüyor", homewardHurt: "Hasarlı dönüyor", landsIn: "Komutan Gemin {{time}} sonra üste", landed: "Komutan Gemin üste indi", promotable: "Terfi hazır", gained: "+{{xp}} XP", label: "Komutan Gemisi" },
+    result: { home: "Sağ döndü", hurt: "Hasarlı döndü", homeward: "Sağ dönüyor", homewardHurt: "Hasarlı dönüyor", landsIn: "Komutan Gemin {{time}} sonra üste", landed: "Komutan Gemin üste indi", promotable: "Terfi hazır", gained: "+{{xp}} XP", pvpBoost: "×2 Gerçek Savaş", pvpBoostHint: "Gerçek rakibe karşı 2 kat tecrübe", label: "Komutan Gemisi" },
     open: "Komutan Gemisi'ni aç",
     hulls: {
       AKINCI: {

@@ -106,6 +106,7 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
         state: t((homeMs ?? 0) > 0 ? (commander.hurt ? 'base2.commander.result.homewardHurt' : 'base2.commander.result.homeward') : commander.hurt ? 'base2.commander.result.hurt' : 'base2.commander.result.home'), hurt: commander.hurt,
         ...(commander.xp ? { xp: { value: commander.xp.now, max: commander.xp.need, text: t('base2.commander.xp', { now: full(commander.xp.now), need: full(commander.xp.need) }) } } : {}),
         ...(commander.gained > 0 ? { gained: t('base2.commander.result.gained', { xp: full(commander.gained) }) } : {}),
+        ...(trophies && commander.gained > 0 ? { boost: t('base2.commander.result.pvpBoost'), boostHint: t('base2.commander.result.pvpBoostHint') } : {}),
         ...(commander.promotable ? { ready: t('base2.commander.result.promotable') } : {}),
       } } : {})}
       ships={{ title: t('base2.live.fleet'), back: t(mock ? 'base2.mock.left' : 'base2.live.fleetBack', { back: sent - lost, sent }), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),

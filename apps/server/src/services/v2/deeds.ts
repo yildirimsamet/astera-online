@@ -17,7 +17,12 @@ import { publishPrivate } from '../../stream/bus.js';
 export async function deedsOf(q: Queryable, who: readonly { accountId: string; playerId: string }[], from: Date, to: Date): Promise<ClanDeed[]> {
   if (who.length === 0) return [];
   const playerIds = who.map((one) => one.playerId), playerOf = new Map(who.map((one) => [one.accountId, one.playerId]));
-  const raids = await q.select({ accountId: v2Raids.attackerAccountId, at: v2Raids.resolvedAt }).from(v2Raids).where(and(
+  const raids = await q.select({
+    accountId: v2Raids.attackerAccountId,
+    defenderAccountId: v2Raids.defenderAccountId,
+    stars: sql<number>`coalesce((${v2Raids.result}->>'stars')::int, 0)`,
+    at: v2Raids.resolvedAt,
+  }).from(v2Raids).where(and(
     inArray(v2Raids.attackerAccountId, [...playerOf.keys()]), eq(v2Raids.status, 'RESOLVED'),
     gte(v2Raids.resolvedAt, from), lt(v2Raids.resolvedAt, to),
     sql`(${v2Raids.result}->>'quit')::boolean is not true`,
@@ -35,7 +40,13 @@ export async function deedsOf(q: Queryable, who: readonly { accountId: string; p
   ));
   const told = (kind: ClanDeed['kind'], rows: readonly { playerId: string | null | undefined; at: Date | null }[]): ClanDeed[] =>
     rows.flatMap(({ playerId, at }) => (playerId == null || at === null ? [] : [{ playerId, kind, at: at.getTime() }]));
-  return [...told('RAID', raids.map(({ accountId, at }) => ({ playerId: playerOf.get(accountId), at }))), ...told('MINE', flights), ...told('PROBE', probes)];
+  const raidDeeds: ClanDeed[] = raids.flatMap(({ accountId, defenderAccountId, stars, at }) => {
+    const playerId = playerOf.get(accountId);
+    if (playerId == null || at === null) return [];
+    const kind: ClanDeed['kind'] = defenderAccountId !== null && Number(stars) >= 1 ? 'PVP_WIN' : 'RAID';
+    return [{ playerId, kind, at: at.getTime() }];
+  });
+  return [...raidDeeds, ...told('MINE', flights), ...told('PROBE', probes)];
 }
 
 /** A commander did something that counts: their clan's screens read again. The clan help's word carries it, which a phone one release behind knows. */

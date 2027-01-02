@@ -217,7 +217,7 @@ export const clan = {
     idle: "Ouverte. Gagne 1 point cette semaine pour la prendre.",
     raises: "Quand les quatre récompenses sont ouvertes, le clan gagne un niveau.",
     fills: "Chaque raid, vol de minage et sonde d’un membre rapporte des points.",
-    deeds: { RAID: "Raid", MINE: "Vol de minage", PROBE: "Sonde" },
+    deeds: { RAID: "Raid", PVP_WIN: "Victoire contre joueur (×2)", MINE: "Vol de minage", PROBE: "Sonde" },
     today: "Tes points aujourd’hui : {{points}}/{{max}}",
     crew: "Points de la semaine",
     mate: "{{points}} points",

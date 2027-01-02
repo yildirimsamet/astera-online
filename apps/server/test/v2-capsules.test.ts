@@ -72,6 +72,8 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
   it('makes and cancels capsules via /api/v2/capsules routes', async () => {
     // Locked capsule (BLIGHT needs lab 3, base has lab 2)
     expect((await atk.call('POST', '/api/v2/capsules/make', { capsule: 'BLIGHT' })).json()).toMatchObject({ error: 'LOCKED', params: { level: 3 } });
+    // Hidden BREAKER capsule is refused while walls are off (2.1)
+    expect((await atk.call('POST', '/api/v2/capsules/make', { capsule: 'BREAKER' })).json()).toMatchObject({ error: 'LOCKED' });
     // The free FIELD_MEND is never made (Faz 5)
     expect((await atk.call('POST', '/api/v2/capsules/make', { capsule: 'FIELD_MEND' })).statusCode).toBe(400);
 

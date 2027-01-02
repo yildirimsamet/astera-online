@@ -30,7 +30,7 @@ const { advanceLive } = await import('../src/v2base/liveRaid.js');
 const t = i18n.getFixedT('en');
 const story = (over: object = {}) => ({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: { tick: 1080, team: 'ATTACK' as const, ship: null, lost: 6, overload: false, by: 'MORTAR' as const, ...over } });
 const end = (stars: number, lost: number, node: Partial<Parameters<typeof RaidEnd>[0]> = {}) => render(
-  <RaidEnd outcome={{ win: stars > 0, stars, percent: 40, loot: [], trophies: 0, quit: false, fieldOnly: false }} fleet={[{ ship: 'SNIPER', used: 10, lost }]} story={story()} onWatchMoment={onWatch} onDone={vi.fn()} {...node} />);
+  <RaidEnd outcome={{ win: stars > 0, stars, percent: 40, commandCenterDestroyed: stars > 0, ccDamagePct: stars > 0 ? 100 : 0, loot: [], trophies: 0, quit: false, fieldOnly: false }} fleet={[{ ship: 'SNIPER', used: 10, lost }]} story={story()} onWatchMoment={onWatch} onDone={vi.fn()} {...node} />);
 const onWatch = vi.fn();
 const line = () => screen.getByRole('button', { name: /^Watch: 0:36/ });
 

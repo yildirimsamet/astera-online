@@ -180,6 +180,8 @@ describe('the crew', () => {
     expect(rows[1]!.textContent).toContain(t('clan.you'));
     expect(rows[2]!.textContent).toContain(t('clan.week.gone'));
     expect(screen.getByText(t('clan.week.today', { points: 4, max: CLAN_WEEK.perDay }))).toBeTruthy();
+    expect(screen.getByText(t('clan.week.deeds.PVP_WIN'))).toBeTruthy();
+    expect(screen.getByText(`+${String(CLAN_WEEK.points.PVP_WIN)}`)).toBeTruthy();
   });
 });
 

@@ -117,24 +117,18 @@ describe('a signal appears', () => {
     expect(found!.expiresAt.getTime() - found!.appearedAt.getTime()).toBe(2 * HOUR);
   });
 
-  it('is never empty the first time, and later ones may be', async () => {
+  it('never spawns empty (2.4b): first and later signals always carry a find', async () => {
     await t.setHome(me, { doc: grown({ radar: 1 }) });
-    const { seasonId, player } = await world();
-    const keyAt = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
-    const keyed = (key: string, sequence: number) => createHmac('sha256', key).update(`v2-signal:${seasonId}:${player}:${String(sequence)}`).digest('hex');
     for (const sequence of [0, 1]) {
-      let i = 0;
-      while (signalKind(keyed(keyAt(i), sequence)) !== 'EMPTY') i++;
-      await t.db.update(seasons).set({ asteroidKey: keyAt(i) }).where(eq(seasons.id, seasonId));
       expect((await state())!.sequence).toBe(sequence);
       until((await state())!.nextAt);
       await t.tick();
       const kind = signalKind((await rows())[sequence]!.seed);
-      if (sequence === 0) expect(kind).not.toBe('EMPTY'); else expect(kind).toBe('EMPTY');
+      expect(['CARGO', 'FUEL', 'WRECK']).toContain(kind);
     }
   });
 
-  it('stands 4 to 12 minutes from the base, inside the galaxy and clear of every world', async () => {
+  it('stands at the signal range from the base and flies at asteroid mining speed (2.4c)', async () => {
     const found = await signal(1, 'CARGO');
     const reach = distance(await world(), found);
     expect(reach).toBeGreaterThanOrEqual(SIGNAL.distance[0] - 0.001);
@@ -244,7 +238,7 @@ describe('what the radar shows', () => {
   const raw = async () => (await me.call('GET', '/api/v2/signals')).body;
 
   it('at level 1 neither the kind nor the amount is in the answer', async () => {
-    for (const kind of ['CARGO', 'FUEL', 'WRECK', 'EMPTY'] as const) {
+    for (const kind of ['CARGO', 'FUEL', 'WRECK'] as const) {
       await signal(1, kind);
       const [one] = (await seen()).signals;
       expect(Object.keys(one!).sort()).toEqual(['appearedAt', 'at', 'expiresAt', 'id', 'minutes', 'status']);
@@ -253,7 +247,7 @@ describe('what the radar shows', () => {
   });
 
   it.each([2, 3])('at level %i the kind, and not the amount', async (radar) => {
-    for (const kind of ['CARGO', 'FUEL', 'WRECK', 'EMPTY'] as const) {
+    for (const kind of ['CARGO', 'FUEL', 'WRECK'] as const) {
       await signal(radar, kind);
       expect((await seen()).signals[0]).toMatchObject({ kind });
       expect(await raw()).not.toMatch(/amount|seed|alloy|crystal|deuterium|"ship"|damage/i);
@@ -318,15 +312,16 @@ describe('the flight', () => {
   });
 
   it('a mining flight uses no fuel, and neither does this one', async () => {
-    const found = await signal(1, 'EMPTY');
+    const found = await signal(1, 'CARGO');
     const { deuterium } = await store();
     await sent(found.id);
     expect((await store()).deuterium).toBe(deuterium);
   });
 
-  it('an empty echo: the Prospector comes home whole with nothing', async () => {
-    const found = await signal(1, 'EMPTY');
+  it('a legacy in-flight empty echo still returns the Prospector whole with nothing', async () => {
+    const found = await signal(1, 'CARGO');
     await sent(found.id);
+    await t.db.update(unknownSignals).set({ content: { kind: 'EMPTY' } }).where(eq(unknownSignals.id, found.id));
     await arrive(found.id);
     expect(await news('unknown_signal_result')).toMatchObject([{ find: { kind: 'EMPTY' } }]);
     await comeHome(found.id);
@@ -448,7 +443,7 @@ describe('the flight', () => {
     const drop = async (kind: 'unknown_signal_arrival' | 'unknown_signal_return') => { await t.db.delete(scheduledEvents).where(and(eq(scheduledEvents.kind, kind), eq(scheduledEvents.status, 'pending'))); await sweepV2Signals(t.db, t.clock); };
     const found = await signal(1, 'CARGO');
     await sent(found.id);
-    t.later(MIN);
+    t.later(20_000);
     await recall(found.id);
     await comeHome(found.id);
     await sent(found.id);
@@ -461,7 +456,7 @@ describe('the flight', () => {
   it('open again, it still goes at its own hour', async () => {
     const found = await signal(1, 'CARGO');
     await sent(found.id);
-    t.later(MIN);
+    t.later(20_000);
     await recall(found.id);
     expect((await comeHome(found.id)).status).toBe('open');
     until(found.expiresAt);
@@ -474,7 +469,7 @@ describe('the flight', () => {
     const found = await signal(1, 'CARGO');
     t.clock.set(new Date(found.expiresAt.getTime() - 1));
     await sent(found.id);
-    t.later(MIN);
+    t.later(20_000);
     await recall(found.id);
     expect((await comeHome(found.id)).status).toBe('done');
     expect((await seen()).signals).toEqual([]);
@@ -483,7 +478,7 @@ describe('the flight', () => {
   it('home while another signal stands, it ends: never two open ones', async () => {
     const found = await signal(1, 'CARGO');
     await sent(found.id);
-    t.later(MIN);
+    t.later(20_000);
     await recall(found.id);
     const { player, seasonId } = await world();
     const [other] = await t.db.insert(unknownSignals).values({ playerId: player, seasonId, seed: 'other', x: 1, y: 1, z: 1, appearedAt: t.clock.now(), expiresAt: new Date(t.clock.now().getTime() + HOUR) }).returning();

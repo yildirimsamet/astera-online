@@ -215,6 +215,10 @@ export interface CommanderXpInput {
 const ZERO_XP_MODES: ReadonlySet<CommanderBattleMode> = new Set(['FRIENDLY', 'PRACTICE', 'WEEKLY_CHALLENGE', 'DEFENSE']);
 const MIN_PLAYER_RAID_DESTRUCTION_PCT = 20;
 const SURVIVAL_XP_MULT = 1.25;
+/** Base XP halved vs real-player PvP so real player battles & revenge carry a genuine 2x boost without inflating progression (owner 2027-01-02). */
+const BASE_COMBAT_XP = 50;
+export const COMMANDER_PVP_XP_MULT = 2;
+export const isCommanderPvpMode = (mode: CommanderBattleMode): boolean => mode === 'PLAYER_RAID' || mode === 'REVENGE';
 
 /** Normalized XP required to advance from `level` to `level + 1` (target raids × 100, gentle plateau past KM10). */
 export function xpForNextCommanderLevel(level: number): number {
@@ -238,7 +242,8 @@ export function commanderBattleXp(input: CommanderXpInput): number {
   const kmFactor = input.attackerKm >= input.defenderKm
     ? kmPenaltyPercent(input.attackerKm, input.defenderKm) / 100
     : 1 + Math.min(0.30, (input.defenderKm - input.attackerKm) * 0.15);
-  const base = Math.round(100 * perf * kmFactor);
+  const modeMult = isCommanderPvpMode(input.mode) ? COMMANDER_PVP_XP_MULT : 1;
+  const base = Math.round(BASE_COMBAT_XP * modeMult * perf * kmFactor);
   return input.commanderSurvived ? Math.round(base * SURVIVAL_XP_MULT) : base;
 }
 

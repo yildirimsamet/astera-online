@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GALAXY, baseProspectorHold, distance } from '../src/index.js';
+import { BASE_RULESET_VERSION, GALAXY, baseProspectorHold, distance, prospectorSpeed, travelExact } from '../src/index.js';
 import {
   REBUILD_SHARE, SHIPS, SHIP_TYPES, SIGNAL, SIGNAL_KINDS, armyCapacity, cargoHold, levelsOf, researchLevel, roomForWreck, signalFind, signalKind, signalMinutes,
   signalPlace, signalShown, starterBase, trainLockedAt, wreckScrap, type BaseDoc, type BaseItemType, type SignalFind, type SignalKind,
@@ -25,8 +25,10 @@ const ofKind = <K extends SignalKind>(kind: K, doc: BaseDoc): Extract<SignalFind
   SEEDS.filter((seed) => signalKind(seed) === kind).map((seed) => signalFind(seed, doc) as Extract<SignalFind, { kind: K }>);
 
 describe('what is in a signal', () => {
-  it('is one of four kinds, each in its share', () => {
-    expect(Object.values(SIGNAL.shares).reduce((a, b) => a + b, 0)).toBe(100);
+  it('never rolls an EMPTY signal (2.4b): every signal holds a real find in its share', () => {
+    expect(Object.values(SIGNAL.shares).reduce<number>((a, b) => a + b, 0)).toBe(100);
+    expect(SIGNAL.shares.EMPTY).toBe(0);
+    expect(SEEDS.filter((seed) => signalKind(seed) === 'EMPTY')).toHaveLength(0);
     for (const kind of SIGNAL_KINDS) {
       const share = (SEEDS.filter((seed) => signalKind(seed) === kind).length * 100) / SEEDS.length;
       expect(Math.abs(share - SIGNAL.shares[kind]), kind).toBeLessThan(2);
@@ -118,9 +120,13 @@ describe('what the radar shows of it', () => {
 
 describe('where it appears', () => {
   const home = { x: 0, y: 3_900, z: 0 };
-  it('is 4 to 12 minutes away one way, at the pace a Prospector searches', () => {
-    expect(signalMinutes(SIGNAL.distance[0])).toBeCloseTo(4, 5);
-    expect(signalMinutes(SIGNAL.distance[1])).toBeCloseTo(12, 5);
+  it('matches the Prospector asteroid mining flight speed (2.4c), including Derrick speed boost', () => {
+    const baseSpeed = prospectorSpeed([], BASE_RULESET_VERSION);
+    expect(signalMinutes(SIGNAL.distance[0])).toBeCloseTo(travelExact(SIGNAL.distance[0], baseSpeed), 5);
+    expect(signalMinutes(SIGNAL.distance[1])).toBeCloseTo(travelExact(SIGNAL.distance[1], baseSpeed), 5);
+    const boosted = prospectorSpeed(['DERRICK'], BASE_RULESET_VERSION);
+    expect(signalMinutes(SIGNAL.distance[1], boosted)).toBeCloseTo(travelExact(SIGNAL.distance[1], boosted), 5);
+    expect(signalMinutes(SIGNAL.distance[1], boosted)).toBeLessThan(signalMinutes(SIGNAL.distance[1]));
     expect(SIGNAL.distance[0]).toBeGreaterThanOrEqual(400);
   });
   it('stands inside the galaxy, clear of every world, and in the same place for the same seed', () => {

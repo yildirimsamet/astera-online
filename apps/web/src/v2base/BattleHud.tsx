@@ -272,7 +272,7 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
         )}
       </div>
       {asking && out && (
-        <Dialog ribbon={out.ribbon ?? t('base2.live.endAsk')} tone={out.tone && out.tone !== 'danger' ? 'self' : 'hostile'} onBack={() => { setAsking(false); }}
+        <Dialog ribbon={out.ribbon ?? t('base2.live.endAsk')} tone={out.tone && out.tone !== 'danger' ? 'info' : 'hostile'} onBack={() => { setAsking(false); }}
           actions={<>
             <GameButton tone="ghost" onPress={() => { setAsking(false); }}>{t('base2.live.resume')}</GameButton>
             <GameButton tone={out.tone && out.tone !== 'danger' ? 'self' : 'danger'} onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>

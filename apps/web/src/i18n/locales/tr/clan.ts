@@ -213,7 +213,7 @@ export const clan = {
     idle: "Açıldı. Almak için bu hafta 1 puan kazan.",
     raises: "Dört ödül de açılırsa klan bir seviye yükselir.",
     fills: "Üyelerin her baskını, maden uçuşu ve sondası puan kazandırır.",
-    deeds: { RAID: "Baskın", MINE: "Maden uçuşu", PROBE: "Sonda" },
+    deeds: { RAID: "Baskın", PVP_WIN: "Gerçek rakip zaferi (×2)", MINE: "Maden uçuşu", PROBE: "Sonda" },
     today: "Bugün kazandığın puan: {{points}}/{{max}}",
     crew: "Bu haftanın puanları",
     mate: "{{points}} puan",

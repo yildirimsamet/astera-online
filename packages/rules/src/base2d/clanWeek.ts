@@ -9,10 +9,11 @@ import type { BaseState } from './settle.js';
  * did something for it, and a full week raises the clan one level. Counted from what the game writes anyway.
  */
 export const CLAN_WEEK = {
-  points: { RAID: 3, MINE: 1, PROBE: 1 },
+  /** Base raids (neutral/pirate/0★) pay 2; a real-player raid victory (≥1★) pays 4 (2× boost, owner 2027-01-02). */
+  points: { RAID: 2, PVP_WIN: 4, MINE: 1, PROBE: 1 },
   /** One commander's most in a UTC day, so that nobody fills a clan's week alone. */
   perDay: 12,
-  /** A member's part of the target: four days of the day's jobs, a raid, two flights and a probe each. */
+  /** A member's part of the target: reachable in 3.5–5 days depending on PvP wins. */
   perMember: 24, leastMembers: 2,
   /** Where the steps stand on the way to the target, the share of the rocket's two metals each pays, and its gems (%). */
   steps: [{ at: 25, share: 10, gems: 0 }, { at: 50, share: 10, gems: 0 }, { at: 75, share: 10, gems: 0 }, { at: 100, share: 15, gems: 5 }],
@@ -22,9 +23,10 @@ export const CLAN_WEEK = {
 export const CLAN_STEPS = CLAN_WEEK.steps.length;
 const DAY_MS = 86_400_000;
 
+export type ClanDeedKind = DailyJobId | 'PVP_WIN';
 export interface WeekWindow { startsAt: number; endsAt: number }
 /** Something a commander did that counts, at the moment the day's jobs count it. */
-export interface ClanDeed { playerId: string; kind: DailyJobId; at: number }
+export interface ClanDeed { playerId: string; kind: ClanDeedKind; at: number }
 /** A stay in the clan; `to` null: still there. */
 export interface ClanSeat { playerId: string; from: number; to: number | null }
 

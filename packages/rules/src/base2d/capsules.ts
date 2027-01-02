@@ -1,4 +1,5 @@
 import { capsuleSlots } from './asteraBuildings.js';
+import { V2_WALLS_ENABLED } from './flags.js';
 import { extraCapsuleSlots, type SiegeBoosts, type TreeLevels } from './tech.js';
 import type { BaseDoc } from './doc.js';
 import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
@@ -9,6 +10,9 @@ import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
  */
 export const LAB_CAPSULES = ['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER', 'SMOKE'] as const;
 export type LabCapsuleType = (typeof LAB_CAPSULES)[number];
+/** Capsules not offered or built while what they target is hidden: Breaker is anti-wall (`flags.ts`). */
+export const V2_HIDDEN_CAPSULES: ReadonlySet<LabCapsuleType> = new Set<LabCapsuleType>(V2_WALLS_ENABLED ? [] : ['BREAKER']);
+export const VISIBLE_LAB_CAPSULES: readonly LabCapsuleType[] = LAB_CAPSULES.filter((c) => !V2_HIDDEN_CAPSULES.has(c));
 /**
  * The free capsule (Faz 5, owner 2026-12-16: "default hep olan ve paralı kapsüllere göre biraz daha zayıf ücretsiz bir
  * kapsül"): every raid carries one; it is never made, kept, counted against the lab's room or brought home.
@@ -97,7 +101,7 @@ export function makeCapsule(doc: BaseDoc, capsule: LabCapsuleType, now: number):
   const lab = labLevelOf(doc.econ.buildings);
   if (lab === 0) return { ok: false, code: 'NO_LAB' };
   const spec = CAPSULES[capsule];
-  if (lab < spec.labLevel) return { ok: false, code: 'LOCKED', level: spec.labLevel };
+  if (V2_HIDDEN_CAPSULES.has(capsule) || lab < spec.labLevel) return { ok: false, code: 'LOCKED', level: spec.labLevel };
   const queue = doc.capsuleQueue ?? [];
   if (capsulesHeld(doc) >= capsuleCapacity(doc.econ.buildings, doc.tree)) return { ok: false, code: 'NO_ROOM' };
   if (doc.econ.resources[spec.resource] < spec.cost) return { ok: false, code: 'NOT_ENOUGH' };

@@ -1,7 +1,8 @@
-import { baseProspectorHold } from '../baseRuleset.js';
+import { BASE_RULESET_VERSION, baseProspectorHold } from '../baseRuleset.js';
 import { GALAXY } from '../constants.js';
+import { prospectorSpeed } from '../galaxy.js';
 import { seededFrom } from '../rng.js';
-import { distance } from '../travel.js';
+import { distance, travelExact } from '../travel.js';
 import type { Resources, Rng, Vec3 } from '../types.js';
 import { armyRoom, researchLevel } from './army.js';
 import { cargoHold } from './asteraBuildings.js';
@@ -25,16 +26,16 @@ export const SIGNAL = {
   backfillGapMinutes: [0, 120],
   lifetimeMinutes: 120,
   /**
-   * A Prospector searches on its way to a signal, a twelfth of its mining pace, whatever its dock: at that pace the whole
-   * galaxy is three minutes wide, and the choice against an asteroid would cost nothing.
+   * Prospector flies to a signal at the exact same speed as to an asteroid (owner 2027-01-02):
+   * base v2 Prospector speed (`prospectorSpeed([], BASE_RULESET_VERSION)`), lifted further by an orbital Derrick.
    */
-  speed: 225,
-  /** 4 to 12 minutes one way; all of it inside a level 1 radar's range. */
+  speed: prospectorSpeed([], BASE_RULESET_VERSION),
+  /** Inside a level 1 radar's range; at asteroid mining pace, ~25 s to 1 min 15 s one way. */
   distance: [900, 2_700],
   minFromWorld: 250,
   placementAttempts: 40,
-  /** Percent. The average haul stays at 70–110 % of one hold from Command Center 2 to 7 (`base2d-signal.test.ts`). */
-  shares: { CARGO: 55, FUEL: 20, WRECK: 10, EMPTY: 15 },
+  /** Percent. No EMPTY signals (owner 2027-01-02): every signal yields at least cargo, fuel or a derelict. */
+  shares: { CARGO: 60, FUEL: 30, WRECK: 10, EMPTY: 0 },
   /** Of one hold; the alloy in it; of the rocket's deuterium; the derelict's wound in basis points. */
   cargo: [0.8, 1.6],
   alloyPart: [0.4, 0.6],
@@ -53,18 +54,20 @@ export type SignalFind =
   | { kind: 'WRECK'; ship: ShipType; damageBp: number }
   | { kind: 'EMPTY' };
 
-/** Minutes one way, out and back alike. */
-export const signalMinutes = (reach: number): number => reach / SIGNAL.speed;
+/** Minutes one way, out and back alike — exact same travel curve as asteroid mining (`travelExact`). */
+export const signalMinutes = (reach: number, speed: number = SIGNAL.speed): number => travelExact(reach, speed);
 
 const between = ([min, max]: readonly [number, number], rng: Rng): number => min + rng() * (max - min);
 
 export function signalKind(seed: string): SignalKind {
   let roll = seededFrom('v2-signal:kind', seed)() * 100;
   for (const kind of SIGNAL_KINDS) {
-    roll -= SIGNAL.shares[kind];
+    const share = SIGNAL.shares[kind];
+    if (share <= 0) continue;
+    roll -= share;
     if (roll < 0) return kind;
   }
-  return 'EMPTY';
+  return 'CARGO';
 }
 
 /** What the signal of `seed` holds for this base: sized by its dock, its pad and what its Shipyard can train. */

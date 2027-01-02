@@ -16,7 +16,8 @@ describe('the target', () => {
   it('is 24 points a member of the week’s first moment, and never less than two members’', () => {
     expect([1, 2, 3, 4, 5].map((n) => at(n))).toEqual([48, 48, 72, 96, 120]);
     expect(at(0), 'nobody stood in it yet').toBe(48);
-    expect(CLAN_WEEK.perMember).toBe(4 * (CLAN_WEEK.points.RAID + 2 * CLAN_WEEK.points.MINE + CLAN_WEEK.points.PROBE));
+    expect(CLAN_WEEK.points).toEqual({ RAID: 2, PVP_WIN: 4, MINE: 1, PROBE: 1 });
+    expect(CLAN_WEEK.perMember).toBe(24);
   });
   it('of a clan founded inside the week shrinks with the days that are left, and stays within reach of its last day', () => {
     expect(at(1, START)).toBe(48);
@@ -46,35 +47,35 @@ describe('who did what', () => {
   const seat = (playerId: string, from = START - DAY, to: number | null = null) => ({ playerId, from, to });
   const week = { startsAt: START, endsAt: END };
   const MID = START + 18 * HOUR; // The first UTC midnight of the week.
-  it('a raid is three, a mining flight one, a probe one', () => {
-    const points = clanWeekTally([deed('a', 'RAID', START), deed('a', 'MINE', START + 1), deed('a', 'PROBE', START + 2), deed('b', 'MINE', START)], [seat('a'), seat('b')], week);
-    expect([...points]).toEqual([['a', 5], ['b', 1]]);
+  it('a raid is two, a real player win is four (2x), a mining flight one, a probe one', () => {
+    const points = clanWeekTally([deed('a', 'RAID', START), deed('a', 'PVP_WIN', START + 1), deed('a', 'MINE', START + 2), deed('a', 'PROBE', START + 3), deed('b', 'MINE', START)], [seat('a'), seat('b')], week);
+    expect([...points]).toEqual([['a', 8], ['b', 1]]);
   });
   it('at most twelve a day, by the day’s jobs’ own midnight', () => {
     const raids = (n: number, from: number): ClanDeed[] => Array.from({ length: n }, (_, i) => deed('a', 'RAID', from + i));
     expect(clanWeekTally(raids(9, START), [seat('a')], week).get('a')).toBe(12);
-    expect(clanWeekTally([...raids(9, START), ...raids(2, MID)], [seat('a')], week).get('a')).toBe(18);
+    expect(clanWeekTally([...raids(9, START), ...raids(2, MID)], [seat('a')], week).get('a')).toBe(16);
     // Today alone, as the screen tells it: the same count over the day.
-    expect(clanWeekTally([...raids(9, START), ...raids(1, MID)], [seat('a')], { startsAt: MID, endsAt: MID + DAY }).get('a')).toBe(3);
+    expect(clanWeekTally([...raids(9, START), ...raids(1, MID)], [seat('a')], { startsAt: MID, endsAt: MID + DAY }).get('a')).toBe(2);
   });
   it('only inside the week, its first moment in and its last one out', () => {
     expect(clanWeekTally([deed('a', 'RAID', START - 1), deed('a', 'RAID', END)], [seat('a')], week).get('a')).toBe(0);
-    expect(clanWeekTally([deed('a', 'RAID', END - 1)], [seat('a')], week).get('a')).toBe(3);
+    expect(clanWeekTally([deed('a', 'RAID', END - 1)], [seat('a')], week).get('a')).toBe(2);
   });
   it('only while in the clan: before joining and after leaving nothing counts, a second stay does', () => {
     const work = [1, 2, 3, 4, 5].map((d) => deed('a', 'RAID', START + d * DAY));
-    expect(clanWeekTally(work, [seat('a', START + 2 * DAY)], week).get('a')).toBe(12);
-    expect(clanWeekTally(work, [seat('a', START - DAY, START + 2 * DAY)], week).get('a')).toBe(3);
-    expect(clanWeekTally(work, [seat('a', START - DAY, START + 2 * DAY), seat('a', START + 4 * DAY)], week).get('a')).toBe(9);
+    expect(clanWeekTally(work, [seat('a', START + 2 * DAY)], week).get('a')).toBe(8);
+    expect(clanWeekTally(work, [seat('a', START - DAY, START + 2 * DAY)], week).get('a')).toBe(2);
+    expect(clanWeekTally(work, [seat('a', START - DAY, START + 2 * DAY), seat('a', START + 4 * DAY)], week).get('a')).toBe(6);
     expect(clanWeekTally(work, [], week).size).toBe(0);
   });
   it('two stays on one day are one day', () => {
-    const work = Array.from({ length: 6 }, (_, i) => deed('a', 'RAID', START + i * HOUR));
+    const work = Array.from({ length: 8 }, (_, i) => deed('a', 'RAID', START + i * HOUR));
     expect(clanWeekTally(work, [seat('a', START, START + 3 * HOUR), seat('a', START + 3 * HOUR)], week).get('a')).toBe(12);
   });
   it('as the week stood at a moment: what came after it is not in it', () => {
     const work = [deed('a', 'RAID', START), deed('a', 'RAID', START + DAY)];
-    expect(clanWeekTally(work, [seat('a')], week, START + DAY).get('a')).toBe(3);
+    expect(clanWeekTally(work, [seat('a')], week, START + DAY).get('a')).toBe(2);
   });
 });
 

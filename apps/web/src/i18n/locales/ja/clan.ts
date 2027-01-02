@@ -217,7 +217,7 @@ export const clan = {
     idle: "開放済み。今週1ポイント獲得すると受け取れます。",
     raises: "4つの報酬がすべて開くと、クランのレベルが1上がります。",
     fills: "メンバーの襲撃、採掘飛行、プローブでポイントがたまります。",
-    deeds: { RAID: "襲撃", MINE: "採掘飛行", PROBE: "プローブ" },
+    deeds: { RAID: "襲撃", PVP_WIN: "実戦勝利 (×2)", MINE: "採掘飛行", PROBE: "プローブ" },
     today: "今日のあなたのポイント：{{points}}/{{max}}",
     crew: "今週のポイント",
     mate: "{{points}}ポイント",

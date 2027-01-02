@@ -172,4 +172,12 @@ describe('BattleResult', () => {
     expect(screen.queryByRole('button', { name: 'Kalkan: 2 gönderildi, 0 kayıp' })).toBeNull();
     expect(screen.getByText('Dokun: gemi raporu')).toBeTruthy();
   });
+
+  it('shows the positive ×2 real-battle boost badge on the Commander XP section when given (2.2c)', () => {
+    render(<BattleResult tone="win" title="Zafer" stars={2} starsLabel="x" rows={[]}
+      hero={{ art: '/h.webp', name: 'Şafak', level: 'Sv 2', state: 'Sağlam', hurt: false, gained: '+125 XP', boost: '×2 Gerçek Savaş', boostHint: 'Gerçek rakibe karşı 2 kat XP', xp: { value: 250, max: 500, text: '250/500' } }}
+      action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    expect(screen.getByText('×2 Gerçek Savaş')).toBeTruthy();
+    expect(screen.getByText('Gerçek rakibe karşı 2 kat XP')).toBeTruthy();
+  });
 });

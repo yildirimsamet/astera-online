@@ -1056,7 +1056,7 @@ export const base2 = {
     launchFree: "No gasta combustible, nunca se pierde",
     launchAway: "La Nave de Mando está en otra incursión",
     launchAlone: "No puede ir sola: elige naves que la acompañen",
-    result: { home: "Volvió intacta", hurt: "Volvió dañada", homeward: "Vuelve intacta", homewardHurt: "Vuelve dañada", landsIn: "Tu Nave de Mando llega en {{time}}", landed: "Tu Nave de Mando ha llegado", promotable: "Ascenso listo", gained: "+{{xp}} XP", label: "Nave de Mando" },
+    result: { home: "Volvió intacta", hurt: "Volvió dañada", homeward: "Vuelve intacta", homewardHurt: "Vuelve dañada", landsIn: "Tu Nave de Mando llega en {{time}}", landed: "Tu Nave de Mando ha llegado", promotable: "Ascenso listo", gained: "+{{xp}} XP", pvpBoost: "×2 Batalla real", pvpBoostHint: "Doble experiencia contra un comandante real", label: "Nave de Mando" },
     open: "Abrir la Nave de Mando",
     hulls: {
       AKINCI: {

@@ -36,8 +36,8 @@ export interface BattleResultShip { art: string; label: string; used: number; lo
 /** A story line that opens what it tells: the line on the left, what a press does on the right; `strong`, it stands out. */
 export interface StoryKey { text: string; label: string; strong: boolean; onPress: () => void }
 
-/** The Commander Ship's own card over the fleet's: how it came back, and its XP. */
-export interface BattleResultHero { art: string; name: string; level: string; state: string; hurt: boolean; xp?: { value: number; max: number; text: string }; gained?: string; ready?: string }
+/** The Commander Ship's own card over the fleet's: how it came back, and its XP (plus optional 2x PvP boost badge). */
+export interface BattleResultHero { art: string; name: string; level: string; state: string; hurt: boolean; xp?: { value: number; max: number; text: string }; gained?: string; boost?: string; boostHint?: string; ready?: string }
 
 export interface BattleResultProps {
   tone: 'win' | 'loss';
@@ -149,10 +149,16 @@ export function BattleResult({ tone, title, stars, starFills, starsLabel, detail
             <img src={hero.art} alt="" draggable={false} />
             <div>
               <p className="gk-result__heroname"><b>{hero.name}</b><small>{hero.level}</small><span><Glyph id={hero.hurt ? 'damaged' : 'check'} />{hero.state}</span></p>
-              {(hero.xp !== undefined || hero.gained !== undefined) && <p className="gk-result__heroxp">
+              {(hero.xp !== undefined || hero.gained !== undefined) && <div className="gk-result__heroxp">
                 {hero.xp && <ProgressBar value={hero.xp.value} max={hero.xp.max} tone="deut" text={hero.xp.text} label={hero.name} />}
-                {hero.gained !== undefined && <b className="gk-num">{hero.gained}</b>}
-              </p>}
+                {hero.gained !== undefined && (
+                  <span className="gk-result__herogain">
+                    <b className="gk-num">{hero.gained}</b>
+                    {hero.boost !== undefined && <em className="gk-result__heroboost" title={hero.boostHint}>{hero.boost}</em>}
+                  </span>
+                )}
+              </div>}
+              {hero.boostHint !== undefined && <p className="gk-result__heroboosthint">{hero.boostHint}</p>}
               {hero.ready !== undefined && <p className="gk-result__heroready"><Glyph id="up" />{hero.ready}</p>}
             </div>
           </div>

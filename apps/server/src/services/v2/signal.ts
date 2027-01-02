@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { and, asc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import { BASE_RULESET_VERSION, baseApplies, distance, fleetCount, seededFrom, type HpDamageLot, type Resources, type Vec3 } from '@astera/rules';
+import { BASE_RULESET_VERSION, baseApplies, distance, fleetCount, prospectorSpeed, seededFrom, type HpDamageLot, type Resources, type Vec3 } from '@astera/rules';
 import { SIGNAL, roomForWreck, settleDoc, signalFind, signalKind, signalMinutes, signalPlace, signalShown, wreckScrap, type SignalFind, type SignalShown } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -12,7 +12,7 @@ import { takeHomeHealth } from '../homeHealth.js';
 import { assertProspectorsRested } from '../mining.js';
 import { notify } from '../notifications.js';
 import { isPerson } from '../people.js';
-import { GameError, assertSeasonOpenThrough, assertWorldOperational, loadLocked, setUnits } from '../planet.js';
+import { GameError, assertSeasonOpenThrough, assertWorldOperational, loadLocked, orbitOf, setUnits } from '../planet.js';
 import { dockNotice, landHpShips } from '../shipDamage.js';
 import { PLANET_LOCATION } from '../unitLocation.js';
 import { flightKey, repairSignalClocks } from '../unknownSignal.js';
@@ -120,7 +120,8 @@ export async function launchSignal(db: Db, accountId: string, id: string, clock:
     if (available < 1) throw new GameError('NOT_ENOUGH_CRAFT', 'No Prospector at home', 400, { available });
     await assertFreeBay(tx, base.planetId, origin.buildings.CORE, origin.faults);
     await assertProspectorsRested(tx, base.planetId, origin.now, available, 1);
-    const minutes = signalMinutes(distance(origin, signal));
+    const speed = prospectorSpeed(origin.orbit, origin.rulesetVersion);
+    const minutes = signalMinutes(distance(origin, signal), speed);
     const arriveAt = addMinutes(origin.now, minutes);
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, minutes));
     const [row] = await lockBases(tx, [accountId]);
@@ -267,8 +268,10 @@ export async function signalsOf(db: Db, accountId: string, clock: Clock): Promis
   const now = clock.now();
   const doc = settleDoc(docOf(row), now.getTime());
   const radar = topLevel(doc.econ.buildings, 'RADAR_STATION');
-  const [home] = await db.select({ x: planets.x, y: planets.y, z: planets.z }).from(planets).where(eq(planets.id, row.planetId));
+  const [home] = await db.select({ x: planets.x, y: planets.y, z: planets.z, rulesetVersion: seasons.rulesetVersion }).from(planets)
+    .innerJoin(seasons, eq(seasons.id, planets.seasonId)).where(eq(planets.id, row.planetId));
   if (!home) return { radar, signals: [] };
+  const speed = prospectorSpeed(await orbitOf(db, row.planetId), home.rulesetVersion);
   const found = await db.select().from(unknownSignals).where(and(eq(unknownSignals.playerId, row.home.playerId), or(
     and(eq(unknownSignals.status, 'open'), gt(unknownSignals.expiresAt, now)), inArray(unknownSignals.status, ['outbound', 'returning', 'recalled']))))
     .orderBy(asc(unknownSignals.appearedAt));
@@ -278,7 +281,7 @@ export async function signalsOf(db: Db, accountId: string, clock: Clock): Promis
     // Called back, it found nothing: there is no more to say of it.
     const shown = status === 'recalled' ? {} : signalShown(signal.content ?? signalFind(signal.seed, doc), status === 'returning' ? SIGNAL.amountFrom : radar);
     return [{ id: signal.id, at: { x: signal.x, y: signal.y, z: signal.z }, status, appearedAt: signal.appearedAt.toISOString(), expiresAt: signal.expiresAt.toISOString(),
-      minutes: signalMinutes(distance(home, signal)), ...shown,
+      minutes: signalMinutes(distance(home, signal), speed), ...shown,
       ...(signal.departAt ? { departAt: signal.departAt.toISOString() } : {}), ...(signal.arriveAt ? { arriveAt: signal.arriveAt.toISOString() } : {}),
       ...(signal.returnAt ? { returnAt: signal.returnAt.toISOString() } : {}) }];
   }) };

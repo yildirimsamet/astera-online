@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsuleHeal, capsulesCount, capsulesHeld, equipFleet, paidPrice, rebuildCost, repairQuote,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, VISIBLE_LAB_CAPSULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsuleHeal, capsulesCount, capsulesHeld, equipFleet, paidPrice, rebuildCost, repairQuote,
   levelsOf, moduleLevel, moduleSlots, researchLevel, researchStep, shipPrice, siegeBoosts, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
   type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipPrice, type ShipType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
@@ -231,7 +231,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
       labLevel: capLab,
       slots: { used: capsulesHeld(doc), cap: capsuleCapacity(doc.econ.buildings, doc.tree), away: capsulesCount(doc.capsulesAway) },
       queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0, [CAPSULES[q.capsule].resource]: q.paid }, seconds: q.seconds, readyAt: q.readyAt })),
-      rows: LAB_CAPSULES.map((capsule): CapsuleRow => {
+      rows: LAB_CAPSULES.filter((capsule) => VISIBLE_LAB_CAPSULES.includes(capsule) || (doc.capsules?.[capsule] ?? 0) > 0).map((capsule): CapsuleRow => {
         const spec = CAPSULES[capsule];
         return {
           capsule, cost: spec.cost, resource: spec.resource, seconds: spec.seconds,

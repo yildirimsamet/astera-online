@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASTERA_BUILDINGS, CAPSULES, CAPSULE_LAB_LEVELS, CAPSULE_TYPES, LAB_CAPSULES, applyCommand, baseDueAt, capsuleCapacity,
+  ASTERA_BUILDINGS, CAPSULES, CAPSULE_LAB_LEVELS, CAPSULE_TYPES, LAB_CAPSULES, V2_HIDDEN_CAPSULES, V2_WALLS_ENABLED, VISIBLE_LAB_CAPSULES, applyCommand, baseDueAt, capsuleCapacity,
   capsuleSlots, deployMask, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, returnCapsules, spanOf,
   settleDoc, starterBase, takeCapsules, templateBase, type BaseBuilding, type BaseDoc,
 } from '../src/base2d/index.js';
@@ -113,6 +113,16 @@ describe('Capsule Lab and capsule production rules', () => {
     const taken = takeCapsules(allDone, { RAGE: 1 });
     if (!taken.ok) throw new Error(taken.code);
     expect(taken.taken).toEqual({ RAGE: 1 });
+
+    // 2.1: while walls are off, BREAKER is hidden from new production, but existing owned BREAKER still works.
+    if (!V2_WALLS_ENABLED) {
+      expect(V2_HIDDEN_CAPSULES.has('BREAKER')).toBe(true);
+      expect(VISIBLE_LAB_CAPSULES).not.toContain('BREAKER');
+      expect(applyCommand(baseWithLab(4), { kind: 'MAKE_CAPSULE', capsule: 'BREAKER' }, T0)).toEqual({ ok: false, code: 'LOCKED', params: { level: 4 } });
+      const legacy = { ...baseWithLab(4), capsules: { BREAKER: 1 } };
+      const takenLegacy = takeCapsules(legacy, { BREAKER: 1 });
+      expect(takenLegacy.ok).toBe(true);
+    }
     expect(taken.doc.capsules).toEqual({ MEND: 1 });
     expect(takeCapsules(taken.doc, { RAGE: 1 })).toEqual({ ok: false, code: 'NOT_ENOUGH_CAPSULES' });
     const returned = returnCapsules(taken.doc, { RAGE: 1 });

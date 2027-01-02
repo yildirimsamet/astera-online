@@ -32,7 +32,7 @@ import { clanWeekSeen, rememberClanWeek } from './clanWeekSeen.js';
 
 /** The page is read before the bar moves. */
 const RUN_AFTER_MS = 260;
-const DEEDS: readonly { kind: keyof typeof CLAN_WEEK.points; glyph: GlyphId }[] = [{ kind: 'RAID', glyph: 'attack' }, { kind: 'MINE', glyph: 'asteroid' }, { kind: 'PROBE', glyph: 'eye' }];
+const DEEDS: readonly { kind: keyof typeof CLAN_WEEK.points; glyph: GlyphId }[] = [{ kind: 'PVP_WIN', glyph: 'star' }, { kind: 'RAID', glyph: 'attack' }, { kind: 'MINE', glyph: 'asteroid' }, { kind: 'PROBE', glyph: 'eye' }];
 
 export function useClanWeek(enabled: boolean) {
   const api = useApi();

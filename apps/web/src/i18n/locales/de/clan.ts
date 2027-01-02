@@ -218,7 +218,7 @@ export const clan = {
     idle: "Offen. Hol diese Woche 1 Punkt, um sie zu nehmen.",
     raises: "Sind alle vier Belohnungen offen, steigt der Clan eine Stufe auf.",
     fills: "Jeder Raubzug, Abbauflug und jede Sonde eines Mitglieds bringt Punkte.",
-    deeds: { RAID: "Raubzug", MINE: "Abbauflug", PROBE: "Sonde" },
+    deeds: { RAID: "Raubzug", PVP_WIN: "Sieg gegen Spieler (×2)", MINE: "Abbauflug", PROBE: "Sonde" },
     today: "Deine Punkte heute: {{points}}/{{max}}",
     crew: "Punkte dieser Woche",
     mate: "{{points}} Punkte",

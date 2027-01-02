@@ -1056,7 +1056,7 @@ export const base2 = {
     launchFree: "Braucht keinen Treibstoff, geht nie verloren",
     launchAway: "Das Kommandoschiff ist auf einem anderen Angriff",
     launchAlone: "Allein fliegt es nicht: Wähle Schiffe dazu",
-    result: { home: "Heil zurück", hurt: "Beschädigt zurück", homeward: "Kehrt heil zurück", homewardHurt: "Kehrt beschädigt zurück", landsIn: "Dein Kommandoschiff landet in {{time}}", landed: "Dein Kommandoschiff ist gelandet", promotable: "Beförderung bereit", gained: "+{{xp}} EP", label: "Kommandoschiff" },
+    result: { home: "Heil zurück", hurt: "Beschädigt zurück", homeward: "Kehrt heil zurück", homewardHurt: "Kehrt beschädigt zurück", landsIn: "Dein Kommandoschiff landet in {{time}}", landed: "Dein Kommandoschiff ist gelandet", promotable: "Beförderung bereit", gained: "+{{xp}} EP", pvpBoost: "×2 Echtkampf", pvpBoostHint: "Doppelte Erfahrung gegen einen echten Kommandanten", label: "Kommandoschiff" },
     open: "Kommandoschiff öffnen",
     hulls: {
       AKINCI: {
