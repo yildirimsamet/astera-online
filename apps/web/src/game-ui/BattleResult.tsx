@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
@@ -44,6 +44,8 @@ export interface BattleResultProps {
   title: string;
   /** Earned stars, 0–3; none given, a battle that has none (a pirate fleet's) shows no row of them. */
   stars?: number;
+  /** Per-star honest fill fraction (0–1): [left 50%, middle Command Center, right 100%]; fills left-to-right. */
+  starFills?: readonly [number, number, number];
   /** The stars read aloud ("3 yıldızdan 2"). */
   starsLabel?: string;
   /** One line under the stars (the destruction). */
@@ -75,8 +77,19 @@ export interface BattleResultProps {
  * the rest chips beside the detail; the plate scrolls, its button never does (owner 2026-12-17). It is kept short enough
  * that a full raid's end stands on one phone screen (owner 2026-12-31).
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, cargo, more, aside, note, hero, ships, story, offer, action }: BattleResultProps) {
-  const earned = Math.max(0, Math.min(3, Math.round(stars ?? 0)));
+/*
+  VFX brief (star fill, owner 2027-01-02):
+  - What happens: each star's metal face fills smoothly left-to-right to its true battle progress (left: 50% clear, middle:
+    Command Center damage, right: 100% clear); a 100% star snaps bright with its chime while a partial star settles muted.
+  - Asset: existing `V2_ART.starEmpty` + `V2_ART.star` clipped via CSS `--fill` (no glow/halo, zero extra phone height).
+  - Why: earned stars stay unmistakable while honest near-misses read at a glance without cluttering 350 px screens.
+*/
+export function BattleResult({ tone, title, stars, starFills, starsLabel, detail, rows, cargo, more, aside, note, hero, ships, story, offer, action }: BattleResultProps) {
+  const fills: readonly [number, number, number] | null = starFills ?? null;
+  const earnedList = fills
+    ? fills.map((f) => f >= 1)
+    : [0, 1, 2].map((i) => i < Math.max(0, Math.min(3, Math.round(stars ?? 0))));
+  const earned = earnedList.filter(Boolean).length;
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   const chips = rows.filter((r) => r.of === undefined);
   const bars = rows.filter((r) => r.of !== undefined);
@@ -88,6 +101,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
     const end = window.setTimeout(() => { playSound(tone === 'win' ? 'rankup' : 'refuse'); }, 250 + earned * STAR_STEP_MS);
     return () => { for (const t of [...timers, end]) window.clearTimeout(t); };
   }, [earned, tone]);
+  let earnedIdx = 0;
   return (
     <div className="gk-result gk-skin" role="dialog" aria-modal="true" aria-label={title} data-tone={tone}>
       <section className="gk-result__stage">
@@ -97,12 +111,25 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, car
         <div className="gk-result__body">
         <h2 className="gk-result__title gk-display">{title}</h2>
         {stars !== undefined && <div className="gk-result__stars" role="img" aria-label={starsLabel}>
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="gk-result__star" data-earned={i < earned}>
-              <img src={V2_ART.starEmpty} alt="" draggable={false} />
-              {i < earned && <img className="gk-result__won" src={V2_ART.star} alt="" draggable={false} style={{ animationDelay: `${String(250 + i * STAR_STEP_MS)}ms` }} />}
-            </span>
-          ))}
+          {[0, 1, 2].map((i) => {
+            const isEarned = earnedList[i] === true;
+            const rawFill = fills ? Math.max(0, Math.min(1, fills[i] ?? 0)) : isEarned ? 1 : 0;
+            const partial = !isEarned && rawFill > 0.02;
+            const order = isEarned ? earnedIdx++ : i;
+            return (
+              <span key={i} className="gk-result__star" data-earned={isEarned} {...(partial ? { 'data-partial': 'true' } : {})}>
+                <img src={V2_ART.starEmpty} alt="" draggable={false} />
+                {isEarned && (
+                  <img className={fills ? 'gk-result__won gk-result__won--wipe' : 'gk-result__won'} src={V2_ART.star} alt="" draggable={false}
+                    style={{ animationDelay: `${String(250 + order * STAR_STEP_MS)}ms` }} />
+                )}
+                {partial && (
+                  <img className="gk-result__fill" src={V2_ART.star} alt="" draggable={false}
+                    style={{ '--fill': String(rawFill), animationDelay: `${String(250 + i * 240)}ms` } as CSSProperties} />
+                )}
+              </span>
+            );
+          })}
         </div>}
         {(figure || chips.length > 0) && (
           <div className="gk-result__line">

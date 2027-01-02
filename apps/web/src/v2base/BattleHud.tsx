@@ -41,8 +41,8 @@ export interface BattleHudProps {
   onTriggerHero?: () => void;
   word: { id: number; text: string } | null;
   hint: string | null;
-  /** The way out; `ask` makes sure first (a battle under way). */
-  out: { label: string; ask: boolean; onOut: () => void; note?: string | undefined } | null;
+  /** The way out; `ask` makes sure first (a battle under way). Calm `tone` (steel/self) evacuates without danger framing. */
+  out: { label: string; ask: boolean; onOut: () => void; note?: string | undefined; tone?: 'danger' | 'steel' | 'self' | undefined; ribbon?: string | undefined } | null;
   /** Who is winning: each side's share of what it began with. */
   force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
@@ -216,7 +216,7 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
         {plan?.spends && !ask && <p data-spends className="gk-inote v2-battle__shield"><Glyph id="attack" />{t('base2.mock.spends', plan.spends)}</p>}
         <div className="v2-battle__row" hidden={ask !== null}>
           {out && !ask && (
-            <GameButton size="sm" tone="danger" glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
+            <GameButton size="sm" tone={out.tone ?? 'danger'} glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
@@ -272,10 +272,10 @@ export function BattleHud({ clock, score, haul, tray, commander = null, selected
         )}
       </div>
       {asking && out && (
-        <Dialog ribbon={t('base2.live.endAsk')} tone="hostile" onBack={() => { setAsking(false); }}
+        <Dialog ribbon={out.ribbon ?? t('base2.live.endAsk')} tone={out.tone && out.tone !== 'danger' ? 'self' : 'hostile'} onBack={() => { setAsking(false); }}
           actions={<>
             <GameButton tone="ghost" onPress={() => { setAsking(false); }}>{t('base2.live.resume')}</GameButton>
-            <GameButton tone="danger" onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>
+            <GameButton tone={out.tone && out.tone !== 'danger' ? 'self' : 'danger'} onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>
           </>}>
           <p>{out.note ?? t('base2.live.endNote')}</p>
         </Dialog>

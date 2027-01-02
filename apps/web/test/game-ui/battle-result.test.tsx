@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BattleResult } from '../../src/game-ui/index.js';
+import { outcomeOf, starFillsOf } from '../../src/v2base/outcome.js';
 
 /**
  * The end of a battle (UI-07, UI-08): the field darkens, the outcome is named, the earned stars pop
@@ -59,6 +60,32 @@ describe('BattleResult', () => {
     render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
     expect(screen.getByRole('dialog').getAttribute('data-tone')).toBe('loss');
     expect(document.querySelectorAll('[data-earned="true"]')).toHaveLength(0);
+  });
+
+  it('fills each star left-to-right to its own goal fraction when starFills are given (1.2)', () => {
+    render(<BattleResult tone="loss" title="Yenilgi" stars={0} starFills={[0.94, 0.91, 0]} starsLabel="3 yıldızdan 0" detail="%47 yıkım" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    const stars = [...document.querySelectorAll('.gk-result__star')];
+    expect(stars).toHaveLength(3);
+    expect(stars.map((s) => s.getAttribute('data-earned'))).toEqual(['false', 'false', 'false']);
+    expect(stars.map((s) => s.getAttribute('data-partial'))).toEqual(['true', 'true', null]);
+    const partials = [...document.querySelectorAll('.gk-result__fill')] as HTMLElement[];
+    expect(partials).toHaveLength(2);
+    expect(partials[0]!.style.getPropertyValue('--fill')).toBe('0.94');
+    expect(partials[1]!.style.getPropertyValue('--fill')).toBe('0.91');
+  });
+
+  it('lights the middle Command Center star alone when CC fell at 30% destruction', () => {
+    render(<BattleResult tone="win" title="Zafer" stars={1} starFills={[0.6, 1, 0]} starsLabel="3 yıldızdan 1" detail="%30 yıkım" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    const stars = [...document.querySelectorAll('.gk-result__star')];
+    expect(stars.map((s) => s.getAttribute('data-earned'))).toEqual(['false', 'true', 'false']);
+    expect(stars.map((s) => s.getAttribute('data-partial'))).toEqual(['true', null, null]);
+  });
+
+  it('computes honest per-star fill fractions from outcome (left 50%, middle CC, right 100%)', () => {
+    expect(starFillsOf(outcomeOf({ stars: 0, percent: 47, commandCenterDestroyed: false, ccDamagePct: 91 }))).toEqual([0.94, 0.91, 0]);
+    expect(starFillsOf(outcomeOf({ stars: 1, percent: 30, commandCenterDestroyed: true, ccDamagePct: 100 }))).toEqual([0.6, 1, 0]);
+    expect(starFillsOf(outcomeOf({ stars: 1, percent: 85, commandCenterDestroyed: false, ccDamagePct: 50 }))).toEqual([1, 0.5, 0.7]);
+    expect(starFillsOf(outcomeOf({ stars: 3, percent: 100, commandCenterDestroyed: true, ccDamagePct: 100 }))).toEqual([1, 1, 1]);
   });
 
   /** Owner 2026-12-04 (K1): the crest was cut by the plate, and what a full store loses was not said. */

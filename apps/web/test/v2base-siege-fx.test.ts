@@ -55,7 +55,7 @@ describe('v2 battle effects', () => {
       expect(flight.from[0], by).toBeGreaterThan(10);
       expect(flight.from[1], by).toBeGreaterThan(10);
       const lands = flight.reach === 'BEAM' ? flight.delay : flight.delay + flight.life;
-      const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+      const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14 && !m.ground);
       // A flash and the bits thrown off at least; no more piled on one blow (owner 2026-12-06: read by eye).
       expect(new Set(hits.map((m) => m.art)).size, by).toBeGreaterThanOrEqual(2);
       expect(hits.some((m) => m.art === 'STREAK' && m.to[0] !== m.from[0]), `${by} throws bits off`).toBe(true);
@@ -186,17 +186,18 @@ describe('v2 battle effects', () => {
       const motes = motesOf(moment({ kind: 'SHOT', by, id: 'g' }), none);
       const flight = motes.find((m) => m.to[0] === 13 && m.to[1] === 14 && m.from[0] === 10);
       expect(flight, by).toBeDefined();
-      const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+      const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14 && !m.ground);
       // a mortar's burst is told as its shell comes down (v2base-siege-moments)
       if (by !== 'MORTAR') expect(hits.length, by).toBeGreaterThan(0);
       for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(flight!.reach === 'BEAM' ? 0 : flight!.delay + flight!.life - 1e-9);
     }
   });
 
-  it('the Mortar lobs its shell and bursts where it lands', () => {
-    const motes = motesOf(moment({ kind: 'SHOT', by: 'MORTAR', id: 'g' }), none);
+  it('the Mortar lobs its shell, marks the landing ring on the ground, and bursts where it lands', () => {
+    const motes = motesOf(moment({ kind: 'SHOT', by: 'MORTAR', id: 'g', flight: 0.5 }), none);
     expect(motes.some((m) => m.lob > 1)).toBe(true);
     expect(motes.some((m) => m.art === 'BOOM')).toBe(false);
+    expect(motes.some((m) => m.art === 'RING' && m.ground && m.from[0] === 13 && m.from[1] === 14 && m.life === 0.5)).toBe(true);
     expect(motesOf(moment({ kind: 'BURST', by: 'MORTAR', reach: 1.5 }), none).some((m) => m.art === 'BOOM' && m.from[0] === 13)).toBe(true);
   });
 
@@ -404,7 +405,21 @@ describe('v2 battle effects', () => {
     const fall = motesOf(moment({ kind: 'AIM', by: 'BOMBER', aim: 0.45 }), none);
     expect(fall.some((m) => m.ground && m.from[0] === 13 && m.from[1] === 14)).toBe(true);
     for (const m of fall) expect(fiery(m.color), m.color).toBe(true);
+    for (const by of ['COLOSSUS', 'HOOK', 'VORTEX', 'EMP'] as const) {
+      const tele = motesOf(moment({ kind: 'AIM', by, aim: 0.5 }), none);
+      expect(tele.length, `${by} aim telegraph`).toBeGreaterThan(0);
+      expect(tele.some((m) => m.delay + m.life >= 0.49), `${by} lasts aim duration`).toBe(true);
+    }
     expect(motesOf(moment({ kind: 'AIM', by: 'SWARM', aim: 0.08 }), none)).toEqual([]);
+  });
+
+  it('a Mirror barrier shows a distinct reflective crescent plate over its arc on GUARD and RAISE', () => {
+    const mirrorGuard = motesOf(moment({ kind: 'GUARD', by: 'MIRROR', from: 0, to: 1, x0: 10, y0: 20, x1: 10, y1: 10, flight: 0.3 }), none);
+    const shieldGuard = motesOf(moment({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: 10, y0: 20, x1: 10, y1: 10, flight: 0.3 }), none);
+    expect(mirrorGuard.some((m) => m.art === 'CRESCENT')).toBe(true);
+    expect(shieldGuard.some((m) => m.art === 'CRESCENT')).toBe(false);
+    const mirrorRaise = motesOf(moment({ kind: 'RAISE', by: 'MIRROR', x0: 10, y0: 10, x1: 10, y1: 20 }), none);
+    expect(mirrorRaise.some((m) => m.art === 'CRESCENT')).toBe(true);
   });
 
   it('a stopped shot lights a barrier arc on the Shield, facing the shooter, when the shot gets there (K1)', () => {

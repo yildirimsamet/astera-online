@@ -317,4 +317,15 @@ describe('the battle screen: parts on the cards', () => {
     expect(screen.getByRole('dialog', { name: /Power Core/ })).toBeInTheDocument();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('uses calm tone and custom ribbon when evacuating after earning a star or filling cargo (1.4)', () => {
+    const onOut = vi.fn();
+    render(<BattleHud {...base} score={{ percent: 55, stars: 1 }} out={{ label: 'Tahliye et', ask: true, tone: 'steel', ribbon: 'Filoyu tahliye et?', note: '6 gemi sağ döner.', onOut }} />);
+    const btn = screen.getByRole('button', { name: 'Tahliye et' });
+    expect(btn.className).not.toContain('gk-btn--danger');
+    fireEvent.click(btn);
+    const dlg = screen.getByRole('dialog', { name: 'Filoyu tahliye et?' });
+    expect(dlg.className).not.toContain('gk-dialog--hostile');
+    expect(within(dlg).getByText('6 gemi sağ döner.')).toBeInTheDocument();
+  });
 });

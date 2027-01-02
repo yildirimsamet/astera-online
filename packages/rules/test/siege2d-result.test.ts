@@ -65,6 +65,7 @@ describe('siege2d end and result', () => {
     const r = siegeResult(s);
     expect(r.percent).toBe(33);
     expect(r.commandCenterDestroyed).toBe(true);
+    expect(r.ccDamagePct).toBe(100);
     expect(r.stars).toBe(1);
     expect(s.buildings[1]!.maxHp).toBe(128);                                          // CoC's 150 × 0.85
     expect(r.destroyed).toEqual({ cc: 1, st: 3 / 4, c2: 0 });
@@ -72,6 +73,18 @@ describe('siege2d end and result', () => {
       { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: FIELD_ROLE.SHIELD.hp - 300 },
       { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (3 * FIELD_ROLE.SWARM.hp - 65) / 3 },
     ]);
+  });
+
+  it('reports partial Command Center damage percent without claiming destruction when 1 HP survives', () => {
+    const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 30, 30)], seed: 1 });
+    expect(siegeResult(s).ccDamagePct).toBe(0);
+    s.buildings[0]!.hp = Math.floor(s.buildings[0]!.maxHp * 0.1);
+    const partial = siegeResult(s);
+    expect(partial.commandCenterDestroyed).toBe(false);
+    expect(partial.ccDamagePct).toBeGreaterThanOrEqual(89);
+    expect(partial.ccDamagePct).toBeLessThanOrEqual(99);
+    s.buildings[0]!.hp = 1;
+    expect(siegeResult(s).ccDamagePct).toBeLessThanOrEqual(99);
   });
 });
 

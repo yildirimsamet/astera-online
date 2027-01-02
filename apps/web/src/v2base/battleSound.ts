@@ -65,7 +65,12 @@ function soundOf(m: SiegeMoment): Said | null {
       if (m.by === 'KILAVUZ') return { cue: 'capPlasma', gain: 1, rate: 1.04 };
       return { cue: 'blast', gain: 1, rate: 1.12 };
     case 'HERO_SHOCK': return { cue: 'crunch', gain: 0.95, rate: 0.85 };
-    case 'AIM': return null;
+    case 'AIM':
+      if (m.by === 'COLOSSUS') return { cue: 'beam', gain: 0.45, rate: 0.55 };
+      if (m.by === 'EMP' || m.by === 'VORTEX') return { cue: 'zap', gain: 0.4, rate: 1.2 };
+      if (m.by === 'HOOK' || m.by === 'LANCER' || m.by === 'SNIPER') return { cue: 'ping', gain: 0.42, rate: m.by === 'HOOK' ? 0.9 : 1.05 };
+      if (m.by === 'BOMBER') return { cue: 'ping', gain: 0.38, rate: 0.85 };
+      return null;
     // A barrier stops the round (R1): an energy hum (Kenney forceField), when the round reaches it.
     case 'GUARD': return { cue: 'block', gain: 1, rate: 1, ...(m.flight ? { delay: m.flight } : {}) };
     case 'SHATTER': return { cue: 'zap', gain: 1, rate: 1.35 };

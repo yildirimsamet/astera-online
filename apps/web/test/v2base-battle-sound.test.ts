@@ -169,6 +169,14 @@ describe('a frame of many moments', () => {
 
   it('is silent for nothing, or for only moments that make no sound', () => {
     expect(battleCues([], across)).toEqual([]);
-    expect(battleCues([moment({ kind: 'AIM' })], across)).toEqual([]);
+    expect(battleCues([moment({ kind: 'AIM', by: 'SWARM' })], across)).toEqual([]);
+  });
+
+  it('plays subtle aim warning cues for heavy and control threats (COLOSSUS, HOOK, VORTEX, EMP, LANCER, SNIPER, BOMBER)', () => {
+    for (const by of ['COLOSSUS', 'HOOK', 'VORTEX', 'EMP', 'LANCER', 'SNIPER', 'BOMBER'] as const) {
+      const cue = one(moment({ kind: 'AIM', by }));
+      expect(cue, by).toBeDefined();
+      expect(cue!.gain, by).toBeLessThanOrEqual(0.5);
+    }
   });
 });

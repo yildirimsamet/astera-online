@@ -133,6 +133,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       status: 'RESOLVED', resolvedAt: now, commands,
       result: {
         survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
+        ...(fought.ccDamagePct !== undefined ? { ccDamagePct: fought.ccDamagePct } : {}),
         loot: payout, hold, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(quit ? { quit } : {}),
         ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
         homeAt: homeAt.toISOString(),
@@ -186,6 +187,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now, commands,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
+      ...(fought.ccDamagePct !== undefined ? { ccDamagePct: fought.ccDamagePct } : {}),
       loot: paid, hold, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
       homeAt: homeAt.toISOString(), ...commanderResultFields, defence },

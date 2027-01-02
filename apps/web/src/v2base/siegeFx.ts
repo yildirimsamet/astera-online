@@ -491,13 +491,18 @@ function shot(by: string | undefined, a: At, b: At, flight: number | undefined, 
         ...(land ? hit(b, 0.9, t, turn) : []),
       ];
     }
-    // THE MORTAR'S SHELL (owner 2026-12-29; VFX brief). What happens: a heavy shell is thrown high and falls burning. Asset:
-    // `COMET`, the bomb a Bomber drops, half as large again. Why: one thing means "this bursts where it falls" in both phases;
-    // the dark `BLADE` it was could not be seen on the ground at 350 px.
-    case 'MORTAR': return [
-      mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
-      mote('COMET', a, { to: b, color: BOMB_FIRE, life: flight ?? 0.34, lob: 4.5, size: [0.72, 0.8], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
-    ];
+    // THE MORTAR'S SHELL (owner 2026-12-29 & 2027-01-02; VFX brief). What happens: a heavy shell is thrown high and falls
+    // burning onto a marked drop ring on the ground. Assets: `COMET` (the Bomber's shell, half as large again) + ground
+    // `RING` (`circlewave02`) at `[b[0], b[1], 0.1]` for the shell's flight time. Why: one consistent ground ring tells
+    // the player where slow splash fire is about to land in both phases.
+    case 'MORTAR': {
+      const t = flight ?? 0.34;
+      return [
+        mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
+        mote('COMET', a, { to: b, color: BOMB_FIRE, life: t, lob: 4.5, size: [0.72, 0.8], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
+        mote('RING', [b[0], b[1], 0.1], { ground: true, color: BOMB_MARK.theirs, life: t, size: [3.4, 2.4], play: false, fade: [0.3, 0] }),
+      ];
+    }
     case 'THORN': {
       const t = flight ?? 0.17;
       return [
@@ -574,19 +579,32 @@ function flown(motes: Mote[], b: readonly [number, number], flight: number | und
 }
 
 /**
- * The aim before a heavy shot (owner 2026-12-07; VFX brief). What happens: a long gun locks on — four brackets close
- * in on its mark; a Bomber's shell is marked where it will fall. Assets: `LOCK` (Synty Military Combat HUD
- * `crosshair-01`) and the ground `RING` (`circlewave02`). The lock sits on the mark, so no line crosses the fight. Why: the
- * threat is seen before it lands, so a player sees who is targeted; the quick guns aim too briefly to draw.
+ * The aim before a heavy or control shot (owner 2026-12-07 & 2027-01-02; VFX brief). What happens: long guns and cable
+ * launchers lock brackets onto their mark; Bomber/Vortex/EMP mark the ground impact ring; Colossus charges its prism
+ * and marks the sweep origin. Assets: `LOCK` (Synty `crosshair-01`), ground `RING` (`circlewave02`), `ELECTRIC`
+ * (`electricline01`) on charge. Why: every big threat telegraphs before landing so the player reads danger at 350 px.
  */
 function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[] {
   if (aim <= 0) return [];
-  if (ship === 'SNIPER' || ship === 'LANCER') {
+  if (ship === 'SNIPER' || ship === 'LANCER' || ship === 'HOOK') {
     const big = ship === 'LANCER' ? 1.25 : 1;
     return [mote('LOCK', b, { color, life: aim, size: [2.6 * big, 1.5 * big], play: false, fade: [0.25, 0] })];
   }
+  if (ship === 'COLOSSUS') {
+    return [
+      mote('LOCK', b, { color, life: aim, size: [3.4, 1.9], play: false, fade: [0.2, 0] }),
+      mote('RING', [b[0], b[1], 0.1], { ground: true, color, life: aim, size: [4.2, 2.8], play: false, fade: [0.35, 0] }),
+    ];
+  }
   if (ship === 'BOMBER') {
     return [mote('RING', [b[0], b[1], 0.1], { ground: true, color: color === HOSTILE ? BOMB_MARK.theirs : BOMB_MARK.ours, life: aim, size: [3.6, 3.2], play: false, fade: [0.5, 0] })];
+  }
+  if (ship === 'VORTEX' || ship === 'EMP') {
+    const markColor = color === HOSTILE ? HOSTILE : CONTROL;
+    return [
+      mote('RING', [b[0], b[1], 0.1], { ground: true, color: markColor, life: aim, size: [4.0, 2.8], play: false, fade: [0.35, 0] }),
+      ...(ship === 'EMP' ? [mote('ELECTRIC', a, { color: markColor, life: aim, size: [0.8, 1.5], turn: turnOf(a[0], a[1]), fade: [0.2, 0] })] : []),
+    ];
   }
   return [];
 }
@@ -599,7 +617,22 @@ const BARRIER_AT = 0.62;
  * it, not on the ship behind. Assets: `BARRIER` (`t-hexagongrid02`, cut to a 200° band, tools/v2-siege-fx.py) and `SPARK`
  * (`t-impact02`). Why: the tank is seen covering its fleet — the shot visibly ends on the wall.
  */
-function guardOf(at: At, shooter: readonly [number, number], bulk: number, flight: number, color: string): Mote[] {
+/**
+ * A Mirror's reflective plate (2027-01-02; VFX brief). What happens: a sharp silver-white reflective crescent stands over
+ * the Mirror's front arc so incoming fire clearly meets a mirror plate rather than a plain Shield hex wall. Asset:
+ * `CRESCENT` (`flare01`, hard curved edge, no soft glow). Why: at 350 px the player must separate Mirror from Shield.
+ */
+function mirrorPlate(at: At, toward: readonly [number, number], bulk: number, look: { delay?: number; life: number; fade: readonly [number, number] }): Mote {
+  const dx = toward[0] - at[0], dy = toward[1] - at[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const r = bulk * BARRIER_AT;
+  const turn = Math.atan2(dy, dx);
+  return mote('CRESCENT', [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]], {
+    color: '#eef6ff', delay: look.delay ?? 0, life: look.life, size: [bulk * 1.15, bulk * 1.55], turn, play: false, fade: look.fade,
+  });
+}
+
+function guardOf(at: At, shooter: readonly [number, number], bulk: number, flight: number, color: string, mirror = false): Mote[] {
   const dx = shooter[0] - at[0], dy = shooter[1] - at[1];
   const d = Math.hypot(dx, dy) || 1;
   const turn = Math.atan2(-dx, -dy);
@@ -607,6 +640,7 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
   const hit: At = [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]];
   return [
     barrierArc(at, shooter, bulk, color, { delay: flight, life: 0.42, fade: [0.05, 0.7] }),
+    ...(mirror ? [mirrorPlate(at, shooter, bulk, { delay: flight, life: 0.36, fade: [0.05, 0.65] })] : []),
     // Where the shot meets the wall its hex cells light and a wave runs out through them (B1 E4: `HEX`, Astera's own render).
     mote('HEX', hit, { color, delay: flight, life: 0.45, size: [bulk * 1.1, bulk * 1.1], turn, fade: [0, 0.3] }),
     mote('SPARK', hit, { color, delay: flight, life: 0.24, size: [bulk * 0.5, bulk * 0.5], turn, fade: [0, 0.5] }),
@@ -1118,7 +1152,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'BLOW': return fired(COLD[ship ?? 'SWARM'], BOMB_MARK.ours);
     case 'SHOT': return ship ? fired(HOSTILE, BOMB_MARK.theirs) : turretShot();
     case 'GUARD': return m.dome ? domeHitOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD)
-      : guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
+      : guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD, m.by === 'MIRROR');
     case 'SHATTER': return m.dome ? domeShatterOf([x0, y0, h0], m.dome, m.foe === true ? HOSTILE : COLD.SHIELD)
       : shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'DEFLECT': return glanceOf([x1, y1, h1], [x0, y0], m.weight ?? HIT_BANDS[0], m.share ?? 0, turn);
@@ -1136,8 +1170,11 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'SHARE': return sharedOf([x0, y0, h0], [x1, y1, h1], m.foe === true ? HOSTILE : OURS);
     case 'EVADE': return leapOf([x0, y0, h0], bulk, m.foe === true ? HOSTILE : OURS);
     case 'AVENGE': return avengedOf(nose ?? [x0, y0, h0], m.to === undefined && !still ? [x1, y1, h1] : dst ? [x1, y1, h1] : [x0 + 2, y0, h0], bulk);
-    // A dome comes up on its own, its ring filling (`TauntRings`); a Shield's arc fades in.
-    case 'RAISE': return m.dome ? [] : [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
+    // A dome comes up on its own, its ring filling (`TauntRings`); a Shield's arc fades in, a Mirror adds its reflective plate.
+    case 'RAISE': return m.dome ? [] : [
+      barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] }),
+      ...(m.by === 'MIRROR' ? [mirrorPlate([x0, y0, h0], [x1, y1], bulk, { life: 0.6, fade: [0.35, 0.45] })] : []),
+    ];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
       ...(m.splash === true ? [] : mendFlowOf(nose ?? [x0, y0, h0], [x1, y1, h1], m.pace ?? 1)),

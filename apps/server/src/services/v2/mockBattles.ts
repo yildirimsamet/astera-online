@@ -84,6 +84,7 @@ async function settle(tx: Tx, row: MockRow, now: Date, endTick: number | null): 
     status: 'DONE', resolvedAt: now, stars: fought.stars, percent: fought.percent, ticks: fought.ticks,
     result: {
       survivors: fleetAfterBattle(row.fleet, fought), commandCenterDestroyed: fought.commandCenterDestroyed,
+      ...(fought.ccDamagePct !== undefined ? { ccDamagePct: fought.ccDamagePct } : {}),
       ...(capsulesCount(fought.capsulesUsed) > 0 ? { capsulesUsed: fought.capsulesUsed } : {}),
     },
   });

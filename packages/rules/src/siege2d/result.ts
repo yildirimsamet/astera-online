@@ -17,6 +17,8 @@ export interface SiegeShipOutcome { drop: number; ship: ShipType; level: number;
 export interface SiegeResult {
   percent: number;
   commandCenterDestroyed: boolean;
+  /** Command Center hull damage percent (0–100; at most 99 while still standing, 100 once fallen). */
+  ccDamagePct?: number;
   stars: number;
   destroyed: Record<string, number>;
   ships: SiegeShipOutcome[];
@@ -50,11 +52,13 @@ function outcomes(state: SiegeState, team: SiegeTeam): SiegeShipOutcome[] {
 export function siegeResult(state: SiegeState): SiegeResult {
   const fallen = state.buildings.filter((b) => !b.alive).length;
   const percent = destructionPercent(fallen, state.countedBuildings);
-  const commandCenterDestroyed = state.buildings.some((b) => b.type === 'COMMAND_CENTER' && !b.alive);
+  const cc = state.buildings.find((b) => b.type === 'COMMAND_CENTER');
+  const commandCenterDestroyed = cc !== undefined && !cc.alive;
+  const ccDamagePct = cc === undefined ? 0 : !cc.alive ? 100 : Math.min(99, Math.floor((100 * Math.max(0, cc.maxHp - cc.hp)) / Math.max(1, cc.maxHp)));
   const destroyed: Record<string, number> = {};
   for (const b of state.buildings) destroyed[b.id] = b.alive ? (b.maxHp - b.hp) / b.maxHp : 1;
   return {
-    percent, commandCenterDestroyed, stars: starsOf(percent, commandCenterDestroyed), destroyed,
+    percent, commandCenterDestroyed, ccDamagePct, stars: starsOf(percent, commandCenterDestroyed), destroyed,
     ships: outcomes(state, 'ATTACK'), defenders: outcomes(state, 'DEFENSE'),
     capsulesUsed: { ...state.capsulesUsed }, ticks: state.tick,
   };

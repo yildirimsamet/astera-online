@@ -117,10 +117,41 @@ describe('the field and the siege together', () => {
     expect(storyTold({ tally: t, fleet: sampleShips('SNIPER', 1, sent) }, team, won).moment?.team, why).toBe(whose);
   });
 
-  it('fewer than two losses at once are no moment', () => {
+  it('fewer than two losses at once are no moment on a calm win, but surface on a lost raid or Commander fall', () => {
     const t = newTally();
     inSiege(t, 900, 1);
-    expect(storyOf(t, 'ATTACK', true).moment).toBeNull();
+    expect(storyOf(t, 'ATTACK', false).moment).toBeNull();
+    expect(storyOf(t, 'ATTACK', true).moment).toEqual({ tick: 900, team: 'ATTACK', ship: 'SNIPER', lost: 1, overload: false, by: 'BASTION' });
+
+    const hero = newTally();
+    const s = siege([unit(0, -1, { ship: 'SHIELD', commander: 'HISAR' })]);
+    tick(hero, 720, s, { 0: 'g1' });
+    expect(storyOf(hero, 'ATTACK', false).moment).toEqual({ tick: 720, team: 'ATTACK', ship: 'HISAR', lost: 1, overload: false, by: 'MORTAR' });
+  });
+
+  it('tallies Phase 2 siege HIT, BLOCK, SHRAPNEL and Repair mends into deeds and story.top', () => {
+    const t = newTally();
+    const s = siege([
+      unit(0, 0, { ship: 'SNIPER', x: 10, y: 10 }),
+      unit(1, 1, { ship: 'SHIELD', x: 12, y: 10 }),
+      unit(2, 2, { ship: 'REPAIR', x: 11, y: 10, mends: [{ to: 1, amount: 45 }] }),
+    ]);
+    s.events = [
+      { kind: 'HIT', by: { kind: 'UNIT', idx: 0 }, x: 10, y: 10, to: { kind: 'BUILDING', idx: 0 }, amount: 180, absorbed: 0 },
+      { kind: 'HIT', by: { kind: 'BUILDING', idx: 0 }, x: 20, y: 20, to: { kind: 'UNIT', idx: 1 }, amount: 40, absorbed: 15 },
+      { kind: 'BLOCK', by: 1, from: { x: 20, y: 20 }, x: 12, y: 10 },
+      { kind: 'SHRAPNEL', by: 0, radius: 2 },
+      { kind: 'HIT', by: null, x: 10, y: 10, to: { kind: 'BUILDING', idx: 1 }, amount: 60, absorbed: 0 },
+    ];
+    const was = siegeBefore(s);
+    tallySiege(t, 400, was, s);
+    expect(storyOf(t, 'ATTACK').top).toEqual({ ship: 'SNIPER', amount: 240 });
+    expect(storyOf(t, 'ATTACK').blocked).toBe(1);
+    expect(storyOf(t, 'ATTACK').deflected).toBe(15);
+    expect(storyOf(t, 'ATTACK').shrapnel).toBe(60);
+    expect(t.deeds.ATTACK.SNIPER?.dealt).toBe(240);
+    expect(t.deeds.ATTACK.SHIELD).toMatchObject({ taken: 40, absorbed: 15, blocked: 1 });
+    expect(t.deeds.ATTACK.REPAIR?.healed).toBe(45);
   });
 });
 

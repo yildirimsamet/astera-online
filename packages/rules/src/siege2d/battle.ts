@@ -390,7 +390,7 @@ export function battleResult(state: BattleState): SiegeResult {
     : undefined;
   const defSurvived = defRt ? Boolean(state.field.ships[defRt.shipIdx]?.alive) : undefined;
   return {
-    ...(inSiege ? r : { ...r, percent: 0, stars: 0, commandCenterDestroyed: false, destroyed: Object.fromEntries(state.siege.buildings.map((b) => [b.id, 0])) }),
+    ...(inSiege ? r : { ...r, percent: 0, stars: 0, commandCenterDestroyed: false, ccDamagePct: 0, destroyed: Object.fromEntries(state.siege.buildings.map((b) => [b.id, 0])) }),
     ships: inSiege ? r.ships : fieldOutcome(state.field, 'ATTACK'),
     defenders: fieldOutcome(state.field, 'DEFENSE'),
     capsulesUsed: Object.fromEntries(CAPSULE_TYPES.flatMap((c) => {

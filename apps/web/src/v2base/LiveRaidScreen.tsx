@@ -411,8 +411,15 @@ export function BattleScreen({ door, onRefused, onDone, onHome = onDone }: {
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={phase === 'SCOUT' ? { label: t(raid ? 'base2.live.retreat' : 'base2.mock.back'), ask: false, onOut: retreat }
-            : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); },
-              note: raid === null ? t('base2.mock.endNote') : quitsEarly(s) ? t(raidShowsTrophies(raid) ? 'base2.live.quitNote' : 'base2.live.quitNoteNeutral') : undefined } : null} />
+            : phase === 'LIVE' ? (() => {
+              const calm = raid !== null && ((score?.stars ?? 0) >= 1 || (fill !== undefined && fill >= 1));
+              const alive = tray.reduce((n, c) => n + c.left, 0) + (commanderCard(s)?.left ?? 0);
+              return calm
+                ? { label: t('base2.live.evacuate'), ask: true, tone: 'steel' as const, ribbon: t('base2.live.evacuateAsk'),
+                  note: t('base2.live.evacuateNote', { alive }), onOut: () => { void finish(); } }
+                : { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); },
+                  note: raid === null ? t('base2.mock.endNote') : quitsEarly(s) ? t(raidShowsTrophies(raid) ? 'base2.live.quitNote' : 'base2.live.quitNoteNeutral') : undefined };
+            })() : null} />
       )}
       <FormationDragGhost drag={formationDrag.drag} />
       {s && !lifted && phase !== 'GONE' && <BattleBanners opening={opening} score={score} />}

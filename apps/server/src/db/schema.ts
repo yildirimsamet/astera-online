@@ -6602,6 +6602,7 @@ export interface V2RaidResult {
   stars?: number;
   percent?: number;
   commandCenterDestroyed?: boolean;
+  ccDamagePct?: number;
   /** A battle with a pirate fleet, won or lost: it has no stars and no destruction. */
   won?: boolean;
   /** Loot flying home with the fleet (CoC: it is the attacker's whatever ships survive). */

@@ -173,6 +173,7 @@ export const raidViewSchema = z.object({
     /** A battle on the field alone has no stars: this says who won it. */
     won: z.boolean().optional(),
     commandCenterDestroyed: z.boolean().optional(),
+    ccDamagePct: z.number().optional(),
     loot: raidResource.optional(),
     /** What the attacker's rocket had room for, Wide Hold included (owner 2026-12-29); never on a defence, absent from an older server. */
     hold: raidResource.optional(),

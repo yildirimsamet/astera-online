@@ -249,11 +249,14 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       {!ended && <BattleBanners opening={opening} score={score} />}
       {warm && <PracticeBattleCoach phase={formationDrag.drag ? null : lessonPhase} projectedRef={projectedRef} />}
       <ArrivalCurtain warm={warm} />
-      {ended && (
-        <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false} mock={onAgain !== undefined}
-          prize={prize} onAgain={onAgain && (() => { onAgain(live); })}
-          fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
-      )}
+      {ended && (() => {
+        const fought = battle ? battleResult(battle) : null;
+        return (
+          <RaidEnd story={storyTold(live, 'ATTACK', (score?.stars ?? 0) > 0)} onWatchMoment={() => { setReplayed(foughtAgain(live, { result: score, skins })); }} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: fought?.stars ?? score?.stars ?? 0, percent: fought?.percent ?? score?.percent ?? 0, ...(fought ? { commandCenterDestroyed: fought.commandCenterDestroyed, ccDamagePct: fought.ccDamagePct } : {}) })} trophies={false} mock={onAgain !== undefined}
+            prize={prize} onAgain={onAgain && (() => { onAgain(live); })}
+            fleet={battle && fought ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, fought)) : []} onDone={onDone} />
+        );
+      })()}
     </div>
   );
 }

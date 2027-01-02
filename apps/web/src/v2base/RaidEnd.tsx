@@ -14,7 +14,7 @@ import { useShipArt } from './shipSkin.js';
 import type { Deeds, FieldStory } from './fieldStory.js';
 import { fighterName, mostWords } from './momentWords.js';
 import { ShipReport } from './ShipReport.js';
-import { lootFit, type Outcome, type fleetReport } from './outcome.js';
+import { lootFit, starFillsOf, type Outcome, type fleetReport } from './outcome.js';
 
 const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium } as const;
 const TONE = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deut' } as const;
@@ -87,10 +87,18 @@ export function RaidEnd({ outcome, trophies = true, mock = false, fleet, hold, r
   const again = onAgain && { label: t('base2.mock.again'), glyph: 'refresh' as const, onPress: onAgain };
   const claim = prize && outcome.win ? { label: prize.label, glyph: 'crate' as const, onPress: prize.onTake } : null;
   const [main, second] = again && !outcome.win ? [again, back] : [claim ?? back, again];
+  const nearMiss = !outcome.win && !outcome.fieldOnly && !outcome.quit
+    ? (!outcome.commandCenterDestroyed && outcome.ccDamagePct >= 80
+      ? t('base2.live.nearCc', { left: Math.max(1, 100 - outcome.ccDamagePct) })
+      : outcome.percent >= 40 && outcome.percent < 50
+        ? t('base2.live.nearStar', { left: 50 - outcome.percent })
+        : null)
+    : null;
+  const detailLine = nearMiss ? `${t('base2.live.destroyed', { percent: outcome.percent })} · ${nearMiss}` : t('base2.live.destroyed', { percent: outcome.percent });
   return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? (outcome.fieldOnly ? 'base2.pirate.won' : 'base2.live.victory') : 'base2.live.defeat')}
       {...(outcome.fieldOnly ? { detail: t(outcome.win ? 'base2.pirate.wonHow' : 'base2.pirate.lostHow') }
-        : { stars: outcome.stars, starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: t('base2.live.destroyed', { percent: outcome.percent }) })} rows={rows} cargo={t('base2.live.cargo')} {...(taken ? { more } : {})}
+        : { stars: outcome.stars, starFills: starFillsOf(outcome), starsLabel: t('base2.live.starsOf', { stars: outcome.stars }), detail: detailLine })} rows={rows} cargo={t('base2.live.cargo')} {...(taken ? { more } : {})}
       {...(aside === '' ? {} : { aside })}
       {...(homeMs === undefined ? {} : { note: t(sent > lost ? (homeMs > 0 ? (taken ? 'base2.live.homeIn' : 'base2.live.homeInEmpty') : taken ? 'base2.live.homeNow' : 'base2.live.homeNowEmpty') : commander ? (homeMs > 0 ? 'base2.commander.result.landsIn' : 'base2.commander.result.landed') : homeMs > 0 ? 'base2.live.rocketIn' : 'base2.live.rocketNow', { time: countdown(homeMs) }) })}
       {...(commander ? { hero: {
@@ -118,7 +126,10 @@ export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFu
   if (story.shrapnel > 0) out.push(t('base2.live.storyShrapnel', { amount: full(story.shrapnel) }));
   const m = story.moment;
   if (m) {
-    const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');
+    const solo = m.lost === 1;
+    const key = m.team === team
+      ? (m.overload ? (solo ? 'storyLostShieldOne' : 'storyLostShield') : (solo ? 'storyLostOne' : 'storyLost'))
+      : (m.overload ? (solo ? 'storyKilledShieldOne' : 'storyKilledShield') : (solo ? 'storyKilledOne' : 'storyKilled'));
     out.push(t(`base2.live.${key}`, { time: tickClock(m.tick), count: m.lost, ship: m.ship ? fighterName(m.ship, t) : t('base2.live.storyShips') }) + mostWords(m, t));
   }
   return out;

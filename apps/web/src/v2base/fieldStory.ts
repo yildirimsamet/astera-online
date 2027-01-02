@@ -1,5 +1,5 @@
-import type { CommanderHull, ShipType } from '@astera/rules/base2d';
-import type { FieldEvent, SiegeState } from '@astera/rules/siege2d';
+import { isCommanderHull, type CommanderHull, type ShipType } from '@astera/rules/base2d';
+import type { FieldEvent, SiegeEvent, SiegeState } from '@astera/rules/siege2d';
 
 type Team = 'ATTACK' | 'DEFENSE';
 /** Who the story names: a ship type, or a Commander Ship by its hull (its `ship` is only the one it borrows its moves from). */
@@ -104,23 +104,67 @@ export function tallyField(t: FieldTally, tick: number, events: readonly FieldEv
   }
 }
 
-/** The parts of a siege its losses are read from. */
+/** The parts of a siege its losses and deeds are read from. */
 interface Siege {
-  units: readonly Pick<SiegeState['units'][number], 'idx' | 'team' | 'ship' | 'drop' | 'alive' | 'down' | 'barrierMax' | 'struckBy'>[];
+  units: readonly (Pick<SiegeState['units'][number], 'idx' | 'team' | 'ship' | 'drop' | 'alive' | 'down' | 'barrierMax' | 'struckBy'> & Partial<Pick<SiegeState['units'][number], 'commander' | 'x' | 'y' | 'mends'>>)[];
   buildings: readonly Pick<SiegeState['buildings'][number], 'id' | 'type'>[];
   traps: readonly Pick<SiegeState['traps'][number], 'id' | 'type'>[];
+  events?: readonly SiegeEvent[];
 }
 export interface SiegeBefore { alive: readonly boolean[]; down: readonly number[] }
 /** What a step of the siege changes that tells its losses, taken before the step. */
 export const siegeBefore = (s: Siege): SiegeBefore => ({ alive: s.units.map((u) => u.alive), down: s.units.map((u) => u.down) });
 
-/** The siege tells no events: a step's losses are what changed over it. Only the raider's ships fly there (the home fleet fought on the field). */
+/** Adds `n` to one of a siege ship's type's deeds. */
+function creditUnit(t: FieldTally, u: Siege['units'][number] | undefined, key: keyof Deeds, n: number): void {
+  if (!u || n <= 0) return;
+  const d = t.deeds[u.team][fighter(u)] ??= { ...NONE };
+  d[key] += n;
+}
+
+/** Counts losses, barrier breaks, healing and Phase 2 siege events (HIT/BLOCK/SHRAPNEL) so reports work even without a home fleet. */
 export function tallySiege(t: FieldTally, tick: number, was: SiegeBefore, s: Siege): void {
   for (const u of s.units) {
+    if (u.mends && u.mends.length > 0) {
+      let healed = 0;
+      for (const m of u.mends) healed += m.amount;
+      creditUnit(t, u, 'healed', healed);
+    }
     if (u.barrierMax > 0 && was.down[u.idx] === 0 && u.down > 0) t.overloads.push({ tick, team: u.team });
     if (u.alive || !was.alive[u.idx]) continue;
     if (s.units.some((o) => o.alive && o.team === u.team && o.drop === u.drop) || t.downs.some((d) => d.team === u.team && d.fleetIdx === u.drop)) continue;
     t.downs.push({ tick, team: u.team, ship: fighter(u), fleetIdx: u.drop, idx: u.idx, siege: true, by: strikerOf(u, s) });
+  }
+  if (!s.events || s.events.length === 0) return;
+  let wreck: Siege['units'][number] | undefined;
+  for (const e of s.events) {
+    if (e.kind === 'SHRAPNEL') {
+      wreck = s.units[e.by];
+    } else if (e.kind === 'HIT') {
+      const torn = e.by === null && wreck !== undefined && wreck.x === e.x && wreck.y === e.y ? wreck : undefined;
+      const by = torn ?? (e.by?.kind === 'UNIT' ? s.units[e.by.idx] : undefined);
+      if (by && e.amount > 0) {
+        t.dealt[by.team][fighter(by)] = (t.dealt[by.team][fighter(by)] ?? 0) + e.amount;
+        creditUnit(t, by, 'dealt', e.amount);
+        if (torn) t.shrapnel[by.team] += e.amount;
+      }
+      if (e.to.kind === 'UNIT') {
+        const to = s.units[e.to.idx];
+        if (to) {
+          creditUnit(t, to, 'taken', e.amount);
+          if (e.absorbed > 0) {
+            t.deflected[to.team] += e.absorbed;
+            creditUnit(t, to, 'absorbed', e.absorbed);
+          }
+        }
+      }
+    } else if (e.kind === 'BLOCK') {
+      const wall = s.units[e.by];
+      if (wall) {
+        t.blocked[wall.team]++;
+        creditUnit(t, wall, 'blocked', 1);
+      }
+    }
   }
 }
 
@@ -136,7 +180,7 @@ export function storyOf(t: FieldTally, team: Team, lost = false): FieldStory {
   const best = dealt.reduce<[Fighter, number] | null>((a, d) => (a === null || d[1] > a[1] ? d : a), null);
   return { top: best && { ship: best[0], amount: Math.round(best[1]) }, blocked: t.blocked[team],
     deflected: Math.round(t.deflected[team]), shrapnel: Math.round(t.shrapnel[team]),
-    moment: (lost ? momentOf(t, t.downs.filter((d) => d.team === team)) : null) ?? momentOf(t, t.downs) };
+    moment: (lost ? momentOf(t, t.downs.filter((d) => d.team === team), true) : null) ?? momentOf(t, t.downs, false) };
 }
 
 /**
@@ -150,7 +194,7 @@ export const storyTold = ({ tally, fleet }: { tally: FieldTally; fleet: readonly
 export const fallenIn = (downs: readonly Down[], m: { tick: number; team: Team }): Down[] =>
   downs.filter((d) => d.team === m.team && d.tick >= m.tick && d.tick < m.tick + WINDOW);
 
-function momentOf(t: FieldTally, downs: readonly Down[]): FieldStory['moment'] {
+function momentOf(t: FieldTally, downs: readonly Down[], allowSingle: boolean): FieldStory['moment'] {
   let found: FieldStory['moment'] = null;
   for (const start of downs) {
     const lost = fallenIn(downs, start);
@@ -159,7 +203,12 @@ function momentOf(t: FieldTally, downs: readonly Down[]): FieldStory['moment'] {
     const overload = t.overloads.some((o) => o.team === start.team && o.tick <= start.tick && o.tick >= start.tick - BEFORE);
     found = { tick: start.tick, team: start.team, ship, lost: lost.length, overload, by: mostBy(lost) };
   }
-  return found;
+  if (found) return found;
+  // Small fleets or a lone Commander Ship loss: still offer the breaking moment so the player can watch what felled them.
+  const lone = downs.find((d) => isCommanderHull(d.ship)) ?? (allowSingle ? downs[0] : undefined);
+  if (!lone) return null;
+  const overload = t.overloads.some((o) => o.team === lone.team && o.tick <= lone.tick && o.tick >= lone.tick - BEFORE);
+  return { tick: lone.tick, team: lone.team, ship: lone.ship, lost: 1, overload, by: lone.by?.type ?? null };
 }
 
 /** The type that felled the most; as many, the one that felled the first. */
